@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (Bullet) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
+This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (MuJoCo; Bullet until 2026) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
 
 ## Running the Simulator
 
@@ -12,7 +12,7 @@ Use the repo-root venv (`.venv`, Python 3.13); see "Development Workflow" for se
 
 ### Main Entry Points
 
-**Smoke test** (startup, Bullet movement, mapping data processing; seconds). Prefer this over full runs to check a change:
+**Smoke test** (startup, MuJoCo movement, mapping data processing; seconds). Prefer this over full runs to check a change:
 ```bash
 cd src
 ../.venv/bin/python tests/smoke_test.py
@@ -41,7 +41,7 @@ cd src
 ### Core Components
 
 **Robot Models** (`src/opaque/robot/`):
-- `BulletProbe.py`: Full physics simulation using Bullet engine
+- `MuJoCoProbe.py`: legacy probe interface (formerly `BulletProbe`); `MuJoCoSnakeProbe.py` is its backend on `darkmapper.sim.MuJoCoSnake`, reporting poses in the old Bullet frame
 - `SnakeProbe.py`: Base snake robot interface
 - Each probe has ~40 segments with configurable length, width, and torque limits
 
@@ -85,9 +85,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 
 ### C++/Cython Extensions
 
-**Physics Integration** (`src/modules/bulletprobe/`):
-- Bullet physics wrapper for snake robot simulation
-- Build with: `python setup.py build_ext --inplace`
+**Physics** (`src/darkmapper/sim/`): MuJoCo snake (`mujoco_snake.py`). Rigid joints follow joint equality constraints whose setpoint ramps at Bullet's servo velocity; compliant joints (limits 0.1 and 0.005) use force-limited velocity actuators. Tuned against `tests/fixtures/bullet_response.npz`, recorded from the removed Bullet wrapper.
 
 **Math Extensions** (`src/modules/`):
 - `transform.pyx`: Joint transformation computations
@@ -116,16 +114,13 @@ The default test map is `src/testData/curveEnv/mapFile0004.txt`.
 
 ### Building Extensions
 
-Tested on macOS (Apple Silicon) with Homebrew and Python 3.13:
+Tested on macOS (Apple Silicon) with Python 3.13:
 
 ```bash
-uv venv --python 3.13 .venv
-uv pip install --python .venv -r requirements.txt
-brew install bullet                      # Bullet 3.x; Linux: libbullet-dev
+uv sync --python 3.13                    # darkmapper, mujoco, dev and legacy build tools
 
 cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace      # func, icp, reference, servo, stability, transform
 cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace        # nelminICP
-cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace # bulletsnakeprobe
 ```
 
 Modules that are not built:
@@ -139,7 +134,7 @@ Other dependency replacements:
 
 ### Python Environment
 
-Dependencies are in `requirements.txt` (numpy, scipy, matplotlib, pillow, scikit-image, cython, setuptools) plus Bullet 3.x for `bulletsnakeprobe`.
+Dependencies are in `pyproject.toml` (`uv sync`); the legacy code imports `darkmapper` and `mujoco` from the same environment. `requirements.txt` lists the same packages for pip.
 
 **Migration Status:**
 - `2to3` conversion of `src/` (2025). `src/modules/**/*.py` test scripts converted with lib2to3 from Python 3.12 (2026).
@@ -156,7 +151,6 @@ Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for
 - `hashlib` takes bytes: `m.update(repr(x).encode())`, `m.hexdigest()`.
 - `time.clock()` removed: `time.perf_counter()`.
 - `scipy.interpolate.UnivariateSpline` requires increasing x: `StableCurve` sorts its input.
-- Bullet 3 renamed `btHingeConstraint::getMotorTargetVelosity` to `getMotorTargetVelocity`.
 
 ### System Path Setup
 
@@ -164,7 +158,6 @@ Both entry point scripts automatically configure Python paths:
 ```python
 sys.path.insert(1, relPath + "/modules/")
 sys.path.insert(1, relPath + "/modules/nelmin")
-sys.path.insert(1, relPath + "/modules/bulletprobe")
 sys.path.insert(1, relPath + "/modules/medialaxis")
 sys.path.insert(1, relPath + "/modules/alphashape")
 ```

@@ -103,22 +103,27 @@ Exit: legacy smoke test passes; repository size and line count recorded in the P
 
 Exit: fixture files committed with the script that regenerates them.
 
-### Phase 3: Geometry Layer
+### Phase 3: MuJoCo Simulation
+
+MuJoCo comes before the geometry layer because it is the higher-risk change: the behaviors sense walls through joint error under compliant torque limits, so motor and contact behaviour have to carry over before other parts are rebuilt on top.
+
+- `sim/mujoco_snake.py`: generate MJCF from `RobotParams` (40 box links, hinge joints, velocity servos that reproduce Bullet's hinge motor: target velocity (target - angle)/0.1 capped by the per-joint force limit), walls from map polylines as box geoms.
+- `sim/calibration.py` scenarios, run once on Bullet into `tests/fixtures/bullet_response.npz` (`tools/record_bullet_response.py`) and on MuJoCo in `tests/sim`.
+- `SnakeRobot` protocol: `step()`, `set_joint_targets()`, `joint_angles()`, `joint_commands()`, `joint_torques()`; ground-truth link poses through a separate accessor.
+- Legacy adapter: a MuJoCo backend with the `bulletsnakeprobe` API, so `BulletProbe` (and its pose conventions) and `TestNavigation` run unchanged on MuJoCo.
+- Tune timestep, actuator gains, friction and damping so the anchoring and concertina behaviors still grip the walls.
+- Delete `src/modules/bulletprobe` and the Homebrew Bullet requirement.
+
+Exit: a MuJoCo movement test (joints track commands, robot stays inside walls); legacy `startSim.py` runs its first few poses on MuJoCo.
+
+Status: done. Rigid joints use joint equality constraints instead of position actuators (force actuators either let held joints bend under wall loads or pushed segments through the walls). The bounded fixture run reaches 4 nodes in about the same number of frames as Bullet; `tests/fixtures/*.npz` were re-recorded on MuJoCo.
+
+### Phase 4: Geometry Layer
 
 - `geometry/se2.py`, `curves.py`, `polygons.py`, `skeleton.py`, `icp.py` with unit tests.
 - Strangler step: point legacy callers at the new functions where signatures allow (for example `alphamod.doAlpha`, `pca_module`, `graph` usage, `Pose` conversions), so the legacy pipeline exercises them.
 
 Exit: unit tests pass; legacy smoke test passes using the new geometry; Cython `func`, `icp`, `transform`, `reference`, `stability` and `nelminICP` are no longer imported by legacy code.
-
-### Phase 4: MuJoCo Simulation
-
-- `sim/mujoco_snake.py`: generate MJCF from `RobotParams` (40 box or capsule links, hinge joints, position actuators with gain and force limit from max torque, friction), walls from map polylines as box geoms, contact readout from `MjData.contact`.
-- `SnakeRobot` protocol: `step()`, `set_joint_targets()`, `joint_angles()`, `joint_commands()`, `joint_torques()`; ground-truth link poses through a separate accessor.
-- `sim/legacy_probe.py`: adapter exposing the `BulletProbe` methods listed in Baseline Facts, so `TestNavigation` runs unchanged on MuJoCo.
-- Tune timestep, actuator gains, friction and damping so the anchoring and concertina behaviors still grip the walls.
-- Delete `src/modules/bulletprobe` and the Homebrew Bullet requirement.
-
-Exit: a MuJoCo movement test (joints track commands, robot stays inside walls); legacy `startSim.py` runs its first few poses on MuJoCo.
 
 ### Phase 5: Perception
 

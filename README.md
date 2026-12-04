@@ -12,7 +12,7 @@ Traditional robotic mapping relies on exteroceptive sensors (cameras, LIDAR, son
 - **Tactile feedback**: Contact detection from body-environment interaction
 - **Motion planning**: Adaptive locomotion gaits and exploration behaviors
 
-The system uses a **physics-based simulator** (Bullet Physics) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
+The system uses a **physics-based simulator** (MuJoCo; Bullet in the original work) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
 
 ### Key Contributions
 
@@ -37,9 +37,10 @@ The system uses a **physics-based simulator** (Bullet Physics) to validate navig
 
 The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13; the setup below is tested on macOS (Apple Silicon) with Homebrew.
 
-- Python 3.13 and [uv](https://docs.astral.sh/uv/) (or any venv tool)
-- A C/C++ compiler (Xcode command line tools on macOS)
-- Bullet Physics 3.x (`brew install bullet`, or the `libbullet-dev` package on Linux)
+- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+- A C/C++ compiler (Xcode command line tools on macOS) for the remaining Cython modules
+
+Physics runs on MuJoCo (`mujoco` from PyPI); the Bullet wrapper was removed (see the `legacy-py3` tag).
 
 CGAL, OpenCV, Ogre3D, python-graph and pca_module are no longer needed:
 
@@ -50,18 +51,15 @@ CGAL, OpenCV, Ogre3D, python-graph and pca_module are no longer needed:
 ### Setup
 
 ```bash
-uv venv --python 3.13 .venv
-uv pip install --python .venv -r requirements.txt
-brew install bullet
+uv sync --python 3.13     # .venv with darkmapper, mujoco and the legacy build tools
 
 cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace
 cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace
-cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace
 ```
 
 ### Running
 
-**Smoke test** (startup, Bullet snake movement, mapping data processing; a few seconds):
+**Smoke test** (startup, MuJoCo snake movement, mapping data processing; a few seconds):
 ```bash
 cd src
 ../.venv/bin/python tests/smoke_test.py
@@ -88,13 +86,12 @@ cd src
 opaque/
 ├── src/                    # All source code
 │   ├── opaque/            # Core navigation & mapping system
-│   │   ├── robot/         # Snake robot model (BulletProbe)
+│   │   ├── robot/         # Snake robot model (MuJoCoProbe)
 │   │   ├── behaviors/     # Motion primitives and gaits
 │   │   ├── maps/          # Bayesian mapping, particle filter, path graphs
 │   │   ├── pose/          # Pose estimation from proprioception
 │   │   └── tests/         # Integration tests
 │   ├── modules/           # C++/Cython extension modules
-│   │   ├── bulletprobe/   # Bullet physics wrapper
 │   │   ├── alphashape/    # Alpha shape computation (alphamod.py)
 │   │   ├── medialaxis/    # Medial axis extraction (medialaxis.py)
 │   │   ├── graph/         # python-graph 1.3.1, ported to Python 3
@@ -115,7 +112,7 @@ The snake robot consists of **~40 segments**, each with:
 - Configurable length, width, and height
 - Joint angle control with torque limits
 - Contact sensors for tactile feedback
-- Simulated with **BulletProbe** (Bullet physics)
+- Simulated with **MuJoCoProbe** on `darkmapper.sim.MuJoCoSnake` (MuJoCo physics)
 
 ### Mapping System
 
@@ -159,7 +156,6 @@ The code was converted with `2to3` in 2025 and made to run on Python 3.13, numpy
 - `exec()` of saved state reads its variables from an explicit namespace, because Python 3 `exec` cannot bind function locals.
 - `StableCurve` sorts spline input by x, because current scipy rejects decreasing x in `UnivariateSpline`.
 - Python 2 ordering of `None` below numbers kept explicitly where a value can be `None`.
-- Bullet wrapper built against Bullet 3.25 (`getMotorTargetVelosity` was renamed `getMotorTargetVelocity`).
 
 See `CLAUDE.md` for developer notes.
 

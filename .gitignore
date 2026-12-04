@@ -50,3 +50,6 @@ src/modules/reference.cpp
 src/modules/stability.cpp
 src/modules/bulletprobe/bulletsnakeprobe.cpp
 src/modules/nelmin/nelminICP.cpp
+
+# MuJoCo warning log
+MUJOCO_LOG.TXT

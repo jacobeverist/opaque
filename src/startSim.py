@@ -13,7 +13,6 @@ print(relPath)
 sys.path.insert(1,relPath)
 sys.path.insert(1,relPath + "/modules/")
 sys.path.insert(1,relPath + "/modules/nelmin")
-sys.path.insert(1,relPath + "/modules/bulletprobe")
 sys.path.insert(1,relPath + "/modules/medialaxis")
 sys.path.insert(1,relPath + "/modules/alphashape")
 
@@ -49,9 +48,8 @@ args = parser.parse_args()
 
 
 
-from bulletsnakeprobe import BulletSnakeProbe
 
-from opaque.robot.BulletProbe import BulletProbe
+from opaque.robot.MuJoCoProbe import MuJoCoProbe
 
 from opaque.TestNavigation import TestNavigation
 from opaque.ControlError import *
@@ -101,9 +99,7 @@ def createTest():
 	quat = [0.0, 1.0, 0.0, -1.62920684943e-07]
 	pos = [1.65 + args.startOffset, 0.04, 0.0]
 	#pos = [1.35, 0.04, 0.0]
-	probe = BulletProbe(quat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction)
-	#probe = BulletProbe(quat,pos,40,0.15,0.1,0.15,1000.0,1.0)
-	#probe = BulletProbe(quat,pos,40,0.15,0.1,0.15,1000.0,10.0)
+	probe = MuJoCoProbe(quat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction)
 
 	print("args:", args)
 

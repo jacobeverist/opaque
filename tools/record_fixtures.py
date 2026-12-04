@@ -9,13 +9,16 @@ inside a temporary directory, then writes:
     tests/fixtures/icp.npz               inputs and outputs of gen_icp.overlapICP_GPU2 calls
     tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses
 
-Usage (legacy environment, legacy Cython and Bullet modules built):
+Usage (legacy environment, legacy Cython modules built; about 20 s, 180 s cap):
 
-    .venv/bin/python tools/record_fixtures.py
+    .venv/bin/python tools/record_fixtures.py [--out DIR]
+
+--out writes elsewhere, for example to compare a run against the committed fixtures.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import signal
 import sys
@@ -28,7 +31,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-OUT = ROOT / "tests" / "fixtures"
+DEFAULT_OUT = ROOT / "tests" / "fixtures"
 TIME_LIMIT_S = 180
 SAMPLE_EVERY = 30  # frames between posture samples
 
@@ -38,7 +41,6 @@ def _setup_legacy_path() -> None:
     for p in [
         "modules",
         "modules/nelmin",
-        "modules/bulletprobe",
         "modules/medialaxis",
         "modules/alphashape",
     ]:
@@ -58,6 +60,10 @@ def _timeout(signum: int, frame: Any) -> None:
 def main() -> None:
     os.environ.setdefault("MPLBACKEND", "Agg")
     _setup_legacy_path()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
+    opts = parser.parse_args()
+    out = opts.out.resolve()
     sys.argv = ["startSim.py", "--maxNumPoses", "3"]
 
     workdir = tempfile.mkdtemp(prefix="darkmapper_fixtures_")
@@ -122,10 +128,10 @@ def main() -> None:
     print(f"legacy run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")
 
     map_user = probe.control.mapGraph
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
 
     np.savez_compressed(
-        OUT / "posture_sequence.npz",
+        out / "posture_sequence.npz",
         frame=np.array(samples["frame"]),
         joints=np.stack(samples["joints"]),
         commands=np.stack(samples["commands"]),
@@ -170,13 +176,13 @@ def main() -> None:
                 except (KeyError, TypeError, ValueError):
                     print(f"node {node.nodeID} feature {name} not numeric: {type(feat.get(name))}")
     nodes["node_ids"] = np.array(node_ids)
-    np.savez_compressed(OUT / "nodes.npz", **nodes)
+    np.savez_compressed(out / "nodes.npz", **nodes)
 
     icp = {"count": np.asarray(len(icp_calls))}
     for i, call in enumerate(icp_calls):
         for key, val in call.items():
             icp[f"c{i}_{key}"] = val
-    np.savez_compressed(OUT / "icp.npz", **icp)
+    np.savez_compressed(out / "icp.npz", **icp)
 
     state: dict[str, np.ndarray] = {}
     bayes = map_user.mapAlgorithm
@@ -195,10 +201,10 @@ def main() -> None:
         state[h + "node_ids"] = np.array(sorted(node_poses))
         state[h + "node_poses"] = np.array([node_poses[n] for n in sorted(node_poses)], float)
         state[h + "num_particles"] = np.asarray(len(hyp.poseParticles["snapshots2"][0]))
-    np.savez_compressed(OUT / "map_state.npz", **state)
+    np.savez_compressed(out / "map_state.npz", **state)
 
     print(
-        f"wrote fixtures to {OUT}: {len(node_ids)} nodes, {len(icp_calls)} ICP calls, "
+        f"wrote fixtures to {out}: {len(node_ids)} nodes, {len(icp_calls)} ICP calls, "
         f"{len(hyp_ids)} map hypotheses, {len(samples['frame'])} posture samples"
     )
     print(f"legacy run output left in {workdir}")

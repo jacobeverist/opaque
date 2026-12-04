@@ -4,7 +4,7 @@ Smoke test for the Python 3 / macOS port. Runs in a few seconds, no full simulat
 	cd src && ../.venv/bin/python tests/smoke_test.py
 
 1. startup: every module startSim.py imports loads
-2. movement: the Bullet snake in the default map bends when its servos are commanded
+2. movement: the MuJoCo snake in the default map bends when its servos are commanded
 3. data processing: posture -> StableCurve (spline + PCA), alpha hull, medial axis, graph MST
 """
 import os
@@ -13,11 +13,11 @@ import math
 
 src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(1, src)
-for p in ["modules", "modules/nelmin", "modules/bulletprobe", "modules/medialaxis", "modules/alphashape"]:
+for p in ["modules", "modules/nelmin", "modules/medialaxis", "modules/alphashape"]:
 	sys.path.insert(1, os.path.join(src, p))
 
 # 1. startup
-from opaque.robot.BulletProbe import BulletProbe
+from opaque.robot.MuJoCoProbe import MuJoCoProbe
 from opaque.TestNavigation import TestNavigation
 from opaque.CmdDrawThings import CmdDrawThings
 from opaque.maps.StableCurve import StableCurve
@@ -29,7 +29,7 @@ print("startup ok")
 # 2. movement
 walls = eval(open(os.path.join(src, "testData/curveEnv/mapFile0004.txt")).read())
 walls.append([walls[0][0], walls[0][-1]])
-probe = BulletProbe([0.0, 1.0, 0.0, -1.62920684943e-07], [1.65, 0.04, 0.0], 40, 0.15, 0.1, 0.15, 1000.0, 1.0)
+probe = MuJoCoProbe([0.0, 1.0, 0.0, -1.62920684943e-07], [1.65, 0.04, 0.0], 40, 0.15, 0.1, 0.15, 1000.0, 1.0)
 probe.setWalls(walls)
 start = probe.getActualJointPose(9)
 for i in range(probe.getNumJoints()):
