@@ -25,6 +25,8 @@ cd src
 ```
 
 
+**Visualization** (replaces the Ogre animation): `--viewer` (live MuJoCo viewer; on macOS run with `../.venv/bin/mjpython`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--recordEvery N` (offscreen video, default every 4th frame = real time). Implemented in `src/darkmapper/viz/mujoco_view.py`. Run from a scratch directory; the simulation writes plots and save files into the cwd.
+
 ### Common Command-Line Arguments
 
 `startSim.py` accepts:
@@ -34,6 +36,7 @@ cd src
 - `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features (default: enabled)
 - `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features (default: disabled)
 - `--startOffset <float>`: Probe start displacement offset (default: 0.0)
+- `--viewer`, `--realtime`, `--record <path>`, `--recordEvery <int>`: visualization (see above)
 
 
 ## Architecture
@@ -82,6 +85,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 
 **Visualization** (`src/opaque/`):
 - `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
+- `darkmapper.viz`: MuJoCo viewer and video recording of the physics state (`startSim.py --viewer`, `--record`)
 
 ### C++/Cython Extensions
 

@@ -14,6 +14,8 @@ dependencies = [
     "rerun-sdk>=0.20",
     "matplotlib>=3.9",
     "pillow>=10.4",
+    "imageio>=2.34",
+    "imageio-ffmpeg>=0.5",
 ]
 
 [dependency-groups]

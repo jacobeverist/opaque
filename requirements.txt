@@ -7,4 +7,6 @@ cython
 setuptools
 shapely
 mujoco
+imageio
+imageio-ffmpeg
 -e .

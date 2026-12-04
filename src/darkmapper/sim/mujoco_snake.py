@@ -45,7 +45,7 @@ LIMIT_SOLREF = "0.005 1"
 # the constraint trails its setpoint by about its time constant; the setpoint leads by this (s)
 SETPOINT_LEAD = 0.01
 WALL_THICKNESS = 0.1  # Bullet walls are zero-thickness meshes; thin boxes let segments tunnel
-WALL_HALF_HEIGHT = 0.5
+WALL_HALF_HEIGHT = 0.1  # the model is planar, so height only affects rendering
 CONTACT_SOLREF = "0.01 1"
 CONTACT_SOLIMP = "0.99 0.999 0.001"
 
@@ -81,7 +81,7 @@ def build_mjcf(
             yaw = math.degrees(math.atan2(d[1], d[0]))
             wall_geoms.append(
                 f'<geom name="wall{k}_{e}" type="box" pos="{c[0]} {c[1]} 0" euler="0 0 {yaw}" '
-                f'size="{length / 2 + half_t} {half_t} {WALL_HALF_HEIGHT}"/>'
+                f'size="{length / 2 + half_t} {half_t} {WALL_HALF_HEIGHT}" rgba="0.55 0.6 0.7 1"/>'
             )
 
     seg_geom = (
@@ -114,10 +114,21 @@ def build_mjcf(
     )
     return f"""<mujoco model="snake">
   <option timestep="{FRAME_DT / SUBSTEPS}" gravity="0 0 0" integrator="implicitfast"/>
+  <visual>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
+    <global offwidth="1280" offheight="720"/>
+  </visual>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.92 0.92 0.92" rgb2="0.85 0.85 0.85"
+      width="300" height="300"/>
+    <material name="grid" texture="grid" texrepeat="40 40"/>
+  </asset>
   <default>
     <geom friction="{fr}" solref="{CONTACT_SOLREF}" solimp="{CONTACT_SOLIMP}" condim="3"/>
   </default>
   <worldbody>
+    <geom name="floor" type="plane" size="20 20 0.1" pos="0 0 {-hz}" material="grid"
+      contype="0" conaffinity="0"/>
     {"".join(wall_geoms)}
     {body}
   </worldbody>
