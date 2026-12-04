@@ -26,7 +26,9 @@ def load_map_file(path: str | Path, close_first: bool = True) -> Walls:
         exec(text, {}, scope)  # trusted map files from the repository
         raw = scope["walls"]
         close_first = False
-    walls = [np.asarray(w, dtype=float).reshape(-1, 2) for w in raw]  # type: ignore[union-attr]
+    # points may carry extra values after (x, y) (curveEnv files store 4 per point); the legacy
+    # Bullet wrapper reads only the first two
+    walls = [np.asarray([p[:2] for p in w], dtype=float) for w in raw]  # type: ignore[union-attr]
     if close_first:
         walls.append(np.array([walls[0][0], walls[0][-1]]))
     return walls
