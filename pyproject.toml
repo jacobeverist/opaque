@@ -1,0 +1,56 @@
+[project]
+name = "darkmapper"
+version = "0.1.0"
+description = "Proprioceptive mapping of confined environments with a snake robot"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "shapely>=2.0",
+    "scikit-image>=0.24",
+    "networkx>=3.3",
+    "mujoco>=3.2",
+    "rerun-sdk>=0.20",
+    "matplotlib>=3.9",
+    "pillow>=10.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "pyright>=1.1.380",
+]
+# needed to build and run the legacy code in src/opaque until it is removed
+legacy = [
+    "cython>=3.0",
+    "setuptools>=70",
+]
+
+[tool.uv]
+default-groups = ["dev", "legacy"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/darkmapper"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# only the new package is linted; legacy src/opaque is removed in phase 9
+include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "NPY"]
+
+[tool.pyright]
+include = ["src/darkmapper", "tests", "tools"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
