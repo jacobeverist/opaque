@@ -11,7 +11,7 @@ inside a temporary directory, then writes:
 
 Usage (legacy environment, legacy Cython modules built; about 20 s, 180 s cap):
 
-    .venv/bin/python tools/record_fixtures.py [--physics mujoco|bullet] [--out DIR]
+    .venv/bin/python tools/record_fixtures.py [--out DIR]
 
 --out writes elsewhere, for example to compare a run against the committed fixtures.
 """
@@ -41,7 +41,6 @@ def _setup_legacy_path() -> None:
     for p in [
         "modules",
         "modules/nelmin",
-        "modules/bulletprobe",
         "modules/medialaxis",
         "modules/alphashape",
     ]:
@@ -62,11 +61,10 @@ def main() -> None:
     os.environ.setdefault("MPLBACKEND", "Agg")
     _setup_legacy_path()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--physics", choices=["mujoco", "bullet"], default="mujoco")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
     opts = parser.parse_args()
     out = opts.out.resolve()
-    sys.argv = ["startSim.py", "--maxNumPoses", "3", "--physics", opts.physics]
+    sys.argv = ["startSim.py", "--maxNumPoses", "3"]
 
     workdir = tempfile.mkdtemp(prefix="darkmapper_fixtures_")
     os.chdir(workdir)  # legacy code writes plots and save files into the cwd

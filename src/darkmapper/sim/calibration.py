@@ -1,9 +1,9 @@
-"""Calibration scenarios shared by the Bullet recorder and the MuJoCo tests.
+"""Calibration scenarios: recorded once on the legacy Bullet probe, run on MuJoCo in tests.
 
 Each scenario starts from a fresh simulator in the standard start pose inside the junction map and
-records joint-angle traces. ``tools/record_bullet_response.py`` ran them on the legacy Bullet
-probe to produce ``tests/fixtures/bullet_response.npz``; ``tests/sim`` runs them on MuJoCo and
-compares.
+records joint-angle traces. ``tools/record_bullet_response.py`` (removed with the Bullet
+extension; see git history) ran them on the legacy Bullet probe to produce
+``tests/fixtures/bullet_response.npz``; ``tests/sim`` runs them on MuJoCo and compares.
 """
 
 from __future__ import annotations

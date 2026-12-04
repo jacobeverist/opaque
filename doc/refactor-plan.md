@@ -116,6 +116,8 @@ MuJoCo comes before the geometry layer because it is the higher-risk change: the
 
 Exit: a MuJoCo movement test (joints track commands, robot stays inside walls); legacy `startSim.py` runs its first few poses on MuJoCo.
 
+Status: done. Rigid joints use joint equality constraints instead of position actuators (force actuators either let held joints bend under wall loads or pushed segments through the walls). The bounded fixture run reaches 4 nodes in about the same number of frames as Bullet; `tests/fixtures/*.npz` were re-recorded on MuJoCo.
+
 ### Phase 4: Geometry Layer
 
 - `geometry/se2.py`, `curves.py`, `polygons.py`, `skeleton.py`, `icp.py` with unit tests.

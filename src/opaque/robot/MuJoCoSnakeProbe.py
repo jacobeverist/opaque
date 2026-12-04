@@ -1,8 +1,8 @@
-"""MuJoCo backend with the API of the Bullet extension ``bulletsnakeprobe.BulletSnakeProbe``.
+"""MuJoCo backend with the API of the former Bullet extension ``bulletsnakeprobe``.
 
-BulletProbe calls these methods and converts positions and quaternions to legacy poses, so this
-class reports them in Bullet's frame: Y up, map (x, y) on Bullet (x, z), and an orientation that
-is a rotation about -Y by the segment heading.
+MuJoCoProbe (formerly BulletProbe) calls these methods and converts positions and quaternions to
+legacy poses, so this class reports them in the old Bullet frame: Y up, map (x, y) on (x, z), and
+an orientation that is a rotation about -Y by the segment heading.
 """
 
 import math
@@ -12,7 +12,7 @@ from darkmapper.sim.robot import RobotParams
 
 
 def _heading_from_quat(quat):
-	"""Heading encoded by a Bullet quaternion (x, y, z, w), as BulletProbe.getActualSegPose reads it."""
+	"""Heading encoded by a Bullet quaternion (x, y, z, w), as MuJoCoProbe.getActualSegPose reads it."""
 	x, y, z, w = quat
 	angle = 2.0 * math.acos(max(-1.0, min(1.0, w)))
 	angle = math.atan2(math.sin(angle), math.cos(angle))

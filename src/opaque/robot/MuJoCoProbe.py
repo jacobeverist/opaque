@@ -6,34 +6,29 @@
 from math import *
 from copy import *
 from transform import Transform
+from .MuJoCoSnakeProbe import MuJoCoSnakeProbe
 
 
 
 STD_WEIGHT = 1.11
 
 
-class BulletProbe:
+class MuJoCoProbe:
 
 	def __del(self):
 		del self.control
 
-	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction, physics = "mujoco"):
+	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction):
 		mode = -1
-		self.physics = physics
 
 		self.transform = Transform()
 		
 		print("initial quaternion:", angQuat)
 		print("initial starting position:", pos)
 		
-		if physics == "mujoco":
-			from .MuJoCoSnakeProbe import MuJoCoSnakeProbe as SnakeBackend
-		elif physics == "bullet":
-			from bulletsnakeprobe import BulletSnakeProbe as SnakeBackend
-		else:
-			raise ValueError("unknown physics backend: %r" % physics)
-		self.bullet_snake = SnakeBackend(angQuat, pos, numSegs, segLength, segHeight, segWidth, friction)
-		#self.bullet_snake.frameStarted()
+		# angQuat and pos use the frame of the former Bullet probe: Y up, map (x, y) on (x, z)
+		self.sim_snake = MuJoCoSnakeProbe(angQuat, pos, numSegs, segLength, segHeight, segWidth, friction)
+		#self.sim_snake.frameStarted()
 
 
 		#self.transform.setJoints(self.joints)
@@ -77,8 +72,8 @@ class BulletProbe:
 		self.isJointChanged = True
 		self.probeState = {}
 
-		self.cmdJoints = [self.bullet_snake.getServo(i) for i in range(self.getNumJoints())]
-		self.joints = [self.bullet_snake.getServoCmd(i) for i in range(self.getNumJoints())]
+		self.cmdJoints = [self.sim_snake.getServo(i) for i in range(self.getNumJoints())]
+		self.joints = [self.sim_snake.getServoCmd(i) for i in range(self.getNumJoints())]
 		self.torques = [self.maxTorque for i in range(self.getNumJoints())]
 		self.errors = [fabs(self.cmdJoints[i] - self.joints[i]) for i in range(self.getNumJoints())]
 
@@ -94,7 +89,7 @@ class BulletProbe:
 	def perturbProbe(self, doForce):
 		if doForce:
 			print("PERTURB")
-			self.bullet_snake.perturb()
+			self.sim_snake.perturb()
 	
 	def setAnchor(self, isAnchor):
 		
@@ -116,10 +111,10 @@ class BulletProbe:
 		print(walls)
 		for pnts in walls:
 			print("wall: ",pnts)
-			self.bullet_snake.addWall(pnts)
-			#self.bullet_snake.createWall(pnts)
+			self.sim_snake.addWall(pnts)
+			#self.sim_snake.createWall(pnts)
 
-		self.bullet_snake.createWalls()
+		self.sim_snake.createWalls()
 
 	def getWalls(self):
 		return self.walls
@@ -139,7 +134,7 @@ class BulletProbe:
 		self.isJointChanged = True
 		self.probeState = {}
 
-		self.bullet_snake.frameStarted()
+		self.sim_snake.frameStarted()
 
 		if self.control:
 			self.control.frameStarted()
@@ -149,8 +144,8 @@ class BulletProbe:
 		numJoints = self.getNumJoints()
 		
 		for i in range(numJoints):
-			self.joints[i] = self.bullet_snake.getServo(i)
-			self.cmdJoints[i] = self.bullet_snake.getServoCmd(i)
+			self.joints[i] = self.sim_snake.getServo(i)
+			self.cmdJoints[i] = self.sim_snake.getServoCmd(i)
 			self.errors[i] = abs(self.cmdJoints[i] - self.joints[i])
 		
 		self.transform.setJoints(self.joints)
@@ -159,11 +154,11 @@ class BulletProbe:
 		pass
 		
 	def savePose(self):
-		self.bullet_snake.savePose()
+		self.sim_snake.savePose()
 		
 	def restorePose(self):
 		
-		self.bullet_snake.restorePose()
+		self.sim_snake.restorePose()
 
 		"""
 		1. layout the snake in a straight line and create the joints 
@@ -243,22 +238,22 @@ class BulletProbe:
 	
 	def getServo(self, index):
 		if index < self.numSegs :
-			return self.bullet_snake.getServo(index)
+			return self.sim_snake.getServo(index)
 		raise
 
 	def getServoCmd(self, index):
 		if index < self.numSegs:
-			return self.bullet_snake.getServoCmd(index)
+			return self.sim_snake.getServoCmd(index)
 		raise
 
 	def getWorldPose(self, i):
-		currPos = self.bullet_snake.getGlobalPosition(i)
+		currPos = self.sim_snake.getGlobalPosition(i)
 		#if i == 0:
 		#	print "sim position:", currPos
 		return currPos
 
 	def getWorldOrientation(self, i):
-		quat_vars = self.bullet_snake.getGlobalOrientation(i)
+		quat_vars = self.sim_snake.getGlobalOrientation(i)
 		x = quat_vars[3]
 		y = quat_vars[0]
 		z = quat_vars[1]
@@ -267,21 +262,21 @@ class BulletProbe:
 		return angQuat
 
 	def setJointTorque(self, i, torque):
-		#self.bullet_snake.setJointTorque(i, 0.0005)
-		self.bullet_snake.setJointTorque(i, torque)
+		#self.sim_snake.setJointTorque(i, 0.0005)
+		self.sim_snake.setJointTorque(i, torque)
 		
 	def getJointTorque(self, i):
-		return self.bullet_snake.getJointTorque(i)
+		return self.sim_snake.getJointTorque(i)
 
 	def setServo(self, i, angle):
 			
-		self.bullet_snake.setServo(i, angle*pi/180.0)
+		self.sim_snake.setServo(i, angle*pi/180.0)
 		#self._joints[i].go_to(ogre.Math.AngleUnitsToRadians(angle))
 
 	def getActualSegPose(self, i, phi = 0.0):
 
-		currPos = self.bullet_snake.getGlobalPosition(i)
-		quat_vars = self.bullet_snake.getGlobalOrientation(i)
+		currPos = self.sim_snake.getGlobalPosition(i)
+		quat_vars = self.sim_snake.getGlobalOrientation(i)
 		#x = quat_vars[3]
 		#y = quat_vars[0]
 		#z = quat_vars[1]
@@ -330,8 +325,8 @@ class BulletProbe:
 	def getActualJointPose(self, i, phi = 0.0):
 		
 		if i == 39:
-			currPos = self.bullet_snake.getGlobalPosition(i)
-			quat_vars = self.bullet_snake.getGlobalOrientation(i)
+			currPos = self.sim_snake.getGlobalPosition(i)
+			quat_vars = self.sim_snake.getGlobalOrientation(i)
 
 			#x = quat_vars[3]
 			#y = quat_vars[0]
@@ -376,8 +371,8 @@ class BulletProbe:
 
 		" we use the i+1'th body as the fixed frame of reference for the joint i "
 		" NEGATE any angle going in or coming out of a Quaternion "
-		currPos = self.bullet_snake.getGlobalPosition(i+1)
-		quat_vars = self.bullet_snake.getGlobalOrientation(i+1)
+		currPos = self.sim_snake.getGlobalPosition(i+1)
+		quat_vars = self.sim_snake.getGlobalOrientation(i+1)
 
 		#x = quat_vars[3]
 		#y = quat_vars[0]

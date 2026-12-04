@@ -5,3 +5,6 @@ pillow
 scikit-image
 cython
 setuptools
+shapely
+mujoco
+-e .
