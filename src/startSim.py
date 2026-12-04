@@ -44,6 +44,11 @@ parser.set_defaults(bendFeature=False)
 
 # startOffset
 parser.add_argument('--startOffset', type=float, default=0.0, help="probe start displacement offset")
+# visualization of the physics state (replaces the Ogre animation)
+parser.add_argument('--viewer', action='store_true', help="live MuJoCo viewer (on macOS run with .venv/bin/mjpython)")
+parser.add_argument('--realtime', action='store_true', help="with --viewer, play at simulated speed")
+parser.add_argument('--record', type=str, default=None, help="write a video of the run (.mp4 or .gif)")
+parser.add_argument('--recordEvery', type=int, default=4, help="record every N-th frame (default 4: 15 fps, real time)")
 args = parser.parse_args()
 
 
@@ -140,14 +145,35 @@ def createTest():
 
 	return probe, drawThings
 
+def createVisualizers(probe):
+	" live viewer and/or video recorder following the robot, from --viewer and --record "
+	visualizers = []
+	snake = probe.sim_snake.sim
+	if args.viewer:
+		from darkmapper.viz import LiveViewer
+		visualizers.append(LiveViewer(snake, realtime=args.realtime))
+	if args.record:
+		from darkmapper.viz import VideoRecorder
+		visualizers.append(VideoRecorder(snake, args.record, every=args.recordEvery))
+		print("recording video to", args.record)
+	return visualizers
+
+
 def runTest(probe, drawThings):
 
-	while True:
-		probe.frameStarted()
-		
-		adjustCamera( probe, drawThings)
+	visualizers = createVisualizers(probe)
+	try:
+		while True:
+			probe.frameStarted()
 
-		#drawThings.render()
+			adjustCamera( probe, drawThings)
+
+			for vis in visualizers:
+				vis.update(probe.errors)
+	finally:
+		" finish the video file when TestNavigation exits after maxNumPoses "
+		for vis in visualizers:
+			vis.close()
 
 
 def adjustCamera(probe, drawThings):
@@ -191,6 +217,10 @@ def startRun():
 	except ControlError as inst:
 		print(inst.value)
 
+	except SystemExit:
+		" TestNavigation calls exit() once the map has more than maxNumPoses nodes "
+		print("finished: maxNumPoses reached")
+
 	except:
 		traceback.print_exc()
 		print("Exception:", sys.exc_info()[0])
@@ -211,6 +241,10 @@ if __name__ == '__main__':
 	
 	except ControlError as inst:
 		print(inst.value)
+
+	except SystemExit:
+		" TestNavigation calls exit() once the map has more than maxNumPoses nodes "
+		print("finished: maxNumPoses reached")
 
 	except:
 		traceback.print_exc()

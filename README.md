@@ -59,6 +59,13 @@ cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace
 
 ### Running
 
+**Watch the robot** (replaces the Ogre animation): `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error; on macOS the viewer needs `mjpython`. `--record run.mp4` writes a video instead, for headless runs.
+```bash
+mkdir -p ~/opaque-run && cd ~/opaque-run
+~/projects/opaque/.venv/bin/mjpython ~/projects/opaque/src/startSim.py --maxNumPoses 10 --viewer
+~/projects/opaque/.venv/bin/python ~/projects/opaque/src/startSim.py --maxNumPoses 10 --record run.mp4
+```
+
 **Smoke test** (startup, MuJoCo snake movement, mapping data processing; a few seconds):
 ```bash
 cd src

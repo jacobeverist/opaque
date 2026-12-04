@@ -118,21 +118,32 @@ Exit: a MuJoCo movement test (joints track commands, robot stays inside walls); 
 
 Status: done. Rigid joints use joint equality constraints instead of position actuators (force actuators either let held joints bend under wall loads or pushed segments through the walls). The bounded fixture run reaches 4 nodes in about the same number of frames as Bullet; `tests/fixtures/*.npz` were re-recorded on MuJoCo.
 
-### Phase 4: Geometry Layer
+### Phase 4: Visualization
+
+Replaces the Ogre animation of the legacy probe with views of the MuJoCo physics state.
+
+- `viz/mujoco_view.py`: `LiveViewer` (interactive `mujoco.viewer`, camera tracking segment 9 top-down as the Ogre camera did, synced at most 60 times per second or at simulated speed with `--realtime`) and `VideoRecorder` (offscreen `mujoco.Renderer` to mp4/gif at simulated speed).
+- Segments shade from orange to red with joint error |command - angle|, as the Ogre view coloured segments by joint error; red at 0.3 rad, the wall-contact threshold in `AdaptiveStep`.
+- `startSim.py --viewer [--realtime]` (run under `.venv/bin/mjpython` on macOS) and `--record run.mp4 [--recordEvery N]`.
+- Map and pose-graph views (rerun.io) stay in the application phase.
+
+Exit: a bounded `startSim.py --record` run writes a video of the robot moving through the map; colouring and recording have tests.
+
+### Phase 5: Geometry Layer
 
 - `geometry/se2.py`, `curves.py`, `polygons.py`, `skeleton.py`, `icp.py` with unit tests.
 - Strangler step: point legacy callers at the new functions where signatures allow (for example `alphamod.doAlpha`, `pca_module`, `graph` usage, `Pose` conversions), so the legacy pipeline exercises them.
 
 Exit: unit tests pass; legacy smoke test passes using the new geometry; Cython `func`, `icp`, `transform`, `reference`, `stability` and `nelminICP` are no longer imported by legacy code.
 
-### Phase 5: Perception
+### Phase 6: Perception
 
 - `perception/posture.py` (forward kinematics from joint angles), `local_maps.py` (raster maps with `skimage.draw`), `pose_node.py` (dataclass plus functions replacing `LocalNode` methods), `features.py` (bloom and bend features).
 - Legacy `LocalNode` delegates to these functions.
 
 Exit: fixture tests for per-node outputs.
 
-### Phase 6: Mapping Core
+### Phase 7: Mapping Core
 
 - Split `shoots.py`, `MapState.py`, `Splices.py`, `MapProcess.py` by responsibility into `mapping/paths.py`, `junctions.py`, `branches.py`, `splices.py`, `path_merge.py`, `map_state.py`.
 - `BayesMapper` becomes `mapping/bayes_mapper.py`, an orchestrator over map hypotheses.
@@ -140,14 +151,14 @@ Exit: fixture tests for per-node outputs.
 
 Exit: fixture test for the 3-4 pose map state (path and junction counts, path shapes within tolerance).
 
-### Phase 7: Estimation
+### Phase 8: Estimation
 
 - `estimation/particle_filter.py` with particles as arrays and vectorized displacement, localization and resampling.
 - Parallelism only where profiling shows it is needed.
 
 Exit: unit tests on synthetic paths; fixture test against legacy localization outputs.
 
-### Phase 8: Control
+### Phase 9: Control
 
 - `control/behavior.py`: `Behavior` protocol with `reset()` and `step(obs) -> JointCommand | Done`.
 - Port the 22 reachable behaviors, grouped into primitives (`HoldPosition`, `FrontExtend`, `Anchor`, `Curl`, `PokeWalls`), curve fitting (`AdaptiveAnchorCurve`, `BackConcertinaCurve`, `FrontAnchorFit`, `GlobalCurveFit`, `GlobalCurveSlide`, `FastLocalCurveFit`, `VoronoiFit`), gaits (`AdaptiveStep`, `PathStep`) and transitions (`AnchorTransition`, `HoldTransition`, `HoldSlideTransition`).
@@ -156,7 +167,7 @@ Exit: unit tests on synthetic paths; fixture test against legacy localization ou
 
 Exit: per-behavior tests on the MuJoCo robot in a straight tube (short, bounded step counts).
 
-### Phase 9: Application and Legacy Removal
+### Phase 10: Application and Legacy Removal
 
 - `config.py` (dataclasses + TOML), `cli.py`, run directory output, rerun.io logging, viewer option.
 - Scenario test: a few poses in `testData/curveEnv/mapFile0004.txt`, bounded to about a minute.
