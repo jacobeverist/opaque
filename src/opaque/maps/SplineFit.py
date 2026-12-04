@@ -926,39 +926,3 @@ class SplineFit:
 				minVal = dist
 
 		return minVal, min_i
-
-if __name__ == '__main__':
-	
-	dirName = "../../testData/poseTest"
-	numPoses = 16
-	
-	localPostures = []
-	centerCurves = []
-	
-	estPoses = []
-	gndPoses = []
-
-	points = [[6.393668170242247, 8.942828779300818], [6.433224226989662, 8.948771705734424], [6.472780283737078, 8.954714632168029], [6.5123363404844925, 8.960657558601635], [6.528662149296044, 8.963110358216008]]		
-
-	newSpline = SplineFit(points, smooth = 0.1)
-	
-
-	"""
-	for i in range(numPoses):
-
-		f = open(dirName + "/posture%04u.txt" % i, 'r')
-		localPostures.append(eval(f.read().rstrip()))
-		f.close()
-	print len(localPostures), numPoses
-	print time()
-	for i in range(numPoses):    
-		" compute a fitted curve of a center point "
-		centerCurves.append(SplineFit(localPostures[i], smooth = 0.5, kp = 2))
-		vec = centerCurves[i].getUVector(0.5)
-		pnt = centerCurves[i].getU(0.5)
-
-	print time()
-	"""
-        
-
-

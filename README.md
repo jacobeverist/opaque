@@ -171,18 +171,7 @@ cd src
 ../.venv/bin/python tests/smoke_test.py
 ```
 
-**Unit tests**:
-```bash
-cd src
-python3 tests/testMap.py
-python3 tests/testDijkstra.py
-```
-
-**Behavior tests**:
-```bash
-cd src/opaque/behaviors
-python3 testAdaptiveCosine.py
-```
+**darkmapper tests** (repo root): `uv run pytest`
 
 ## Known Limitations
 
