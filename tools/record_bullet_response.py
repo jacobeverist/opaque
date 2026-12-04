@@ -56,7 +56,9 @@ def main() -> None:
     walls = [w.tolist() for w in load_map_file(MAP_FILE)]
 
     def factory() -> BulletAdapter:
-        probe = BulletProbe(START_QUAT, START_POS, 40, 0.15, 0.1, 0.15, 1000.0, 1.0)
+        probe = BulletProbe(
+            START_QUAT, START_POS, 40, 0.15, 0.1, 0.15, 1000.0, 1.0, physics="bullet"
+        )
         probe.setWalls(walls)
         return BulletAdapter(probe)
 

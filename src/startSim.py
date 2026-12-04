@@ -45,6 +45,7 @@ parser.set_defaults(bendFeature=False)
 
 # startOffset
 parser.add_argument('--startOffset', type=float, default=0.0, help="probe start displacement offset")
+parser.add_argument('--physics', choices=['mujoco', 'bullet'], default='mujoco', help="physics engine")
 args = parser.parse_args()
 
 
@@ -101,7 +102,7 @@ def createTest():
 	quat = [0.0, 1.0, 0.0, -1.62920684943e-07]
 	pos = [1.65 + args.startOffset, 0.04, 0.0]
 	#pos = [1.35, 0.04, 0.0]
-	probe = BulletProbe(quat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction)
+	probe = BulletProbe(quat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction, physics=args.physics)
 	#probe = BulletProbe(quat,pos,40,0.15,0.1,0.15,1000.0,1.0)
 	#probe = BulletProbe(quat,pos,40,0.15,0.1,0.15,1000.0,10.0)
 

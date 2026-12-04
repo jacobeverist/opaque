@@ -6,7 +6,6 @@
 from math import *
 from copy import *
 from transform import Transform
-from bulletsnakeprobe import BulletSnakeProbe
 
 
 
@@ -18,15 +17,22 @@ class BulletProbe:
 	def __del(self):
 		del self.control
 
-	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction):
+	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction, physics = "mujoco"):
 		mode = -1
+		self.physics = physics
 
 		self.transform = Transform()
 		
 		print("initial quaternion:", angQuat)
 		print("initial starting position:", pos)
 		
-		self.bullet_snake = BulletSnakeProbe(angQuat, pos, numSegs, segLength, segHeight, segWidth, friction)
+		if physics == "mujoco":
+			from .MuJoCoSnakeProbe import MuJoCoSnakeProbe as SnakeBackend
+		elif physics == "bullet":
+			from bulletsnakeprobe import BulletSnakeProbe as SnakeBackend
+		else:
+			raise ValueError("unknown physics backend: %r" % physics)
+		self.bullet_snake = SnakeBackend(angQuat, pos, numSegs, segLength, segHeight, segWidth, friction)
 		#self.bullet_snake.frameStarted()
 
 

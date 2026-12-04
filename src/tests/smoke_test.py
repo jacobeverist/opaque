@@ -29,7 +29,10 @@ print("startup ok")
 # 2. movement
 walls = eval(open(os.path.join(src, "testData/curveEnv/mapFile0004.txt")).read())
 walls.append([walls[0][0], walls[0][-1]])
-probe = BulletProbe([0.0, 1.0, 0.0, -1.62920684943e-07], [1.65, 0.04, 0.0], 40, 0.15, 0.1, 0.15, 1000.0, 1.0)
+# physics engine from the command line: smoke_test.py [mujoco|bullet]
+physics = sys.argv[1] if len(sys.argv) > 1 else "mujoco"
+print("physics:", physics)
+probe = BulletProbe([0.0, 1.0, 0.0, -1.62920684943e-07], [1.65, 0.04, 0.0], 40, 0.15, 0.1, 0.15, 1000.0, 1.0, physics=physics)
 probe.setWalls(walls)
 start = probe.getActualJointPose(9)
 for i in range(probe.getNumJoints()):
