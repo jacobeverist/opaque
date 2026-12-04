@@ -1,3 +1,4 @@
+import cProfile
 import random
 import math
 import alphamod
@@ -253,15 +254,15 @@ def computeSkeletonFromImage(medialPointSoup):
 	divPix = math.floor((2.0*mapSize/pixelSize)/mapSize)
 	
 	def realToGrid(point):
-		indexX = int(math.floor(point[0]*divPix)) + numPixel/2 + 1
-		indexY = int(math.floor(point[1]*divPix)) + numPixel/2 + 1
+		indexX = int(math.floor(point[0]*divPix)) + numPixel//2 + 1
+		indexY = int(math.floor(point[1]*divPix)) + numPixel//2 + 1
 		return indexX, indexY
 
 	def gridToReal(indices):
 		i = indices[0]
 		j = indices[1]
-		pX = (i - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0
-		pY = (j - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0
+		pX = (i - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0
+		pY = (j - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0
 		point = (pX,pY)
 		return point
 
@@ -696,8 +697,8 @@ def computeShootSkeleton(poseData, pathID, globalJunctionPose, nodeSet, nodePose
 
 		""" print out a hash value for this unique hull for debugging """
 		m = hashlib.md5()
-		m.update(repr(hull1))
-		print(nodeID, "hull1 =", int(m.digest().encode('hex'),16))
+		m.update(repr(hull1).encode())
+		print(nodeID, "hull1 =", int(m.hexdigest(),16))
 
 		""" convert hull points to global coordinates and save """
 		poseOrigin = Pose(estPose1)
@@ -706,12 +707,12 @@ def computeShootSkeleton(poseData, pathID, globalJunctionPose, nodeSet, nodePose
 			p = hull1[k]
 			
 			m = hashlib.md5()
-			m.update(repr(p))
+			m.update(repr(p).encode())
 			
 			p1 = poseOrigin.convertLocalToGlobal(p)
 			
 			m = hashlib.md5()
-			m.update(repr(p1))
+			m.update(repr(p1).encode())
 			
 			medialPointSoup.append(p1)
 
@@ -1808,17 +1809,17 @@ def batchJointBranch(branchJobs):
 	print("nproc =", nproc)
 	
 	# compute chunk size
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
 	if len(pool_branch) == 0:
 
-		qin_branch = processing.Queue(maxsize=ndata/chunk_size)
-		qout_branch = processing.Queue(maxsize=ndata/chunk_size)
+		qin_branch = processing.Queue(maxsize=ndata//chunk_size)
+		qout_branch = processing.Queue(maxsize=ndata//chunk_size)
 		pool_branch = [processing.Process(target=__remote_multiJointBranch,
 		#pool_branch = [processing.Process(target=__remote_prof_multiJointBranch,
 				args=(rank, qin_branch, qout_branch))
@@ -1999,17 +2000,17 @@ def batchBranch(branchJobs):
 	print("nproc =", nproc)
 	
 	# compute chunk size
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
 	if len(pool_branch) == 0:
 
-		qin_branch = processing.Queue(maxsize=ndata/chunk_size)
-		qout_branch = processing.Queue(maxsize=ndata/chunk_size)
+		qin_branch = processing.Queue(maxsize=ndata//chunk_size)
+		qout_branch = processing.Queue(maxsize=ndata//chunk_size)
 		pool_branch = [processing.Process(target=__remote_multiBranch,
 		#pool_branch = [processing.Process(target=__remote_prof_multiBranch,
 				args=(rank, qin_branch, qout_branch))
@@ -5681,11 +5682,11 @@ def computePathAngleVariance(pathSamples):
 	VAR_WIDTH = 40
 	for i in range(len(pathSamples)):
 		
-		lowK = i - VAR_WIDTH/2
+		lowK = i - VAR_WIDTH//2
 		if lowK < 0:
 			lowK = 0
 			
-		highK = i + VAR_WIDTH/2
+		highK = i + VAR_WIDTH//2
 		if highK >= len(pathSamples):
 			highK = len(pathSamples)-1
 		

@@ -3,6 +3,8 @@ from PIL import Image
 import pylab
 import scipy.optimize
 from numpy import *
+# numpy 2 exports these builtin names from "import *"; numpy 1.x did not
+from builtins import max, min, round, pow, divmod, abs, bool
 from subprocess import *
 from random import *
 from math import floor, cos, sin, sqrt, asin, acos, pi
@@ -477,14 +479,14 @@ class LocalOccMap:
 					image[i,j] = 255
 
 	def realToGrid(self, point):
-		indexX = int(floor(point[0]*self.divPix)) + self.numPixel/2 + 1
-		indexY = int(floor(point[1]*self.divPix)) + self.numPixel/2 + 1
+		indexX = int(floor(point[0]*self.divPix)) + self.numPixel//2 + 1
+		indexY = int(floor(point[1]*self.divPix)) + self.numPixel//2 + 1
 		return indexX, indexY
 
 	def gridToReal(self, indices):
 		i = indices[0]
 		j = indices[1]
-		point = [(i - self.numPixel/2 - 1)*(self.pixelSize/2.0) + self.pixelSize/2.0, (j - self.numPixel/2 - 1)*(self.pixelSize/2.0) + self.pixelSize/2.0]
+		point = [(i - self.numPixel//2 - 1)*(self.pixelSize/2.0) + self.pixelSize/2.0, (j - self.numPixel//2 - 1)*(self.pixelSize/2.0) + self.pixelSize/2.0]
 		return point
 
 	def buildMap(self):

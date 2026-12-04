@@ -1,4 +1,5 @@
 
+import numpy
 from math import sqrt
 import scipy.interpolate
 import random
@@ -135,11 +136,11 @@ class SplineFit:
 		#iterVal = 1.0 / float(numSamples)
 		iterVal = 1.0 / float(approxSamples)
 		#iterVal = round(iterVal, 3)
-		samples = scipy.arange(0.0, 1.0, iterVal)
+		samples = numpy.arange(0.0, 1.0, iterVal)
 		samples = append(samples, [1.0])
 		#samples.append(1.0)
 		#print "iterVal:", iterVal, approxSamples, len(samples), samples[-1]
-		#samples = scipy.arange(0.0,1.01,0.01)
+		#samples = numpy.arange(0.0,1.01,0.01)
 		sample_points = self.getUVecSet(samples)
 		sample_points = self.makePosesUniform(sample_points, max_spacing = spacing, interpAngle = interpAngle)
 		return sample_points
@@ -187,7 +188,7 @@ class SplineFit:
 		
 		#points = self.getUniformSamples(spacing = 0.01)
 
-		samples = scipy.arange(0.0,1.0,0.01)
+		samples = numpy.arange(0.0,1.0,0.01)
 		sample_points = self.getUVecSet(samples)
 		points = self.makePosesUniform(sample_points, max_spacing = 0.01)
 
@@ -508,7 +509,7 @@ class SplineFit:
 	def precompute(self):
 		
 		iter = 0.001
-		unew = scipy.arange(0.0, 1.0 + iter, iter)
+		unew = numpy.arange(0.0, 1.0 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 		
 		" 1001 points "
@@ -582,7 +583,7 @@ class SplineFit:
 		return dist2-dist1
 	
 
-		unew = scipy.arange(u1, u2 + iter, iter)
+		unew = numpy.arange(u1, u2 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -659,7 +660,7 @@ class SplineFit:
 	def length(self, iter = 0.0001):
 		totalDist = 0
 
-		unew = scipy.arange(0, 1.0 + iter, iter)
+		unew = numpy.arange(0, 1.0 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -678,7 +679,7 @@ class SplineFit:
 	" this matching algorithm tries to put the splines directly on top of each other "
 	def matchSpline2(self, rearSpline, plot = False, index = 0):
 
-		samples = scipy.arange(0.0,1.0,0.1)
+		samples = numpy.arange(0.0,1.0,0.1)
 		sample_points = self.getUSet(samples)
 		sample_points2 = rearSpline.getUSet(samples)
 		distances = []
@@ -742,9 +743,9 @@ class SplineFit:
 
 		# if the end points are the same, lets default to a full length comparison
 		if u1_F == u0_F:
-			samples = scipy.arange(0.0,1.0,0.1)
+			samples = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples = scipy.arange(u0_F,u1_F,inc)
+			samples = numpy.arange(u0_F,u1_F,inc)
 
 		sample_points = self.getUSet(samples)
 
@@ -763,9 +764,9 @@ class SplineFit:
 		inc = diff/10.0
 
 		if u1_R == u0_R:
-			samples2 = scipy.arange(0.0,1.0,0.1)
+			samples2 = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples2 = scipy.arange(u0_R,u1_R,inc)
+			samples2 = numpy.arange(u0_R,u1_R,inc)
 
 		sample_points2 = rearSpline.getUSet(samples2)
 
@@ -800,7 +801,7 @@ class SplineFit:
 		return cost
 
 	def drawSpline(self, clr = '0.5'):
-		unew = scipy.arange(0, 1.01, 0.01)
+		unew = numpy.arange(0, 1.01, 0.01)
 		out = scipy.interpolate.splev(unew,self.tck)
 		#pylab.plot(out[0],out[1], color = clr)	
 
@@ -890,7 +891,7 @@ class SplineFit:
 		# we do this in three nested searches,
 		# sampling 10 uniformly distributed points at each level	
 
-		#sample = scipy.arange(0.0,1.01,0.01)
+		#sample = numpy.arange(0.0,1.01,0.01)
 		#points = self.getUSet(sample)
 
 		if len(self.distPoints) == 0:

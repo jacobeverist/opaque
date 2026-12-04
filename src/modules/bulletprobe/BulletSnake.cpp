@@ -132,7 +132,7 @@ void BulletSnake::RunPID() {
 				targetAngle[i],
 				joints[i]->getHingeAngle(),
 				joints[i]->getMaxMotorImpulse(),
-				joints[i]->getMotorTargetVelosity());
+				joints[i]->getMotorTargetVelocity());
 		}
 		//joints[i]->enableAngularMotor(true, fDesiredAngularVel, m_fMuscleStrength);
 	}

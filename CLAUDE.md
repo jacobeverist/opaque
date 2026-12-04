@@ -4,45 +4,37 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (Bullet/Ogre) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
+This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (Bullet) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
 
 ## Running the Simulator
 
+Use the repo-root venv (`.venv`, Python 3.13); see "Development Workflow" for setup.
+
 ### Main Entry Points
 
-**Full Simulation (with visualization):**
+**Smoke test** (startup, Bullet movement, mapping data processing; seconds). Prefer this over full runs to check a change:
 ```bash
 cd src
-python startSim.py
+../.venv/bin/python tests/smoke_test.py
 ```
 
-**Quick Mode (no physics visualization):**
+**Full Simulation** (headless, `CmdDrawThings`):
 ```bash
 cd src
-python startQuick.py
+../.venv/bin/python startSim.py --maxNumPoses 10
 ```
+
 
 ### Common Command-Line Arguments
 
-Both `startSim.py` and `startQuick.py` accept:
+`startSim.py` accepts:
 - `--mapFile <path>`: Load environment map from file (e.g., `--mapFile=testData/curveEnv/mapFile0004.txt`)
-- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300 for startSim, varies for startQuick)
+- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300)
 - `--numPoseParticles <int>`: Number of pose particles for particle filter (default: 40)
 - `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features (default: enabled)
 - `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features (default: disabled)
 - `--startOffset <float>`: Probe start displacement offset (default: 0.0)
-- `--restoreConfig <bool>`: Restore Ogre config from file (startSim only)
-- `--hideWindow <bool>`: Hide Ogre visualization window (startSim only)
 
-### Batch Testing
-
-Run multiple test scenarios:
-```bash
-cd src/tests
-python batchTests.py --maxNumPoses 100 --startOffset 0.0 [--bendFeature]
-```
-
-This runs tests across predefined map sets and stores results in separate directories.
 
 ## Architecture
 
@@ -50,13 +42,11 @@ This runs tests across predefined map sets and stores results in separate direct
 
 **Robot Models** (`src/opaque/robot/`):
 - `BulletProbe.py`: Full physics simulation using Bullet engine
-- `QuickProbe.py`: Fast kinematic simulation without full physics
 - `SnakeProbe.py`: Base snake robot interface
 - Each probe has ~40 segments with configurable length, width, and torque limits
 
 **Control & Navigation** (`src/opaque/`):
 - `TestNavigation.py`: Main navigation controller with exploration and path-following
-- `TestProcess.py`: Alternative process-based control system
 - `SnakeControl.py`: Base control interface
 
 **Behaviors** (`src/opaque/behaviors/`):
@@ -91,8 +81,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `AverageContacts.py`: Estimates robot pose from tactile contact sensors
 
 **Visualization** (`src/opaque/`):
-- `DrawThings.py`: Ogre-based 3D visualization
-- `CmdDrawThings.py`: Command-line visualization fallback
+- `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
 
 ### C++/Cython Extensions
 
@@ -104,13 +93,12 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `transform.pyx`: Joint transformation computations
 - `stability.pyx`: Stability analysis
 - `reference.pyx`: Reference frame computations
-- `servo.pyx`, `func.pyx`, `icp.pyx`: Various math utilities
+- `func.pyx`, `icp.pyx`: Various math utilities
 - Build with: `cd src/modules && python setup.py build_ext --inplace`
 
 **Geometric Libraries**:
-- `alphashape/`: Alpha shape computation (CGAL-based)
-- `medialaxis/`: Medial axis extraction
-- `ogre/`: Ogre3D Python bindings
+- `alphashape/`: Alpha shape computation; `alphamod.py` (scipy Delaunay) replaces the CGAL extension
+- `medialaxis/`: Medial axis extraction; `medialaxis.py` (numpy port of skeletonizeCV.cpp) replaces the OpenCV extension
 
 ### Map File Format
 
@@ -122,63 +110,53 @@ walls = [
 ]
 ```
 
-Test maps are in `src/mapLibrary/` and `src/testData/curveEnv/`.
+The default test map is `src/testData/curveEnv/mapFile0004.txt`.
 
 ## Development Workflow
 
 ### Building Extensions
 
-Before running simulations, build Cython extensions with Python 3:
+Tested on macOS (Apple Silicon) with Homebrew and Python 3.13:
 
-**Main modules:**
 ```bash
-cd src/modules
-python3 setup.py build_ext --inplace
+uv venv --python 3.13 .venv
+uv pip install --python .venv -r requirements.txt
+brew install bullet                      # Bullet 3.x; Linux: libbullet-dev
+
+cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace      # func, icp, reference, servo, stability, transform
+cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace        # nelminICP
+cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace # bulletsnakeprobe
 ```
 
-**Individual modules** (build each as needed):
-```bash
-cd src/modules/bulletprobe && python3 setup.py build_ext --inplace
-cd src/modules/ogre && python3 setup.py build_ext --inplace
-cd src/modules/alphashape && python3 setup.py build_ext --inplace
-cd src/modules/medialaxis && python3 setup.py build_ext --inplace
-cd src/modules/nelmin && python3 setup.py build_ext --inplace
-cd src/modules/toro_module/trunk && python3 setup.py build_ext --inplace
-```
+Modules that are not built:
+- `alphashape` (CGAL) and `medialaxis` (OpenCV 1.x C API): replaced by pure-Python ports `alphashape/alphamod.py` and `medialaxis/medialaxis.py` with the same function signatures. The `.pyx`/C++ sources are kept for reference.
+- `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`); `startSim.py` uses `CmdDrawThings`.
 
-**Note**: You'll need the appropriate C++ libraries installed (Bullet, Ogre3D, OpenCV, CGAL) for the modules to compile successfully.
+Other dependency replacements:
+- `import graph` resolves to `src/modules/graph/`, python-graph 1.3.1 (originally vendored in `ciba/docker/python-graph-1.3.1.zip`, removed in the prune) ported to Python 3 (`has_key`, `iterkeys`, `keys()` returning lists).
+- `import pca_module` resolves to `src/modules/pca_module.py`, a numpy 2 port of `nipals_mat` that follows the original iteration so loading signs match.
+- `guppy` heap profiling was removed from `BayesMapper.py`.
 
 ### Python Environment
 
-This codebase has been **fully migrated to Python 3.x**. Key dependencies:
-- Bullet physics
-- Ogre3D
-- Cython
-- NumPy, SciPy
-- Matplotlib (pylab)
-- Pillow (PIL fork for Python 3)
-- CGAL (for alpha shapes)
-- Multiprocessing for parallelization
+Dependencies are in `requirements.txt` (numpy, scipy, matplotlib, pillow, scikit-image, cython, setuptools) plus Bullet 3.x for `bulletsnakeprobe`.
 
 **Migration Status:**
-- ✅ **COMPLETE**: All Python files in `src/` converted using 2to3
-- ✅ **COMPLETE**: All `src/modules/` files converted to Python 3
-  - ✅ Updated all 7 setup.py files: `Cython.Distutils` → `Cython.Build`
-  - ✅ Added `language_level="3"` directive to all Cython modules
-  - ✅ Fixed all .pyx files (12 total):
-    - transform.pyx: Fixed old Cython `for i from ... >= i > ...` syntax → `for i in range(...)`
-    - ogre/ogreprobe.pyx: Fixed `print` statements → `print()` functions
-    - All other .pyx files were already Python 3 compatible
-  - C++ wrapper files unchanged (C++ is version-agnostic)
-- When converting Python 2 to 3, key changes include:
-  - `print` statements → `print()` function calls
-  - `import cPickle as pickle` → `import pickle`
-  - Relative imports → Absolute imports with dots (e.g., `from .module import`)
-  - `dict.iteritems()` → `dict.items()`
-  - `dict.iterkeys()` → `dict.keys()`
-  - `dict.itervalues()` → `dict.values()`
-  - `range()` returns iterator, use `list(range())` if list needed
-  - Division: `/` is float division, use `//` for integer division
+- `2to3` conversion of `src/` (2025). `src/modules/**/*.py` test scripts converted with lib2to3 from Python 3.12 (2026).
+- All 235 non-vendored `.py` files compile on Python 3.13.
+- `tests/smoke_test.py` passes. `startSim.py` runs through the first few poses; later stages have not been exercised and may hit further Python 2/3 differences.
+
+Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for these when a new runtime error appears):
+- Mixed tabs/spaces: expand leading whitespace at 8 columns (Python 2 tab width), not 4.
+- `/` on ints used as an index, size or `range()` bound: use `//` (e.g. `numPixel//2`, `len(x)//2`, `ndata//nproc`).
+- `scipy.arange`, `scipy.cov`, `scipy.polyfit`, `scipy.polyval` no longer exist: use `numpy.*`.
+- `from numpy import *` in numpy 2 shadows `max`, `min`, `round`, `pow`, `divmod`, `abs`, `bool`; files using it re-import them from `builtins`.
+- `exec(saveStr)` cannot create function locals in Python 3: exec into a dict and read the names from it. `exec` that only assigns `self.*` works unchanged.
+- Comparisons with `None` (`None > x` was `False` in Python 2) raise `TypeError`: add an explicit `is not None` check.
+- `hashlib` takes bytes: `m.update(repr(x).encode())`, `m.hexdigest()`.
+- `time.clock()` removed: `time.perf_counter()`.
+- `scipy.interpolate.UnivariateSpline` requires increasing x: `StableCurve` sorts its input.
+- Bullet 3 renamed `btHingeConstraint::getMotorTargetVelosity` to `getMotorTargetVelocity`.
 
 ### System Path Setup
 
@@ -189,7 +167,6 @@ sys.path.insert(1, relPath + "/modules/nelmin")
 sys.path.insert(1, relPath + "/modules/bulletprobe")
 sys.path.insert(1, relPath + "/modules/medialaxis")
 sys.path.insert(1, relPath + "/modules/alphashape")
-sys.path.insert(1, relPath + "/modules/ogre")
 ```
 
 ### Multiprocessing Cleanup
@@ -228,6 +205,16 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
+Check changes with the smoke test first; do not run long simulations to verify a change:
+```bash
+cd src
+../.venv/bin/python tests/smoke_test.py
+```
+
+New `darkmapper` package (repo root): `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest`.
+
+`tests/fixtures/*.npz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes). Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `startSim.py --maxNumPoses 3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
+
 Individual unit tests are in:
 - `src/tests/`: Basic component tests (curves, maps, Dijkstra, etc.)
 - `src/opaque/tests/`: Integration tests
@@ -236,7 +223,7 @@ Individual unit tests are in:
 Run individual tests directly:
 ```bash
 cd src
-python tests/testMap.py
+../.venv/bin/python tests/testMap.py
 ```
 
 ## Documentation
@@ -252,5 +239,5 @@ Dissertation materials: `doc/Dissertation/`
 - MAX_NODES in TestNavigation is set to 60 (configurable: 60/100/300)
 - Default recursion limit is 10000 for deep mapping computations
 - Random seed is fixed to 0 for reproducibility in both main scripts
-- All Python code (including `src/` and `src/modules`) has been fully migrated to Python 3.x
-- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The ciba/ directory contains some of the downloadable libraries that are dependencies.  The src/ directory contains all code with the `src/opaque` directory being the core software for running simulations and producing maps as results.
+- All non-vendored Python code compiles on Python 3.13; runtime coverage is the smoke test plus the first few poses of `startSim.py` (see Migration Status)
+- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  The src/ directory contains all code with the `src/opaque` directory being the core software for running simulations and producing maps as results.

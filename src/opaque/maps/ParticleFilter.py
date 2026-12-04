@@ -88,17 +88,17 @@ def batchDisplaceParticles(displaceJobs):
 	print("nproc =", nproc)
 	
 	# compute chunk size
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
 	if len(pool_dispPosePart) == 0:
 
-		qin_dispPosePart = processing.Queue(maxsize=ndata/chunk_size)
-		qout_dispPosePart = processing.Queue(maxsize=ndata/chunk_size)
+		qin_dispPosePart = processing.Queue(maxsize=ndata//chunk_size)
+		qout_dispPosePart = processing.Queue(maxsize=ndata//chunk_size)
 		pool_dispPosePart = [processing.Process(target=__remote_displaceParticle,
 		#pool_dispPosePart = [processing.Process(target=__remote_prof_displaceParticle,
 				#args=(rank, qin_dispPosePart, qout_dispPosePart, splices, medial, initPose, pathIDs, nodeID))
@@ -394,7 +394,7 @@ def displaceParticle( poseData, partObj, pathSplices2, pathSplices3, supportLine
 					minPathID = None
 					minJuncDist = 1e100
 					junctionPose0 = None
-					for pathID, values in partObj.junctionData.iteritems():
+					for pathID, values in partObj.junctionData.items():
 
 						if pathID != 0 and values["branchNodeID"] != nodeID:
 
@@ -859,17 +859,17 @@ def batchLocalizeParticle(localizeJobs):
 	print("nproc =", nproc)
 	
 	# compute chunk size
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
 	if len(pool_posePart) == 0:
 
-		qin_posePart = processing.Queue(maxsize=ndata/chunk_size)
-		qout_posePart = processing.Queue(maxsize=ndata/chunk_size)
+		qin_posePart = processing.Queue(maxsize=ndata//chunk_size)
+		qout_posePart = processing.Queue(maxsize=ndata//chunk_size)
 		pool_posePart = [processing.Process(target=__remote_multiParticle,
 		#pool_posePart = [processing.Process(target=__remote_prof_multiParticle,
 				#args=(rank, qin_posePart, qout_posePart, splices, medial, initPose, pathIDs, nodeID))

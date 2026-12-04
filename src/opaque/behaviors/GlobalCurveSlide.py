@@ -47,12 +47,6 @@ class GlobalCurveSlide(Behavior):
 		#print "globalCurveSlide returning", self.direction
 		return self.direction
 
-	def clearDraw(self):
-		self.globalCurveFit.clearDraw()
-
-	def draw(self):
-		self.globalCurveFit.draw()
-
 	def reset(self, probeState, joints = []):
 
 		self.probeState = probeState

@@ -1,0 +1,173 @@
+# DarkMapper Refactor Plan
+
+## Context
+
+The Python 3 port (branch `worktree-py3-run`, commit `e63df2615`) builds and passes `src/tests/smoke_test.py`, but the code keeps its 2014 structure: about 64k lines in `src/opaque`, god modules (`maps/shoots.py` 5.7k lines, `maps/MapState.py` 4.5k, `maps/gen_icp.py` 3.6k, `maps/LocalNode.py` 3.3k), global state, `exec`-based save files, hand-built multiprocessing queues, `print` logging, Cython helpers and a C++ Bullet wrapper.
+
+Decisions:
+
+- Fidelity: keep the same structure and algorithms; numerical equivalence with the dissertation runs is not required.
+- Scope: rebuild the whole system (simulation, control, perception, mapping, estimation, tooling).
+- Physics: MuJoCo replaces Bullet, and its viewer replaces Ogre.
+- Approach: gradual migration. A new package `darkmapper` grows beside `opaque`; the legacy code keeps running and switches to new modules as they land, until it can be deleted.
+- Verification: unit tests and short scenario tests only. No long simulation runs to verify a change.
+
+## Baseline Facts
+
+- `startSim.py` reaches 55 of 138 modules in `src/opaque` (40k of 64k lines): 23 in `maps`, 22 in `behaviors`, 2 in `pose`, 2 in `robot`, 6 top level (`TestNavigation`, `TestProcess`, `SnakeControl`, `ControlError`, `CmdDrawThings`, `DrawThings`).
+- Reachable behaviors: `AdaptiveAnchorCurve`, `AdaptiveStep`, `Anchor`, `AnchorTransition`, `BackConcertinaCurve`, `Behavior`, `Curl`, `FastLocalCurveFit`, `FrontAnchorFit`, `FrontExtend`, `GlobalCurveFit`, `GlobalCurveSlide`, `HoldPosition`, `HoldSlideTransition`, `HoldTransition`, `PathStep`, `PokeWalls`, `SplineFit`, `Transition`, `ValueStability`, `VoronoiFit`, `functions`.
+- Robot API used by control and mapping code (call counts): `getServo` 59, `numSegs` 44, `getServoCmd` 35, `getActualJointPose` 30, `segLength` 21, `setServo` 18, `getProbeState` 18, `segWidth` 15, `getJointWRTJointPose` 12, `setJointTorque` 9, `getJointPose` 8, `maxTorque` 6, `getWalls` 5, `getActualSegPose` 5. `_mgr`/`_ent` (42) are Ogre leftovers.
+- `getActualJointPose` and `getActualSegPose` return simulator ground truth. The controller and mapper use them in places; the new design keeps ground truth out of control and mapping.
+- Robot: 40 segments, segment length 0.15, height 0.1, width 0.15, max torque 1000, friction 1.0, servo commands in degrees, 1/60 s per control frame.
+
+## Target Architecture
+
+Package at `src/darkmapper/`, one `pyproject.toml` at the repo root managed with uv.
+
+```
+src/darkmapper/
+  geometry/      se2.py (vectorized SE(2) poses), curves.py (one spline/curve class),
+                 polygons.py (alpha hull, rasterize), skeleton.py (medial axis -> graph),
+                 icp.py (point/curve ICP)
+  sim/           robot.py (SnakeRobot protocol, RobotParams, JointState),
+                 mujoco_snake.py (MJCF generation, stepping, contacts),
+                 worlds.py (map files -> wall geometry), legacy_probe.py (BulletProbe-compatible adapter)
+  control/       behavior.py (Behavior protocol: step(obs) -> JointCommand),
+                 primitives/ (hold, extend, anchor, curl, poke walls),
+                 gaits/ (adaptive concertina step, path step), transitions.py,
+                 navigator.py (exploration/navigation state machine, replaces TestNavigation)
+  perception/    posture.py (joint angles -> posture), local_maps.py (occupancy, sweep, obstacle),
+                 pose_node.py (replaces LocalNode), features.py (bloom/bend spatial features)
+  mapping/       paths.py, junctions.py, branches.py, splices.py, path_merge.py,
+                 map_state.py, bayes_mapper.py
+  estimation/    particle_filter.py
+  io/            run directories, serialization of nodes and map states
+  viz/           rerun.io logging, matplotlib figures, MuJoCo viewer hooks
+  config.py      dataclass configuration (replaces argparse + module constants)
+  cli.py         `darkmapper run --world ... --max-poses N`
+tests/
+```
+
+Rules for new code:
+
+- Dataclasses for state (`Pose`, `Posture`, `JointState`, `PoseNode`, `Path`, `Junction`, `MapHypothesis`, `Particle`). Frozen where practical.
+- Point sets as numpy arrays of shape (N, 2) or poses (N, 3), not lists of lists.
+- Pure functions for algorithms; I/O, plotting and logging only at the edges.
+- Explicit `numpy.random.Generator` passed in; no global seeding.
+- `logging` instead of `print`; debug images through `viz`, off by default.
+- Type hints throughout, checked with pyright; ruff for lint and format.
+- Control and mapping see only proprioception (joint angles, commands, torques). Ground truth is available to evaluation and visualization only.
+
+## Library Mapping
+
+| Legacy | Replacement |
+|---|---|
+| C++ Bullet wrapper `bulletsnakeprobe`, `BulletProbe.py` | `mujoco` (MJCF snake, position actuators, contacts) |
+| Ogre `DrawThings`, `CmdDrawThings` | `mujoco.viewer`, offscreen `mujoco.Renderer`, `rerun-sdk` for poses/maps over time |
+| `Pose.py`, Cython `transform`, `reference`, `func` | numpy SE(2) in `geometry/se2.py` |
+| Cython `stability`, `behaviors/ValueStability.py` | numpy rolling variance |
+| Four `SplineFit.py` copies, `GPACurve`, `StableCurve` | one `Curve` class on `scipy.interpolate.make_splprep` |
+| `alphamod` | `shapely.concave_hull` (or keep the scipy Delaunay port) |
+| `medialaxis` + MST pruning | `skimage.morphology.skeletonize` + `skan` / `networkx` |
+| `nelminICP`, Cython `icp`, `gen_icp.py` | `scipy.spatial.cKDTree` + `scipy.optimize.minimize` |
+| python-graph | `networkx` |
+| `pca_module` | `numpy.linalg.eigh` |
+| Hand-built process pools and queues | vectorized numpy; `concurrent.futures.ProcessPoolExecutor` only where profiling shows a need |
+| `exec`/`repr` save files | `msgspec` (or JSON) for metadata, `.npz` for arrays |
+| argparse + module constants (`MAX_NODES`, thresholds) | `config.py` dataclasses, loaded from TOML, overridable on the CLI |
+
+## Phases
+
+Each phase is one or more PRs. After every phase, `src/tests/smoke_test.py` (legacy) and `uv run pytest` (new) pass.
+
+### Phase 0: Tooling
+
+- `pyproject.toml` (uv), package skeleton `src/darkmapper/`, `tests/`.
+- ruff, pyright, pytest, pre-commit; GitHub Actions running lint, type check and tests on Python 3.13.
+- Legacy `src/opaque` excluded from lint and type checks.
+
+Exit: `uv run pytest` passes in CI.
+
+### Phase 1: Prune Legacy
+
+- Delete modules `startSim.py` does not reach (83 modules, about 24k lines), `src/concepts/`, `startQuick.py`/`TestProcess.py` replay path, unused `Test*.py` controllers.
+- Delete vendored libraries: `ciba/`, `src/modules/*/bullet-2.*`, `CGAL-4.2`, `boost_1_53_0`, `src/binaries/`, `src/modules/ogre`, `src/modules/toro_module`.
+- Delete the Ogre code paths (`DrawThings.py`, `probe._mgr` uses).
+
+Exit: legacy smoke test passes; repository size and line count recorded in the PR.
+
+### Phase 2: Reference Fixtures
+
+- From the legacy code, record small fixtures into `tests/fixtures/` (`.npz`): a short posture sequence; per-node outputs for a few nodes (alpha hull, medial axis, local occupancy map, curve poses, spatial features); a few ICP input/output pairs; a map state after 3-4 poses.
+- Tests compare new implementations against fixtures by structure and loose tolerances (same number of paths and junctions, hull area within a percentage, skeleton endpoints within a distance), since numerical equivalence is not required.
+
+Exit: fixture files committed with the script that regenerates them.
+
+### Phase 3: Geometry Layer
+
+- `geometry/se2.py`, `curves.py`, `polygons.py`, `skeleton.py`, `icp.py` with unit tests.
+- Strangler step: point legacy callers at the new functions where signatures allow (for example `alphamod.doAlpha`, `pca_module`, `graph` usage, `Pose` conversions), so the legacy pipeline exercises them.
+
+Exit: unit tests pass; legacy smoke test passes using the new geometry; Cython `func`, `icp`, `transform`, `reference`, `stability` and `nelminICP` are no longer imported by legacy code.
+
+### Phase 4: MuJoCo Simulation
+
+- `sim/mujoco_snake.py`: generate MJCF from `RobotParams` (40 box or capsule links, hinge joints, position actuators with gain and force limit from max torque, friction), walls from map polylines as box geoms, contact readout from `MjData.contact`.
+- `SnakeRobot` protocol: `step()`, `set_joint_targets()`, `joint_angles()`, `joint_commands()`, `joint_torques()`; ground-truth link poses through a separate accessor.
+- `sim/legacy_probe.py`: adapter exposing the `BulletProbe` methods listed in Baseline Facts, so `TestNavigation` runs unchanged on MuJoCo.
+- Tune timestep, actuator gains, friction and damping so the anchoring and concertina behaviors still grip the walls.
+- Delete `src/modules/bulletprobe` and the Homebrew Bullet requirement.
+
+Exit: a MuJoCo movement test (joints track commands, robot stays inside walls); legacy `startSim.py` runs its first few poses on MuJoCo.
+
+### Phase 5: Perception
+
+- `perception/posture.py` (forward kinematics from joint angles), `local_maps.py` (raster maps with `skimage.draw`), `pose_node.py` (dataclass plus functions replacing `LocalNode` methods), `features.py` (bloom and bend features).
+- Legacy `LocalNode` delegates to these functions.
+
+Exit: fixture tests for per-node outputs.
+
+### Phase 6: Mapping Core
+
+- Split `shoots.py`, `MapState.py`, `Splices.py`, `MapProcess.py` by responsibility into `mapping/paths.py`, `junctions.py`, `branches.py`, `splices.py`, `path_merge.py`, `map_state.py`.
+- `BayesMapper` becomes `mapping/bayes_mapper.py`, an orchestrator over map hypotheses.
+- Graphs in `networkx`; persistence through `io/` instead of `exec`.
+
+Exit: fixture test for the 3-4 pose map state (path and junction counts, path shapes within tolerance).
+
+### Phase 7: Estimation
+
+- `estimation/particle_filter.py` with particles as arrays and vectorized displacement, localization and resampling.
+- Parallelism only where profiling shows it is needed.
+
+Exit: unit tests on synthetic paths; fixture test against legacy localization outputs.
+
+### Phase 8: Control
+
+- `control/behavior.py`: `Behavior` protocol with `reset()` and `step(obs) -> JointCommand | Done`.
+- Port the 22 reachable behaviors, grouped into primitives (`HoldPosition`, `FrontExtend`, `Anchor`, `Curl`, `PokeWalls`), curve fitting (`AdaptiveAnchorCurve`, `BackConcertinaCurve`, `FrontAnchorFit`, `GlobalCurveFit`, `GlobalCurveSlide`, `FastLocalCurveFit`, `VoronoiFit`), gaits (`AdaptiveStep`, `PathStep`) and transitions (`AnchorTransition`, `HoldTransition`, `HoldSlideTransition`).
+- `control/navigator.py`: state machine for exploration and path following, replacing `TestNavigation.py` (1.5k lines).
+- Replace controller uses of ground truth (`getActualJointPose`) with estimated poses.
+
+Exit: per-behavior tests on the MuJoCo robot in a straight tube (short, bounded step counts).
+
+### Phase 9: Application and Legacy Removal
+
+- `config.py` (dataclasses + TOML), `cli.py`, run directory output, rerun.io logging, viewer option.
+- Scenario test: a few poses in `testData/curveEnv/mapFile0004.txt`, bounded to about a minute.
+- Delete `src/opaque`, `src/modules`, `startSim.py`, `requirements.txt`; update README and CLAUDE.md.
+
+Exit: `darkmapper run` explores the junction map for a few poses and writes a map; only `src/darkmapper` remains.
+
+## Risks
+
+- `shoots.py` and `MapState.py` mix several responsibilities with shared mutable state. Splitting them needs the Phase 2 fixtures in place first.
+- MuJoCo contact and friction behave differently from Bullet. Anchoring and concertina gaits depend on wall grip, so Phase 4 needs a tuning pass and may need changes to behavior thresholds.
+- Branch and junction detection use hard-coded thresholds tuned on Bullet runs. Different curve fitting and physics can change branching decisions; fixture tests check counts and shapes, not exact values.
+- Controller reliance on ground truth may hide estimation problems that appear once Phase 8 removes it.
+
+## Open Questions
+
+- Minimum Python version (3.12 or 3.13).
+- Visualization: rerun.io plus the MuJoCo viewer, or matplotlib only.
+- Whether to keep the legacy branch runnable after Phase 9 for comparison runs.

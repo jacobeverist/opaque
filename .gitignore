@@ -29,3 +29,15 @@ Makefile
 results/
 out/
 test_dir/
+
+# simulation run outputs
+src/*.err
+src/*.out
+src/*StateSave_*.txt
+src/stateSave_*.txt
+src/map_*.obj
+
+# build / env
+.venv/
+build/
+*.so

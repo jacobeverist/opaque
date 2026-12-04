@@ -163,10 +163,10 @@ class LocalObstacleMap(Map):
 					minY = polyY[i]
 
 			# set boundaries of map grid
-			highIndexX = int(floor(maxX*self.divPix)) + self.numPixel/2 + 1
-			lowIndexX = int(floor(minX*self.divPix)) + self.numPixel/2 + 1
-			highIndexY = int(floor(maxY*self.divPix)) + self.numPixel/2 + 1
-			lowIndexY = int(floor(minY*self.divPix)) + self.numPixel/2 + 1
+			highIndexX = int(floor(maxX*self.divPix)) + self.numPixel//2 + 1
+			lowIndexX = int(floor(minX*self.divPix)) + self.numPixel//2 + 1
+			highIndexY = int(floor(maxY*self.divPix)) + self.numPixel//2 + 1
+			lowIndexY = int(floor(minY*self.divPix)) + self.numPixel//2 + 1
 	
 			# if needed, adjust the global bounding box
 			if lowIndexX < self.xMin and lowIndexX >= 0:
