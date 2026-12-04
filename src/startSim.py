@@ -19,6 +19,11 @@ sys.path.insert(1,relPath + "/modules/alphashape")
 #os.environ['PATH'] = 'c:\\opencv-2.4.6.0\\build\\x86\\vc9\\bin' + ';' + os.environ['PATH']
 #os.environ['PATH'] = os.getcwd() + '\\binaries\\boost_1_53_0\\lib' + ';' + os.environ['PATH']
 
+# plots are only saved to files; a GUI backend (macosx) fails when mjpython runs this script off
+# the main thread for --viewer
+import matplotlib
+matplotlib.use("Agg")
+
 import argparse
 
 
