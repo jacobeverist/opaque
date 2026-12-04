@@ -215,16 +215,6 @@ New `darkmapper` package (repo root): `uv run ruff check`, `uv run ruff format -
 
 `tests/fixtures/*.npz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes). Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `startSim.py --maxNumPoses 3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
 
-Individual unit tests are in:
-- `src/tests/`: Basic component tests (curves, maps, Dijkstra, etc.)
-- `src/opaque/tests/`: Integration tests
-- `src/opaque/behaviors/testAdaptiveCosine.py`: Behavior-specific tests
-
-Run individual tests directly:
-```bash
-cd src
-../.venv/bin/python tests/testMap.py
-```
 
 ## Documentation
 

@@ -41,3 +41,12 @@ src/map_*.obj
 .venv/
 build/
 *.so
+
+# Cython-generated sources (recreated by setup.py build_ext)
+src/modules/func.c
+src/modules/icp.c
+src/modules/transform.c
+src/modules/reference.cpp
+src/modules/stability.cpp
+src/modules/bulletprobe/bulletsnakeprobe.cpp
+src/modules/nelmin/nelminICP.cpp
