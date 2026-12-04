@@ -12,23 +12,23 @@ for i in range(300):
 	bullet_snake.frameStarted()
 
 	val = bullet_snake.getGlobalPosition(9)
-	print val
+	print(val)
 
 exit()
 
 val = bullet_snake.getGlobalOrientation(9)
-print val
+print(val)
 
-print bullet_snake.getServo(9)
+print(bullet_snake.getServo(9))
 
 bullet_snake.frameStarted()
 
 bullet_snake.setServo(9,0.0)
 
-print bullet_snake.getServo(9)
+print(bullet_snake.getServo(9))
 
 bullet_snake.frameStarted()
 
-print bullet_snake.getServo(9)
+print(bullet_snake.getServo(9))
 
 

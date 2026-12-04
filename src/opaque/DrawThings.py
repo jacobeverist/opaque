@@ -1,5 +1,4 @@
 
-import ogreprobe
 import pylab
 from math import sin, cos
 
@@ -29,6 +28,7 @@ class DrawThings():
 		segHeight = self.robotParam['segHeight']
 		segWidth = self.robotParam['segWidth']
 
+		import ogreprobe
 		self.visProbe = ogreprobe.ProbeApp(self.numSegs, segLength, segHeight, segWidth, hideWindow, restoreConfig)
 		
 	def updatePosture(self):

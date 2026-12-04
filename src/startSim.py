@@ -53,7 +53,6 @@ args = parser.parse_args()
 
 
 from bulletsnakeprobe import BulletSnakeProbe
-from ogreprobe import ProbeApp
 
 from opaque.robot.QuickProbe import QuickProbe
 from opaque.robot.BulletProbe import BulletProbe
@@ -116,8 +115,13 @@ def createTest():
 	print("args:", args)
 
 	
-	drawThings = DrawThings(probe, hideWindow = args.hideWindow, restoreConfig = args.restoreConfig)
-	#drawThings = CmdDrawThings(probe.robotParam)
+	# Ogre visualization when the ogreprobe extension is built, headless otherwise
+	try:
+		import ogreprobe
+		drawThings = DrawThings(probe, hideWindow = args.hideWindow, restoreConfig = args.restoreConfig)
+	except ImportError:
+		print("ogreprobe not available, running headless")
+		drawThings = CmdDrawThings(probe.robotParam)
 
 	# args.maxNumPoses
 	# args.numPoseParticles
@@ -132,7 +136,9 @@ def createTest():
 		f = open(args.mapFile, 'r')
 		saveStr = f.read()
 		f.close()
-		exec(saveStr)
+		mapVars = {}
+		exec(saveStr, globals(), mapVars)
+		walls = mapVars['walls']
 	else:
 
 		# junction test 

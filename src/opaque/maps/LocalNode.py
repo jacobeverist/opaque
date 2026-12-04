@@ -1,3 +1,5 @@
+import math
+import numpy
 import sys
 import os
 
@@ -248,7 +250,7 @@ class LocalNode:
 			xP.append(p[0])
 			yP.append(p[1])
 		
-		(ar1,br1)= scipy.polyfit(xP,yP,1)
+		(ar1,br1)= numpy.polyfit(xP,yP,1)
 		ar1 = round(ar1,5)
 		br1 = round(br1,5)
 		
@@ -256,7 +258,7 @@ class LocalNode:
 		
 		" compute point distances from the fitted line "
 		xf1 = [medialPoints[0][0], medialPoints[-1][0]]
-		yf1 = scipy.polyval([ar1,br1],xf1)			
+		yf1 = numpy.polyval([ar1,br1],xf1)			
 		linePoints1 = [[xf1[0],yf1[0]], [xf1[-1],yf1[-1]]]
 		#linePoints2 = functions.makePointsUniform( linePoints1, max_spacing = 0.04)
 		linePoints2 = functions.makePointsUniform( linePoints1, max_spacing = 0.1)
@@ -1231,14 +1233,14 @@ class LocalNode:
 		divPix = math.floor((2.0*mapSize/pixelSize)/mapSize)
 
 		def realToGrid(point):
-			indexX = int(math.floor(point[0]*divPix)) + numPixel/2 + 1
-			indexY = int(math.floor(point[1]*divPix)) + numPixel/2 + 1
+			indexX = int(math.floor(point[0]*divPix)) + numPixel//2 + 1
+			indexY = int(math.floor(point[1]*divPix)) + numPixel//2 + 1
 			return indexX, indexY
 	
 		def gridToReal(indices):
 			i = indices[0]
 			j = indices[1]
-			point = [(i - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0, (j - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0]
+			point = [(i - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0, (j - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0]
 			return point
 
 

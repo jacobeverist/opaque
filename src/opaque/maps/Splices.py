@@ -119,17 +119,17 @@ def batchGlobalMultiFit(initGuesses, splices, medial, initPose, pathIDs, nodeID)
 	# compute chunk size
 	#chunk_size = ceil(float(ndata) / float(nproc))
 	#chunk_size = int(chunk_size)
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
 	if len(pool_multi) == 0:
 
-		qin_multi = processing.Queue(maxsize=ndata/chunk_size)
-		qout_multi = processing.Queue(maxsize=ndata/chunk_size)
+		qin_multi = processing.Queue(maxsize=ndata//chunk_size)
+		qout_multi = processing.Queue(maxsize=ndata//chunk_size)
 		pool_multi = [processing.Process(target=__remote_multiFit,
 				#args=(rank, qin_multi, qout_multi, splices, medial, initPose, pathIDs, nodeID))
 				args=(rank, qin_multi, qout_multi))

@@ -52,13 +52,13 @@ def getMedialAxis(hull):
 		point = [(i - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0, (j - numPixel/2 - 1)*(pixelSize/2.0) + pixelSize/2.0]
 		return point
 
-	print "hull:", hull
+	print("hull:", hull)
 
 	gridHull = []
 	for p in hull:
 		gridHull.append(realToGrid(p))
 
-	print "gridHull:", gridHull
+	print("gridHull:", gridHull)
 	
 	minX = 1e100
 	maxX = -1e100
@@ -74,13 +74,13 @@ def getMedialAxis(hull):
 		if p[1] < minY:
 			minY = p[1]
 
-	print "minMax:", minX, maxX, minY, maxY
+	print("minMax:", minX, maxX, minY, maxY)
 			
-	xRange = range(minX, maxX + 1)
-	yRange = range(minY, maxY + 1)
+	xRange = list(range(minX, maxX + 1))
+	yRange = list(range(minY, maxY + 1))
 
-	print "xRange:", xRange
-	print "yRange:", yRange
+	print("xRange:", xRange)
+	print("yRange:", yRange)
 	interior = []
 
 	for i in xRange:
@@ -135,18 +135,18 @@ def getMedialAxis(hull):
 	uni_mst = {}
 	isVisited = {}
 	nodeSum = {}
-	for k, v in mst.items():
+	for k, v in list(mst.items()):
 		uni_mst[k] = []
 		isVisited[k] = 0
 		nodeSum[k] = 0
 
-	for k, v in mst.items():
+	for k, v in list(mst.items()):
 		if v != None:
 			uni_mst[k].append(v)
 			uni_mst[v].append(k)
 
 	leaves = []
-	for k, v in uni_mst.items():
+	for k, v in list(uni_mst.items()):
 		if len(v) == 1:
 			leaves.append(k)
 
@@ -160,7 +160,7 @@ def getMedialAxis(hull):
 		isVisited = {}
 		nodeSum = {}
 		nodePath = {}
-		for k, v in uni_mst.items():
+		for k, v in list(uni_mst.items()):
 			isVisited[k] = 0
 			nodeSum[k] = 0
 			nodePath[k] = []
@@ -169,7 +169,7 @@ def getMedialAxis(hull):
 
 		maxDist = 0
 		maxNode = None
-		for k, v in nodeSum.items():
+		for k, v in list(nodeSum.items()):
 			#print k, v
 			if v > maxDist:
 				maxNode = k
@@ -185,7 +185,7 @@ def getMedialAxis(hull):
 
 	frontVec = [0.,0.]
 	backVec = [0.,0.]
-	indic = range(6)
+	indic = list(range(6))
 	indic.reverse()
 
 	for i in indic:
@@ -267,4 +267,4 @@ resultImg = computeMedialAxis(img2, resultImg)
 
 resultImg = computeMedialAxis(img3, resultImg)
 #resultImg.save("testOutput3.png")
-print "done"
+print("done")

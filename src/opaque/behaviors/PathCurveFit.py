@@ -8,6 +8,8 @@ import math
 from common import *
 from .Behavior import *
 from numpy import *
+# numpy 2 exports these builtin names from "import *"; numpy 1.x did not
+from builtins import max, min, round, pow, divmod, abs, bool
 
 class PathCurveFit(Behavior):
 

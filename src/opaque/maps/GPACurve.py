@@ -1,4 +1,5 @@
 
+import numpy
 from math import sqrt
 import scipy.interpolate
 from random import gauss
@@ -114,7 +115,7 @@ class GPACurve:
 	        x_list.append(p[0])
 	        y_list.append(p[1])
 	
-	    cov_a = scipy.cov(x_list,y_list)
+	    cov_a = numpy.cov(x_list,y_list)
 	
 	    loadings = []
 	
@@ -189,7 +190,7 @@ class GPACurve:
 		
 		vecPoint = self.getU(0.5)
 		
-		u_set = scipy.arange(0.45, 0.56, 0.01)
+		u_set = numpy.arange(0.45, 0.56, 0.01)
 		vecs = self.getUVecSet(u_set)
 		
 		totalNum = len(vecs)
@@ -213,9 +214,9 @@ class GPACurve:
 
 	def getUniformSamples(self):
 		
-		samples = scipy.arange(0.0,1.0,0.01)
-		#samples = scipy.arange(0.0,1.0,0.05)
-		#samples = scipy.arange(0.0,1.0,0.1)
+		samples = numpy.arange(0.0,1.0,0.01)
+		#samples = numpy.arange(0.0,1.0,0.05)
+		#samples = numpy.arange(0.0,1.0,0.1)
 		sample_points = self.getUVecSet(samples)
 		#print len(sample_points)
 		sample_points = self.makePointsUniform(sample_points)
@@ -317,7 +318,7 @@ class GPACurve:
 		u2 = 1.0
 		totalDist = 0.0
 
-		unew = scipy.arange(u1, u2 + iter, iter)
+		unew = numpy.arange(u1, u2 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -389,7 +390,7 @@ class GPACurve:
 			raise
 
 
-		unew = scipy.arange(u1, u2 + iter, iter)
+		unew = numpy.arange(u1, u2 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -444,7 +445,7 @@ class GPACurve:
 	def length(self, iter = 0.0001):
 		totalDist = 0
 
-		unew = scipy.arange(0, 1.0 + iter, iter)
+		unew = numpy.arange(0, 1.0 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -463,7 +464,7 @@ class GPACurve:
 	" this matching algorithm tries to put the splines directly on top of each other "
 	def matchSpline2(self, rearSpline, plot = False, index = 0):
 
-		samples = scipy.arange(0.0,1.0,0.1)
+		samples = numpy.arange(0.0,1.0,0.1)
 		sample_points = self.getUSet(samples)
 		sample_points2 = rearSpline.getUSet(samples)
 		distances = []
@@ -527,9 +528,9 @@ class GPACurve:
 
 		# if the end points are the same, lets default to a full length comparison
 		if u1_F == u0_F:
-			samples = scipy.arange(0.0,1.0,0.1)
+			samples = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples = scipy.arange(u0_F,u1_F,inc)
+			samples = numpy.arange(u0_F,u1_F,inc)
 
 		sample_points = self.getUSet(samples)
 
@@ -548,9 +549,9 @@ class GPACurve:
 		inc = diff/10.0
 
 		if u1_R == u0_R:
-			samples2 = scipy.arange(0.0,1.0,0.1)
+			samples2 = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples2 = scipy.arange(u0_R,u1_R,inc)
+			samples2 = numpy.arange(u0_R,u1_R,inc)
 
 		sample_points2 = rearSpline.getUSet(samples2)
 
@@ -585,7 +586,7 @@ class GPACurve:
 		return cost
 
 	def drawSpline(self, clr = '0.5'):
-		unew = scipy.arange(0, 1.01, 0.01)
+		unew = numpy.arange(0, 1.01, 0.01)
 		out = scipy.interpolate.splev(unew,self.tck)
 		
 		points = []
@@ -699,7 +700,7 @@ class GPACurve:
 		# we do this in three nested searches,
 		# sampling 10 uniformly distributed points at each level	
 
-		sample = scipy.arange(0.0,1.01,0.01)
+		sample = numpy.arange(0.0,1.01,0.01)
 		points = self.getUSet(sample)
 		min, min_i = self.findMinDistancePoint(points, pos)
 
@@ -723,7 +724,7 @@ class GPACurve:
 		diff = high_u - low_u
 		#print "high_u =", high_u
 		inc = diff/10.0
-		sample2 = scipy.arange(low_u,high_u,inc)
+		sample2 = numpy.arange(low_u,high_u,inc)
 
 		sample3 = []
 		for samp in sample2:

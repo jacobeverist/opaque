@@ -1,0 +1,7 @@
+numpy
+scipy
+matplotlib
+pillow
+scikit-image
+cython
+setuptools

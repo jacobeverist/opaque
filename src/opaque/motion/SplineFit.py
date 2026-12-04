@@ -1,5 +1,6 @@
 #from common import *
 
+import numpy
 from math import *
 from scipy.optimize import *
 import scipy.interpolate
@@ -38,7 +39,7 @@ class SplineFit:
 
 		#print "result =", self.u
 		#print self.tck
-		#unew = scipy.arange(0, 1.01, 0.01)
+		#unew = numpy.arange(0, 1.01, 0.01)
 		#out = scipy.interpolate.splev(unew,tck)
 
 	def findClosestFromPointSet(self):
@@ -100,7 +101,7 @@ class SplineFit:
 			raise
 
 
-		unew = scipy.arange(u1, u2 + iter, iter)
+		unew = numpy.arange(u1, u2 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -151,7 +152,7 @@ class SplineFit:
 	def length(self, iter = 0.0001):
 		totalDist = 0
 
-		unew = scipy.arange(0, 1.0 + iter, iter)
+		unew = numpy.arange(0, 1.0 + iter, iter)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 		points = []
@@ -170,7 +171,7 @@ class SplineFit:
 	" this matching algorithm tries to put the splines directly on top of each other "
 	def matchSpline2(self, rearSpline, plot = False, index = 0):
 
-		samples = scipy.arange(0.0,1.0,0.1)
+		samples = numpy.arange(0.0,1.0,0.1)
 		sample_points = self.getUSet(samples)
 		sample_points2 = rearSpline.getUSet(samples)
 		distances = []
@@ -234,9 +235,9 @@ class SplineFit:
 
 		# if the end points are the same, lets default to a full length comparison
 		if u1_F == u0_F:
-			samples = scipy.arange(0.0,1.0,0.1)
+			samples = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples = scipy.arange(u0_F,u1_F,inc)
+			samples = numpy.arange(u0_F,u1_F,inc)
 
 		sample_points = self.getUSet(samples)
 
@@ -255,9 +256,9 @@ class SplineFit:
 		inc = diff/10.0
 
 		if u1_R == u0_R:
-			samples2 = scipy.arange(0.0,1.0,0.1)
+			samples2 = numpy.arange(0.0,1.0,0.1)
 		else:
-			samples2 = scipy.arange(u0_R,u1_R,inc)
+			samples2 = numpy.arange(u0_R,u1_R,inc)
 
 		sample_points2 = rearSpline.getUSet(samples2)
 
@@ -300,7 +301,7 @@ class SplineFit:
 		return cost
 
 	def drawSpline(self, clr = '0.5'):
-		unew = scipy.arange(0, 1.01, 0.01)
+		unew = numpy.arange(0, 1.01, 0.01)
 		out = scipy.interpolate.splev(unew,self.tck)
 
 
@@ -338,7 +339,7 @@ class SplineFit:
 		# we do this in three nested searches,
 		# sampling 10 uniformly distributed points at each level	
 
-		sample = scipy.arange(0.0,1.01,0.01)
+		sample = numpy.arange(0.0,1.01,0.01)
 		points = self.getUSet(sample)
 		min, min_i = self.findMinDistancePoint(points, pos)
 
@@ -362,7 +363,7 @@ class SplineFit:
 		diff = high_u - low_u
 		#print "high_u =", high_u
 		inc = diff/10.0
-		sample2 = scipy.arange(low_u,high_u,inc)
+		sample2 = numpy.arange(low_u,high_u,inc)
 
 		sample3 = []
 		for samp in sample2:

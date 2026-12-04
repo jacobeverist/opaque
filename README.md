@@ -12,7 +12,7 @@ Traditional robotic mapping relies on exteroceptive sensors (cameras, LIDAR, son
 - **Tactile feedback**: Contact detection from body-environment interaction
 - **Motion planning**: Adaptive locomotion gaits and exploration behaviors
 
-The system uses a **physics-based simulator** (Bullet Physics + Ogre3D) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
+The system uses a **physics-based simulator** (Bullet Physics, with optional Ogre3D visualization) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
 
 ### Key Contributions
 
@@ -35,55 +35,47 @@ The system uses a **physics-based simulator** (Bullet Physics + Ogre3D) to valid
 
 ### Prerequisites
 
-This project was developed primarily on **Windows** with **Visual Studio C++** and has been migrated to **Python 3.x**. You'll need:
+The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13; the setup below is tested on macOS (Apple Silicon) with Homebrew.
 
-- **Python 3.x** (tested with Python 3.6+)
-- **Visual Studio C++** or equivalent C++ compiler
-- **Cython** for building extension modules
-- **NumPy, SciPy, Matplotlib**
-- **Pillow** (PIL fork for Python 3)
+- Python 3.13 and [uv](https://docs.astral.sh/uv/) (or any venv tool)
+- A C/C++ compiler (Xcode command line tools on macOS)
+- Bullet Physics 3.x (`brew install bullet`, or the `libbullet-dev` package on Linux)
 
-**Physics & Graphics Libraries**:
-- **Bullet Physics** - Physics simulation engine
-- **Ogre3D** - 3D visualization (optional for quick mode)
-- **OpenCV** - Computer vision utilities
-- **CGAL** - Computational geometry (for alpha shapes)
+CGAL, OpenCV, Ogre3D, python-graph and pca_module are no longer needed:
 
-> **Note**: Many dependencies are included in `ciba/` directory as zip files, tarballs, or installers. This project predates modern Python package management practices and includes vendored dependencies.
+- `alphamod` (alpha shapes, was CGAL) and `medialaxis` (skeletonization, was OpenCV) are pure-Python ports in `src/modules/alphashape/alphamod.py` and `src/modules/medialaxis/medialaxis.py`.
+- python-graph 1.3.1 is vendored and ported in `src/modules/graph/`; `nipals_mat` from pca_module is ported in `src/modules/pca_module.py`.
+- Ogre3D visualization is optional. When the `ogreprobe` extension is not built, `startSim.py` runs headless with `CmdDrawThings`.
 
-### Building Extensions
-
-Before running simulations, compile the Cython extension modules:
+### Setup
 
 ```bash
-# Build main modules
-cd src/modules
-python3 setup.py build_ext --inplace
+uv venv --python 3.13 .venv
+uv pip install --python .venv -r requirements.txt
+brew install bullet
 
-# Build individual modules (as needed)
-cd src/modules/bulletprobe && python3 setup.py build_ext --inplace
-cd src/modules/ogre && python3 setup.py build_ext --inplace
-cd src/modules/alphashape && python3 setup.py build_ext --inplace
-cd src/modules/medialaxis && python3 setup.py build_ext --inplace
-cd src/modules/nelmin && python3 setup.py build_ext --inplace
-cd src/modules/toro_module/trunk && python3 setup.py build_ext --inplace
+cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace
+cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace
+cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace
 ```
 
-> **Warning**: Building these modules requires the corresponding C++ libraries (Bullet, Ogre, CGAL) to be installed and accessible to the compiler.
+`src/modules/ogre` (Ogre3D) and `src/modules/toro_module` (TORO) are not built by these steps. Neither is needed by `startSim.py`.
 
-### Running Simulations
+### Running
 
-**Full simulation with 3D visualization:**
+**Smoke test** (startup, Bullet snake movement, mapping data processing; a few seconds):
 ```bash
 cd src
-python3 startSim.py --mapFile=testData/curveEnv/mapFile0004.txt
+../.venv/bin/python tests/smoke_test.py
 ```
 
-**Quick mode (no graphics, faster):**
+**Full simulation** (headless unless `ogreprobe` is built):
 ```bash
 cd src
-python3 startQuick.py --mapFile=testData/curveEnv/mapFile0004.txt
+../.venv/bin/python startSim.py --maxNumPoses 10
 ```
+
+`startQuick.py` replays a recorded pose series from `../testDir4/`, which is not in the repository, so it does not run as is.
 
 **Batch testing across multiple environments:**
 ```bash
@@ -99,7 +91,7 @@ python3 batchTests.py --maxNumPoses 100 --startOffset 0.0
 - `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features
 - `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features
 - `--startOffset <float>`: Probe start displacement offset
-- `--hideWindow <bool>`: Hide visualization window (startSim only)
+- `--hideWindow <bool>`: Hide visualization window (startSim with Ogre only)
 
 ## Project Structure
 
@@ -115,14 +107,15 @@ opaque/
 │   ├── modules/           # C++/Cython extension modules
 │   │   ├── bulletprobe/   # Bullet physics wrapper
 │   │   ├── ogre/          # Ogre3D Python bindings
-│   │   ├── alphashape/    # Alpha shape computation (CGAL)
-│   │   ├── medialaxis/    # Medial axis extraction
+│   │   ├── alphashape/    # Alpha shape computation (alphamod.py)
+│   │   ├── medialaxis/    # Medial axis extraction (medialaxis.py)
+│   │   ├── graph/         # python-graph 1.3.1, ported to Python 3
 │   │   └── *.pyx          # Math utilities (transforms, ICP, stability)
 │   ├── mapLibrary/        # Test environment definitions
 │   ├── testData/          # Test datasets and results
 │   ├── tests/             # Unit tests
 │   ├── startSim.py        # Main entry point (with visualization)
-│   └── startQuick.py      # Quick mode entry point (no graphics)
+│   └── startQuick.py      # Replays a recorded series (data not in repo)
 ├── doc/                   # Dissertation, papers, presentations
 ├── ciba/                  # Vendored dependencies (libraries, installers)
 ├── CLAUDE.md              # Detailed developer documentation
@@ -174,19 +167,26 @@ Process pools are automatically cleaned up on exit.
 
 ## Python 3 Migration
 
-✅ This codebase has been **fully migrated from Python 2.x to Python 3.x**:
+The code was converted with `2to3` in 2025 and made to run on Python 3.13, numpy 2 and scipy 1.16 in 2026. Changes beyond `2to3`:
 
-- All files in `src/` converted using `2to3`
-- All Cython modules in `src/modules/` updated with Python 3 syntax
-- Setup scripts migrated: `Cython.Distutils` → `Cython.Build`
-- Language level directive added: `compiler_directives={'language_level': "3"}`
-- Print statements → `print()` functions
-- `cPickle` → `pickle`
-- Dictionary iterators updated
+- Mixed tab/space indentation expanded at 8 columns, the width the Python 2 code relied on.
+- Integer division restored with `//` where Python 2 `/` produced an integer index or size (`numPixel/2`, `len(x)/n`, multiprocessing chunk sizes).
+- Removed scipy aliases (`scipy.arange`, `scipy.cov`, `scipy.polyfit`, `scipy.polyval`) replaced with numpy.
+- Builtins `max`, `min`, `round`, `pow`, `divmod`, `abs`, `bool` restored after `from numpy import *`, because numpy 2 exports them and numpy 1.x did not.
+- `exec()` of saved state reads its variables from an explicit namespace, because Python 3 `exec` cannot bind function locals.
+- `StableCurve` sorts spline input by x, because current scipy rejects decreasing x in `UnivariateSpline`.
+- Python 2 ordering of `None` below numbers kept explicitly where a value can be `None`.
+- Bullet wrapper built against Bullet 3.25 (`getMotorTargetVelosity` was renamed `getMotorTargetVelocity`).
 
-See `CLAUDE.md` for detailed migration notes.
+See `CLAUDE.md` for developer notes.
 
 ## Testing
+
+**Smoke test** (use this to check an environment or a change):
+```bash
+cd src
+../.venv/bin/python tests/smoke_test.py
+```
 
 **Unit tests**:
 ```bash
@@ -209,10 +209,10 @@ python3 batchTests.py --maxNumPoses 100
 
 ## Known Limitations
 
-- **Platform**: Primarily developed and tested on Windows with Visual Studio C++
-- **Dependencies**: Includes vendored libraries (non-standard for modern Python projects)
-- **Build complexity**: Requires manual installation of C++ dependencies (Bullet, Ogre, CGAL)
-- **Documentation**: Code predates modern documentation practices; see `CLAUDE.md` for guidance
+- **Visualization**: Ogre3D 1.x cannot be built on current macOS, so `startSim.py` runs headless there.
+- **Ported geometry**: `alphamod` and `medialaxis` are Python ports of the CGAL and OpenCV versions. `alphamod` returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
+- **Runtime coverage**: The smoke test covers startup, movement and single-pose data processing. Full multi-pose runs have only been exercised for the first few poses; later stages may still hit Python 2/3 differences.
+- **Dependencies**: The repository still contains the vendored libraries in `ciba/` and `src/modules/*/` (Bullet 2.x, CGAL 4.2, boost 1.53), which the Python 3 setup does not use.
 
 ## Citation
 

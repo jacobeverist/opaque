@@ -19,6 +19,8 @@ from .maps.functions import *
 import hashlib
 
 import scipy
+
+import numpy
 import pca_module
 #from maps import toro
 
@@ -239,12 +241,12 @@ class TestUnit(SnakeControl):
 			xP.append(p[0])
 			yP.append(p[1])
 		
-		(ar1,br1)= scipy.polyfit(xP,yP,1)
+		(ar1,br1)= numpy.polyfit(xP,yP,1)
 
 
 		m = hashlib.md5()
-		m.update(repr((ar1,br1)))
-		polyfit1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr((ar1,br1)).encode())
+		polyfit1_md5 = int(m.hexdigest(),16)
 		
 		xP = []
 		yP = []
@@ -252,11 +254,11 @@ class TestUnit(SnakeControl):
 			xP.append(p[0])
 			yP.append(p[1])
 		
-		(ar1,br1)= scipy.polyfit(xP,yP,1)
+		(ar1,br1)= numpy.polyfit(xP,yP,1)
 
 		m = hashlib.md5()
-		m.update(repr((ar1,br1)))
-		polyfit2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr((ar1,br1)).encode())
+		polyfit2_md5 = int(m.hexdigest(),16)
 		
 		if polyfit1_md5_nom == polyfit1_md5:
 			print("polyfit1 PASS")
@@ -275,8 +277,8 @@ class TestUnit(SnakeControl):
 		foo.append(random.gauss(0.0,0.0001))
 
 		m = hashlib.md5()
-		m.update(repr(foo))
-		rand_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(foo).encode())
+		rand_md5 = int(m.hexdigest(),16)
 
 		rand_md5_nom = 287040259466010197236266034435345065463
 		if rand_md5_nom == rand_md5:
@@ -306,18 +308,18 @@ class TestUnit(SnakeControl):
 
 
 		m = hashlib.md5()
-		m.update(repr(hull1))
-		hull1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(hull1).encode())
+		hull1_md5 = int(m.hexdigest(),16)
 		m = hashlib.md5()
-		m.update(repr(hull2))
-		hull2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(hull2).encode())
+		hull2_md5 = int(m.hexdigest(),16)
 
 		m = hashlib.md5()
-		m.update(repr(axis1))
-		axis1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(axis1).encode())
+		axis1_md5 = int(m.hexdigest(),16)
 		m = hashlib.md5()
-		m.update(repr(axis2))
-		axis2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(axis2).encode())
+		axis2_md5 = int(m.hexdigest(),16)
 
 		if hull1_md5_nom == hull1_md5:
 			print("hull1 PASS")
@@ -356,11 +358,11 @@ class TestUnit(SnakeControl):
 		points2 = spline2.getUniformSamples()
 
 		m = hashlib.md5()
-		m.update(repr(points1))
-		points1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(points1).encode())
+		points1_md5 = int(m.hexdigest(),16)
 		m = hashlib.md5()
-		m.update(repr(points2))
-		points2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(points2).encode())
+		points2_md5 = int(m.hexdigest(),16)
 							
 		#points1_md5_nom = 264552187170657706332967220739035361890
 		#points2_md5_nom = 261841834995931355572820968043753689877			
@@ -399,8 +401,8 @@ class TestUnit(SnakeControl):
 		poseGraph.mergePriorityConstraints()
 
 		m = hashlib.md5()
-		m.update(repr(poseGraph.edgePriorityHash))
-		edges1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(poseGraph.edgePriorityHash).encode())
+		edges1_md5 = int(m.hexdigest(),16)
 		
 		poseGraph = PoseGraph(self.probe, self.contacts)					
 		poseGraph.restoreState("result_2012_08_27", num_poses)
@@ -415,8 +417,8 @@ class TestUnit(SnakeControl):
 		poseGraph.mergePriorityConstraints()
 		
 		m = hashlib.md5()
-		m.update(repr(poseGraph.edgePriorityHash))
-		edges2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(poseGraph.edgePriorityHash).encode())
+		edges2_md5 = int(m.hexdigest(),16)
 		
 		edges1_md5_nom = 146731739815347910490180057980616635724
 		edges2_md5_nom = 146731739815347910490180057980616635724
@@ -460,11 +462,11 @@ class TestUnit(SnakeControl):
 		e_list2.sort()
 
 		m = hashlib.md5()
-		m.update(repr(v_list2))
-		v_list_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(v_list2).encode())
+		v_list_md5 = int(m.hexdigest(),16)
 		m = hashlib.md5()
-		m.update(repr(e_list2))
-		e_list_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(e_list2).encode())
+		e_list_md5 = int(m.hexdigest(),16)
 				
 		#print "v_list2:", repr(v_list2)
 		#print "e_list2:", repr(e_list2)		
@@ -474,11 +476,11 @@ class TestUnit(SnakeControl):
 
 
 		m = hashlib.md5()
-		m.update(repr(v_list2))
-		v_list_md5_nom = int(m.digest().encode('hex'),16)
+		m.update(repr(v_list2).encode())
+		v_list_md5_nom = int(m.hexdigest(),16)
 		m = hashlib.md5()
-		m.update(repr(e_list2))
-		e_list_md5_nom = int(m.digest().encode('hex'),16)
+		m.update(repr(e_list2).encode())
+		e_list_md5_nom = int(m.hexdigest(),16)
 
 		if v_list_md5_nom == v_list_md5:
 			print("v_list PASS")
@@ -516,7 +518,7 @@ class TestUnit(SnakeControl):
 			x_list.append(p[0])
 			y_list.append(p[1])
 	
-		cov_a = scipy.cov(x_list,y_list)
+		cov_a = numpy.cov(x_list,y_list)
 	
 		loadings = []
 	
@@ -525,14 +527,14 @@ class TestUnit(SnakeControl):
 		scores, loadings, E = pca_module.nipals_mat(cov_a, 2, 0.000001, False)	
 
 		m = hashlib.md5()
-		m.update(repr(loadings))
-		loadings1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(loadings).encode())
+		loadings1_md5 = int(m.hexdigest(),16)
 
 		scores, loadings, E = pca_module.nipals_mat(cov_a, 2, 0.000001, False)	
 
 		m = hashlib.md5()
-		m.update(repr(loadings))
-		loadings2_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(loadings).encode())
+		loadings2_md5 = int(m.hexdigest(),16)
 
 		loadings1_md5_nom = 4604468617513472537582329011925291178
 		loadings2_md5_nom = 4604468617513472537582329011925291178
@@ -569,12 +571,12 @@ class TestUnit(SnakeControl):
 		e, lmbda = scsgp.dominantEigenvectors2(A)
 
 		m = hashlib.md5()
-		m.update(repr(e))
-		e1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(e).encode())
+		e1_md5 = int(m.hexdigest(),16)
 
 		m = hashlib.md5()
-		m.update(repr(lmbda))
-		lmbda1_md5 = int(m.digest().encode('hex'),16)
+		m.update(repr(lmbda).encode())
+		lmbda1_md5 = int(m.hexdigest(),16)
 
 		e1_md5_nom = 74415382024037744883544301949964047172
 		lmbda1_md5_nom = 91214331286978604462059783908825041166
@@ -646,7 +648,7 @@ class TestUnit(SnakeControl):
 					raise
 				
 				vertices = []
-				for i in range(len(sArr)/2):
+				for i in range(len(sArr)//2):
 					vertices.append([float(sArr[2*i]), float(sArr[2*i + 1])])
 				isDone = True
 			except:
@@ -655,8 +657,8 @@ class TestUnit(SnakeControl):
 
 		print("nomPoints = " + repr(vertices))
 		m = hashlib.md5()
-		m.update(repr(vertices))
-		vert_md5 = int(m.digest().encode('hex'),16)	
+		m.update(repr(vertices).encode())
+		vert_md5 = int(m.hexdigest(),16)	
 		
 		if vert_md5 == vert_md5_nom:
 			print("alpha PASS")
@@ -711,8 +713,8 @@ class TestUnit(SnakeControl):
 				#print sArr	
 	
 		m = hashlib.md5()
-		m.update(repr(vertices))
-		vert_md5 = int(m.digest().encode('hex'),16)	
+		m.update(repr(vertices).encode())
+		vert_md5 = int(m.hexdigest(),16)	
 		
 		if vert_md5 == vert_md5_nom:
 			print("alpha PASS")

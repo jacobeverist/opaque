@@ -1,4 +1,5 @@
 
+import numpy
 from math import sqrt
 import scipy.interpolate
 import random
@@ -68,7 +69,11 @@ class StableCurve:
         #print "foreArray:", foreArray
         #print "backArray:", backArray
 
-        self.foreSpline = scipy.interpolate.UnivariateSpline(foreArray[0], foreArray[1], s = 2.5)    
+        " horizontalizePosture() leaves x decreasing; scipy >= 0.15 requires increasing x, so sort "
+        foreArray = [list(a) for a in zip(*sorted(zip(foreArray[0], foreArray[1])))]
+        backArray = [list(a) for a in zip(*sorted(zip(backArray[0], backArray[1])))]
+
+        self.foreSpline = scipy.interpolate.UnivariateSpline(foreArray[0], foreArray[1], s = 2.5)
         #print "foreSpline =", self.foreSpline
         self.backSpline = scipy.interpolate.UnivariateSpline(backArray[0], backArray[1], s = 2.5)
         
@@ -112,7 +117,7 @@ class StableCurve:
             x_list.append(p[0])
             y_list.append(p[1])
     
-        cov_a = scipy.cov(x_list,y_list)
+        cov_a = numpy.cov(x_list,y_list)
     
         loadings = []
     

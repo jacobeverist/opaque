@@ -43,12 +43,12 @@ def testAlpha():
 			numVert = len(vertices)
 			
 			if numVert <= 2:
-				print "Failed, hull had only", numVert, "vertices"
+				print("Failed, hull had only", numVert, "vertices")
 				raise
 			
 			isDone = True
 		except:
-			print "hull has holes!  retrying..."
+			print("hull has holes!  retrying...")
 			#print sArr	
 
 	m = hashlib.md5()
@@ -56,9 +56,9 @@ def testAlpha():
 	vert_md5 = int(m.digest().encode('hex'),16)	
 	
 	if vert_md5 == vert_md5_nom:
-		print "alpha PASS"
+		print("alpha PASS")
 	else:
-		print "alpha FAIL"
+		print("alpha FAIL")
 
 	#for k in range(len(vertices)):
 	#	print nomPoints[k], vertices[k]

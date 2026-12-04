@@ -6,14 +6,18 @@ from Cython.Build import cythonize
 
 if os.name == 'posix':
 
-	BULLET_DIR = '/usr/local/include/bullet'
+	# Bullet 3.x from Homebrew (macOS) or the system package (Linux)
+	PREFIX = '/opt/homebrew' if os.path.isdir('/opt/homebrew/include/bullet') else '/usr/local'
+	if not os.path.isdir(PREFIX + '/include/bullet'):
+		PREFIX = '/usr'
+	BULLET_DIR = PREFIX + '/include/bullet'
 
 	ext_modules = [Extension("bulletsnakeprobe",
 			["bulletsnakeprobe.pyx", "BulletSnake.cpp"],
 			language="c++",
-			#extra_compile_args=['-fPIC'],
 			include_dirs=[BULLET_DIR],
-			libraries=["BulletDynamics", "LinearMath", "BulletCollision"],
+			library_dirs=[PREFIX + '/lib'],
+			libraries=["BulletDynamics", "BulletCollision", "LinearMath"],
 								)]
 
 elif os.name == 'nt':

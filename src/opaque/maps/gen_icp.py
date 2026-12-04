@@ -137,15 +137,15 @@ def batchGlobalICP(args):
 	print("nproc =", nproc)
 	
 	# compute chunk size
-	chunk_size = ndata / nproc
+	chunk_size = ndata // nproc
 	chunk_size = 2 if chunk_size < 2 else chunk_size
 	
 	print("chunk_size =", chunk_size)
-	print("max_size =", ndata/chunk_size)
+	print("max_size =", ndata//chunk_size)
 	
 	# set up a pool of processes
-	qin = processing.Queue(maxsize=ndata/chunk_size)
-	qout = processing.Queue(maxsize=ndata/chunk_size)
+	qin = processing.Queue(maxsize=ndata//chunk_size)
+	qout = processing.Queue(maxsize=ndata//chunk_size)
 	pool = [processing.Process(target=__remote_ICP,
 				args=(rank, qin, qout))
 					for rank in range(nproc)]
@@ -448,7 +448,7 @@ def findLocalNormal(pnt,points):
 	x_list.append(pnt[0])
 	y_list.append(pnt[1])
 
-	cov_a = scipy.cov(x_list,y_list)
+	cov_a = numpy.cov(x_list,y_list)
 
 	loadings = []
 
@@ -3446,7 +3446,7 @@ def doTest():
 	print("initGuess:", initGuess)
 		
 	#for u1 in uSet:
-	for i in range(len(uSet)/2):
+	for i in range(len(uSet)//2):
 
 		u1 = uSet[2*i]
 		#print "doing u1 =", u1

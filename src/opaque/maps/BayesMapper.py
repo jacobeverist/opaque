@@ -24,7 +24,6 @@ from .MapState import MapState
 
 import random
 
-from guppy import hpy
 
 
 def printStack():
@@ -230,7 +229,10 @@ class BayesMapper:
 
 		self.travelDirs
 
-		exec(saveStr)
+		# Py3 exec cannot bind function locals: run in a namespace and read back
+		saveVars = {'self': self}
+		exec(saveStr, globals(), saveVars)
+		mapHypIDs = saveVars.get('mapHypIDs')
 		self.poseData.travelDirs = self.poseData.travelDirs[nodeID]
 		self.particleIDs = existParticleIDs
 		self.walls = existWalls
@@ -373,9 +375,6 @@ class BayesMapper:
 		#for pID in toDelete:
 		#	del hypSet[pID]
 
-		hp = hpy()
-		print(hp.heap())
-
 		return hypSet
 
 
@@ -428,7 +427,9 @@ class BayesMapper:
 		saveStr = saveStr.replace('\r\n','\n')
 		
 		self.poseData = PoseData()
-		exec(saveStr)
+		saveVars = {'self': self}
+		exec(saveStr, globals(), saveVars)
+		mapHypIDs = saveVars.get('mapHypIDs')
 		
 		for hid in mapHypIDs:
 			self.mapHyps[hid] = MapState(self.poseData, hid)

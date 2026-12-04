@@ -195,7 +195,7 @@ class TestProcess(SnakeControl):
 			#self.mapGraph.forceUpdate(False)
 			#self.globalState = 6
 
-			print("Start Time:", time.clock())
+			print("Start Time:", time.perf_counter())
 
 	def doInitAnchor(self):
 		

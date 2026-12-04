@@ -47,7 +47,7 @@ def _isRightTurn(xxx_todo_changeme):
     assert p != q and q != r and p != r
             
     if _myDet(p, q, r) < 0:
-	return 1
+        return 1
     else:
         return 0
 
@@ -71,14 +71,14 @@ def _makeRandomData(numPoints=10, sqrLength=100, addCornerPoints=0):
     min, max = 0, sqrLength
     P = []
     for i in range(numPoints):
-	rand = random.randint
-	x = rand(min+1, max-1)
-	y = rand(min+1, max-1)
-	P.append((x, y))
+        rand = random.randint
+        x = rand(min+1, max-1)
+        y = rand(min+1, max-1)
+        P.append((x, y))
 
     # Add some "outmost" corner points.
     if addCornerPoints != 0:
-	P = P + [(min, min), (max, max), (min, max), (max, min)]
+        P = P + [(min, min), (max, max), (min, max), (max, min)]
 
     return P
 
@@ -140,7 +140,7 @@ def saveAsEps(P, H, boxSize, path):
 
 
 def isPointInHull(r, P):
-	return _isPointInPolygon(r,P)
+        return _isPointInPolygon(r,P)
 
 def convexHull(P):
     "Calculate the convex hull of a set of points."
@@ -152,17 +152,17 @@ def convexHull(P):
     # Build upper half of the hull.
     upper = [points[0], points[1]]
     for p in points[2:]:
-	upper.append(p)
-	while len(upper) > 2 and not _isRightTurn(upper[-3:]):
-	    del upper[-2]
+        upper.append(p)
+        while len(upper) > 2 and not _isRightTurn(upper[-3:]):
+            del upper[-2]
 
     # Build lower half of the hull.
     points.reverse()
     lower = [points[0], points[1]]
     for p in points[2:]:
-	lower.append(p)
-	while len(lower) > 2 and not _isRightTurn(lower[-3:]):
-	    del lower[-2]
+        lower.append(p)
+        while len(lower) > 2 and not _isRightTurn(lower[-3:]):
+            del lower[-2]
 
     # Remove duplicates.
     del lower[0]

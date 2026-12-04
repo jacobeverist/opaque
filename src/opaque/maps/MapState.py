@@ -1442,7 +1442,7 @@ class MapState:
 					isReject = True
 
 				""" contiguity between current and previous pose """
-				if overlapSum > 1e10:
+				if overlapSum is not None and overlapSum > 1e10:  # Py2: None > x was False
 					print("reject because no overlap")
 					isReject = True
 
