@@ -16,7 +16,6 @@ sys.path.insert(1,relPath + "/modules/nelmin")
 sys.path.insert(1,relPath + "/modules/bulletprobe")
 sys.path.insert(1,relPath + "/modules/medialaxis")
 sys.path.insert(1,relPath + "/modules/alphashape")
-sys.path.insert(1,relPath + "/modules/ogre")
 
 #os.environ['PATH'] = 'c:\\opencv-2.4.6.0\\build\\x86\\vc9\\bin' + ';' + os.environ['PATH']
 #os.environ['PATH'] = os.getcwd() + '\\binaries\\boost_1_53_0\\lib' + ';' + os.environ['PATH']
@@ -26,8 +25,6 @@ import argparse
 
 parser = argparse.ArgumentParser(description='DarkMapper Simulator')
 parser.add_argument('--mapFile', type=str, help="text file containing environment map")
-parser.add_argument('--restoreConfig', type=bool, default=False, help="restore ogre config from file instead of diplaying dialog")
-parser.add_argument('--hideWindow', type=bool, default=False, help="hide Ogre window")
 # maxNumPoses
 parser.add_argument('--maxNumPoses', type=int, default=300, help="max number of poses")
 # numPoseParticles
@@ -54,15 +51,11 @@ args = parser.parse_args()
 
 from bulletsnakeprobe import BulletSnakeProbe
 
-from opaque.robot.QuickProbe import QuickProbe
 from opaque.robot.BulletProbe import BulletProbe
 
 from opaque.TestNavigation import TestNavigation
-from opaque.TestProcess import TestProcess
-#from opaque.TestUnit import TestUnit
 from opaque.ControlError import *
 from opaque.CmdDrawThings import CmdDrawThings
-from opaque.DrawThings import DrawThings
 
 import traceback 
 import cProfile
@@ -115,13 +108,7 @@ def createTest():
 	print("args:", args)
 
 	
-	# Ogre visualization when the ogreprobe extension is built, headless otherwise
-	try:
-		import ogreprobe
-		drawThings = DrawThings(probe, hideWindow = args.hideWindow, restoreConfig = args.restoreConfig)
-	except ImportError:
-		print("ogreprobe not available, running headless")
-		drawThings = CmdDrawThings(probe.robotParam)
+	drawThings = CmdDrawThings(probe.robotParam)
 
 	# args.maxNumPoses
 	# args.numPoseParticles

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (Bullet/Ogre) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
+This is **Opaque/DarkMapper**, a robotic navigation and mapping system for snake-like probe robots operating in unknown environments. The system uses a physics-based simulator (Bullet) to test navigation algorithms that enable a flexible snake robot to explore, map, and navigate through complex environments using tactile sensing.
 
 ## Running the Simulator
 
@@ -18,35 +18,23 @@ cd src
 ../.venv/bin/python tests/smoke_test.py
 ```
 
-**Full Simulation** (Ogre visualization if `ogreprobe` is built, otherwise headless via `CmdDrawThings`):
+**Full Simulation** (headless, `CmdDrawThings`):
 ```bash
 cd src
 ../.venv/bin/python startSim.py --maxNumPoses 10
 ```
 
-**Quick Mode:** `startQuick.py` replays a recorded series from `../testDir4/` (`localStateSave_*.txt` etc.) that is not in the repository, so it does not run as is.
 
 ### Common Command-Line Arguments
 
-Both `startSim.py` and `startQuick.py` accept:
-- `--mapFile <path>`: Load environment map from file (e.g., `--mapFile=testData/curveEnv/mapFile0004.txt`); `startQuick.py` ignores it
-- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300 for startSim, varies for startQuick)
+`startSim.py` accepts:
+- `--mapFile <path>`: Load environment map from file (e.g., `--mapFile=testData/curveEnv/mapFile0004.txt`)
+- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300)
 - `--numPoseParticles <int>`: Number of pose particles for particle filter (default: 40)
 - `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features (default: enabled)
 - `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features (default: disabled)
 - `--startOffset <float>`: Probe start displacement offset (default: 0.0)
-- `--restoreConfig <bool>`: Restore Ogre config from file (startSim with Ogre only)
-- `--hideWindow <bool>`: Hide Ogre visualization window (startSim with Ogre only)
 
-### Batch Testing
-
-Run multiple test scenarios:
-```bash
-cd src/tests
-python batchTests.py --maxNumPoses 100 --startOffset 0.0 [--bendFeature]
-```
-
-This runs tests across predefined map sets and stores results in separate directories.
 
 ## Architecture
 
@@ -54,13 +42,11 @@ This runs tests across predefined map sets and stores results in separate direct
 
 **Robot Models** (`src/opaque/robot/`):
 - `BulletProbe.py`: Full physics simulation using Bullet engine
-- `QuickProbe.py`: Fast kinematic simulation without full physics
 - `SnakeProbe.py`: Base snake robot interface
 - Each probe has ~40 segments with configurable length, width, and torque limits
 
 **Control & Navigation** (`src/opaque/`):
 - `TestNavigation.py`: Main navigation controller with exploration and path-following
-- `TestProcess.py`: Alternative process-based control system
 - `SnakeControl.py`: Base control interface
 
 **Behaviors** (`src/opaque/behaviors/`):
@@ -95,8 +81,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `AverageContacts.py`: Estimates robot pose from tactile contact sensors
 
 **Visualization** (`src/opaque/`):
-- `DrawThings.py`: Ogre-based 3D visualization
-- `CmdDrawThings.py`: Command-line visualization fallback
+- `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
 
 ### C++/Cython Extensions
 
@@ -108,13 +93,12 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `transform.pyx`: Joint transformation computations
 - `stability.pyx`: Stability analysis
 - `reference.pyx`: Reference frame computations
-- `servo.pyx`, `func.pyx`, `icp.pyx`: Various math utilities
+- `func.pyx`, `icp.pyx`: Various math utilities
 - Build with: `cd src/modules && python setup.py build_ext --inplace`
 
 **Geometric Libraries**:
 - `alphashape/`: Alpha shape computation; `alphamod.py` (scipy Delaunay) replaces the CGAL extension
 - `medialaxis/`: Medial axis extraction; `medialaxis.py` (numpy port of skeletonizeCV.cpp) replaces the OpenCV extension
-- `ogre/`: Ogre3D Python bindings (optional, not buildable on current macOS)
 
 ### Map File Format
 
@@ -126,7 +110,7 @@ walls = [
 ]
 ```
 
-Test maps are in `src/mapLibrary/` and `src/testData/curveEnv/`.
+The default test map is `src/testData/curveEnv/mapFile0004.txt`.
 
 ## Development Workflow
 
@@ -146,11 +130,10 @@ cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace # bu
 
 Modules that are not built:
 - `alphashape` (CGAL) and `medialaxis` (OpenCV 1.x C API): replaced by pure-Python ports `alphashape/alphamod.py` and `medialaxis/medialaxis.py` with the same function signatures. The `.pyx`/C++ sources are kept for reference.
-- `ogre` (Ogre3D 1.x + OIS): not buildable on current macOS. `startSim.py` falls back to `CmdDrawThings` and `DrawThings.py` imports `ogreprobe` only when constructed.
-- `toro_module`: only used by `src/concepts/toro.py`.
+- `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`); `startSim.py` uses `CmdDrawThings`.
 
 Other dependency replacements:
-- `import graph` resolves to `src/modules/graph/`, python-graph 1.3.1 from `ciba/docker/python-graph-1.3.1.zip` ported to Python 3 (`has_key`, `iterkeys`, `keys()` returning lists).
+- `import graph` resolves to `src/modules/graph/`, python-graph 1.3.1 (originally vendored in `ciba/docker/python-graph-1.3.1.zip`, removed in the prune) ported to Python 3 (`has_key`, `iterkeys`, `keys()` returning lists).
 - `import pca_module` resolves to `src/modules/pca_module.py`, a numpy 2 port of `nipals_mat` that follows the original iteration so loading signs match.
 - `guppy` heap profiling was removed from `BayesMapper.py`.
 
@@ -184,7 +167,6 @@ sys.path.insert(1, relPath + "/modules/nelmin")
 sys.path.insert(1, relPath + "/modules/bulletprobe")
 sys.path.insert(1, relPath + "/modules/medialaxis")
 sys.path.insert(1, relPath + "/modules/alphashape")
-sys.path.insert(1, relPath + "/modules/ogre")
 ```
 
 ### Multiprocessing Cleanup
@@ -254,4 +236,4 @@ Dissertation materials: `doc/Dissertation/`
 - Default recursion limit is 10000 for deep mapping computations
 - Random seed is fixed to 0 for reproducibility in both main scripts
 - All non-vendored Python code compiles on Python 3.13; runtime coverage is the smoke test plus the first few poses of `startSim.py` (see Migration Status)
-- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The ciba/ directory contains some of the downloadable libraries that are dependencies.  The src/ directory contains all code with the `src/opaque` directory being the core software for running simulations and producing maps as results.
+- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  The src/ directory contains all code with the `src/opaque` directory being the core software for running simulations and producing maps as results.

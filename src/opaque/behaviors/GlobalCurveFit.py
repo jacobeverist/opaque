@@ -41,93 +41,11 @@ class GlobalCurveFit(Behavior):
 		self._allRefNodes = []
 		self._allRefEnt = []
 
-	def __del__(self):
-
-		self.clearDraw()
-		#self.probe._mgr.destroySceneNode(self.parentNode)
-				
 	def setCurve(self, curve):
 		self.curve = curve
 		self.computePathDirection()
 		
 		print("globalCurveFit Behavior direction =", self.direction)
-	
-	def clearDraw(self):
-		
-
-		# deference the child nodes now
-		for child in self.childNodes:
-			self.probe._mgr.destroySceneNode(child)
-
-		self.childNodes = []
-	
-		for child in self.childEntities:
-			self.probe._mgr.destroyEntity(child)
-	
-		self.childEntities = []
-		
-		for child in self.childSegNodes:
-			self.probe._mgr.destroySceneNode(child)
-
-		self.childSegNodes = []
-	
-		for child in self.childSegEntities:
-			self.probe._mgr.destroyEntity(child)
-
-		self.childSegEntities = []
-		
-		# remove all children
-		if self.parentNode != 0:
-			self.parentNode.removeAllChildren()
-
-
-	def draw(self):
-		
-		if self.parentNode == 0:
-			self.parentNode = self.probe._mgr.getRootSceneNode().createChildSceneNode("globalCurveRoot" + str(self.nodeCount))
-
-		self.clearDraw()
-
-		if self.currNode != 0:
-			#onSegPose = Pose(self.contacts.getClosestPose(self.currNode.rootNode))
-			onSegPose = Pose(self.contacts.getAveragePose(self.currNode.rootNode))
-			onSegActPose = Pose( self.probe.getActualJointPose(self.currNode.rootNode))
-	
-		# draw the points in the simulation
-		#for i in range(len(self.realPath)):
-		for i in arange(0.0,1.0, 0.01):
-			
-			pnt = self.curve.getU(i)
-
-			" convert points from estimated points to actual points in view "
-			if self.currNode != 0:
-				newPnt = copy(pnt)
-				
-				localPnt = onSegPose.convertGlobalToLocal(pnt)
-				pnt = onSegActPose.convertLocalToGlobal(localPnt)
-				
-				#localPnt = pose.convertGlobalToLocal(pnt)
-				#pnt = pose2.convertLocalToGlobal(localPnt)
-			
-			
-			# take samples from the fitted curve
-			#pnt = copy(self.realPath[i])
-
-			childNode = self.parentNode.createChildSceneNode("globalCurvePoint" + str(self.nodeCount) + "_" + str(i))
-			self.childNodes.append(childNode)
-	
-			currEntity = self.probe._mgr.createEntity("globalCurveEnt" + str(self.nodeCount) + "_" +str(i), "Cube.mesh")
-			currEntity.setCastShadows(False)
-			currEntity.setMaterialName("Green")
-			self.childEntities.append(currEntity)
-
-			#position = ogre.Vector3(pnt[0],0.0,pnt[1])
-			#childNode.setPosition(position)
-	
-			#size = ogre.Vector3(0.03,0.03,0.03)
-			#childNode.setScale(size)
-	
-			childNode.attachObject(currEntity)
 	
 	def setBoundaries(self, startNode, endNode):
 		self.startNode = startNode
@@ -397,46 +315,6 @@ class GlobalCurveFit(Behavior):
 				yTotal = yTotal + self.segLength*sin(totalAngle)
 
 
-			"""
-			#print "creating child node " + "globalSegPoint" + str(self.nodeCount) + "_" + str(i)
-			childNode = self.parentNode.createChildSceneNode("globalSegPoint" + str(self.nodeCount) + "_" + str(i))
-			self.childSegNodes.append(childNode)
-	
-			currEntity = self.probe._mgr.createEntity("globalSegEnt" + str(self.nodeCount) + "_" +str(i), "Cube.mesh")
-			currEntity.setCastShadows(False)
-			currEntity.setMaterialName("Red")
-			self.childSegEntities.append(currEntity)
-
-			pnt = [xTotal,yTotal]
-			if self.currNode != 0:
-				localPnt = onSegPose.convertGlobalToLocal(pnt)
-				pnt = onSegActPose.convertLocalToGlobal(localPnt)
-	
-				#localPnt = pose.convertGlobalToLocal(pnt)
-				#pnt = pose2.convertLocalToGlobal(localPnt)
-
-
-			if segmentOrder == -1:
-				pnt[0] = pnt[0] + 0.5*self.segLength*cos(totalAngle)
-				pnt[1] = pnt[1] + 0.5*self.segLength*sin(totalAngle)
-			
-			else:
-				pnt[0] = pnt[0] - 0.5*self.segLength*cos(totalAngle)
-				pnt[1] = pnt[1] - 0.5*self.segLength*sin(totalAngle)
-
-			position = ogre.Vector3(pnt[0],0.0,pnt[1])
-			#position = ogre.Vector3(xTotal,0.0,yTotal)
-			
-			R = ogre.Quaternion(-ogre.Radian(totalAngle), ogre.Vector3().UNIT_Y)
-			
-			childNode.setPosition(position)
-			childNode.setOrientation(R)
-			
-			size = ogre.Vector3(ARMLENGTH, 0.01, ARMWIDTH)
-			childNode.setScale(size)
-	
-			childNode.attachObject(currEntity)
-			"""
 
 		return False
 

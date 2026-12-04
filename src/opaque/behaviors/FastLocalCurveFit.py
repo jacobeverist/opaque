@@ -90,49 +90,6 @@ class FastLocalCurveFit(Behavior):
 	def setRootNode(self, node):
 		self.rootNode = node
 
-	def draw(self):
-
-		if self.parentNode == 0:
-			self.parentNode = self.probe._mgr.getRootSceneNode().createChildSceneNode("fastLocalCurveRoot" + str(self.nodeCount))
-
-		
-		# remove all children
-		self.parentNode.removeAllChildren()
-
-		# deference the child nodes now
-		for child in self.childNodes:
-			self.probe._mgr.destroySceneNode(child)
-
-		self.childNodes = []
-	
-		for child in self.childEntities:
-			self.probe._mgr.destroyEntity(child)
-	
-		self.childEntities = []
-
-		points = self.curve.getPoints()
-
-		# draw the points in the simulation
-		for i in range(len(points)):
-
-			pnt = points[i]
-
-			childNode = self.parentNode.createChildSceneNode("fastLocalCurvePoint" + str(i) + "_" + str(self.nodeCount))
-			self.childNodes.append(childNode)
-
-			currEntity = self.probe._mgr.createEntity("fastLocalCurveEnt"+str(i) + "_" + str(self.nodeCount), "Cube.mesh")
-			currEntity.setCastShadows(False)
-			currEntity.setMaterialName("Green")
-			self.childEntities.append(currEntity)
-
-			#position = ogre.Vector3(pnt[0],0.0,pnt[1])
-			#childNode.setPosition(position)
-
-			#size = ogre.Vector3(0.05,0.05,0.05)
-			#childNode.setScale(size)
-
-			childNode.attachObject(currEntity)
-
 	def setCurve(self, curve):
 		self.curve = curve
 

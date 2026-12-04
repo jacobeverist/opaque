@@ -12,7 +12,7 @@ Traditional robotic mapping relies on exteroceptive sensors (cameras, LIDAR, son
 - **Tactile feedback**: Contact detection from body-environment interaction
 - **Motion planning**: Adaptive locomotion gaits and exploration behaviors
 
-The system uses a **physics-based simulator** (Bullet Physics, with optional Ogre3D visualization) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
+The system uses a **physics-based simulator** (Bullet Physics) to validate navigation algorithms that enable exploration and mapping through probabilistic pose estimation, Bayesian mapping, and particle filtering.
 
 ### Key Contributions
 
@@ -45,7 +45,7 @@ CGAL, OpenCV, Ogre3D, python-graph and pca_module are no longer needed:
 
 - `alphamod` (alpha shapes, was CGAL) and `medialaxis` (skeletonization, was OpenCV) are pure-Python ports in `src/modules/alphashape/alphamod.py` and `src/modules/medialaxis/medialaxis.py`.
 - python-graph 1.3.1 is vendored and ported in `src/modules/graph/`; `nipals_mat` from pca_module is ported in `src/modules/pca_module.py`.
-- Ogre3D visualization is optional. When the `ogreprobe` extension is not built, `startSim.py` runs headless with `CmdDrawThings`.
+- Ogre3D visualization was removed; `startSim.py` runs headless with `CmdDrawThings`.
 
 ### Setup
 
@@ -59,8 +59,6 @@ cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace
 cd ../bulletprobe && ../../../.venv/bin/python setup.py build_ext --inplace
 ```
 
-`src/modules/ogre` (Ogre3D) and `src/modules/toro_module` (TORO) are not built by these steps. Neither is needed by `startSim.py`.
-
 ### Running
 
 **Smoke test** (startup, Bullet snake movement, mapping data processing; a few seconds):
@@ -69,18 +67,10 @@ cd src
 ../.venv/bin/python tests/smoke_test.py
 ```
 
-**Full simulation** (headless unless `ogreprobe` is built):
+**Full simulation** (headless):
 ```bash
 cd src
 ../.venv/bin/python startSim.py --maxNumPoses 10
-```
-
-`startQuick.py` replays a recorded pose series from `../testDir4/`, which is not in the repository, so it does not run as is.
-
-**Batch testing across multiple environments:**
-```bash
-cd src/tests
-python3 batchTests.py --maxNumPoses 100 --startOffset 0.0
 ```
 
 ### Command-Line Options
@@ -91,7 +81,6 @@ python3 batchTests.py --maxNumPoses 100 --startOffset 0.0
 - `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features
 - `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features
 - `--startOffset <float>`: Probe start displacement offset
-- `--hideWindow <bool>`: Hide visualization window (startSim with Ogre only)
 
 ## Project Structure
 
@@ -99,25 +88,21 @@ python3 batchTests.py --maxNumPoses 100 --startOffset 0.0
 opaque/
 ├── src/                    # All source code
 │   ├── opaque/            # Core navigation & mapping system
-│   │   ├── robot/         # Snake robot models (BulletProbe, QuickProbe)
+│   │   ├── robot/         # Snake robot model (BulletProbe)
 │   │   ├── behaviors/     # Motion primitives and gaits
 │   │   ├── maps/          # Bayesian mapping, particle filter, path graphs
 │   │   ├── pose/          # Pose estimation from proprioception
 │   │   └── tests/         # Integration tests
 │   ├── modules/           # C++/Cython extension modules
 │   │   ├── bulletprobe/   # Bullet physics wrapper
-│   │   ├── ogre/          # Ogre3D Python bindings
 │   │   ├── alphashape/    # Alpha shape computation (alphamod.py)
 │   │   ├── medialaxis/    # Medial axis extraction (medialaxis.py)
 │   │   ├── graph/         # python-graph 1.3.1, ported to Python 3
 │   │   └── *.pyx          # Math utilities (transforms, ICP, stability)
-│   ├── mapLibrary/        # Test environment definitions
 │   ├── testData/          # Test datasets and results
 │   ├── tests/             # Unit tests
 │   ├── startSim.py        # Main entry point (with visualization)
-│   └── startQuick.py      # Replays a recorded series (data not in repo)
 ├── doc/                   # Dissertation, papers, presentations
-├── ciba/                  # Vendored dependencies (libraries, installers)
 ├── CLAUDE.md              # Detailed developer documentation
 └── README.md              # This file
 ```
@@ -130,9 +115,7 @@ The snake robot consists of **~40 segments**, each with:
 - Configurable length, width, and height
 - Joint angle control with torque limits
 - Contact sensors for tactile feedback
-- Two simulation modes:
-  - **BulletProbe**: Full physics simulation (slower, more accurate)
-  - **QuickProbe**: Kinematic simulation (faster, no physics)
+- Simulated with **BulletProbe** (Bullet physics)
 
 ### Mapping System
 
@@ -201,18 +184,11 @@ cd src/opaque/behaviors
 python3 testAdaptiveCosine.py
 ```
 
-**Batch testing**:
-```bash
-cd src/tests
-python3 batchTests.py --maxNumPoses 100
-```
-
 ## Known Limitations
 
-- **Visualization**: Ogre3D 1.x cannot be built on current macOS, so `startSim.py` runs headless there.
+- **Visualization**: the legacy code runs headless; the new `darkmapper` package will use the MuJoCo viewer and rerun.io (see `doc/refactor-plan.md`).
 - **Ported geometry**: `alphamod` and `medialaxis` are Python ports of the CGAL and OpenCV versions. `alphamod` returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
 - **Runtime coverage**: The smoke test covers startup, movement and single-pose data processing. Full multi-pose runs have only been exercised for the first few poses; later stages may still hit Python 2/3 differences.
-- **Dependencies**: The repository still contains the vendored libraries in `ciba/` and `src/modules/*/` (Bullet 2.x, CGAL 4.2, boost 1.53), which the Python 3 setup does not use.
 
 ## Citation
 
