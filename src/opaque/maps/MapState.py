@@ -121,11 +121,11 @@ def computePathAngleVariance(pathSamples):
 	VAR_WIDTH = 40
 	for i in range(len(pathSamples)):
 		
-		lowK = i - VAR_WIDTH/2
+		lowK = i - VAR_WIDTH//2
 		if lowK < 0:
 			lowK = 0
 			
-		highK = i + VAR_WIDTH/2
+		highK = i + VAR_WIDTH//2
 		if highK >= len(pathSamples):
 			highK = len(pathSamples)-1
 		

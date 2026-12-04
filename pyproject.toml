@@ -51,6 +51,7 @@ include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
 select = ["E", "F", "W", "I", "UP", "B", "NPY"]
 
 [tool.pyright]
-include = ["src/darkmapper", "tests", "tools"]
+# tools/record_fixtures.py imports the legacy code and is not type checked
+include = ["src/darkmapper", "tests"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
