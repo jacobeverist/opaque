@@ -12,7 +12,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - run: uv sync --no-group legacy
+      - run: uv sync
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pyright
