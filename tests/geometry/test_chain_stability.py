@@ -13,7 +13,7 @@ from darkmapper.geometry.polygons import in_convex_quad
 from darkmapper.perception.stability import JointStability
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from opaque.pose.RefNode import RefNode  # noqa: E402
+from darkmapper.estimation.ref_node import RefNode  # noqa: E402
 
 
 def _ang(a: float, b: float) -> float:
@@ -104,7 +104,7 @@ def test_in_convex_quad_matches_iscontained(parity: dict[str, Any]) -> None:
 
 
 def test_referrors_matches_cpp(parity: dict[str, Any]) -> None:
-    from opaque.pose.RefNode import RefErrors
+    from darkmapper.estimation.ref_node import RefErrors
 
     seqs = parity["refnode_seq"]
     errs = RefErrors(39)

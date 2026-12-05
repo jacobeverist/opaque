@@ -14,7 +14,7 @@ from .behaviors.PokeWalls import PokeWalls
 from .behaviors.PathStep import PathStep
 from .behaviors.AdaptiveStep import AdaptiveStep
 
-from .pose.AverageContacts import AverageContacts
+from darkmapper.estimation.contacts import AverageContacts
 #from maps.MapGraph import MapGraph
 from darkmapper.mapping.map_user import MapUser
 #from maps.PoseGraph import computeHullAxis
@@ -63,7 +63,9 @@ class TestNavigation(SnakeControl):
                 self.travelDir = True
                 
                 " pose estimation "
-                self.contacts = AverageContacts(self.probe)
+                " the probe has not moved yet: its placement defines the map frame "
+                self.insertionPose = self.probe.getActualJointPose(19)
+                self.contacts = AverageContacts(self.probe, self.insertionPose)
                 self.contacts.setTimerAliasing(5)
                 
                 " get the probe state "
@@ -250,7 +252,7 @@ class TestNavigation(SnakeControl):
                 elif self.globalState == 1:
                         
                         " create the motion model object "
-                        self.contacts = AverageContacts(self.probe)
+                        self.contacts = AverageContacts(self.probe, self.insertionPose)
                         
                         self.globalState = 2
                         

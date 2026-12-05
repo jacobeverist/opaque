@@ -28,7 +28,10 @@ def main() -> int:
             k
             for k in a.files
             if k in b.files
-            and (a[k].shape != b[k].shape or not np.array_equal(a[k], b[k], equal_nan=True))
+            and (
+                a[k].shape != b[k].shape
+                or not np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind in "fc")
+            )
         ]
         same &= not bad
         print(name, "identical" if not bad else f"differ: {bad[:6]}")

@@ -164,6 +164,8 @@ Status: done. `src/opaque/maps` is now `src/darkmapper/mapping` (snake_case modu
 
 Exit: unit tests on synthetic paths; fixture test against legacy localization outputs.
 
+Status: done, with the array rewrite deferred. `darkmapper/estimation/` has `contacts.py` (`AverageContacts`), `ref_node.py`, `motion.py` (the motion model from `map_process`), `particle_filter.py` (displacement and localization jobs) and `pose_particles.py` (the particle methods of `MapState` as functions over a map hypothesis, about 1.4k lines out of `MapState`). The estimator no longer reads ground truth: it takes the insertion pose as its frame, the first reference and the no-reference fallback are computed from it, and the write-only ground-truth poses on reference nodes are removed with `RefEdge` and other uncalled code. The smoke test runs `AverageContacts` on the MuJoCo probe with `getActualJointPose` made to raise. `record_fixtures.py` records particle poses, weights, splices and member paths per hypothesis, and every commit of this phase gives a seeded bounded run identical to the phase 7 code. Not done: particles as arrays with vectorized displacement and resampling. The displacement and localization jobs already run in parallel on the phase 7 pool, the bounded run shows no time problem there, and a rewrite would change results at the rounding level, which the bitwise fixture comparison would then no longer check. Unit tests on synthetic paths are replaced by that comparison, because the particle functions need a full map hypothesis as input.
+
 ### Phase 9: Control
 
 - `control/behavior.py`: `Behavior` protocol with `reset()` and `step(obs) -> JointCommand | Done`.

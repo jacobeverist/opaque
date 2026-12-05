@@ -68,9 +68,8 @@ Hierarchical motion primitives:
 - `map_state.py`: `MapState`, one map hypothesis: paths, junctions, particles
 - `local_node.py`: `LocalNode`, an adapter over `darkmapper.perception` (maps, hulls, GPAC frame, medial axis, features)
 - `splices.py`: path splicing and overlap detection
-- `particle_filter.py`: particle displacement and localization
 - `skeletons.py`, `departures.py`, `branches.py` (formerly `shoots.py`): path skeletons and splicing; departure points; branch point search and joint branches
-- `map_process.py`: motion guesses and node constraints
+- `map_process.py`: adding nodes to paths, divergence and fore/back branch checks
 - `gen_icp.py`: ICP drivers for pose alignment
 - `pool.py`: the process pool for the branch and particle batches
 - `constants.py`: thresholds shared between functions
@@ -84,8 +83,12 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 - Paths are represented as spline-fitted skeletons with control points
 - Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper.mapping.pool`)
 
-**Pose Estimation** (`src/opaque/pose/`):
-- `AverageContacts.py`: Estimates robot pose from tactile contact sensors
+**Estimation** (`src/darkmapper/estimation/`, phase 8):
+- `contacts.py`: `AverageContacts`, the robot pose from joint angles and stable reference nodes (`ref_node.py`). It takes the insertion pose (joint 19 when the probe is placed) as its frame and never reads the simulator's actual poses; the smoke test checks this.
+- `motion.py`: motion model, the pose of a new node pair from the previous pair (step or in place) and the medial overlap constraints behind it
+- `particle_filter.py`: particle displacement and localization jobs (run on `darkmapper.mapping.pool`)
+- `pose_particles.py`: the particle filter over a map hypothesis (initialize, displace, localize, maximum-likelihood particle, plot), functions taking the `MapState`
+- Ground truth is an evaluation channel only: `LocalNode.setGndPose` records actual node poses in `MapState.gndPoses` for plots. `TestNavigation` still resets the estimator to the actual pose of joint 19 at startup; phase 9 removes that.
 
 **Visualization** (`src/opaque/`):
 - `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
@@ -99,7 +102,7 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 - `se2.py`, `chain.py` (joint chain poses, numba), `polygons.py` (`in_convex_quad`, `alpha_shape`), `skeleton.py` (medial axis thinning), `graph.py` (python-graph interface, heap MST and Dijkstra with python-graph's tie order), `pca.py` (NIPALS principal axes, same iteration as `nipals_mat`), `icp.py` (match pairs, match cost and Nelder-Mead ICP, numba).
 - `src/darkmapper/perception/stability.py`: joint stability windows (numba).
 - `src/darkmapper/perception/` (phase 6): `local_maps.py` (node occupancy, sweep, boundary and obstacle maps as uint8 arrays indexed [y, x]), `hull.py` (alpha hulls), `posture.py` (GPAC frame, root pose stabilization), `curves.py` (`SplineFit`/`StableCurve` subset), `skeleton.py` (medial axis, widths, spatial features, bowtie and featureless tests), `io.py` (node JSON and PNG maps). `geometry/pose.py` is the legacy `Pose` arithmetic, vectorized. All match the legacy outputs bitwise on `tests/fixtures/perception.pkl.gz`; keep the arithmetic order when changing them (elementwise products, `np.sum` where the legacy code summed numpy scalars).
-- Legacy adapters: `darkmapper/mapping/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `darkmapper/mapping/functions.py` (`doAlpha`, `computeMedialAxis`), `opaque/pose/RefNode.py`.
+- Legacy adapters: `darkmapper/mapping/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `darkmapper/mapping/functions.py` (`doAlpha`, `computeMedialAxis`), `darkmapper/estimation/ref_node.py`.
 - The Cython code existed because these functions were bottlenecks. Replacements were benchmarked against it on recorded inputs (`tools/bench_geometry.py`, needs a checkout from before phase 5 for the legacy column) and kept at or below its time per call. numba kernels use `cache=True`; the first call in a process loads the cache (about 0.1 s).
 
 ### Map File Format

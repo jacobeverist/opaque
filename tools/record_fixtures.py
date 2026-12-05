@@ -7,7 +7,8 @@ inside a temporary directory, then writes:
     tests/fixtures/nodes.npz             per-node posture, alpha hull, medial axis, GPAC pose,
                                          spatial feature points, occupancy/sweep/obstacle maps
     tests/fixtures/icp.npz               inputs and outputs of gen_icp.overlapICP_GPU2 calls
-    tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses
+    tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses,
+                                         particle poses, weights, splices and member paths
 
 Usage (about 20 s, 180 s cap):
 
@@ -199,7 +200,13 @@ def main() -> None:
         node_poses = hyp.nodePoses
         state[h + "node_ids"] = np.array(sorted(node_poses))
         state[h + "node_poses"] = np.array([node_poses[n] for n in sorted(node_poses)], float)
-        state[h + "num_particles"] = np.asarray(len(hyp.poseParticles["snapshots2"][0]))
+        particles = hyp.poseParticles["snapshots2"][0]
+        state[h + "num_particles"] = np.asarray(len(particles))
+        state[h + "particle_pose0"] = _arr([p.pose0 for p in particles], 3)
+        state[h + "particle_pose1"] = _arr([p.pose1 for p in particles], 3)
+        state[h + "particle_weight"] = np.array([p.weightVal for p in particles], float)
+        state[h + "particle_splice"] = np.array([repr(p.spliceName) for p in particles])
+        state[h + "particle_paths"] = np.array([repr(p.memberPaths) for p in particles])
     np.savez_compressed(out / "map_state.npz", **state)
     _write_perception(out, map_user, perception_inputs)
 

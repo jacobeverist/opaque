@@ -19,7 +19,7 @@ from opaque.robot.MuJoCoProbe import MuJoCoProbe
 from opaque.TestNavigation import TestNavigation
 from opaque.CmdDrawThings import CmdDrawThings
 from darkmapper.mapping.stable_curve import StableCurve
-import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.branches, darkmapper.mapping.particle_filter
+import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.branches, darkmapper.estimation.particle_filter
 from darkmapper.mapping.functions import doAlpha, computeMedialAxis
 from darkmapper.geometry import graph
 from PIL import Image
@@ -82,4 +82,20 @@ for (i, j) in skel:
 mst = g.minimal_spanning_tree()
 assert len(mst) == len(skel)
 print("data processing ok: hull %d pts, skeleton %d px, fore pose %s" % (len(hull), len(skel), [round(v, 2) for v in fore]))
+
+# 4. estimation without ground truth: the estimator must not read the simulator's actual poses
+from darkmapper.estimation.contacts import AverageContacts
+insertion = probe.getActualJointPose(19)
+def no_ground_truth(*args):
+	raise AssertionError("estimator read ground truth")
+probe.getActualJointPose = no_ground_truth
+contacts = AverageContacts(probe, insertion)
+contacts.setMask([1.0] * probe.getNumJoints())
+for _ in range(50):
+	probe.frameStarted()
+	contacts.step(probe.getProbeState())
+contacts.resetPose(contacts.getAveragePose(19))
+est = contacts.getAveragePose(19)
+assert all(math.isfinite(v) for v in est) and math.hypot(est[0] - insertion[0], est[1] - insertion[1]) < 0.5, (est, insertion)
+print("estimation ok: joint 19 estimate %s, insertion %s" % ([round(v, 2) for v in est], [round(v, 2) for v in insertion]))
 print("SMOKE TEST PASSED")
