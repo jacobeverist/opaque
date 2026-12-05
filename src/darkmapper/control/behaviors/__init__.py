@@ -1,1 +1,1 @@
-"""Motion behaviors (moved from opaque.behaviors)."""
+# Motion behaviors (moved from opaque.behaviors).

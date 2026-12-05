@@ -1,8 +1,10 @@
-from darkmapper.control.behaviors.behavior import *
-from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
-from darkmapper.control.behaviors.hold_position import HoldPosition
-from math import sqrt
 from copy import copy
+from math import sqrt
+from typing import Any
+
+from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.control.behaviors.hold_position import HoldPosition
+from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
 
 """
 FrontExtend behavior
@@ -16,144 +18,148 @@ Its name will be FrontExtendGlobal.
 
 """
 
+
 class FrontExtend(Behavior):
-	
-	def __init__(self, robotParam, contacts, direction = True):
-		Behavior.__init__(self, robotParam)
+    def __init__(self, robotParam, contacts, direction=True):
+        Behavior.__init__(self, robotParam)
 
-		self.contacts = contacts
-		
-		self.holdP = HoldPosition(robotParam)
-		self.holdSlideT = HoldSlideTransition(robotParam)
+        self.contacts = contacts
 
-		#self.setDirection(direction)
-				
-		self.poses = []
-	
-	def setDirection(self, probeState, isForward):
+        self.holdP = HoldPosition(robotParam)
+        self.holdSlideT = HoldSlideTransition(robotParam)
 
-		self.direction = isForward
+        # self.setDirection(direction)
 
-		resultJoints = [None for i in range(self.numJoints)]
+        self.poses = []
 
-		if self.direction:
-			self.spliceJoint = 7
+    def setDirection(self, probeState, isForward):
 
-			for i in range(0,25):
-				resultJoints[i] = 0.0
+        self.direction = isForward
 
-			self.topJoint = self.spliceJoint
-			
-		else:
-			self.spliceJoint = 31
+        resultJoints: list[Any] = [None for i in range(self.numJoints)]
 
-			for i in range(15,self.numJoints):
-				resultJoints[i] = 0.0
+        if self.direction:
+            self.spliceJoint = 7
 
-			self.topJoint = self.spliceJoint
-				
-		self.holdSlideT.reset(probeState, resultJoints, self.direction)
+            for i in range(0, 25):
+                resultJoints[i] = 0.0
 
-		self.mask = copy(self.holdSlideT.getMask())
+            self.topJoint = self.spliceJoint
 
-		self.isTransitioning = True
-		self.isDone = False
-		
-	def getTopJoint(self):
-		return self.topJoint
+        else:
+            self.spliceJoint = 31
 
+            for i in range(15, self.numJoints):
+                resultJoints[i] = 0.0
 
-	def getMask(self):
-		return self.mask
+            self.topJoint = self.spliceJoint
 
-	def reset(self, probeState, direction = True):
-		self.holdSlideT = HoldSlideTransition(self.robotParam)
-		
-		self.holdP.reset(probeState)
-		
-		self.setDirection(probeState, direction)
-				
-		self.poses = []
-		
-	def step(self, probeState):
-		Behavior.step(self, probeState)
-		
-		if self.isTransitioning:
-			
-			if self.direction:
-				tipPose = self.contacts.getAveragePose(0)
-			else:
-				tipPose = self.contacts.getAveragePose(self.numJoints-1)
-			
-			self.poses.append(tipPose)
-			
-			points = []
-			if len(self.poses) >= 20:
-				for i in range(0,20):
-					points.append([self.poses[len(self.poses)-i-1][0],self.poses[len(self.poses)-i-1][1]])
-			
-				#spl = SplineFit(points, kp=2)
-				
-				#uvec = spl.getUVector(1.0)
-				#print uvec
-			
-			avgDist = 1e100
-			
-			if len(self.poses) > 100:
-				
-				distSum = 0.0
-				for i in range(100):
-					dist = sqrt((tipPose[0]-self.poses[-2-i][0])**2 + (tipPose[1]-self.poses[-2-i][1])**2)
-					distSum += dist
-					
-				avgDist = distSum / 100.0
-			
-			self.resetJoints()
-			
-			# first steps
-			isDone = self.holdSlideT.step(probeState)
-			
-			resJoints = self.holdSlideT.getJoints()
-			self.mergeJoints([resJoints])
-			
-			self.mask = copy(self.holdSlideT.getMask())
-			
-			if self.direction:
-				self.topJoint = self.spliceJoint
-				joints = list(range(self.spliceJoint,self.numJoints))
-				for i in joints:
-					if self.mask[i] == 0.0:
-						self.topJoint = i
-					else:
-						break
-			else:
-				self.topJoint = self.spliceJoint
-				joints = list(range(0, self.spliceJoint+1))
-				joints.reverse()
-				for i in joints:
-					if self.mask[i] == 0.0:
-						self.topJoint = i
-					else:
-						break
+        self.holdSlideT.reset(probeState, resultJoints, self.direction)
 
-			if avgDist < 0.001:
-				print("detected obstruction!", avgDist, "with topJoint =", self.topJoint)
-				isDone = True
+        self.mask = copy(self.holdSlideT.getMask())
 
-			if isDone:
-				self.isDone = True
-				self.isTransitioning = False
-			
-			return False
-		
-		if not self.isStep():
-			return False
-		
-		if self.isDone:
-			self.isDone = False
-			self.isTransitioning = False
+        self.isTransitioning = True
+        self.isDone = False
 
-			return True
+    def getTopJoint(self):
+        return self.topJoint
 
-		return False
-	
+    def getMask(self):
+        return self.mask
+
+    def reset(self, probeState, direction=True):
+        self.holdSlideT = HoldSlideTransition(self.robotParam)
+
+        self.holdP.reset(probeState)
+
+        self.setDirection(probeState, direction)
+
+        self.poses = []
+
+    def step(self, probeState):
+        Behavior.step(self, probeState)
+
+        if self.isTransitioning:
+            if self.direction:
+                tipPose = self.contacts.getAveragePose(0)
+            else:
+                tipPose = self.contacts.getAveragePose(self.numJoints - 1)
+
+            self.poses.append(tipPose)
+
+            points = []
+            if len(self.poses) >= 20:
+                for i in range(0, 20):
+                    points.append(
+                        [
+                            self.poses[len(self.poses) - i - 1][0],
+                            self.poses[len(self.poses) - i - 1][1],
+                        ]
+                    )
+
+                # spl = SplineFit(points, kp=2)
+
+                # uvec = spl.getUVector(1.0)
+                # print uvec
+
+            avgDist = 1e100
+
+            if len(self.poses) > 100:
+                distSum = 0.0
+                for i in range(100):
+                    dist = sqrt(
+                        (tipPose[0] - self.poses[-2 - i][0]) ** 2
+                        + (tipPose[1] - self.poses[-2 - i][1]) ** 2
+                    )
+                    distSum += dist
+
+                avgDist = distSum / 100.0
+
+            self.resetJoints()
+
+            # first steps
+            isDone = self.holdSlideT.step(probeState)
+
+            resJoints = self.holdSlideT.getJoints()
+            self.mergeJoints([resJoints])
+
+            self.mask = copy(self.holdSlideT.getMask())
+
+            if self.direction:
+                self.topJoint = self.spliceJoint
+                joints = list(range(self.spliceJoint, self.numJoints))
+                for i in joints:
+                    if self.mask[i] == 0.0:
+                        self.topJoint = i
+                    else:
+                        break
+            else:
+                self.topJoint = self.spliceJoint
+                joints = list(range(0, self.spliceJoint + 1))
+                joints.reverse()
+                for i in joints:
+                    if self.mask[i] == 0.0:
+                        self.topJoint = i
+                    else:
+                        break
+
+            if avgDist < 0.001:
+                print("detected obstruction!", avgDist, "with topJoint =", self.topJoint)
+                isDone = True
+
+            if isDone:
+                self.isDone = True
+                self.isTransitioning = False
+
+            return False
+
+        if not self.isStep():
+            return False
+
+        if self.isDone:
+            self.isDone = False
+            self.isTransitioning = False
+
+            return True
+
+        return False

@@ -1,12 +1,9 @@
-#from exception import Exception
+# from exception import Exception
 
 
 class ControlError(Exception):
-	def __init__(self, value):
-		self.value = value
-		
-	def __str__(self):
-		return repr(self.value)
+    def __init__(self, value):
+        self.value = value
 
-
-
+    def __str__(self):
+        return repr(self.value)
