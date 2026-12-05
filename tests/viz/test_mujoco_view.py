@@ -8,13 +8,14 @@ import imageio.v2 as imageio
 import numpy as np
 import pytest
 
+from darkmapper.config import DEFAULT_MAP
 from darkmapper.sim.mujoco_snake import MuJoCoSnake
 from darkmapper.sim.worlds import load_map_file
 from darkmapper.viz import VideoRecorder, color_by_error
 from darkmapper.viz.mujoco_view import ERROR_RGBA, SEGMENT_RGBA
 
 ROOT = Path(__file__).resolve().parents[2]
-WALLS = load_map_file(ROOT / "src" / "testData" / "curveEnv" / "mapFile0004.txt")
+WALLS = load_map_file(DEFAULT_MAP)
 
 
 def test_color_by_error() -> None:

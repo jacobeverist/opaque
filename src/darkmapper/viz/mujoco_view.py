@@ -77,7 +77,7 @@ class LiveViewer:
             if sys.platform == "darwin":
                 raise RuntimeError(
                     "the MuJoCo viewer needs the script to run under mjpython on macOS, "
-                    "for example: .venv/bin/mjpython src/startSim.py --viewer"
+                    "for example: .venv/bin/mjpython -m darkmapper.cli run --viewer"
                 ) from exc
             raise
         with self.handle.lock():

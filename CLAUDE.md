@@ -12,38 +12,37 @@ Use the repo-root venv (`.venv`, Python 3.13); see "Development Workflow" for se
 
 ### Main Entry Points
 
-**Smoke test** (startup, MuJoCo movement, mapping data processing; seconds). Prefer this over full runs to check a change:
+**Quick check** (probe movement, estimation without ground truth, behaviors; a few seconds). Prefer this over runs to check a change:
 ```bash
-cd src
-../.venv/bin/python tests/smoke_test.py
+uv run pytest tests/control
 ```
 
-**Full Simulation** (headless, `CmdDrawThings`):
+**Run** (`src/darkmapper/cli.py`):
 ```bash
-cd src
-../.venv/bin/python startSim.py --maxNumPoses 10
+.venv/bin/darkmapper run --max-poses 10
 ```
 
+Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.toml` with the settings used, plots, node and map state JSON files.
 
-**Visualization** (replaces the Ogre animation): `--viewer` (live MuJoCo viewer; on macOS run with `../.venv/bin/mjpython`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--recordEvery N` (offscreen video, default every 4th frame = real time). Implemented in `src/darkmapper/viz/mujoco_view.py`. Run from a scratch directory; the simulation writes plots and save files into the cwd.
+### Command-Line Arguments
 
-### Common Command-Line Arguments
-
-`startSim.py` accepts:
-- `--mapFile <path>`: Load environment map from file (e.g., `--mapFile=testData/curveEnv/mapFile0004.txt`)
-- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300)
-- `--numPoseParticles <int>`: Number of pose particles for particle filter (default: 40)
-- `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features (default: enabled)
-- `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features (default: disabled)
-- `--startOffset <float>`: Probe start displacement offset (default: 0.0)
-- `--viewer`, `--realtime`, `--record <path>`, `--recordEvery <int>`: visualization (see above)
+`darkmapper run` accepts:
+- `--config <file.toml>`: run settings (`darkmapper.config.RunConfig`: `max_poses`, `num_particles`, `bloom`, `bend`, `start_offset`, `map_file`, and a `[robot]` table); options below override it
+- `--map <path>`: wall map file (default `src/darkmapper/data/curve_junction.txt`, the junction map)
+- `--max-poses <int>`: stop once the map has more nodes than this (default 300)
+- `--num-particles <int>`: pose particles per map hypothesis (default 40)
+- `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
+- `--start-offset <float>`: probe start displacement (default 0.0)
+- `--out <dir>`: run directory
+- `--viewer` (live MuJoCo viewer; on macOS run with `.venv/bin/mjpython -m darkmapper.cli run --viewer`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--record-every N` (offscreen video, default every 4th frame = real time); `src/darkmapper/viz/mujoco_view.py`
+- `--rerun spawn` or `--rerun run.rrd`: rerun.io logging (`src/darkmapper/viz/rerun_log.py`). `world/` holds ground truth (walls, actual posture); `map/` holds the map frame (estimated posture, node poses, paths, particles, per-node hull and medial axis).
 
 
 ## Architecture
 
 ### Core Components
 
-**Control** (`src/darkmapper/control/`, moved from `src/opaque` in phase 9; `src/opaque` has no Python code left):
+**Control** (`src/darkmapper/control/`, moved from `src/opaque` in phase 9):
 - `probe.py`: `MuJoCoProbe`, the probe interface (formerly `BulletProbe`); `snake_probe.py` is its backend on `darkmapper.sim.MuJoCoSnake`, reporting poses in the old Bullet frame. About 40 segments with configurable length, width and torque limits.
 - `navigator.py`: `TestNavigation`, the exploration and path-following controller (global states and `doPathFollow` local states)
 - `snake_control.py`: base control interface; `control_error.py`
@@ -81,7 +80,7 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 
 **Visualization** (`src/darkmapper/viz/`):
 - `cmd_draw.py`: `CmdDrawThings`, headless visualization (matplotlib plots of robot configurations)
-- `darkmapper.viz`: MuJoCo viewer and video recording of the physics state (`startSim.py --viewer`, `--record`)
+- `darkmapper.viz`: MuJoCo viewer and video recording of the physics state (`darkmapper run --viewer`, `--record`), rerun.io logging (`--rerun`)
 
 ### Physics and Geometry
 
@@ -104,7 +103,7 @@ walls = [
 ]
 ```
 
-The default test map is `src/testData/curveEnv/mapFile0004.txt`.
+The default map is `src/darkmapper/data/curve_junction.txt` (points carry 4 values; only x, y are used). `darkmapper.config.load_walls` reads it and closes the first wall.
 
 ## Development Workflow
 
@@ -118,17 +117,17 @@ uv sync --python 3.13                    # darkmapper, mujoco, numba and dev too
 
 Nothing is compiled. Removed or replaced dependencies:
 - CGAL, OpenCV, python-graph and pca_module: replaced by `darkmapper.geometry` (see Physics and Geometry).
-- `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`); `startSim.py` uses `CmdDrawThings`.
+- `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`).
 - `guppy` heap profiling was removed from `BayesMapper.py`.
 
 ### Python Environment
 
-Dependencies are in `pyproject.toml` (`uv sync`); the legacy code imports `darkmapper` and `mujoco` from the same environment. `requirements.txt` lists the same packages for pip.
+Dependencies are in `pyproject.toml` (`uv sync`).
 
 **Migration Status:**
 - `2to3` conversion of `src/` (2025).
 - All 235 non-vendored `.py` files compile on Python 3.13.
-- `tests/smoke_test.py` passes. `startSim.py` runs through the first few poses; later stages have not been exercised and may hit further Python 2/3 differences.
+- `darkmapper run` runs through the first few poses (`tests/test_scenario.py`); later stages have not been exercised and may hit further Python 2/3 differences.
 
 Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for these when a new runtime error appears):
 - Mixed tabs/spaces: expand leading whitespace at 8 columns (Python 2 tab width), not 4.
@@ -140,10 +139,6 @@ Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for
 - `hashlib` takes bytes: `m.update(repr(x).encode())`, `m.hexdigest()`.
 - `time.clock()` removed: `time.perf_counter()`.
 - `scipy.interpolate.UnivariateSpline` requires increasing x: `StableCurve` sorts its input.
-
-### System Path Setup
-
-`startSim.py` and `tests/smoke_test.py` put `src/` on `sys.path`; `darkmapper` is installed in the venv.
 
 ### Process Pool
 
@@ -175,15 +170,9 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
-Check changes with the smoke test first; do not run long simulations to verify a change:
-```bash
-cd src
-../.venv/bin/python tests/smoke_test.py
-```
+Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` runs `darkmapper run --max-poses 3`, `tests/control` drives the probe).
 
-New `darkmapper` package (repo root): `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest`.
-
-`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `startSim.py --maxNumPoses 3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
+`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
 
 
 ## Documentation
@@ -195,9 +184,9 @@ Dissertation materials: `doc/Dissertation/`
 ## Important Notes
 
 - The camera follows segment 9 of the robot during visualization
-- Default test environment uses junction maps from `testData/curveEnv/`
+- Default test environment is the junction map in `src/darkmapper/data/`
 - MAX_NODES in TestNavigation is set to 60 (configurable: 60/100/300)
 - Default recursion limit is 10000 for deep mapping computations
-- Random seed is fixed to 0 for reproducibility in both main scripts
-- All non-vendored Python code compiles on Python 3.13; runtime coverage is the smoke test plus the first few poses of `startSim.py` (see Migration Status)
-- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  The src/ directory contains all code; `src/darkmapper` is the software for running simulations and producing maps, and `src/startSim.py` is the entry point until phase 10.
+- `random` is seeded with 0 in `navigator.py`; `DARKMAPPER_SEED` seeds the particle draws
+- Runtime coverage is the tests plus the first few poses of `darkmapper run` (see Migration Status)
+- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  All code is in `src/darkmapper`; `darkmapper run` is the entry point. The `legacy-final` git tag has the tree before `src/opaque`, `startSim.py` and the smoke test were removed.

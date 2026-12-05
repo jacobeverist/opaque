@@ -47,7 +47,7 @@ class TestNavigation(SnakeControl):
 
         self.args = args
 
-        self.maxNumPoses = self.args.maxNumPoses
+        self.maxNumPoses = self.args.max_poses
 
         self.numJoints = robotParam["numJoints"]
 

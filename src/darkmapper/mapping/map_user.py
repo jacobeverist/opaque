@@ -402,8 +402,8 @@ class MapUser:
                 stabilizePose=self.isStable,
                 faceDir=faceDir,
                 travelDir=travelDir,
-                useBloom=self.args.bloomFeature,
-                useBend=self.args.bendFeature,
+                useBloom=self.args.bloom,
+                useBend=self.args.bend,
             )
             self.foreNode = self.currNode
         else:
@@ -416,8 +416,8 @@ class MapUser:
                 stabilizePose=self.isStable,
                 faceDir=faceDir,
                 travelDir=travelDir,
-                useBloom=self.args.bloomFeature,
-                useBend=self.args.bendFeature,
+                useBloom=self.args.bloom,
+                useBend=self.args.bend,
             )
             self.backNode = self.currNode
 

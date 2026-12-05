@@ -1,6 +1,3 @@
-"""DarkMapper: proprioceptive mapping of confined environments with a snake robot.
-
-Replacement for the legacy code in src/opaque; see doc/refactor-plan.md.
-"""
+"""DarkMapper: proprioceptive mapping of confined environments with a snake robot."""
 
 __version__ = "0.1.0"

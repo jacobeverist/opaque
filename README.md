@@ -54,43 +54,35 @@ uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 
 ### Running
 
-**Watch the robot** (replaces the Ogre animation): `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error; on macOS the viewer needs `mjpython`. `--record run.mp4` writes a video instead, for headless runs.
+**Run** (headless; plots, node and map state files and the config used go to `runs/<timestamp>/`):
 ```bash
-mkdir -p ~/opaque-run && cd ~/opaque-run
-~/projects/opaque/.venv/bin/mjpython ~/projects/opaque/src/startSim.py --maxNumPoses 10 --viewer
-~/projects/opaque/.venv/bin/python ~/projects/opaque/src/startSim.py --maxNumPoses 10 --record run.mp4
+.venv/bin/darkmapper run --max-poses 10
 ```
 
-**Smoke test** (startup, MuJoCo snake movement, mapping data processing; a few seconds):
+**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error; on macOS the viewer needs `mjpython`. `--record run.mp4` writes a video instead, for headless runs. `--rerun spawn` (or `--rerun run.rrd`) logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io.
 ```bash
-cd src
-../.venv/bin/python tests/smoke_test.py
-```
-
-**Full simulation** (headless):
-```bash
-cd src
-../.venv/bin/python startSim.py --maxNumPoses 10
+.venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer
+.venv/bin/darkmapper run --max-poses 10 --record run.mp4 --rerun spawn
 ```
 
 ### Command-Line Options
 
-- `--mapFile <path>`: Load environment map from file
-- `--maxNumPoses <int>`: Maximum number of poses to generate (default: 300)
-- `--numPoseParticles <int>`: Number of pose particles for particle filter (default: 40)
-- `--bloomFeature` / `--no-bloomFeature`: Enable/disable bloom spatial features
-- `--bendFeature` / `--no-bendFeature`: Enable/disable bend spatial features
-- `--startOffset <float>`: Probe start displacement offset
+- `--config <file.toml>`: run settings (`darkmapper.config.RunConfig`); the options below override it
+- `--map <path>`: wall map file (default: the junction map in `src/darkmapper/data/`)
+- `--max-poses <int>`: stop once the map has more nodes than this (default: 300)
+- `--num-particles <int>`: pose particles per map hypothesis (default: 40)
+- `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: bloom and bend spatial features
+- `--start-offset <float>`: probe start displacement
+- `--out <dir>`: run directory
 
 ## Project Structure
 
 ```
 opaque/
 ├── src/                    # All source code
-│   ├── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors)
-│   ├── testData/          # Test datasets and results
-│   ├── tests/             # Unit tests
-│   ├── startSim.py        # Main entry point (with visualization)
+│   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors), cli (`darkmapper run`), config, data (wall maps)
+├── tests/                 # pytest suite, fixtures recorded from bounded runs
+├── tools/                 # fixture recording and comparison, geometry benchmarks
 ├── doc/                   # Dissertation, papers, presentations
 ├── CLAUDE.md              # Detailed developer documentation
 └── README.md              # This file
@@ -153,13 +145,7 @@ See `CLAUDE.md` for developer notes.
 
 ## Testing
 
-**Smoke test** (use this to check an environment or a change):
-```bash
-cd src
-../.venv/bin/python tests/smoke_test.py
-```
-
-**darkmapper tests** (repo root): `uv run pytest`
+`uv run pytest` (about 20 s): unit and fixture tests, the probe and behaviors in the junction map (`tests/control`), and `darkmapper run --max-poses 3` (`tests/test_scenario.py`).
 
 ## Known Limitations
 

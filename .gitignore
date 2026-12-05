@@ -48,3 +48,4 @@ MUJOCO_LOG.TXT
 # numba on-disk cache
 *.nbi
 *.nbc
+runs/

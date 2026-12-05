@@ -1,0 +1,72 @@
+"""Run settings: dataclasses with defaults, read from and written to TOML.
+
+Tuning thresholds of the algorithms stay module constants (for example
+``darkmapper.mapping.constants``); this holds what changes between runs.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+from darkmapper.sim.worlds import load_map_file
+
+DEFAULT_MAP = Path(__file__).parent / "data" / "curve_junction.txt"
+
+
+@dataclass
+class RobotConfig:
+    num_segs: int = 40
+    seg_length: float = 0.15
+    seg_height: float = 0.1
+    seg_width: float = 0.15
+    max_torque: float = 1000.0
+    friction: float = 1.0
+    quat: list[float] = field(default_factory=lambda: [0.0, 1.0, 0.0, -1.62920684943e-07])
+    pos: list[float] = field(default_factory=lambda: [1.65, 0.04, 0.0])
+
+
+@dataclass
+class RunConfig:
+    max_poses: int = 300
+    num_particles: int = 40
+    bloom: bool = True
+    bend: bool = False
+    start_offset: float = 0.0
+    # wall file; empty means the junction map shipped in darkmapper/data
+    map_file: str = ""
+    robot: RobotConfig = field(default_factory=RobotConfig)
+
+
+def load(path: str | Path) -> RunConfig:
+    data = tomllib.loads(Path(path).read_text())
+    robot = RobotConfig(**data.pop("robot", {}))
+    known = {f.name for f in fields(RunConfig)}
+    unknown = set(data) - known
+    if unknown:
+        raise ValueError(f"unknown config keys: {sorted(unknown)}")
+    return RunConfig(**data, robot=robot)
+
+
+def to_toml(cfg: RunConfig) -> str:
+    def value(v: Any) -> str:
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, str):
+            return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        if isinstance(v, list):
+            return "[" + ", ".join(value(x) for x in v) + "]"
+        return repr(v)
+
+    d = asdict(cfg)
+    robot = d.pop("robot")
+    lines = [f"{k} = {value(v)}" for k, v in d.items()]
+    lines += ["", "[robot]"] + [f"{k} = {value(v)}" for k, v in robot.items()]
+    return "\n".join(lines) + "\n"
+
+
+def load_walls(map_file: str = "") -> list:
+    """Wall polylines of ``map_file``, or of the junction map shipped in darkmapper/data."""
+    return load_map_file(map_file or DEFAULT_MAP)
