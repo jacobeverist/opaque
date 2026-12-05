@@ -13,7 +13,7 @@ import math
 
 src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(1, src)
-for p in ["modules", "modules/medialaxis", "modules/alphashape"]:
+for p in ["modules"]:
 	sys.path.insert(1, os.path.join(src, p))
 
 # 1. startup
@@ -22,7 +22,8 @@ from opaque.TestNavigation import TestNavigation
 from opaque.CmdDrawThings import CmdDrawThings
 from opaque.maps.StableCurve import StableCurve
 import opaque.maps.MapProcess, opaque.maps.gen_icp, opaque.maps.shoots, opaque.maps.ParticleFilter
-import alphamod, medialaxis, graph
+from opaque.maps.functions import doAlpha, computeMedialAxis
+from darkmapper.geometry import graph
 from PIL import Image
 print("startup ok")
 
@@ -61,12 +62,12 @@ pts = []
 for p in posture:
 	for d in (-0.15, 0.15):
 		pts.append([p[0] - d * math.sin(p[2]), p[1] + d * math.cos(p[2])])
-hull = alphamod.doAlpha(0.2, pts)
+hull = doAlpha(0.2, pts)
 assert len(hull) > 10 and hull[0] == hull[-1], len(hull)
 
 numPixel, pixelSize = 201, 0.05
 grid = [(int(x / pixelSize) + numPixel // 2, int(y / pixelSize) + numPixel // 2) for x, y in hull[:-1]]
-img = medialaxis.computeMedialAxis(0, numPixel, numPixel, 0, Image.new('L', (numPixel, numPixel)), len(grid), grid)
+img = computeMedialAxis(0, numPixel, numPixel, 0, Image.new('L', (numPixel, numPixel)), len(grid), grid)
 acc = img.load()
 skel = [(i, j) for i in range(1, numPixel - 1) for j in range(1, numPixel - 1) if acc[i, j] == 0]
 assert len(skel) > 20, len(skel)

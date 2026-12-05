@@ -9,8 +9,8 @@ from .functions import *
 import random
 from subprocess import Popen, PIPE
 from PIL import Image
-from medialaxis import computeMedialAxis
-import graph
+from .functions import computeMedialAxis, doAlpha
+from darkmapper.geometry import graph
 from .LocalNode import getLongestPath
 from . import gen_icp
 from .SplineFit import SplineFit
@@ -25,7 +25,6 @@ import time
 import traceback
 from uuid import uuid4
 
-import alphamod
 from itertools import product
 
 from .shoots import computeShootSkeleton, spliceSkeletons, computeGlobalControlPoses, batchJointBranch, batchBranch, trimBranch, getBranchPoint, ensureEnoughPoints, getInitSkeletonBranchPoint, getSkeletonBranchPoint, getSkeletonPath

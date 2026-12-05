@@ -177,6 +177,60 @@ def icp_variants(samples: list) -> list:
     return out
 
 
+def graph_cases() -> list:
+    """Graph specs (nodes, weighted edges, deleted nodes, roots) with python-graph results."""
+    import math
+
+    import graph
+
+    rng = random.Random(5)
+    specs = []
+    for k in range(12):
+        size = rng.choice([6, 10, 16])
+        cells = [(i, j) for i in range(size) for j in range(size) if rng.random() < 0.55]
+        rng.shuffle(cells)
+        weight = ["unit", "euclid", "float"][k % 3]
+        edges = []
+        for i, j in cells:
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    q = (i + di, j + dj)
+                    if q != (i, j) and q in cells:
+                        if weight == "unit":
+                            w = 1
+                        elif weight == "euclid":
+                            w = math.hypot(di, dj)
+                        else:
+                            w = rng.choice([0.5, 1.0, 1.5, rng.random()])
+                        edges.append(((i, j), q, w))
+        dele = rng.sample(cells, min(3, len(cells)))
+        specs.append((cells, edges, dele))
+    out = []
+    for cells, edges, dele in specs:
+        g = graph.graph()
+        for c in cells:
+            g.add_node(c, [])
+        for u, v, w in edges:
+            g.add_edge(u, v, wt=w)
+        before = g.minimal_spanning_tree()
+        for c in dele:
+            g.del_node(c)
+        left = g.nodes()
+        res = {
+            "mst_before": list(before.items()),
+            "mst_after": list(g.minimal_spanning_tree().items()),
+            "mst_root": list(g.minimal_spanning_tree(left[len(left) // 2]).items()) if left else [],
+            "sp": [
+                (s, list(t[0].items()), list(t[1].items()))
+                for s in left[:3]
+                for t in [g.shortest_path(s)]
+            ],
+            "edges": g.edges(),
+        }
+        out.append(((cells, edges, dele), res))
+    return out
+
+
 def add_icp_variants(path: Path) -> None:
     """Add "icp_variants" to an existing fixture (the other recorders need deleted modules)."""
     with gzip.open(path, "rb") as f:
@@ -192,10 +246,19 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--trace", type=Path, help="reuse an existing trace directory")
     parser.add_argument("--add-icp", action="store_true", help="only add icp_variants to --out")
+    parser.add_argument("--add-graph", action="store_true", help="only add graph_cases to --out")
     opts = parser.parse_args()
     sys.path[1:1] = [str(SRC / "modules"), str(SRC / "modules" / "nelmin")]
     if opts.add_icp:
         add_icp_variants(opts.out)
+        return
+    if opts.add_graph:
+        with gzip.open(opts.out, "rb") as f:
+            data = pickle.load(f)
+        data["graph_cases"] = graph_cases()
+        with gzip.open(opts.out, "wb") as f:
+            pickle.dump(data, f, protocol=4)
+        print(f"added {len(data['graph_cases'])} graph cases to {opts.out}")
         return
 
     trace_dir = opts.trace
@@ -211,6 +274,7 @@ def main() -> None:
         "stability_seq": stability_sequence(),
         "refnode_seq": refnode_sequence(),
         "transform_grid": transform_grid(),
+        "graph_cases": graph_cases(),
         "icp_variants": icp_variants(subsample(merged["ICPmin"]["samples"], KEEP["ICPmin"])),
     }
     opts.out.parent.mkdir(parents=True, exist_ok=True)

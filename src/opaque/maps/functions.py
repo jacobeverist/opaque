@@ -2,7 +2,8 @@ from math import *
 from copy import *
 import numpy
 from PIL import Image
-from darkmapper.geometry.polygons import in_convex_quad
+from darkmapper.geometry.polygons import alpha_shape, in_convex_quad
+from darkmapper.geometry.skeleton import skeleton_image
 from numpy import matrix
 import sys
 import traceback
@@ -433,3 +434,15 @@ def fillQuadPixels(img, polygon, numPixel, pixelSize, divPix, value=255, where=N
 	region = numpy.array(img.crop(box))
 	region[mask] = value
 	img.paste(Image.fromarray(region, mode=img.mode), box[:2])
+
+
+def doAlpha(radius, points):
+	" legacy alphamod.doAlpha: alpha shape boundary as a closed list of [x, y] "
+	return alpha_shape(radius, points).tolist()
+
+
+def computeMedialAxis(index, sizeX, sizeY, thickSize, resultImg, numPoints, points):
+	" legacy medialaxis.computeMedialAxis: skeleton pixels 0, background 255, written into resultImg "
+	img = skeleton_image(sizeX, sizeY, thickSize, points[:numPoints])
+	resultImg.paste(Image.fromarray(numpy.ascontiguousarray(img.T)))
+	return resultImg

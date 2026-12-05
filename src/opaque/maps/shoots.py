@@ -1,14 +1,13 @@
 import cProfile
 import random
 import math
-import alphamod
 import os
 import sys
-import graph
+from darkmapper.geometry import graph
 from .functions import *
 from PIL import Image
 import hashlib
-from medialaxis import computeMedialAxis
+from .functions import computeMedialAxis, doAlpha
 from .SplineFit import SplineFit
 from .Pose import Pose
 from .LocalNode import getLongestPath
@@ -201,7 +200,7 @@ def computeSkeletonFromImage(medialPointSoup):
 					isWritten = True
 
 			""" call CGAL alpha shape 2D function with noise-added points """
-			vertices = alphamod.doAlpha(ALPHA_RADIUS,perturbPoints)
+			vertices = doAlpha(ALPHA_RADIUS,perturbPoints)
 
 			""" delete the temporary file since we were successful """
 			os.remove("doAlphaInput_%08u.txt" % (alphaPlotCount))

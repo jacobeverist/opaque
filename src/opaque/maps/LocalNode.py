@@ -14,11 +14,10 @@ from .Pose import Pose
 from .GPACurve import GPACurve
 from .StableCurve import StableCurve
 #from gen_icp import computeMedialAxis, getLongestPath
-from medialaxis import computeMedialAxis
+from .functions import computeMedialAxis, doAlpha
 import matplotlib.pyplot as plt
 
-import graph
-import alphamod
+from darkmapper.geometry import graph
 
 import random
 from . import functions
@@ -3207,7 +3206,7 @@ class LocalNode:
 					else:
 						isWritten = True
 	
-				vertices = alphamod.doAlpha(radius,perturbPoints)
+				vertices = doAlpha(radius,perturbPoints)
 				numVert = len(vertices)
 	
 				os.remove("doLocalAlphaInput_%08u.txt" % (alphaPlotCount))

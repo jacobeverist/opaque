@@ -12,8 +12,6 @@ print(relPath)
 
 sys.path.insert(1,relPath)
 sys.path.insert(1,relPath + "/modules/")
-sys.path.insert(1,relPath + "/modules/medialaxis")
-sys.path.insert(1,relPath + "/modules/alphashape")
 
 #os.environ['PATH'] = 'c:\\opencv-2.4.6.0\\build\\x86\\vc9\\bin' + ';' + os.environ['PATH']
 #os.environ['PATH'] = os.getcwd() + '\\binaries\\boost_1_53_0\\lib' + ';' + os.environ['PATH']
