@@ -11,6 +11,7 @@ import pylab
 
 from darkmapper.perception.io import to_plain
 
+from .constants import BEND_THRESH, JOINT_DIST, VAR_WIDTH
 from .functions import diffAngle, logFunction
 from .landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
 from .legacy_pose import Pose
@@ -127,7 +128,6 @@ def computePathAngleVariance(pathSamples):
     pathVar = []
 
     # compute the local variance of the angle
-    VAR_WIDTH = 40
     for i in range(len(pathSamples)):
         lowK = i - VAR_WIDTH // 2
         if lowK < 0:
@@ -663,8 +663,6 @@ class MapState:
     def localizePoseParticles(self, nodeID0, nodeID1):
 
         # cProfile.run('runTest(probe)', 'test_prof')
-
-        JOINT_DIST = 3.0
 
         poseData = self.poseData
 
@@ -3015,7 +3013,6 @@ class MapState:
 
     def updateLandmarks(self):
 
-        BEND_THRESH = 0.9
         ARCH_THRESH = 0.05
         BLOOM_THRESH = 0.05
 
@@ -3825,8 +3822,6 @@ class MapState:
         # BEING MORE PERMISSIVE IN CREATING NEW BRANCHES BECAUSE WE CAN MERGE LATER
 
         # cartesian distance
-
-        JOINT_DIST = 3.0
 
         # 60 degree threshold
         # ANG_THRESH = 0.523 # pi/6

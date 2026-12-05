@@ -1,6 +1,7 @@
 #!/usr/bin/python
 from math import sqrt
 
+from .constants import BEND_THRESH, LANDMARK_THRESH
 from .legacy_pose import Pose
 from .shoots import computeGlobalControlPoses
 
@@ -48,7 +49,6 @@ def nodeToGlobalLandmarks(
 
 def getNodeLandmark(nodeID, poseData):
 
-    BEND_THRESH = 0.9
     ARCH_THRESH = 0.3
     BLOOM_THRESH = 0.3
 
@@ -72,7 +72,6 @@ def getNodeLandmark(nodeID, poseData):
 
 def computeConsistency(landmarks_G):
 
-    LANDMARK_THRESH = 7.0
     poseSum = 0.0
 
     for i in range(len(landmarks_G)):

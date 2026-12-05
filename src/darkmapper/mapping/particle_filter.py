@@ -7,6 +7,7 @@ from math import fabs, pi, sqrt
 from operator import itemgetter
 
 from . import gen_icp
+from .constants import LANDMARK_THRESH
 from .functions import diffAngle
 from .legacy_pose import Pose
 from .map_process import getInPlaceGuess, getStepGuess
@@ -223,7 +224,6 @@ def displaceParticle(
                     # "sameProb" : {}, "nodeSet" : [], "globalJunctionPose" : None}
 
                     # LANDMARK_THRESH = 3.0
-                    LANDMARK_THRESH = 7.0
                     # LANDMARK_THRESH = 4.5
 
                     """
@@ -838,7 +838,6 @@ def multiParticleFitSplice(
 
     # LANDMARK_THRESH = 1e100
     # LANDMARK_THRESH = 3.0
-    LANDMARK_THRESH = 7.0
     # LANDMARK_THRESH = 4.5
     poseSum = 0.0
     landmark0_G = None

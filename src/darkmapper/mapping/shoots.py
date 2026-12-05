@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 from darkmapper.geometry import graph
 
 from . import gen_icp
+from .constants import ALPHA_RADIUS, CONTIG_DIST, LANDMARK_THRESH, SPLICE_DIST, VAR_WIDTH
 from .functions import (
     Intersect,
     computeMedialAxis,
@@ -152,7 +153,6 @@ def computeSkeletonFromImage(medialPointSoup):
     global medialCount
 
     # radius constant for alpha shape algorithm
-    ALPHA_RADIUS = 0.2
 
     # attempt to compute the alpha hull multiple times until it is successful
     isDone = False
@@ -1515,7 +1515,6 @@ def computeShootSkeleton(
 def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
 
     # SPLICE_DIST = 0.05
-    SPLICE_DIST = 0.2
 
     globalSkeletons = {}
     junctionNodes = {}
@@ -3136,8 +3135,6 @@ def getInitSkeletonBranchPoint(
 
     allPointSoup_G = []
 
-    CONTIG_DIST = 0.2
-
     allPathIDs = list(localPathSegsByID.keys())
 
     # isAncestor = {}
@@ -4255,7 +4252,6 @@ def computeJointBranch(
     # LANDMARK_THRESH = 1e100
     # LANDMARK_THRESH = 3.0
     # LANDMARK_THRESH = 4.5
-    LANDMARK_THRESH = 7.0
 
     distSum = 0.0
     for i in range(len(landmarks_G)):
@@ -5576,7 +5572,6 @@ def computePathAngleVariance(pathSamples):
     pathVar = []
 
     # compute the local variance of the angle
-    VAR_WIDTH = 40
     for i in range(len(pathSamples)):
         lowK = i - VAR_WIDTH // 2
         if lowK < 0:

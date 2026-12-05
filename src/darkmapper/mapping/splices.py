@@ -7,6 +7,7 @@ from numpy import array
 from scipy.spatial import cKDTree
 
 from . import icp_compat as nelminICP
+from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
 from .gen_icp import findClosestPointWithAngle
 from .icp_compat import matchErrors, matchPairs
@@ -29,8 +30,6 @@ def getMultiDeparturePoint(
     spliceIndex=0,
     plotIter=False,
 ):
-
-    CONTIG_DIST = 0.2
 
     isExist1 = False
     isInterior1 = False
@@ -208,8 +207,6 @@ def getMultiDeparturePoint(
 
     # print "maxContig,overlapSum:", maxContig, overlapSum
 
-    DEP_THRESH = 0.3
-    DEP_DIST = 0.1
     DEP_ANG = pi / 6.0
 
     # Compute the front and back departure points by finding the inflection point on the
