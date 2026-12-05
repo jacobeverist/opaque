@@ -1,10 +1,10 @@
 import os, sys
-from .SplineFit import SplineFit
+from .spline_fit import SplineFit
 from . import gen_icp
-from .Pose import Pose
-from .Splices import getMultiDeparturePoint, orientPath, orientPathLean
+from .legacy_pose import Pose
+from .splices import getMultiDeparturePoint, orientPath, orientPathLean
 from .functions import *
-from .StableCurve import StableCurve
+from .stable_curve import StableCurve
 import math
 from operator import itemgetter
 import time

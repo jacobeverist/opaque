@@ -9,7 +9,7 @@ from math import floor, asin, acos
 from time import time
 from numpy import linspace, concatenate
 
-from .Pose import Pose
+from .legacy_pose import Pose
 from darkmapper.geometry.pca import principal_axes
 import scipy
 

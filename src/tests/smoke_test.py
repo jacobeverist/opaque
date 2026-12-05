@@ -18,9 +18,9 @@ sys.path.insert(1, src)
 from opaque.robot.MuJoCoProbe import MuJoCoProbe
 from opaque.TestNavigation import TestNavigation
 from opaque.CmdDrawThings import CmdDrawThings
-from opaque.maps.StableCurve import StableCurve
-import opaque.maps.MapProcess, opaque.maps.gen_icp, opaque.maps.shoots, opaque.maps.ParticleFilter
-from opaque.maps.functions import doAlpha, computeMedialAxis
+from darkmapper.mapping.stable_curve import StableCurve
+import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.shoots, darkmapper.mapping.particle_filter
+from darkmapper.mapping.functions import doAlpha, computeMedialAxis
 from darkmapper.geometry import graph
 from PIL import Image
 print("startup ok")

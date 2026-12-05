@@ -1,5 +1,5 @@
 #!/usr/bin/python
-from .Pose import Pose
+from .legacy_pose import Pose
 from .shoots import computeGlobalControlPoses
 from math import sqrt
 

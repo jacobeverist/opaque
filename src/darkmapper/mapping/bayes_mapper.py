@@ -1,10 +1,10 @@
 
-from .LocalNode import getLongestPath, computeHullAxis
-from .StableCurve import StableCurve
-from .SplineFit import SplineFit
-from .Pose import Pose
-from .PoseData import PoseData
-from .MapProcess import addToPaths2 
+from .local_node import getLongestPath, computeHullAxis
+from .stable_curve import StableCurve
+from .spline_fit import SplineFit
+from .legacy_pose import Pose
+from .pose_data import PoseData
+from .map_process import addToPaths2 
 from .shoots import computeGlobalControlPoses
 from . import gen_icp
 from .functions import *
@@ -15,11 +15,11 @@ import traceback
 import math
 import cProfile
 
-from .Splices import getMultiDeparturePoint, orientPath
+from .splices import getMultiDeparturePoint, orientPath
 import pylab
 import matplotlib.pyplot as plt
 
-from .MapState import MapState
+from .map_state import MapState
 
 import random
 

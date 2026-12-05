@@ -16,7 +16,7 @@ from .behaviors.AdaptiveStep import AdaptiveStep
 
 from .pose.AverageContacts import AverageContacts
 #from maps.MapGraph import MapGraph
-from .maps.MapUser import MapUser
+from darkmapper.mapping.map_user import MapUser
 #from maps.PoseGraph import computeHullAxis
 #from maps.Pose import Pose
 #from maps.SplineFit import SplineFit

@@ -1,17 +1,17 @@
-from . import BayesMapper
-from .LocalNode import LocalNode, getLongestPath, computeHullAxis
-from .MapProcess import getInPlaceGuess, getStepGuess
-from .Pose import Pose
+from . import bayes_mapper as BayesMapper
+from .local_node import LocalNode, getLongestPath, computeHullAxis
+from .map_process import getInPlaceGuess, getStepGuess
+from .legacy_pose import Pose
 import pylab
 import numpy
 from math import pi
 import matplotlib.patches as mpatches
-from .SplineFit import SplineFit
+from .spline_fit import SplineFit
 from math import *
 from .functions import *
 
 import pickle as pickle
-from .StablePose import StablePose
+from .stable_pose import StablePose
 #from math import *
 
 # Map Space Parameters

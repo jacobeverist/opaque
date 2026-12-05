@@ -8,7 +8,7 @@ import numpy as np
 from darkmapper.geometry.pose import Pose
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from opaque.maps.Pose import Pose as LegacyPose  # noqa: E402
+from darkmapper.mapping.legacy_pose import Pose as LegacyPose  # noqa: E402
 
 
 def test_pose_matches_legacy() -> None:

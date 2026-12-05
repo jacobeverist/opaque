@@ -8,13 +8,13 @@ from .functions import *
 from PIL import Image
 import hashlib
 from .functions import computeMedialAxis, doAlpha
-from .SplineFit import SplineFit
-from .Pose import Pose
-from .LocalNode import getLongestPath
+from .spline_fit import SplineFit
+from .legacy_pose import Pose
+from .local_node import getLongestPath
 import pylab
 from . import gen_icp
 from .icp_compat import computeMatchErrorP, matchErrors
-from .Splices import getMultiDeparturePoint, orientPath
+from .splices import getMultiDeparturePoint, orientPath
 #from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 import traceback
 import ctypes

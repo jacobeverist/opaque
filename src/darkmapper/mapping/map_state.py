@@ -1,6 +1,6 @@
 
 
-from .Pose import Pose
+from .legacy_pose import Pose
 import math
 import ctypes, os, sys
 import multiprocessing as processing
@@ -11,16 +11,16 @@ from subprocess import Popen, PIPE
 from PIL import Image
 from .functions import computeMedialAxis, doAlpha
 from darkmapper.geometry import graph
-from .LocalNode import getLongestPath
+from .local_node import getLongestPath
 from . import gen_icp
-from .SplineFit import SplineFit
+from .spline_fit import SplineFit
 import pylab
 import numpy
 from operator import itemgetter
 import hashlib
-from .Splices import getMultiDeparturePoint, orientPath, orientPathLean
+from .splices import getMultiDeparturePoint, orientPath, orientPathLean
 #from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-from .ParticleFilter import multiParticleFitSplice, batchLocalizeParticle, batchDisplaceParticles, Particle
+from .particle_filter import multiParticleFitSplice, batchLocalizeParticle, batchDisplaceParticles, Particle
 import time
 import traceback
 from uuid import uuid4

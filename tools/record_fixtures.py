@@ -68,7 +68,7 @@ def main() -> None:
     os.chdir(workdir)  # legacy code writes plots and save files into the cwd
 
     import startSim  # noqa: E402  (needs the legacy sys.path)
-    from opaque.maps import gen_icp  # noqa: E402
+    from darkmapper.mapping import gen_icp  # noqa: E402
 
     icp_calls: list[dict[str, Any]] = []
     orig_icp = gen_icp.overlapICP_GPU2
@@ -214,7 +214,7 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
     """Record, per node, the ordered map events: occupancy updates, contacts, synchs, plots.
     Keyed by the node's maps object: a node can be replaced by a new one with the same ID."""
     from darkmapper.perception.local_maps import LocalMaps
-    from opaque.maps.LocalNode import LocalNode
+    from darkmapper.mapping.local_node import LocalNode
 
     events: dict[int, list[tuple[str, Any]]] = {}
 
@@ -264,7 +264,7 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
 
 def _write_perception(out: Path, map_user: Any, inputs: dict[int, list[tuple[str, Any]]]) -> None:
     """perception.pkl.gz: per node, map update inputs and every perception output."""
-    from opaque.maps.LocalNode import computeHullAxis
+    from darkmapper.mapping.local_node import computeHullAxis
 
     nodes = {}
     for node in map_user.localNodes:

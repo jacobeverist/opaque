@@ -1,10 +1,10 @@
 import multiprocessing as processing
 import random
 from copy import deepcopy
-from .SplineFit import SplineFit
+from .spline_fit import SplineFit
 import pylab
 from math import sqrt, pi
-from .Pose import Pose
+from .legacy_pose import Pose
 from . import gen_icp
 from math import acos, asin, fabs
 from numpy import array
@@ -12,8 +12,8 @@ import ctypes, os, sys
 from operator import itemgetter
 
 from .functions import diffAngle
-from .Splices import getMultiDeparturePoint, orientPath, getCurveOverlap, orientPathLean
-from .MapProcess import getStepGuess, getInPlaceGuess
+from .splices import getMultiDeparturePoint, orientPath, getCurveOverlap, orientPathLean
+from .map_process import getStepGuess, getInPlaceGuess
 from .shoots import selectLocalCommonOrigin
 
 from scipy.spatial import KDTree, cKDTree

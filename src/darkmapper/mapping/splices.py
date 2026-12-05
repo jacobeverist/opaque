@@ -4,8 +4,8 @@ import os, sys
 from .gen_icp import findClosestPointWithAngle, computeMatchErrorP
 from .functions import normalizeAngle, diffAngle, logFunction
 from copy import copy, deepcopy
-from .SplineFit import SplineFit
-from .Pose import Pose
+from .spline_fit import SplineFit
+from .legacy_pose import Pose
 from math import pi, sqrt, acos, fabs, cos, sin
 from . import icp_compat as nelminICP
 from .icp_compat import matchPairs, matchErrors

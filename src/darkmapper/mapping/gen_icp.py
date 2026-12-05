@@ -59,8 +59,8 @@ import matplotlib.pyplot as plt
 from copy import copy
 from copy import deepcopy
 
-from .Pose import Pose
-from .SplineFit import SplineFit
+from .legacy_pose import Pose
+from .spline_fit import SplineFit
 
 from PIL import Image
 

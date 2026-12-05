@@ -1,6 +1,6 @@
 
 from .functions import *
-from .DiffStability import DiffStability
+from .diff_stability import DiffStability
 
 """
 1. reset the root node to (0,0,0)
