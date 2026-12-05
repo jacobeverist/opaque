@@ -60,30 +60,36 @@ select = ["E", "F", "W", "I", "UP", "B", "NPY"]
 [tool.pyright]
 # tools/record_fixtures.py imports the legacy code and is not type checked
 include = ["src/darkmapper", "tests"]
-# moved legacy mapping, estimation and control modules not yet typed (attributes initialised as
-# 0 and later set to objects, values that are None until a later step); each leaves this list
-# when it is split and typed.
-# ruff F821 still checks them for undefined names.
+# Moved legacy modules not type checked. The errors (about 320 in all, December 2026) are
+# almost all attributes initialised as 0 or None and later set to objects, values that are None
+# until a later step, and plot-only arguments. Typing one means replacing those initial values
+# with real defaults or Optional checks. ruff F821 still checks them for undefined names.
 exclude = [
+    # gaits: joint lists and curves initialised as 0 (61, 61, 36, 17 errors)
     "src/darkmapper/control/behaviors/adaptive_step.py",
+    "src/darkmapper/control/behaviors/path_step.py",
     "src/darkmapper/control/behaviors/fast_local_curve_fit.py",
     "src/darkmapper/control/behaviors/front_anchor_fit.py",
-    "src/darkmapper/control/behaviors/path_step.py",
+    # reference nodes stored in a list of 0 placeholders (18)
     "src/darkmapper/estimation/contacts.py",
+    # plot labels passed as node IDs, loop indices read after the loop (6, 5, 7)
     "src/darkmapper/estimation/motion.py",
     "src/darkmapper/estimation/particle_filter.py",
     "src/darkmapper/estimation/pose_particles.py",
-    "src/darkmapper/mapping/bayes_mapper.py",
+    # hypothesis attributes created outside __init__ by the moved functions (28)
+    "src/darkmapper/mapping/map_state.py",
+    # skeleton graph and spline values that are None until fitted (15, 9, 5, 6, 10, 8)
+    "src/darkmapper/mapping/skeletons.py",
     "src/darkmapper/mapping/branches.py",
     "src/darkmapper/mapping/branch_points.py",
-    "src/darkmapper/mapping/gen_icp.py",
-    "src/darkmapper/mapping/map_process.py",
-    "src/darkmapper/mapping/map_state.py",
-    "src/darkmapper/mapping/map_user.py",
-    "src/darkmapper/mapping/skeletons.py",
     "src/darkmapper/mapping/skeleton_paths.py",
-    "src/darkmapper/mapping/splices.py",
     "src/darkmapper/mapping/spline_fit.py",
+    "src/darkmapper/mapping/splices.py",
+    # plot axes initialised as 0, Optional thresholds (5, 1, 1, 4, 8)
+    "src/darkmapper/mapping/gen_icp.py",
+    "src/darkmapper/mapping/bayes_mapper.py",
+    "src/darkmapper/mapping/map_process.py",
+    "src/darkmapper/mapping/map_user.py",
     "src/darkmapper/mapping/stable_pose.py",
 ]
 pythonVersion = "3.12"

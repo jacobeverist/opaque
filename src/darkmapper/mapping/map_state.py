@@ -340,7 +340,7 @@ class MapState:
         newObj.pathPlotCount = self.pathPlotCount
         newObj.pathPlotCount2 = self.pathPlotCount2
         newObj.overlapPlotCount2 = self.overlapPlotCount2
-        newObj.medialSouptCount = self.medialSoupCount
+        newObj.medialSoupCount = self.medialSoupCount
 
         newObj.rootPoint = deepcopy(self.rootPoint)
 

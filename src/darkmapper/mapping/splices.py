@@ -41,16 +41,20 @@ def getMultiDeparturePoint(
     angle2 = 0.0
 
     if len(currPath) == 0:
+        # same 15 fields as the final return (dist, maxFront, ..., dist, maxBack, contigFrac,
+        # overlapSum, angDiff2)
         return (
             departurePoint1,
             angle1,
             isInterior1,
             isExist1,
             0.0,
+            0.0,
             departurePoint2,
             angle2,
             isInterior2,
             isExist2,
+            0.0,
             0.0,
             0.0,
             0.0,
