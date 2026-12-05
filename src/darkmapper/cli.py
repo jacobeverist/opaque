@@ -92,7 +92,12 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
     return replace(cfg, **overrides)
 
 
-def main(argv: list[str] | None = None) -> Any:
+def main(argv: list[str] | None = None) -> None:
+    """Console entry point: ``darkmapper`` with ``argv``."""
+    run_main(argv)
+
+
+def run_main(argv: list[str] | None = None) -> Any:
     """Run ``darkmapper`` with ``argv``; returns the navigator (its ``mapGraph`` holds the map)."""
     args = _parser().parse_args(argv)
     cfg = config_from_args(args)

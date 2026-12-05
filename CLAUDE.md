@@ -172,7 +172,7 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
-Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` calls `darkmapper.cli.main` for `--max-poses 3` in-process and copies the map hypothesis, `tests/control` drives the probe).
+Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` calls `darkmapper.cli.run_main` for `--max-poses 3` in-process and copies the map hypothesis, `tests/control` drives the probe).
 
 `tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap; `--max-poses N` and `--map ABS_PATH` record other bounded runs, e.g. 10 poses on the dead-end map, about 60 s). The refactor plan is in `doc/refactor-plan.md`.
 

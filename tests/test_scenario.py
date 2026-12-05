@@ -24,7 +24,7 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.chdir(tmp_path)  # restored after the test; main changes into the run directory
     out = tmp_path / "run"
     argv = ["run", "--max-poses", "3", "--out", str(out), "--rerun", str(tmp_path / "run.rrd")]
-    navigator = cli.main(argv)
+    navigator = cli.run_main(argv)
     assert "finished: max_poses reached" in capsys.readouterr().out
     # max_poses 3 stops once the map has 4 nodes
     assert sorted(p.name for p in out.glob("node*.json")) == [f"node{i:04d}.json" for i in range(4)]
