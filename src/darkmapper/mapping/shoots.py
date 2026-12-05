@@ -5395,6 +5395,9 @@ def trimBranch(
     return localNewPath3, newTipPoint_L, branchPose_L, localParticlePath2, isNoDiverge
 
 
+globalPlotCount = 0
+
+
 @logFunction
 def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=0, arcDist=0.0):
 

@@ -352,14 +352,6 @@ class BayesMapper:
             self.mapHyps[hid].restoreState(dirName, numNodes)
 
     @logFunction
-    def addNode(self, newNode):
-
-        # self.currNode = newNode
-        nodeID = self.poseData.numNodes
-        self.nodeHash[nodeID] = newNode
-        self.poseData.numNodes += 1
-
-    @logFunction
     def selectSplice(
         self,
         mapHyp,

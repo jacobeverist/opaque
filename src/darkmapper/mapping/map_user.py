@@ -382,13 +382,7 @@ class MapUser:
     def numNodes(self):
         return self.mapAlgorithm.numNodes
 
-    @property
-    def nodeHash(self):
-        return self.mapAlgorithm.nodeHash
         # return self.mapAlgorithm.localNodes
-
-    def getWalls(self):
-        return self.walls
 
     def newNode(self, faceDir, travelDir):
 
@@ -449,41 +443,6 @@ class MapUser:
         # node2.setPartnerNodeID(self.numNodes-1)
 
         # self.mapAlgorithm.pairLastTwo()
-
-    def insertPose(self, estPose, direction):
-
-        self.currNode = LocalNode(
-            self.probe,
-            self.contacts,
-            self.numNodes,
-            19,
-            self.pixelSize,
-            stabilizePose=self.isStable,
-            faceDir=True,
-            travelDir=direction,
-        )
-        self.foreNode = self.currNode
-        self.forceUpdate(True)
-        self.currNode = LocalNode(
-            self.probe,
-            self.contacts,
-            self.numNodes + 1,
-            19,
-            self.pixelSize,
-            stabilizePose=self.isStable,
-            faceDir=False,
-            travelDir=direction,
-        )
-        self.backNode = self.currNode
-        self.forceUpdate(False)
-
-        self.mapAlgorithm.insertPose(self.foreNode, self.backNode, initLocation=estPose)
-        # self.mapAlgorithm.addInitNode(self.foreNode, estPose)
-        # self.mapAlgorithm.loadNewNode(self.foreNode)
-        # self.mapAlgorithm.loadNewNode(self.backNode)
-
-        self.stablePose.reset()
-        self.stablePose.setNode(self.currNode)
 
     def synch(self):
 
@@ -862,14 +821,6 @@ class MapUser:
             wayPaths = [goalPath2]
 
         return wayPoints, wayPaths
-
-    def getNodePose(self, nodeNum):
-        localNode = self.nodeHash[nodeNum]
-        return localNode.getEstPose()
-
-    def setNodePose(self, nodeNum, estPose):
-        localNode = self.nodeHash[nodeNum]
-        localNode.setEstPose(estPose)
 
     def obstCallBack(self, direction):
         self.currNode.obstCallBack(direction)
