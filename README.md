@@ -90,10 +90,9 @@ opaque/
 │   ├── opaque/            # Core navigation & mapping system
 │   │   ├── robot/         # Snake robot model (MuJoCoProbe)
 │   │   ├── behaviors/     # Motion primitives and gaits
-│   │   ├── maps/          # Bayesian mapping, particle filter, path graphs
 │   │   ├── pose/          # Pose estimation from proprioception
 │   │   └── tests/         # Integration tests
-│   ├── darkmapper/        # New package: sim, viz, geometry, perception
+│   ├── darkmapper/        # New package: sim, viz, geometry, perception, mapping (Bayesian mapping, particle filter, path graphs)
 │   ├── testData/          # Test datasets and results
 │   ├── tests/             # Unit tests
 │   ├── startSim.py        # Main entry point (with visualization)
@@ -117,10 +116,10 @@ The snake robot consists of **~40 segments**, each with:
 The mapping architecture uses a sophisticated probabilistic approach:
 
 1. **Pose Estimation** (`opaque/pose/`): Extract robot configuration from joint angles and contact points
-2. **Bayesian Mapping** (`opaque/maps/BayesMapper.py`): Incremental map building with uncertainty
-3. **Particle Filter** (`opaque/maps/ParticleFilter.py`): Localization within the map
-4. **Path Graphs** (`opaque/maps/MapState.py`): Represent environment as branching paths with junctions
-5. **ICP Alignment** (`opaque/maps/gen_icp.py`): Iterative Closest Point for path matching
+2. **Bayesian Mapping** (`darkmapper/mapping/bayes_mapper.py`): Incremental map building with uncertainty
+3. **Particle Filter** (`darkmapper/mapping/particle_filter.py`): Localization within the map
+4. **Path Graphs** (`darkmapper/mapping/map_state.py`): Represent environment as branching paths with junctions
+5. **ICP Alignment** (`darkmapper/mapping/gen_icp.py`): Iterative Closest Point for path matching
 6. **Branch Detection**: Identify when robot departs from known paths
 
 **Key Concept**: Poses are organized into **paths** that branch at **junctions**. The system detects new branches when the robot explores previously unmapped areas, using spline-fitted skeletons to represent paths and ICP to align overlapping segments.
