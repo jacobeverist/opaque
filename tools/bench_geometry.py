@@ -93,8 +93,8 @@ def call_site_cases(data: dict[str, Any]) -> list[Case]:
 
     sys.path.insert(1, str(SRC))
     from darkmapper.geometry.chain import ChainFrames
+    from darkmapper.perception.local_maps import Grid, fill_quad
     from darkmapper.perception.stability import JointStability
-    from opaque.maps.functions import fillQuadPixels
     from opaque.pose.RefNode import RefNode as PyRefNode
 
     out: list[Case] = []
@@ -179,8 +179,11 @@ def call_site_cases(data: dict[str, Any]) -> list[Case]:
                 if IsContained(q, point):
                     px[i, j] = 255
 
+    grid = Grid(pixel_size, 10.0)
+    arr = grid.blank(127)
+
     def new_fill(q: Any) -> None:
-        fillQuadPixels(img, list(q), num_pixel, pixel_size, div_pix)
+        fill_quad(arr, list(q), grid)
 
     out.append(("occupancy quad fill", quads, legacy_fill if IsContained else None, new_fill))
     return out
