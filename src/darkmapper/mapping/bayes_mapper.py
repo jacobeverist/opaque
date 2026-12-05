@@ -16,14 +16,14 @@ from darkmapper.estimation.pose_particles import (
 )
 from darkmapper.perception.io import to_plain
 
-from . import gen_icp
+from . import icp_geometry
 from .functions import logFunction, printStack
 from .legacy_pose import Pose
 from .local_node import computeHullAxis
 from .map_process import addToPaths2
 from .map_state import MapState
 from .pose_data import PoseData
-from .skeletons import computeGlobalControlPoses
+from .skeleton_paths import computeGlobalControlPoses
 
 
 class BayesMapper:
@@ -430,11 +430,11 @@ class BayesMapper:
 
             posture_trans = []
             for p in posture1:
-                posture_trans.append(gen_icp.dispOffset(p, currPose))
+                posture_trans.append(icp_geometry.dispOffset(p, currPose))
 
             hull_trans = []
             for p in hull:
-                hull_trans.append(gen_icp.dispOffset(p, currPose))
+                hull_trans.append(icp_geometry.dispOffset(p, currPose))
 
             xP = []
             yP = []

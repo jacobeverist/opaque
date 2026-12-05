@@ -9,17 +9,17 @@ import pylab
 from darkmapper import output as run_output
 
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-from darkmapper.mapping.branches import getInitSkeletonBranchPoint
+from darkmapper.mapping.branch_points import getInitSkeletonBranchPoint
 from darkmapper.mapping.constants import BEND_THRESH
 from darkmapper.mapping.functions import logFunction
 from darkmapper.mapping.legacy_pose import Pose
-from darkmapper.mapping.skeletons import (
+from darkmapper.mapping.skeleton_paths import (
     computeGlobalControlPoses,
-    computeShootSkeleton,
     ensureEnoughPoints,
     getSkeletonPath,
     spliceSkeletons,
 )
+from darkmapper.mapping.skeletons import computeShootSkeleton
 from darkmapper.mapping.spline_fit import SplineFit
 
 # path term IDs: unique across map hypotheses (MapUser.pathTermVisited marks a term in every

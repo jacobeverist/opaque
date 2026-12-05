@@ -20,9 +20,7 @@ from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle, logFunction
 from darkmapper.mapping.landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
 from darkmapper.mapping.legacy_pose import Pose
-from darkmapper.mapping.skeletons import (
-    computeGlobalControlPoses,
-)
+from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
 

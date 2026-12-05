@@ -14,9 +14,7 @@ from darkmapper.perception.io import to_plain
 
 from .functions import logFunction
 from .legacy_pose import Pose
-from .skeletons import (
-    computeGlobalControlPoses,
-)
+from .skeleton_paths import computeGlobalControlPoses
 
 # from shoots import *
 

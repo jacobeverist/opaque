@@ -6,9 +6,7 @@ from operator import itemgetter
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from darkmapper.mapping.functions import logFunction
 from darkmapper.mapping.landmarks import nodeToGlobalLandmarks
-from darkmapper.mapping.skeletons import (
-    computeGlobalControlPoses,
-)
+from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 
 
 @logFunction

@@ -13,10 +13,7 @@ from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle, logFunction
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.paths import addPath
-from darkmapper.mapping.skeletons import (
-    computeGlobalControlPoses,
-    getSkeletonPath,
-)
+from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses, getSkeletonPath
 from darkmapper.mapping.spline_fit import SplineFit
 
 

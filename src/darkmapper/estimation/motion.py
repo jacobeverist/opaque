@@ -6,7 +6,7 @@ from math import sqrt
 
 from numpy import matrix
 
-from darkmapper.mapping import gen_icp
+from darkmapper.mapping import gen_icp, icp_geometry
 from darkmapper.mapping.functions import diffAngle, logFunction
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
@@ -253,10 +253,10 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
     medialSpline1 = SplineFit(medial1, smooth=0.1)
     medialSpline2 = SplineFit(medial2, smooth=0.1)
 
-    points1 = gen_icp.addGPACVectorCovariance(
+    points1 = icp_geometry.addGPACVectorCovariance(
         medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
     )
-    points2 = gen_icp.addGPACVectorCovariance(
+    points2 = icp_geometry.addGPACVectorCovariance(
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
@@ -264,7 +264,7 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
     # transform the new pose
     points2_offset = []
     for p in points2:
-        result = gen_icp.dispPoint(p, offset)
+        result = icp_geometry.dispPoint(p, offset)
         points2_offset.append(result)
 
     poly1 = []
@@ -280,15 +280,15 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
         poly2.append([p[0], p[1]])
 
     # get the circles and radii
-    radius2, center2 = gen_icp.computeEnclosingCircle(points2_offset)
-    radius1, center1 = gen_icp.computeEnclosingCircle(points1)
+    radius2, center2 = icp_geometry.computeEnclosingCircle(points2_offset)
+    radius1, center1 = icp_geometry.computeEnclosingCircle(points1)
 
     for i in range(len(points2_offset)):
         p_2 = poly2[i]
 
-        if gen_icp.isInCircle(p_2, radius1, center1):
+        if icp_geometry.isInCircle(p_2, radius1, center1):
             # for every transformed point of A, find it's closest neighbor in B
-            p_1, minDist = gen_icp.findClosestPointInB(points1, p_2, [0.0, 0.0, 0.0])
+            p_1, minDist = icp_geometry.findClosestPointInB(points1, p_2, [0.0, 0.0, 0.0])
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -302,9 +302,9 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
     for i in range(len(points1)):
         p_1 = poly1[i]
 
-        if gen_icp.isInCircle(p_1, radius2, center2):
+        if icp_geometry.isInCircle(p_1, radius2, center2):
             # for every point of B, find it's closest neighbor in transformed A
-            p_2, i_2, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
+            p_2, i_2, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -343,12 +343,12 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
         localSupport.append(poseOrigin.convertGlobalToLocal(pnt))
 
     supportSpline = SplineFit(localSupport, smooth=0.1)
-    supportPoints = gen_icp.addGPACVectorCovariance(
+    supportPoints = icp_geometry.addGPACVectorCovariance(
         supportSpline.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
     medialSpline2 = SplineFit(medial2, smooth=0.1)
-    points2 = gen_icp.addGPACVectorCovariance(
+    points2 = icp_geometry.addGPACVectorCovariance(
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
@@ -356,7 +356,7 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
     # transform the new pose
     points2_offset = []
     for p in points2:
-        result = gen_icp.dispPoint(p, offset)
+        result = icp_geometry.dispPoint(p, offset)
         points2_offset.append(result)
 
     # transformed points without associated covariance
@@ -365,16 +365,16 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
         poly2.append([p[0], p[1]])
 
     # get the circles and radii
-    radius2, center2 = gen_icp.computeEnclosingCircle(points2_offset)
+    radius2, center2 = icp_geometry.computeEnclosingCircle(points2_offset)
 
     support_pairs = []
     for i in range(len(poly2)):
         p_2 = poly2[i]
 
         # for every transformed point of A, find it's closest neighbor in B
-        p_1, minDist = gen_icp.findClosestPointInB(supportPoints, p_2, [0.0, 0.0, 0.0])
+        p_1, minDist = icp_geometry.findClosestPointInB(supportPoints, p_2, [0.0, 0.0, 0.0])
 
-        if gen_icp.isInCircle(p_1, radius2, center2):
+        if icp_geometry.isInCircle(p_1, radius2, center2):
             if minDist <= minMatchDist2:
                 C2 = points2[i][2]
                 C1 = p_1[2]
@@ -481,9 +481,9 @@ def makeMultiJunctionMedialOverlapConstraint(
                 angleSum2 = 0.0
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
+                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
                     if minDist < 0.5:
-                        p_2R, j, minDist = gen_icp.findClosestPointInA(points2R_offset, p_2)
+                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -573,7 +573,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                 angleSum = 0.0
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = gen_icp.findClosestPointInA(points1, p_2)
+                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))
@@ -657,9 +657,9 @@ def makeMultiJunctionMedialOverlapConstraint(
                 angleSum2 = 0.0
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
+                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
                     if minDist < 0.5:
-                        p_2R, j, minDist = gen_icp.findClosestPointInA(points2R_offset, p_2)
+                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -698,10 +698,10 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                     points2_offset = []
                     for p in points2:
-                        result = gen_icp.dispOffset(p, offset)
+                        result = icp_geometry.dispOffset(p, offset)
                         points2_offset.append(result)
 
-                    p_2, i_2, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
+                    p_2, i_2, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
 
                     u2 = medialSpline2.findU(points2[i_2])
 
@@ -748,7 +748,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                 angleSum = 0.0
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = gen_icp.findClosestPointInA(points1, p_2)
+                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))
@@ -899,10 +899,10 @@ def makeMedialOverlapConstraint(
 
         points2_offset = []
         for p in points2:
-            result = gen_icp.dispOffset(p, offset)
+            result = icp_geometry.dispOffset(p, offset)
             points2_offset.append(result)
 
-        p_2, i_2, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
+        p_2, i_2, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
 
         u2 = medialSpline2.findU(points2[i_2])
 

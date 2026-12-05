@@ -11,8 +11,8 @@ from darkmapper import output as run_output
 from . import icp_compat as nelminICP
 from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
-from .gen_icp import findClosestPointWithAngle
 from .icp_compat import matchErrors, matchPairs
+from .icp_geometry import findClosestPointWithAngle
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 

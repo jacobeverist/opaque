@@ -3,7 +3,7 @@ from math import sqrt
 
 from .constants import BEND_THRESH, LANDMARK_THRESH
 from .legacy_pose import Pose
-from .skeletons import computeGlobalControlPoses
+from .skeleton_paths import computeGlobalControlPoses
 
 
 def nodeToGlobalLandmarks(
