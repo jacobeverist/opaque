@@ -8,11 +8,8 @@ from math import floor, sqrt
 import pylab
 
 from darkmapper import output as run_output
-
-# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from darkmapper.mapping.branch_points import getInitSkeletonBranchPoint
 from darkmapper.mapping.constants import BEND_THRESH
-from darkmapper.mapping.functions import logFunction
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.skeleton_paths import (
     computeGlobalControlPoses,
@@ -30,7 +27,6 @@ logger = logging.getLogger(__name__)
 _TERM_IDS = count()
 
 
-@logFunction
 def generatePaths(mapState):
 
     updateLandmarks(mapState)
@@ -88,9 +84,6 @@ def generatePaths(mapState):
             "localSegments"
         ]
         mapState.localLongPaths[pathID] = mapState.localLeaf2LeafPathJunctions[pathID]["longPaths"]
-
-    # leaf2LeafPathJunctions["leafTerms"] = smoothLeafTerms
-    # leaf2LeafPathJunctions["localSegments"] = localPathSegs
 
     parentPathIDs = mapState.getParentHash()
 
@@ -150,8 +143,6 @@ def generatePaths(mapState):
         for term in terms:
             globalP = shootFrame.convertLocalToGlobal(term)
             mapState.globalTerms[pathID].append(globalP)
-
-    # mapState.trimmedPaths = mapState.trimPaths(mapState.paths)
 
     mapState.spliceSkeleton = spliceSkeletons(
         mapState.localSkeletons, finalPoses, junctionPoses, parentPathIDs
@@ -230,13 +221,6 @@ def computeAllSplices2(mapState, plotIter=False):
 
     controlPoses_G = mapState.getGlobalControlPoses()
 
-    # for pathID, terms in mapState.localTerms.iteritems():
-    # 	mapState.globalTerms[pathID] = []
-    # 	shootFrame = Pose(finalPoses[pathID])
-    # 	for term in terms:
-    # 		globalP = shootFrame.convertLocalToGlobal(term)
-    # 		mapState.globalTerms[pathID].append(globalP)
-
     for currK1 in range(len(currKeys)):
         pathID1 = currKeys[currK1]
         mapState.branchDivergeCount[pathID1] = 0
@@ -270,7 +254,6 @@ def computeAllSplices2(mapState, plotIter=False):
             if minDist2 > DIST_THRESH:
                 allTerms_L[pathID1].append(term1)
                 allTerms_G[pathID1].append(term1_G)
-                # print pathID1, "terms:", term1
             else:
                 if pathID1 != 0:
                     mapState.branchDivergeCount[pathID1] += 1
@@ -293,8 +276,6 @@ def computeAllSplices2(mapState, plotIter=False):
 
     # previous terminal visitation status
     prevTermsData = mapState.pathTermsData
-    # prevTermsVisited = mapState.pathTermsVisited
-    # mapState.pathTermsVisited = {}
     mapState.pathTermsData = {}
 
     allPathIDs = mapState.getPathIDs()
@@ -313,7 +294,6 @@ def computeAllSplices2(mapState, plotIter=False):
             minMatchData = None
             minUUID = None
 
-            # for termTuple, visitStatus in prevTermsVisited.iteritems():
             for termUUID, termData in prevTermsData.items():
                 termShootID = termData["frameID"]
                 prevTermPoint = termData["term_L"]
@@ -368,7 +348,6 @@ def computeAllSplices2(mapState, plotIter=False):
                     dataVal["term_G"] = tuple(term1_G)
                     dataVal["minDist"] = minDist
                     mapState.pathTermsData[minUUID] = dataVal
-                    # (pathID, tuple(term_L), minMatchTuple[2], term1_G, minDist)
 
             else:
                 dataVal = {}
@@ -378,8 +357,6 @@ def computeAllSplices2(mapState, plotIter=False):
                 dataVal["term_G"] = tuple(term1_G)
                 dataVal["minDist"] = None
                 mapState.pathTermsData[next(_TERM_IDS)] = dataVal
-                # (pathID, tuple(term_L), False, term1_G, None)
-                # mapState.pathTermsVisited[(pathID, tuple(term_L))] = False
 
     # data structures for navigation
     mapState.pathTermsVisited = {}
@@ -478,7 +455,6 @@ def computeAllSplices2(mapState, plotIter=False):
 
         splicedSkel = [startNode]
         while currNode != endNode:
-            # print "currNode:", currNode
             splicedSkel.append(currNode)
 
             nodeAttrs = mapState.spliceSkeleton.get_node_attributes(currNode)
@@ -525,8 +501,6 @@ def computeAllSplices2(mapState, plotIter=False):
                 xP.append(p[0])
                 yP.append(p[1])
             pylab.plot(xP, yP, color="b", zorder=2)
-
-        # mapState.drawWalls()
 
         logger.debug(
             "%s",
@@ -622,16 +596,9 @@ def updateLandmarks(mapState):
                 mapState.localLandmarks[pathID].append((landmarkPoint_L, BEND_THRESH, "bendPoint"))
                 mapState.nodeLandmarks[pathID][nodeID] = (landmarkPoint_N, BEND_THRESH, "bendPoint")
 
-            # if landmarkPoint_L != None:
-            # 	#mapState.localLandmarks[pathID].append(landmarkPoint_L)
-            # 	mapState.localLandmarks[pathID].append((landmarkPoint_L, 0.3, "bloomPoint"))
-
-            # mapState.nodeLandmarks[pathID][nodeID] = landmarkPoint_N
-
     logger.debug("%s %s %s", mapState.hypothesisID, "landmarks:", mapState.localLandmarks)
 
 
-@logFunction
 def addNode(mapState, nodeID, pathID):
 
     logger.debug("%s %s %s %s", "adding node", nodeID, "to path", pathID)
@@ -667,7 +634,6 @@ def addNode(mapState, nodeID, pathID):
     mapState.isChanged = True
 
 
-@logFunction
 def delNode(mapState, nodeID, pathID):
     logger.debug("%s %s %s %s", "deleting node", nodeID, "from path", pathID)
     mapState.pathClasses[pathID]["nodeSet"].remove(nodeID)
@@ -676,8 +642,6 @@ def delNode(mapState, nodeID, pathID):
     mapState.isChanged = True
 
 
-@logFunction
-# def moveNode(mapState, nodeID, splicePathIDs):
 def moveNode(mapState, nodeID, targetPathID):
     # change the shoot membership based on fitted splice
 
@@ -698,7 +662,6 @@ def moveNode(mapState, nodeID, targetPathID):
 
     logger.debug("%s %s %s %s", "adding node", nodeID, "to path", targetPathID)
     mapState.pathClasses[targetPathID]["nodeSet"].append(nodeID)
-    # addNode(mapState, nodeID,pathID)
 
     # convert the controlPose to coordinates local to the parent frame
     parentPathIDs = mapState.getParentHash()
@@ -729,7 +692,6 @@ def moveNode(mapState, nodeID, targetPathID):
     mapState.isChanged = True
 
 
-@logFunction
 def mergePath(mapState, pathID):
 
     parentPathIDs = mapState.getParentHash()
@@ -755,7 +717,6 @@ def mergePath(mapState, pathID):
     delPath(mapState, pathID, mergeTargetPathID)
 
 
-@logFunction
 def delPath(mapState, pathID, mergeTargetID):
 
     parentPathIDs = mapState.getParentHash()
@@ -774,7 +735,6 @@ def delPath(mapState, pathID, mergeTargetID):
     logger.debug("%s %s %s %s", "deleting path", pathID, "merging to path", mergeTargetID)
     try:
         del mapState.pathClasses[pathID]
-        # del mapState.pathTermsVisited[pathID]
         del mapState.localLeaf2LeafPathJunctions[pathID]
 
         for part in particleDist2:
@@ -815,28 +775,12 @@ def delPath(mapState, pathID, mergeTargetID):
                 # 				"globalJunctionPose" : newGlobJuncPose_G,
                 # 				"controlPose" : controlPose_P }
 
-                # parentPathIDs = mapState.getParentHash()
-                # controlPoses = mapState.getControlPoses()
-                # globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
-
-                # localPathSegsByID = {}
-                # for pathID in allPathIDs:
-                # 	localPathSegs = mapState.localLeaf2LeafPathJunctions[pathID]["localSegments"]
-                # 	localPathSegsByID[pathID] = localPathSegs
-
-                # branchNodeID = pathClass["branchNodeID"]
-                # globalJunctionPose_G = pathClass["globalJunctionPose"]
-                # globalLongPath_G = mapState.paths[pathID]
-
                 # controlPose_G, controlParentID, tipPoint_G, branchPose_G
                 # = getInitSkeletonBranchPoint(globalJunctionPose_G,
                 # pathID, globalLongPath_G, parentPathIDs,
                 # localPathSegsByID, mapState.localPaths,
                 # globalControlPoses_G, plotIter = False, hypothesisID =
                 # mapState.hypothesisID, nodeID = branchNodeID)
-
-                # newGlobJuncPose_G = branchPose_G
-                # pathClass["globalJunctionPose"] = branchPose_G
 
                 pathClass["parentID"] = mergeTargetID
 
@@ -851,16 +795,8 @@ def delPath(mapState, pathID, mergeTargetID):
 
                 Pose(oldControlPose_G)
 
-                # junctionPose_C = currFrame.convertGlobalPoseToLocal(globalJunctionPose_G)
-                # pathClass["localJunctionPose"] = junctionPose_C
-
-                # tipPoint_C = currFrame.convertGlobalToLocal(tipPoint_G)
-                # pathClass["tipPoint_L"] = tipPoint_C
-
                 for nodeID in pathClass["nodeSet"]:
                     nodePose_G = mapState.getNodePose(nodeID)
-                    # nodePose_C = currFrame.convertGlobalPoseToLocal(nodePose_G)
-                    # pathClass["localNodePoses"][nodeID] = nodePose_C
 
                     mapState.setNodePose(nodeID, nodePose_G)
 
@@ -868,8 +804,6 @@ def delPath(mapState, pathID, mergeTargetID):
 
                 for k in range(len(particleDist2)):
                     part = particleDist2[k]
-
-                    # partJunctionPose_G = part.junctionData[childPathID]["globalJunctionPose"]
 
                     # partControlPoses = part.getControlPoses()
                     # print parentPathIDs, partControlPoses
@@ -899,7 +833,6 @@ def delPath(mapState, pathID, mergeTargetID):
     mapState.isChanged = True
 
 
-@logFunction
 def addPath(mapState, branchNodeID, localDivergencePose_R):
     """
 
@@ -955,10 +888,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
         localPathSegs = mapState.localLeaf2LeafPathJunctions[pathID]["localSegments"]
         localPathSegsByID[pathID] = localPathSegs
 
-    # mapState.localPaths[pathID] = localResults[1]
-    # localPathSegsByID[newPathID]
-
-    # mapState.localSkeletons = {}
     controlPose_G, controlParentID, tipPoint_G, branchPose_G, controlTerm1_P, controlTerm2_P = (
         getInitSkeletonBranchPoint(
             globalJunctionPose_G,
@@ -1051,8 +980,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     }
 
     logger.debug("%s %s", "new pathClass:", mapState.pathClasses[newPathID])
-
-    # mapState.pathTermsVisited[newPathID] = False
 
     mapState.pathIDs += 1
     mapState.shootIDs += 1

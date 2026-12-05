@@ -2,7 +2,6 @@
 
 import logging
 import math
-import sys
 from copy import deepcopy
 from math import sqrt
 
@@ -13,9 +12,6 @@ from darkmapper import output as run_output
 from . import gen_icp, icp_geometry
 from .branch_points import trimBranch
 from .constants import LANDMARK_THRESH
-from .functions import (
-    logFunction,
-)
 from .icp_compat import matchErrors
 from .legacy_pose import Pose
 from .pool import map_jobs
@@ -39,7 +35,6 @@ def batchJointBranch(branchJobs):
     return map_jobs(_joint_branch_job, branchJobs)
 
 
-@logFunction
 def computeJointBranch(
     localPathSegsByID,
     localTerms,
@@ -56,7 +51,6 @@ def computeJointBranch(
 ):
 
     logger.debug("%s %s", "computeJointBranch()", numNodes)
-    sys.stdout.flush()
 
     newBranchPoses_L = {0: None}
     newBranchPoses_G = {0: None}
@@ -79,7 +73,6 @@ def computeJointBranch(
     branchResult["costSum"] = {}
     branchResult["branchPoses_L"] = {}
     branchResult["tipPoints_L"] = {}
-    # branchResult["splices_G"] = {}
 
     controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
     branchPoses_G = {}
@@ -135,10 +128,6 @@ def computeJointBranch(
 
         newBranchPoses_G[pathID] = branchPose_G
         newBranchPoses_L[pathID] = branchPose_L
-
-        # newTipPoints_L = {0:None}
-        # newTipPoints_G = {0:None}
-        # branchResult["tipPoints_L"] = {}
 
         trimmedPaths[pathID] = trimPath_L
         longestPaths[pathID] = longPath_L
@@ -199,10 +188,6 @@ def computeJointBranch(
         tipPoint_G = currFrame.convertLocalToGlobal(tipPoint_L)
         tipPoints_G.append(tipPoint_G)
 
-    # LANDMARK_THRESH = 1e100
-    # LANDMARK_THRESH = 3.0
-    # LANDMARK_THRESH = 4.5
-
     distSum = 0.0
     for i in range(len(landmarks_G)):
         p1 = landmarks_G[i][0]
@@ -216,8 +201,6 @@ def computeJointBranch(
                 pass
 
             if dist < LANDMARK_THRESH:
-                # distSum += sqrt(dist*dist/(maxThresh*maxThresh))
-
                 distSum += sqrt(dist * dist / (thresh1 * thresh1 + thresh2 * thresh2))
 
                 # if dist > maxThresh:
@@ -226,32 +209,15 @@ def computeJointBranch(
                 # 	distSum += dist*dist
 
     # add the distance from branch points if they exist
-    """
-	for pathID in branchPathIDs:
-		p1 = newBranchPoses_G[pathID]
-		for j in range(0, len(landmarks_G)):
-			p2 = landmarks_G[j][0]
-			thresh2 = landmarks_G[j][1]
-			dist = sqrt((p1[0]-p2[0])**2 + (p1[1]-p2[1])**2)
 
-			maxThresh = thresh2
-
-			if dist < LANDMARK_THRESH:
-
-				distSum += sqrt(dist*dist/(maxThresh*maxThresh))
-	"""
-
-    # branchResult["landmarkCost"] = distSum / totalMatchCount
     branchResult["landmarkCost"] = distSum
     branchResult["landmarks_G"] = landmarks_G
 
-    # if plotIter:
     if True:
         pylab.clf()
 
         for pathID in branchPathIDs:
             childFrame = Pose(controlPoses_G[pathID])
-            # branchPose_G = childFrame.convertLocalOffsetToGlobal(branchPose_L)
 
             trimPath_L = trimmedPaths[pathID]
 
@@ -270,14 +236,6 @@ def computeJointBranch(
                 xP.append(p1[0])
                 yP.append(p1[1])
                 pylab.plot(xP, yP, color="k", alpha=0.8, zorder=8)
-
-            # xP = []
-            # yP = []
-            # for p in longPath_L:
-            # 	p1 = childFrame.convertLocalToGlobal(p)
-            # 	xP.append(p1[0])
-            # 	yP.append(p1[1])
-            # 	pylab.plot(xP,yP, color='m', alpha=0.5)
 
             for edge in spliceSkeleton_G.edges():
                 globalNodePoint1 = edge[0]
@@ -318,7 +276,6 @@ def computeJointBranch(
                 color="m",
                 zorder=9,
             )
-            # pylab.scatter([controlPoses_G[pathID][0],], [controlPoses_G[pathID][1],], color='b')
 
         xP = []
         yP = []
@@ -515,7 +472,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
 
         splicedSkel = [startNode]
         while currNode != endNode:
-            # print "currNode:", currNode
             splicedSkel.append(currNode)
 
             nodeAttrs = spliceSkeleton.get_node_attributes(currNode)
@@ -539,7 +495,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
     return finalResults
 
 
-@logFunction
 def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=0, arcDist=0.0):
 
     global globalPlotCount

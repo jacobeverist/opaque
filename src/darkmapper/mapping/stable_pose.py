@@ -22,9 +22,6 @@ class StablePose:
         self.isStables = [False for i in range(39)]
         self.maxWidth = 0
 
-        # self.sectFile = open("sectFile.txt", 'w')
-        # self.rootFile = open("rootFile.txt", 'w')
-
         self.lowIndex = 0
         self.highIndex = 0
         self.prevStables = [False for i in range(39)]
@@ -34,36 +31,16 @@ class StablePose:
 
         self.count += 1
 
-        # print self.maxWidth, self.highIndex, self.lowIndex
-
         if self.maxWidth <= 6:
-            """
-
-			if self.count >= 210:
-				for i in range(len(self.valStabs)):
-					self.valStabs[i].initialize(self.probe.getServo(i))
-			"""
-
-            # print "maxWidth =", self.maxWidth
             return False
 
-        # if self.direction and self.highIndex > 19:
         if self.direction and self.highIndex >= 38:
             self.count = 200
             return True
 
-        # if not self.direction and self.highIndex < 19:
         if not self.direction and self.lowIndex <= 0:
             self.count = 200
             return True
-
-        """
-		if self.count >= 210:
-			for i in range(len(self.valStabs)):
-				self.valStabs[i].initialize(self.probe.getServo(i))
-		"""
-
-        # 		print "default Fail, maxWidth =", self.maxWidth
 
         return False
 
@@ -76,7 +53,6 @@ class StablePose:
             val = self.probe.getServo(i)
             self.valStabs[i].addData(val)
 
-            # if self.valStabs[i].sampleCount >= self.valStabs[i].sampleSize:
             if True:
                 if self.valStabs[i].isStable():
                     self.isStables[i] = True
@@ -121,9 +97,6 @@ class StablePose:
         # str(maxWidth) + " " + repr(self.isStables))
         # self.sectFile.write("\n")
 
-        # print maxWidth > 0, self.node.rootNode < self.lowIndex , self.node.rootNode >
-        # self.highIndex
-
         self.maxWidth = self.highIndex - self.lowIndex
 
         # 1. check if root node is within contiguous stable region or not
@@ -138,15 +111,6 @@ class StablePose:
 
             refNode = self.lowIndex + diff
 
-            """
-			if self.lowIndex < 19 and self.highIndex < 29:
-				refNode = 29
-			elif self.lowIndex > 9 and self.highIndex > 19:
-				refNode = 9
-			else:
-				refNode = self.lowIndex + diff
-			"""
-
             resultPose = self.probe.getJointWRTJointPose(
                 self.refPoses[refNode], refNode, self.node.rootNode
             )
@@ -154,20 +118,6 @@ class StablePose:
             self.refPoses[self.node.rootNode] = resultPose
 
             self.node.setEstPose(resultPose)
-
-        """
-		if self.direction:
-			refNode = 29
-			resultPose = self.probe.getJointWRTJointPose(self.refPoses[refNode], refNode, self.node.rootNode)
-			self.refPoses[self.node.rootNode] = resultPose
-			self.node.setEstPose(resultPose)
-
-		else:
-			refNode = 9
-			resultPose = self.probe.getJointWRTJointPose(self.refPoses[refNode], refNode, self.node.rootNode)
-			self.refPoses[self.node.rootNode] = resultPose
-			self.node.setEstPose(resultPose)
-		"""
 
         # 3. compute all the node positions with respect to the root node
 
@@ -178,8 +128,6 @@ class StablePose:
         xTotal = self.refPoses[self.node.rootNode][0]
         zTotal = self.refPoses[self.node.rootNode][1]
         totalAngle = self.refPoses[self.node.rootNode][2]
-
-        # self.rootFile.write(str(xTotal) + " " + str(zTotal) + " " + str(totalAngle) + "\n")
 
         joints = list(range(-1, self.node.rootNode))
         joints.reverse()
@@ -224,9 +172,6 @@ class StablePose:
     def setNode(self, node):
         self.node = node
 
-        # self.rootFile.write("\n" + str(node.nodeID) + "\n")
-        # self.sectFile.write("\n" + str(node.nodeID) + "\n")
-
         # compute reference poses
         segLength = self.probe.segLength
         self.probe.numSegs - 1
@@ -234,8 +179,6 @@ class StablePose:
         xTotal = 0.0
         zTotal = 0.0
         totalAngle = 0.0
-
-        # self.rootFile.write(str(xTotal) + " " + str(zTotal) + " " + str(totalAngle) + "\n")
 
         joints = list(range(-1, self.node.rootNode))
         joints.reverse()

@@ -1,7 +1,5 @@
 import logging
 from math import sqrt
-
-# import pylab
 from random import gauss
 from typing import Any
 
@@ -27,27 +25,15 @@ class SplineFit:
 
         # unzip the points
         intArray = [[], []]
-        # 		for p in points:
         for p in newP:
             intArray[0].append(p[0] + gauss(0.0, 0.0001))
             intArray[1].append(p[1] + gauss(0.0, 0.0001))
-
-        # print "smooth = ", self.smoothNess, "input = ", intArray
 
         dataOutput = open("dataFile.txt", "w")
         dataOutput.write(repr(newP))
         dataOutput.close()
 
-        # print len(intArray[0]), len(intArray[1])
-
-        # print "performing spline fit"
         self.tck, self.u = scipy.interpolate.splprep(intArray, s=self.smoothNess, k=self.kp)
-        # print "fit complete"
-
-        # print "result =", self.u
-        # print self.tck
-        # unew = numpy.arange(0, 1.01, 0.01)
-        # out = scipy.interpolate.splev(unew,tck)
 
     def getPointOfDist(self, dist):
         # return a point of dist distance along the spline from the origin
@@ -82,8 +68,6 @@ class SplineFit:
             estDist = self.dist(0.0, estU)
             jumpVal /= 2.0
 
-            # print estDist, dist
-
             if abs(dist - estDist) < 0.01:
                 point = self.getU(estU)
                 return point
@@ -110,16 +94,12 @@ class SplineFit:
         for i in range(len(out[0])):
             points.append([out[0][i], out[1][i]])
 
-        # print "measuring", u1, "to", u2+iter, "with", len(points), "results"
-        # print points
-
         if len(unew) <= 1:
             return 0.0
 
         origin = points.pop(0)
         while len(points) > 0:
             pnt = points[0]
-            # print pnt, origin
             dist = sqrt((pnt[0] - origin[0]) ** 2 + (pnt[1] - origin[1]) ** 2)
             totalDist += dist
             origin = points.pop(0)
@@ -172,138 +152,11 @@ class SplineFit:
 
     # this matching algorithm tries to put the splines directly on top of each other
 
-    def matchSpline2(self, rearSpline, plot=False, index=0):
-
-        samples = numpy.arange(0.0, 1.0, 0.1)
-        sample_points = self.getUSet(samples)
-        sample_points2 = rearSpline.getUSet(samples)
-        distances = []
-
-        for i in range(len(sample_points)):
-            dist = sqrt(
-                (sample_points[i][0] - sample_points2[i][0]) ** 2
-                + (sample_points[i][1] - sample_points2[i][1]) ** 2
-            )
-            distances.append(dist)
-
-        cost = sum(distances)
-
-        """
-		if plot:
-			pylab.clf()
-			self.drawSpline()
-			rearSpline.drawSpline()
-
-			for i in range(0,len(sample_points)):
-				xP = [sample_points[i][0], sample_points2[i][0]]
-				yP = [sample_points[i][1], sample_points2[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-
-			pylab.xlim(-6,10)
-			pylab.ylim(-4,10)
-
-			pylab.title("Cost = %f" % cost)
-			pylab.savefig("test_%04u.png" % index)
-		"""
-
-        return cost
-
-    def matchSpline(self, rearSpline, plot=False, index=0):
-        # this spline is fore, the new one is rear
-        # the assumption here is represented by the function call
-        # whether this is forward, or the other is forward
-
-        # parametric boundaries of the spline sections we are comparing
-        u0_F = 0.0
-        u0_R = 0.0
-        u1_F = 1.0
-        u1_R = 1.0
-
-        # since this is forward, u = 0.0 for fore, needs to match with some u on rear
-        # get the this point for u=0.0
-        self.originF = self.getU(0.0)
-
-        # now find the closest point on the rear spline to self.originF
-        dist, u0_R, self.originR = rearSpline.findClosestPoint(self.originF)
-
-        # these are now our origins: self.originF, self.originR
-
-        # now find the terminator of fore from rear
-        self.termR = rearSpline.getU(1.0)
-        dist, u1_F, self.termF = self.findClosestPoint(self.termR)
-
-        # now we sample ten points in the fore spline boundaries
-        diff = u1_F - u0_F
-        inc = diff / 10.0
-        # print "u0_F =", u0_F, "u1_F =", u1_F
-        # print "u0_R =", u0_R, "u1_R =", u1_R
-
-        # if the end points are the same, lets default to a full length comparison
-        if u1_F == u0_F:
-            samples = numpy.arange(0.0, 1.0, 0.1)
-        else:
-            samples = numpy.arange(u0_F, u1_F, inc)
-
-        sample_points = self.getUSet(samples)
-
-        # for each sample point, compute the min distance to the rear spline
-        distances = []
-        closePoints = []
-        for p in sample_points:
-            dist, u_value, closest_p = rearSpline.findClosestPoint(p)
-            distances.append(dist)
-            closePoints.append(closest_p)
-
-        cost = sum(distances)
-
-        # now we sample ten points in the rear spline boundaries
-        diff = u1_R - u0_R
-        inc = diff / 10.0
-
-        if u1_R == u0_R:
-            samples2 = numpy.arange(0.0, 1.0, 0.1)
-        else:
-            samples2 = numpy.arange(u0_R, u1_R, inc)
-
-        sample_points2 = rearSpline.getUSet(samples2)
-
-        # for each sample point, compute the min distance to the rear spline
-        distances = []
-        closePoints2 = []
-        for p in sample_points2:
-            dist, u_value, closest_p = self.findClosestPoint(p)
-            distances.append(dist)
-            closePoints2.append(closest_p)
-
-        cost += sum(distances)
-
-        """
-		if plot:
-			pylab.scatter([self.originF[0], self.originR[0]], [self.originF[1], self.originR[1]])
-			pylab.scatter([self.termF[0], self.termR[0]], [self.termF[1], self.termR[1]])
-
-			for i in range(0,len(sample_points)):
-				xP = [sample_points[i][0], closePoints[i][0]]
-				yP = [sample_points[i][1], closePoints[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-
-			for i in range(0,len(sample_points2)):
-				xP = [sample_points2[i][0], closePoints2[i][0]]
-				yP = [sample_points2[i][1], closePoints2[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-		"""
-
-        return cost
-
     def drawSpline(self, clr="0.5"):
         if not run_output.plots:
             return
         unew = numpy.arange(0, 1.01, 0.01)
         scipy.interpolate.splev(unew, self.tck)
-        # pylab.plot(out[0],out[1], color = clr)
 
     def getU(self, u):
         if u < 0.0 or u > 1.0:
@@ -338,8 +191,6 @@ class SplineFit:
         points = self.getUSet(sample)
         min, min_i = self.findMinDistancePoint(points, pos)
 
-        # print min, min_i
-
         if min_i == 0:
             # sample above index zero
             high_u = sample[1]
@@ -356,7 +207,6 @@ class SplineFit:
             low_u = sample[min_i - 1]
 
         diff = high_u - low_u
-        # print "high_u =", high_u
         inc = diff / 10.0
         sample2 = numpy.arange(low_u, high_u, inc)
 

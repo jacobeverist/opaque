@@ -8,16 +8,12 @@ from darkmapper.geometry import graph
 
 from .constants import SPLICE_DIST, VAR_WIDTH
 from .departures import getClosestPairs
-from .functions import (
-    logFunction,
-)
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
 
 
-@logFunction
 def computeGlobalControlPoses(controlPoses, parentPathIDs):
 
     pathIDs = list(parentPathIDs.keys())
@@ -48,10 +44,7 @@ def computeGlobalControlPoses(controlPoses, parentPathIDs):
     return finalPoses
 
 
-@logFunction
 def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
-
-    # SPLICE_DIST = 0.05
 
     globalSkeletons = {}
     junctionNodes = {}
@@ -141,11 +134,8 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
         globalSkeletons[pathID] = globalSkeletonGraph
 
     spliceSkeleton = graph.graph()
-    # for k in range(len(globalSkeletons)):
     for k, skel in globalSkeletons.items():
-        # nodes = globalSkeletons[k].nodes()
         edges = skel.edges()
-        # spliceSkeleton.add_nodes(nodes)
 
         for edge in edges:
             globalNodePoint1 = edge[0]
@@ -201,9 +191,6 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
 
     skelIDs = list(globalSkeletons.keys())
 
-    # for j in range(len(globalSkeletons)):
-    # 	for k in range(j, len(globalSkeletons)):
-
     for j in range(len(skelIDs)):
         for k in range(j, len(skelIDs)):
             jID = skelIDs[j]
@@ -222,7 +209,6 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                 node2 = nodes2[indices1[m]]
 
                 if dist1 <= SPLICE_DIST:
-                    # print "add_edge(", node1, node2, dist1
                     spliceSkeleton.add_edge(node1, node2, wt=dist1)
 
             for m in range(len(distances2)):
@@ -232,13 +218,11 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                 node1 = nodes1[indices2[m]]
 
                 if dist2 <= SPLICE_DIST:
-                    # print "add_edge(", node1, node2, dist2
                     spliceSkeleton.add_edge(node2, node1, wt=dist2)
 
     return spliceSkeleton
 
 
-@logFunction
 def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
 
     if len(newPath2) < 2:
@@ -277,7 +261,6 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
     return newPath3
 
 
-@logFunction
 def getSkeletonPath(skeleton, term1, term2):
 
     minStartDist = 1e100

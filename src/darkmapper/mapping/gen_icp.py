@@ -52,7 +52,6 @@ from darkmapper import output as run_output
 
 from . import functions
 from . import icp_compat as nelminICP
-from .functions import logFunction
 from .icp_compat import matchErrors, matchPairs, shapeCostC
 from .icp_geometry import (
     addGPACVectorCovariance,
@@ -203,7 +202,6 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
 # check if a point is contained in the polygon, use radius and center to quicken check
 
 
-@logFunction
 def overlapICP(
     estPose1,
     initGuess,
@@ -286,12 +284,6 @@ def overlapICP(
         result = dispPoint(p, offset)
         points2_offset.append(result)
 
-    # kdInput1 = []
-    # for i in range(0,len(points1)):
-    # 	p_1 = points1[i]
-    # 	kdInput1.append(p_1[0:2])
-    # kdTree1 = cKDTree(array(kdInput1))
-
     poly1 = []
     for p in points1:
         poly1.append([p[0], p[1]])
@@ -304,7 +296,6 @@ def overlapICP(
         points2_offset = []
         for p in points2:
             result = dispPoint(p, offset)
-            # result = dispPointWithAngle(p, offset)
             points2_offset.append(result)
 
         # transformed points without associated covariance
@@ -567,7 +558,6 @@ def overlapICP(
     return offset, histogram
 
 
-@logFunction
 def overlapICP_GPU2(
     estPose1,
     initGuess,
@@ -651,12 +641,6 @@ def overlapICP_GPU2(
     for p in points2:
         result = dispPoint(p, offset)
         points2_offset.append(result)
-
-    # kdInput1 = []
-    # for i in range(0,len(points1)):
-    # 	p_1 = points1[i]
-    # 	kdInput1.append(p_1[0:2])
-    # kdTree1 = cKDTree(array(kdInput1))
 
     poly1 = []
     for p in points1:
@@ -870,224 +854,6 @@ def overlapICP_GPU2(
     return offset, histogram
 
 
-@logFunction
-def globalOverlapICP_GPU2(
-    initGuess, globalPath, medialPoints, plotIter=False, n1=0, n2=0, minMatchDist=1.0, arcLimit=0.5
-):
-
-    global numIterations
-    global globalPlotCount
-
-    u1 = initGuess[0]
-    u2 = initGuess[1]
-
-    uHigh = u2 + 0.2
-    uLow = u2 - 0.2
-
-    currU = u2
-    currAng = initGuess[2]
-
-    globalSpline = SplineFit(globalPath, smooth=0.1)
-    medialSpline = SplineFit(medialPoints, smooth=0.1)
-
-    uSet = [i * 0.01 for i in range(100)]
-    poses_1 = globalSpline.getUVecSet(uSet)
-    poses_2 = medialSpline.getUVecSet(uSet)
-
-    if u1 >= 1.0:
-        pose1 = poses_1[-1]
-    elif u1 < 0.0:
-        pose1 = poses_1[0]
-    else:
-        pose1 = poses_1[int(u1 * 100)]
-
-    if currU >= 1.0:
-        pose2 = poses_2[-1]
-    elif currU < 0.0:
-        pose2 = poses_2[0]
-    else:
-        pose2 = poses_2[int(currU * 100)]
-
-    point1 = [pose1[0], pose1[1]]
-    point2 = [pose2[0], pose2[1]]
-    ang1 = pose1[2]
-    ang2 = pose2[2]
-
-    currPose = computeOffset(point1, point2, ang1, ang2 + currAng)
-
-    costThresh = 0.004
-    lastCost = 1e100
-
-    startIteration = numIterations
-
-    # set the initial guess
-
-    # sample a series of points from the medial curves
-    # augment points with point-to-line covariances
-    # treat the points with the point-to-line constraint
-    globalPoints = addGPACVectorCovariance(
-        globalSpline.getUniformSamples(), high_var=0.05, low_var=0.001
-    )
-    points = addGPACVectorCovariance(medialSpline.getUniformSamples(), high_var=0.05, low_var=0.001)
-
-    # transform pose 2 by initial offset guess
-    # transform the new pose
-    points_offset = []
-
-    globalPoly = []
-    for p in globalPoints:
-        globalPoly.append([p[0], p[1]])
-
-    while True:
-        # find the matching pairs
-        match_pairs = []
-
-        # transform the target Hull with the latest offset
-        points_offset = []
-        for p in points:
-            result = dispPoint(p, currPose)
-            points_offset.append(result)
-
-        match_pairs = matchPairs(points, points_offset, globalPoints, minMatchDist)
-
-        flatMatchPairs = []
-        for pair in match_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-            C1 = pair[2]
-            C2 = pair[3]
-
-            flatMatchPairs.append(p1[0])
-            flatMatchPairs.append(p1[1])
-            flatMatchPairs.append(C1[0][0])
-            flatMatchPairs.append(C1[0][1])
-            flatMatchPairs.append(C1[1][0])
-            flatMatchPairs.append(C1[1][1])
-            flatMatchPairs.append(p2[0])
-            flatMatchPairs.append(p2[1])
-            flatMatchPairs.append(C2[0][0])
-            flatMatchPairs.append(C2[0][1])
-            flatMatchPairs.append(C2[1][0])
-            flatMatchPairs.append(C2[1][1])
-        c_poses_1 = [item for sublist in poses_1 for item in sublist]
-        c_poses_2 = [item for sublist in poses_2 for item in sublist]
-
-        newParam, newCost = nelminICP.ICPmin(
-            flatMatchPairs,
-            len(match_pairs),
-            [u1, currU, currAng],
-            uHigh,
-            uLow,
-            c_poses_1,
-            c_poses_2,
-            len(poses_1),
-        )
-
-        newU = newParam[0]
-        newAng = newParam[1]
-
-        # set the current parameters
-        currAng = functions.normalizeAngle(newAng)
-        currU = newU
-
-        if currU >= 1.0:
-            pose2 = poses_2[-1]
-        elif currU < 0.0:
-            pose2 = poses_2[0]
-        else:
-            pose2 = poses_2[int(currU * 100)]
-
-        point1 = [pose1[0], pose1[1]]
-        point2 = [pose2[0], pose2[1]]
-        ang1 = pose1[2]
-        ang2 = pose2[2]
-
-        currPose = computeOffset(point1, point2, ang1, ang2 + currAng)
-
-        # check for convergence condition, different between last and current cost is
-        # below threshold
-
-        isTerminate = False
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
-            isTerminate = True
-            logger.debug(
-                "%s %s %s %s %s",
-                "terminating globalOverlap_GPU2:",
-                lastCost,
-                newCost,
-                costThresh,
-                numIterations - startIteration,
-            )
-
-        # update after check for termination condition
-        lastCost = newCost
-
-        numIterations += 1
-
-        if isTerminate:
-            break
-
-        # draw final position
-        if plotIter:
-            # set the origin of pose 1
-            Pose(currPose)
-
-            pylab.clf()
-            pylab.axes()
-            match_global = []
-
-            for pair in match_pairs:
-                p1 = pair[0]
-                p2 = pair[1]
-
-                p1_o = dispOffset(p1, currPose)
-
-                p1_g = p1_o
-                p2_g = p2
-                match_global.append([p1_g, p2_g])
-
-            draw_matches(match_global, [0.0, 0.0, 0.0])
-
-            xP = []
-            yP = []
-            for b in globalPoly:
-                p1 = b
-                xP.append(p1[0])
-                yP.append(p1[1])
-
-            pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-            pylab.scatter([pose1[0]], [pose1[1]], color=(0.0, 0.0, 1.0))
-
-            xP = []
-            yP = []
-            for b in points:
-                p = [b[0], b[1]]
-                p1 = dispOffset(p, currPose)
-
-                xP.append(p1[0])
-                yP.append(p1[1])
-
-            pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-            plotEnv()
-            if run_output.plots:
-                pylab.title(
-                    "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
-                    % (n1, n2, u1, currU, currAng, newCost)
-                )
-
-                pylab.xlim(currPose[0] - 4, currPose[0] + 4)
-                pylab.ylim(currPose[1] - 3, currPose[1] + 3)
-                pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
-            pylab.clf()
-
-            globalPlotCount += 1
-
-    return currPose, newCost, len(match_pairs)
-
-
-@logFunction
 def globalPathToNodeOverlapICP2(
     initGuess,
     globalPath,
@@ -1163,13 +929,6 @@ def globalPathToNodeOverlapICP2(
     toLocalOffset = computeOffset(point2, point1, ang2, ang1 + currAng)
     poseRoot = Pose([0.0, 0.0, 0.0])
     deOffset = poseRoot.doInverse(toLocalOffset)
-    # globalPath2 = []
-    # pathLocal = []
-    # for p in globalPath:
-    # 	result = dispOffset(p, toLocalOffset)
-    # 	pathLocal.append(result)
-    # 	result2 = dispOffset(result, deOffset)
-    # 	globalPath2.append(result2)
 
     poses_3 = []
     p3Origin = Pose(toLocalOffset)
@@ -1257,8 +1016,6 @@ def globalPathToNodeOverlapICP2(
         c_poses_2 = [item for sublist in poses_2 for item in sublist]
         c_poses_3 = [item for sublist in poses_3 for item in sublist]
 
-        # if plotIter and pose2[0] > 1.8:
-        # 	print "input:", len(match_pairs), [u2, currU, currAng], uHigh, uLow, pose2, len(poses_2)
         newParam, newCost = nelminICP.ICPmin(
             flatMatchPairs,
             len(match_pairs),
@@ -1269,9 +1026,6 @@ def globalPathToNodeOverlapICP2(
             c_poses_3,
             len(poses_2),
         )
-
-        # if plotIter and pose2[0] > 1.8:
-        # 	print poses_2
 
         logger.debug("%s %s", "newCost =", newCost)
 
@@ -1551,10 +1305,6 @@ def globalPathToNodeOverlapICP2(
         logger.debug("%s %s", "trueCost3:", trueCost3)
 
         figPlot, (ax1, ax2) = plt.subplots(2, sharex=True, sharey=True)
-
-        # doPoseOffset = Pose(currPose)
-        # unPoseOffset = doPoseOffset.doInverse(currPose)
-        # doUnPoseOffset = Pose(unPoseOffset)
 
         # transform the target Hull with the latest offset
         localPathPoints_offset = []

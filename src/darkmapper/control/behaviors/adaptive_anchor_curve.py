@@ -73,12 +73,10 @@ class AdaptiveAnchorCurve:
 
         pylab.xlim(-0.5, 2.5)
         pylab.ylim(-1, 1)
-        # pylab.show()
 
     def isOutOfSegments(self, tipPoint):
         p1 = self.controlA["p1"]
 
-        # print "comparing tipPoint =", tipPoint, "to inflection point", p1
         if tipPoint[0] < p1[0]:
             return True
 

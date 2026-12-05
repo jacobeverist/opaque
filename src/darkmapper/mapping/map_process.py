@@ -4,7 +4,7 @@ from operator import itemgetter
 
 from darkmapper.estimation.pose_particles import initializePoseParticles
 
-from .functions import diffAngle, logFunction
+from .functions import diffAngle
 from .legacy_pose import Pose
 from .splices import getMultiDeparturePoint, orientPathLean
 from .spline_fit import SplineFit
@@ -12,14 +12,12 @@ from .spline_fit import SplineFit
 logger = logging.getLogger(__name__)
 
 
-@logFunction
 def generateMap(mapHyp):
 
     mapHyp.generatePaths()
     # TRIM THE RAW PATHS TO ONLY EXTRUDE FROM THEIR BRANCHING POINT
 
 
-@logFunction
 def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
 
     # IF THIS IS THE FIRST NODES IN THE FIRST PATH, JUST ADD THEM AS DEFAULT, DO NOTHING
@@ -81,7 +79,6 @@ def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
     return shootIDs, particleIDs, hypSet
 
 
-@logFunction
 def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
@@ -222,7 +219,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
         # 	#raise
 
 
-@logFunction
 def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
@@ -250,8 +246,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         allSplices = mapHyp.getAllSplices2()
         resultSet1 = []
         resultSet2 = []
-
-        # for sPath in allSplices:
 
         for k in range(len(allSplices)):
             sPath = allSplices[k]
@@ -285,8 +279,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
                 plotIter=True,
             )
 
-            # mapHyp.departureResultSet2 = resultArgs2
-
             (
                 departurePoint1,
                 depAngle1,
@@ -317,10 +309,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         resultSet1 = sorted(resultSet1, key=itemgetter(12), reverse=True)
         resultSet2 = sorted(resultSet2, key=itemgetter(13), reverse=False)
         resultSet2 = sorted(resultSet2, key=itemgetter(12), reverse=True)
-
-        # print "getOrderedOverlappingPaths() sorted node", nodeID1, ":"
-        # for result in resultSet1:
-        # 	print result[15], result[12], result[13]
 
         # FIXME:  temporary forced result
         if len(resultSet1) > 1:
@@ -388,7 +376,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         mapHyp.memberShootIDs2 = sPath2["memberShootIDs"]
 
 
-@logFunction
 def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     # 60 degree threshold
     ANG_THRESH = 1.047
@@ -623,16 +610,11 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
                     if dirFlag == 1:
                         isBranched = True
 
-        # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
             # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
-
-            # newMapHyp = mapHyp.copy(particleIDs)
-            # newHyps[particleIDs] = newMapHyp
-            # newHyps[particleIDs].isNotBranched = False
 
             # in case current hypothesis has already branched, this ensures that
             # topology is regenerated when branching
@@ -641,8 +623,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
             # particleIDs += 1
-
-            # branchHyp = newMapHyp
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,
@@ -672,7 +652,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     return hypSet, shootIDs, particleIDs
 
 
-@logFunction
 def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     # 60 degree threshold
     ANG_THRESH = 1.047
@@ -890,26 +869,17 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
                     if dirFlag == 1:
                         isBranched = True
 
-        # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
             # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
 
-            # newMapHyp = mapHyp.copy(particleIDs)
-            # newHyps[particleIDs] = newMapHyp
-            # newHyps[particleIDs].isNotBranched = False
-
             # in case current hypothesis has already branched, this ensures that
             # topology is regenerated when branching
             hypSet[pID].isNotBranched = False
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
-
-            # particleIDs += 1
-
-            # branchHyp = newMapHyp
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,

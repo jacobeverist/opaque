@@ -2,8 +2,6 @@ from math import pi
 
 from darkmapper.control.behaviors.behavior import Behavior
 
-# from common import *
-
 
 class HoldPosition(Behavior):
     def __init__(self, robotParam):

@@ -40,12 +40,8 @@ class HoldTransition(Behavior):
 
         self.transitionTime = transitionTime
 
-        # print "resetting Hold Transition:", self.positions
-
     def step(self, probeState):
         Behavior.step(self, probeState)
-
-        # print self.isTransitioning, self.hasTransitioned, self.isDone
 
         if self.isTransitioning:
             self.resetJoints()
@@ -57,12 +53,8 @@ class HoldTransition(Behavior):
             self.mergeJoints([resJoints])
 
             if isDone:
-                # print "HoldTransition Transition done"
-
                 self.isDone = True
                 self.isTransitioning = False
-
-            # print "HoldTransition transitions =", self.hasTransitioned, self.isTransitioning
 
             return False
 
@@ -84,34 +76,17 @@ class HoldTransition(Behavior):
                 else:
                     initState.append(None)
 
-            # print "new transition "
-
-            # print initState
-
             targetState = self.getJoints()
-
-            # print targetState
-
-            # for i in range(len(targetState)):
-            # 	if targetState[i] == None:
-            # 		targetState[i] = 180.0*stateJoints[i]/pi
-
-            # print targetState
 
             errSum = 0.0
             for i in range(len(initState)):
                 if initState[i] is not None:
                     errSum += fabs(initState[i] - targetState[i])
 
-            # transTime = int(2*errSum)
-            # transTime = int(errSum/4.0)
             transTime = int(errSum / 16.0)
 
             if self.transitionTime > 0.0:
                 transTime = int(self.transitionTime)
-
-            # transTime = int(errSum/16.0)
-            # print "HoldTransition transTime:", transTime
 
             # set target and initial poses
             self.transition.setInit(initState)
@@ -131,7 +106,6 @@ class HoldTransition(Behavior):
         if self.isDone:
             self.count += 1
 
-        # if self.count >= 300:
         if self.count >= 3:
             self.count = 0
             self.isDone = False

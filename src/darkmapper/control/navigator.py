@@ -1,15 +1,11 @@
 import logging
 import random
-import sys
 import time
 from copy import copy, deepcopy
 from enum import IntEnum
 from math import sqrt
 from typing import Any
 
-# from maps.PoseGraph import computeHullAxis
-# from maps.Pose import Pose
-# from maps.SplineFit import SplineFit
 from darkmapper.control.behaviors.adaptive_step import AdaptiveStep
 from darkmapper.control.behaviors.anchor_transition import AnchorTransition
 from darkmapper.control.behaviors.front_extend import FrontExtend
@@ -19,16 +15,12 @@ from darkmapper.control.behaviors.path_step import PathStep
 from darkmapper.control.behaviors.poke_walls import PokeWalls
 from darkmapper.control.snake_control import SnakeControl
 from darkmapper.estimation.contacts import AverageContacts
-
-# from maps.MapGraph import MapGraph
 from darkmapper.mapping.map_user import MapUser
 
 logger = logging.getLogger(__name__)
 
 random.seed(0)
 
-# MAX_NODES = 300
-# MAX_NODES = 100
 MAX_NODES = 60
 
 
@@ -82,11 +74,6 @@ class TestNavigation(SnakeControl):
         self.probe = probe
 
         robotParam = self.probe.robotParam
-        # robotParam['numJoints'] = self.probe.numSegs-1
-        # robotParam['numSegs'] = self.probe.numSegs
-        # robotParam['segLength'] = self.probe.segLength
-        # robotParam['segWidth'] = self.probe.segWidth
-        # robotParam['maxTorque'] = self.probe.maxTorque
 
         self.args = args
 
@@ -115,7 +102,6 @@ class TestNavigation(SnakeControl):
         self.frontDivDist = 0.0
         self.backDivDist = 0.0
 
-        # self.targetPoint = [3.0, -1.0]
         self.targetPoint = []
 
         self.exploreRoot = [0.5, 0.0]
@@ -156,49 +142,22 @@ class TestNavigation(SnakeControl):
 
     def grabImage(self):
 
-        # inc = 50
         inc = 200
-        # inc = 1000
-        # inc = 500
 
         if self.globalTimer % inc == 0:
             self.drawThings.render()
 
-            # print "saving scene%06u.png" % (self.globalTimer/inc)
             self.drawThings.saveView("scene%06u.png" % (self.globalTimer / inc))
-
-            # poses = self.probe.getPose()
-            # f = open("poses%06u.txt" % (self.globalTimer/inc), 'w')
-            # f.write(repr(poses))
-            # f.close()
 
     def frameStarted(self):
 
-        # self.grabPosture()
-
         self.grabImage()
-        # self.grabAngles()
 
         if self.globalState > 2 and self.globalTimer % 10 == 0:
             pnts = []
             for i in range(self.numJoints):
-                # pnts.append(self.probe.getActualJointPose(i))
-                # pnts.append(self.contacts.getAveragePose(i))
                 pnts.append(self.contacts.getClosestPose(i))
             self.drawThings.renderPoints(pnts)
-
-        # if (self.globalState == 6 or self.globalState == 8) and self.globalTimer % 50 == 0:
-        # 	probeState = self.probe.getProbeState()
-        # 	print "pokeWalls torques:", probeState['torques']
-
-        # if self.globalState == 5 and self.globalTimer % 100 == 0:
-        # 	probeState = self.probe.getProbeState()
-        # 	print "adaptiveStep torques:", probeState['torques']
-
-        # if self.globalTimer % 4000 == 0:
-        # 	if self.stateA <= 0 or self.stateA == 5 or self.renderTransition:
-        # 		self.mapGraph.drawEstBoundary()
-        # 		self.renderTransition = False
 
         self.probe.setAnchor(self.isAnchored)
 
@@ -210,11 +169,6 @@ class TestNavigation(SnakeControl):
         # get the probe state
         probeState = self.probe.getProbeState()
 
-        # print "state", self.globalState
-        # print probeState['joints']
-        # if self.globalTimer % 100 == 0:
-        # 	print "state:", self.globalState
-
         state = NavState(self.globalState)
         # the initial anchoring waits two control steps
         if state != NavState.INIT_ANCHOR or self.globalTimer > 2:
@@ -222,46 +176,6 @@ class TestNavigation(SnakeControl):
 
         for i in range(self.numJoints):
             self.probe.setJointTorque(i, self.torques[i])
-
-        # print self.probe.getProbeState()['torques']
-        # print self.torques
-        sys.stdout.flush()
-
-        # if self.globalTimer % 200 == 0:
-        # 	print self.globalTimer, "setting torques:", self.torques
-
-    def doHoldPosition(self):
-        # get the probe state
-        probeState = self.probe.getProbeState()
-
-        # create the first behavior
-        if self.localState == 0:
-            logger.debug("START:  doHoldPosition()")
-
-            self.behavior = HoldPosition(self.robotParam)
-            self.behavior.reset(probeState)
-
-            self.localState = 1
-
-        # immediately begin running behavior
-        if self.localState == 1:
-            self.behavior.step(probeState)
-            joints1 = self.behavior.getJoints()
-
-            self.mergeJoints([joints1])
-
-            # isDone always returns False
-
-            if self.globalTimer > 10:
-                self.localState = 0
-                self.behavior = 0
-
-                self.isAnchored = True
-
-                logger.debug("FINISH:  doHoldPosition()")
-                return True
-
-        return False
 
     def doInitAnchor(self):
         # get the probe state
@@ -416,12 +330,6 @@ class TestNavigation(SnakeControl):
                 if self.torques[i] is None:
                     self.torques[i] = self.probe.maxTorque
 
-            # print "poke torques:", self.torques
-            # val = self.behavior.getMask()
-            # self.contacts.setMask(val)
-
-            # self.contacts.step(probeState)
-
             if self.behavior.hasInitialized():
                 self.mapGraph.keepStablePose()
 
@@ -545,8 +453,6 @@ class TestNavigation(SnakeControl):
         # anchor the robot initially
 
         isDone = self.doInitAnchor()
-        # isDone = self.doHoldPosition()
-        # isDone = False
         if isDone:
             pass
             self.globalState = NavState.START_ESTIMATOR
@@ -584,122 +490,9 @@ class TestNavigation(SnakeControl):
         self.mapGraph = MapUser(self.probe, self.contacts, isStable=True, args=self.args)
         # self.maxNumPoses, self.numPoseParticles, self.bloomFeature, self.bendFeature)
 
-        # self.mapGraph.drawNavigation([],[])
-
-        # exit()
-        # self.mapGraph.loadFile("testData/sweep5", 8)
-        # self.mapGraph.loadFile("testData/sweep5", 30)
-        # self.mapGraph.loadFile("testData/sweep5", 10)
-        # self.mapGraph.correctPoses3()
-        # self.mapGraph.synch()
-        # self.mapGraph.saveMap()
-        # exit()
-
-        # initpose = [-0.70651340484619141, 0.02392122894525528, -2.0914869430965584]
-
-        # self.mapGraph.restorePickle(".", 31)
-        # self.mapGraph.restorePickle(".", 117)
-        # self.mapGraph.restorePickle("results/2014_08_29", 53)
-        # self.mapGraph.restorePickle("results/2014_08_29", 45)
-
-        # self.mapGraph.restoreSeries("result_2013_07_05a",60)
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_01_complete_45junction",38)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_01_complete_Lright_junction",22)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_05_Lleft_junction",128)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_07_complete_left45junction",42)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_02_complete_curve",72)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_02_complete_curve",72)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_06_complete_bottom_Tjunction",46)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_16_Y_junction_complete",136)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_02_complete_curve3",64)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.restoreSeries("../results/result_2013_08_02_complete_curve",68)
-        # self.mapGraph.poseGraph.paths.resetTerms()
-
-        # self.mapGraph.initNode(initPose, self.travelDir)
-        # self.mapGraph.forceUpdate()
-        # self.mapGraph.relaxCorrect()
-        # self.mapGraph.synch()
-        # self.mapGraph.saveLocalMap()
-        # self.mapGraph.saveMap()
-
-        # exit()
-
-        # exit()
-        # self.mapGraph.loadFile("testData/correctionTest", 43)
-        # self.mapGraph.loadFile("uncorrectedNX", 6)
-        # self.mapGraph.loadFile("testData/mapBuild_21June2010", 66)
-        # self.mapGraph.loadFile("testData/poseTest", 3)
-        # self.mapGraph.loadFile("testData/poseTest", 5)
-        # self.mapGraph.loadFile("testData/poseTest", 8)
-        # self.mapGraph.loadFile("testData/poseTest", 16)
-        # self.mapGraph.loadFile("testData/fixedPoseTest5", 15)
-        # self.mapGraph.loadFile("testData/bulletTest2", 17)
-        # self.mapGraph.loadFile("testData/constraints", 17)
-        # self.mapGraph.loadFile("testData/backtrack1", 7)
-
-        # self.mapGraph.newNode(0.0, self.travelDir)
-        # self.mapGraph.forceUpdate(False)
-        # self.mapGraph.synch()
-        # self.mapGraph.saveMap()
-
-        # self.mapGraph.loadFile("testData/backtrack1", 7)
-        # self.mapGraph.loadFile("testData/backtrack2", 47)
-        # self.mapGraph.loadFile("testData/backtrack2", 47)
-        # self.mapGraph.loadSeries("resultProcess_2012_04_13_3", 14)
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_02_2", 4)
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_02_2", 4)
-
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_03",10)
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_04", 30)
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_04", 32)
-
-        # self.mapGraph.restoreSeries("resultProcess_2012_05_04", 10)
-        # self.mapGraph.insertPose(self.probe.getActualJointPose(19), self.travelDir)
-
-        # self.mapGraph.restoreSeries("result_2012_08_22", 50)
-        # self.mapGraph.insertPose(self.probe.getActualJointPose(19), self.travelDir)
-
-        # exit()
-        # E = self.computeCovar()
-        # print repr(E)
-
-        # self.mapGraph.newNode(0.0, self.travelDir)
-        # self.mapGraph.forceUpdate(False)
-        # self.mapGraph.synch()
-        # self.mapGraph.saveMap()
-        # self.mapGraph.saveLocalMap()
-
-        # exit()
-
-        # self.mapGraph.correctPoses3()
-        # self.mapGraph.synch()
-        # self.mapGraph.saveMap()
-        # exit()
-
         self.restState = deepcopy(probeState)
 
-        # self.globalState = NavState.POKE_FORWARD
         self.globalState = NavState.FRONT_EXTEND
-        # self.globalState = NavState.PLAN_PATH
 
         self.restState = deepcopy(probeState)
 
@@ -707,17 +500,11 @@ class TestNavigation(SnakeControl):
         self.mapGraph.newNode(faceDir, self.travelDir)
         self.mapGraph.forceUpdate(faceDir)
 
-        # self.contacts.resetPose(self.mapGraph.getMaxPose())
         self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
         self.lastPose1 = self.contacts.getAverageSegPose(0)
         self.lastPose2 = self.contacts.getAverageSegPose(39)
 
         self.isCapture = True
-
-        # faceDir = True
-        # self.mapGraph.newNode(faceDir, self.travelDir)
-        # self.mapGraph.forceUpdate(faceDir)
-        # self.globalState = NavState.POKE_FORWARD
 
         self.currPose1 = self.contacts.getAverageSegPose(0)
 
@@ -745,26 +532,17 @@ class TestNavigation(SnakeControl):
             )
             logger.debug("%s %s", "deltaDist =", deltaDist)
 
-            # print "Stop Time:", time.perf_counter()
-
-            # exit()
-
             faceDir = True
             self.mapGraph.newNode(faceDir, self.travelDir)
             self.mapGraph.forceUpdate(faceDir)
 
-            # self.contacts.resetPose(self.mapGraph.getMaxPose())
             self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
 
             self.globalState = NavState.POKE_FORWARD
-            # self.globalState = NavState.REST_AFTER_BACKWARD_POKE
-            # self.globalState = NavState.REST_AFTER_FORWARD_POKE
 
-            # self.probe.restorePose()
             self.isCapture = True
-            # self.grabPosture(True)
 
             self.mapGraph.drawNavigation([], [])
 
@@ -780,23 +558,16 @@ class TestNavigation(SnakeControl):
         isDone = self.doReturnToRest()
 
         if isDone:
-            # self.globalState = NavState.REST_AFTER_BACKWARD_POKE
             self.globalState = NavState.POKE_BACKWARD
 
             self.mapGraph.correctPosture()
-            # self.mapGraph.localizeCurrentNode()
 
-            # self.mapGraph.synch()
-            # self.mapGraph.saveMap()
-            # self.mapGraph.saveLocalMap()
-            # self.mapGraph.saveState()
             self.mapGraph.drawConstraints()
 
             faceDir = False
             self.mapGraph.newNode(faceDir, self.travelDir)
             self.mapGraph.forceUpdate(faceDir)
 
-            # self.contacts.resetPose(self.mapGraph.getMaxPose())
             self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
@@ -841,15 +612,8 @@ class TestNavigation(SnakeControl):
             logger.debug("%s %s", "frameStarted: backAvg =", backAvg)
             logger.debug("%s %s", "travelDir =", self.travelDir)
 
-            # print "foreAvg =", foreAvg
-            # if self.mapGraph.numNodes >=6:
-            # 	foreAvg = 2.0
-            # foreAvg = 0.0
-
             if self.travelDir:
-                # if foreAvg >= 1.4:
                 if foreAvg >= 1.1:
-                    # if self.collisionCount >= 2:
                     if self.collisionCount >= 1:
                         self.globalState = NavState.PLAN_PATH
                         self.isCollided = True
@@ -864,9 +628,7 @@ class TestNavigation(SnakeControl):
                     self.collisionCount = 0
 
             else:
-                # if backAvg >= 1.4:
                 if backAvg >= 1.1:
-                    # if self.collisionCount >= 2:
                     if self.collisionCount >= 1:
                         self.globalState = NavState.PLAN_PATH
                         self.isCollided = True
@@ -901,12 +663,6 @@ class TestNavigation(SnakeControl):
             self.mapGraph.drawConstraints()
 
             self.mapGraph.drawNavigation([], [])
-            # self.globalState = NavState.PLAN_PATH
-
-            # if self.mapGraph.numNodes > 6:
-            # 	self.travelDir = False
-            # if self.mapGraph.numNodes > 6:
-            # 	self.globalState = NavState.PLAN_PATH
 
             if self.mapGraph.numNodes > self.maxNumPoses:
                 raise RunFinished()
@@ -937,53 +693,6 @@ class TestNavigation(SnakeControl):
 
         self.termPoint, self.termPathID = self.mapGraph.selectNextDestination()
         self.wayPoints, self.wayPaths = self.mapGraph.recomputePath(self.termPathID, self.termPoint)
-
-        """
-                    self.currPose1 = self.contacts.getAverageSegPose(0)
-                    self.currPose2 = self.contacts.getAverageSegPose(39)
-                    dest = self.localWayPoints[0]
-                    self.lastDist1 = self.mapGraph.getPathLength(self.currPose1, dest, self.localWayPaths[0])
-                    self.lastDist2 = self.mapGraph.getPathLength(self.currPose2, dest, self.localWayPaths[0])
-
-                    " pop the next way point if we are already close to the first one "
-                    if self.lastDist1 < 0.5:
-
-                            #frontierPoint = [1.07-0.4, 0.0]
-                            #649, 358
-                            #frontierPoint = [6.0, -1.5]
-
-                            " generate the path "
-                    """
-
-        # self.wayPoints, self.wayPaths = self.mapGraph.recomputePath(self.termPathID)
-
-        """
-                    frontPose = self.contacts.getAverageSegPose(0)
-                    backPose = self.contacts.getAverageSegPose(39)
-
-                    frontPathPoint = self.mapGraph.getNearestPathPoint(frontPose)
-                    backPathPoint = self.mapGraph.getNearestPathPoint(backPose)
-                    frontierPathPoint = self.mapGraph.getNearestPathPoint(frontierPoint)
-
-                    #goalPath1 = self.mapGraph.computeGraphPath(frontPose, frontierPoint)
-                    #goalPath2 = self.mapGraph.computeGraphPath(backPose, frontierPoint)
-                    goalPath1 = self.mapGraph.computeGraphPath(frontPathPoint, frontierPathPoint)
-                    goalPath2 = self.mapGraph.computeGraphPath(backPathPoint, frontierPathPoint)
-
-                    #len1 = self.mapGraph.getPathLength(frontPose, frontierPoint, goalPath1)
-                    #len2 = self.mapGraph.getPathLength(backPose, frontierPoint, goalPath2)
-                    len1 = self.mapGraph.getPathLength(frontPathPoint, frontierPathPoint, goalPath1)
-                    len2 = self.mapGraph.getPathLength(backPathPoint, frontierPathPoint, goalPath2)
-
-                    if len1 > len2:
-                            #self.wayPoints = [frontierPoint]
-                            self.wayPoints = [frontierPathPoint]
-                            self.wayPaths = [goalPath1]
-                    else:
-                            #self.wayPoints = [frontierPoint]
-                            self.wayPoints = [frontierPathPoint]
-                            self.wayPaths = [goalPath2]
-                    """
 
         logger.debug("%s %s", "self.wayPoints =", self.wayPoints)
         logger.debug("%s %s", "self.wayPaths =", self.wayPaths)
@@ -1025,7 +734,6 @@ class TestNavigation(SnakeControl):
             self.mapGraph.newNode(faceDir, self.travelDir)
             self.mapGraph.forceUpdate(faceDir)
             self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
-            # self.contacts.resetPose(self.mapGraph.getMaxPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
             self.globalState = NavState.POKE_FORWARD
@@ -1068,13 +776,6 @@ class TestNavigation(SnakeControl):
         # - get splice of GPAC, is it the same as wayPaths?
         # - if so, get closest points on wayPath
         # - have either of the tips passed the waypoint?
-
-        # frontPose = self.contacts.getAverageSegPose(0)
-        # backPose = self.contacts.getAverageSegPose(39)
-
-        # frontPathPoint = self.mapGraph.getNearestPathPoint(frontPose)
-        # backPathPoint = self.mapGraph.getNearestPathPoint(backPose)
-        # frontierPathPoint = self.mapGraph.getNearestPathPoint(frontierPoint)
 
         self.mapGraph.getNearestPathPoint(self.currPose1)
         self.mapGraph.getNearestPathPoint(self.currPose2)
@@ -1148,9 +849,6 @@ class TestNavigation(SnakeControl):
                 # sqrt((self.currPose2[0]-backPathPoint[0])**2 +
                 # (self.currPose2[1]-backPathPoint[1])**2)
 
-                # self.lastFrontDivDist = self.frontDivDist
-                # self.lastBackDivDist = self.backDivDist
-
                 logger.debug(
                     "%s %s %s %s %s",
                     "path divergence distance:",
@@ -1163,7 +861,6 @@ class TestNavigation(SnakeControl):
                 self.lastDist1 = goalDist
 
                 logger.debug("%s %s", "lastDist1: ", self.lastDist1)
-                # print "lastDist2: ", self.lastDist2
 
             else:
                 self.targetReached = True
@@ -1201,8 +898,6 @@ class TestNavigation(SnakeControl):
 
             dest = self.localWayPoints[0]
 
-            # dist1 = sqrt((dest[0]-self.currPose1[0])**2 + (dest[1]-self.currPose1[1])**2)
-            # dist2 = sqrt((dest[0]-self.currPose2[0])**2 + (dest[1]-self.currPose2[1])**2)
             dist1 = self.mapGraph.getPathLength(frontPathPoint, dest, self.localWayPaths[0])
             dist2 = self.mapGraph.getPathLength(backPathPoint, dest, self.localWayPaths[0])
 
@@ -1241,13 +936,6 @@ class TestNavigation(SnakeControl):
 
             self.localPathState = PathState.POKE_FORWARD
 
-            # self.mapGraph.newNode(True, self.localPathDirection)
-            # self.mapGraph.newNode(self.stepDist, self.localDirection)
-            # self.mapGraph.forceUpdate(True)
-
-            # self.mapGraph.localizeCurrentNode()
-
-            # self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
 
@@ -1305,11 +993,7 @@ class TestNavigation(SnakeControl):
                 frontPathPoint = self.mapGraph.getNearestPathPoint(self.currPose1)
                 backPathPoint = self.mapGraph.getNearestPathPoint(self.currPose2)
 
-                # totalDist1 = self.mapGraph.getPathLength(frontPathPoint, dest, path)
-                # totalDist2 = self.mapGraph.getPathLength(backPathPoint, dest, path)
-
                 logger.debug("%s %s %s %s", "distance from", dest, "=", goalDist)
-                # print "distance from", dest, "to", backPathPoint, "=", totalDist2
 
                 # better directional detection when more complicated maps
                 # check if we're going away from our target
@@ -1321,7 +1005,6 @@ class TestNavigation(SnakeControl):
                 logger.debug("%s %s", "lastDist1 =", self.lastDist1)
                 logger.debug("%s %s", "distCount =", self.distCount)
                 self.lastDist1 = goalDist
-                # self.lastDist2 = totalDist2
 
                 if self.isBacktrack:
                     self.backtrackCount += 1
@@ -1342,8 +1025,6 @@ class TestNavigation(SnakeControl):
                     self.localWayPaths = self.localWayPaths[1:]
 
                     if len(self.localWayPoints) > 0:
-                        # self.behavior.setPath(self.localWayPaths[0])
-                        # self.behavior.computeCurve()
                         self.targetReached = False
                     else:
                         # all points traveled, end behavior
@@ -1372,14 +1053,12 @@ class TestNavigation(SnakeControl):
                     # if we're going the wrong way, reverse our direction
                     self.localDirection = not self.localDirection
                     self.lastDist1 = 1e100
-                    # self.lastDist2 = 1e100
                     self.distCount = 0
 
             faceDir = True
             self.mapGraph.newNode(faceDir, self.localPathDirection)
             self.mapGraph.forceUpdate(faceDir)
             self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
-            # self.contacts.resetPose(self.mapGraph.getMaxPose())
 
             self.mapGraph.drawNavigation(self.localWayPaths[0], self.localWayPoints[0])
 
@@ -1411,7 +1090,6 @@ class TestNavigation(SnakeControl):
             self.mapGraph.newNode(faceDir, self.localPathDirection)
             self.mapGraph.forceUpdate(faceDir)
 
-            # self.contacts.resetPose(self.mapGraph.getMaxPose())
             self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
@@ -1442,14 +1120,12 @@ class TestNavigation(SnakeControl):
             self.localPathState = PathState.PATH_STEP
 
             frontSum = 0.0
-            # frontProbeError = self.mapGraph.nodeHash[self.mapGraph.numNodes-2].frontProbeError
             frontProbeError = self.mapGraph.foreNode.frontProbeError
             for n in frontProbeError:
                 frontSum += n
             foreAvg = frontSum / len(frontProbeError)
 
             backSum = 0.0
-            # backProbeError = self.mapGraph.nodeHash[self.mapGraph.numNodes-1].backProbeError
             backProbeError = self.mapGraph.backNode.backProbeError
             for n in backProbeError:
                 backSum += n
@@ -1460,7 +1136,6 @@ class TestNavigation(SnakeControl):
 
             self.mapGraph.localizePose()
             self.contacts.resetPose(self.mapGraph.getMaxPose())
-            # self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
             self.lastPose1 = self.contacts.getAverageSegPose(0)
             self.lastPose2 = self.contacts.getAverageSegPose(39)
 

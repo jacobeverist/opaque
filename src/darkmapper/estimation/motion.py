@@ -8,7 +8,7 @@ from math import sqrt
 from numpy import matrix
 
 from darkmapper.mapping import gen_icp, icp_geometry
-from darkmapper.mapping.functions import diffAngle, logFunction
+from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
 from darkmapper.mapping.stable_curve import StableCurve
@@ -16,20 +16,10 @@ from darkmapper.mapping.stable_curve import StableCurve
 logger = logging.getLogger(__name__)
 
 
-@logFunction
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):
-    # poseData = mapHyp.poseData
 
     # PERFORM INPLACE CONSTRAINT BETWEEN PAIR
     # supportLine = mapHyp.paths[0]
-
-    # posture1 = poseData.correctedPostures[nodeID1]
-    # posture2 = poseData.correctedPostures[nodeID2]
-    # medial1 = poseData.medialLongPaths[nodeID1][0]
-    # medial2 = poseData.medialLongPaths[nodeID2][0]
-
-    # estPose1 = mapHyp.nodePoses[nodeID1]
-    # estPose2 = mapHyp.nodePoses[nodeID2]
 
     transform = makeInPlaceConstraint(poseData, nodeID1, nodeID2)
 
@@ -38,9 +28,7 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum1 = 1e100
     else:
-        # def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
         medial2 = poseData.medialAxes[nodeID2]
-        # estPose1 = mapHyp.nodePoses[nodeID1]
         resultSum1 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset1, supportLine)
 
     if poseData.numLeafs[nodeID1] > 2 or poseData.numLeafs[nodeID2] > 2:
@@ -70,35 +58,25 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum3 = 1e100
     else:
-        # def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
         medial2 = poseData.medialAxes[nodeID2]
-        # estPose1 = mapHyp.nodePoses[nodeID1]
         resultSum3 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset3, supportLine)
 
     logger.debug("%s %s %s", "INPLACE sums:", resultSum1, resultSum3)
 
-    # poseOrigin = Pose(mapHyp.nodePoses[nodeID1])
     poseOrigin = Pose(estPose1)
 
     if len(supportLine) > 0 and resultSum1 < resultSum3 and resultSum3 - resultSum1 > 100.0:
         newEstPose2 = poseOrigin.convertLocalOffsetToGlobal(offset1)
-        # mapHyp.nodePoses[nodeID2] = estPose2
     else:
         newEstPose2 = poseOrigin.convertLocalOffsetToGlobal(offset3)
-        # mapHyp.nodePoses[nodeID2] = estPose2
 
     return newEstPose2
 
 
-@logFunction
 def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, distEst=0.5):
-    # poseData = mapHyp.poseData
 
     # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
     if nodeID2 >= 2:
-        # estPose0 = mapHyp.nodePoses[nodeID0]
-        # estPose2 = mapHyp.nodePoses[nodeID2]
-
         if poseData.numLeafs[nodeID0] > 2 or poseData.numLeafs[nodeID2] > 2:
             transform, hist1 = makeMultiJunctionMedialOverlapConstraint(
                 poseData, nodeID0, nodeID2, estPose0, estPose2, isMove=True, isForward=direction
@@ -141,15 +119,11 @@ def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, dist
         newEstPose2 = poseOrigin.convertLocalOffsetToGlobal(offset)
         return newEstPose2
 
-    # mapHyp.nodePoses[nodeID2] = estPose2
-
     return estPose2
 
 
-@logFunction
 def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
-    # poseData = mapHyp.poseData
     originPosture = poseData.correctedPostures[nodeID1]
     newPosture = poseData.correctedPostures[nodeID2]
     medial1 = poseData.medialLongPaths[nodeID1][0]
@@ -162,9 +136,6 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
     # node1 is the front poke node
     # nodes is the back poke node
-
-    # originPosture = posture1
-    # newPosture = posture2
 
     originCurve = StableCurve(originPosture)
     originForePose, originBackPose = originCurve.getPoses()
@@ -246,12 +217,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
     return transform
 
 
-@logFunction
 def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=2.0):
-
-    # poseData = mapHyp.poseData
-    # medial1 = poseData.medialLongPaths[nodeID1][tail1]
-    # medial2 = poseData.medialLongPaths[nodeID2][tail2]
 
     medialSpline1 = SplineFit(medial1, smooth=0.1)
     medialSpline2 = SplineFit(medial2, smooth=0.1)
@@ -328,13 +294,7 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
     return sum1, matchCount
 
 
-@logFunction
 def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
-
-    # poseData = mapHyp.poseData
-
-    # medial2 = poseData.medialAxes[nodeID2]
-    # estPose1 = mapHyp.nodePoses[nodeID1]
 
     minMatchDist2 = 2.0
 
@@ -392,7 +352,6 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
     return sum1
 
 
-@logFunction
 def makeMultiJunctionMedialOverlapConstraint(
     poseData,
     nodeID1,
@@ -404,8 +363,6 @@ def makeMultiJunctionMedialOverlapConstraint(
     inPlace=False,
     uRange=1.5,
 ):
-
-    # poseData = mapHyp.poseData
 
     def computeOffset(point1, point2, ang1, ang2):
         # corner points and orientations
@@ -429,9 +386,6 @@ def makeMultiJunctionMedialOverlapConstraint(
 
     poseData.aHulls[nodeID1]
     poseData.aHulls[nodeID2]
-
-    # estPose1 = mapHyp.nodePoses[nodeID1]
-    # estPose2 = mapHyp.nodePoses[nodeID2]
 
     originProfile = Pose(estPose1)
     diffOffset = originProfile.convertGlobalPoseToLocal(estPose2)
@@ -506,7 +460,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                # orientedMedial2 = orientPath(medial2, medial1)
                 medialSpline1 = SplineFit(medial1, smooth=0.1)
                 medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
 
@@ -560,7 +513,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                 )
 
                 angDiff = abs(diffAngle(diffOffset[2], transform[2, 0]))
-                # totalGuesses.append((angDiff, result[2], result[3], result[4]))
 
                 points1 = medialSpline1.getUniformSamples()
                 points2 = medialSpline2.getUniformSamples()
@@ -600,7 +552,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                 # medialError, matchCount = computeMedialError(nodeID1, nodeID2,
                 # offset, minMatchDist = 0.5, tail1=k, tail2=l)
 
-                # poseData = mapHyp.poseData
                 medial1 = poseData.medialLongPaths[nodeID1][k]
                 medial2 = poseData.medialLongPaths[nodeID2][l]
                 medialError, matchCount = computeMedialError(
@@ -686,7 +637,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                # medialSpline1 = SplineFit(medial1, smooth=0.1)
                 medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
 
                 originU1 = medialSpline1.findU([0.0, 0.0])
@@ -776,7 +726,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                # poseData = mapHyp.poseData
                 medial1 = poseData.medialLongPaths[nodeID1][k]
                 medial2 = poseData.medialLongPaths[nodeID2][l]
                 medialError, matchCount = computeMedialError(
@@ -819,7 +768,6 @@ def makeMultiJunctionMedialOverlapConstraint(
     return transform, hist
 
 
-@logFunction
 def makeMedialOverlapConstraint(
     poseData,
     nodeID1,
@@ -835,8 +783,6 @@ def makeMedialOverlapConstraint(
     # def makeMedialOverlapConstraint(mapHyp, nodeID1, nodeID2, isMove = True, isForward =
     # True, inPlace = False, uRange = 0.1 ):
 
-    # poseData = mapHyp.poseData
-
     # print "recomputing hulls and medial axis"
     # compute the medial axis for each pose
 
@@ -846,16 +792,11 @@ def makeMedialOverlapConstraint(
     medial1 = poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
 
-    # estPose1 = mapHyp.nodePoses[nodeID1]
-    # estPose2 = mapHyp.nodePoses[nodeID2]
-
     medialSpline1 = SplineFit(medial1, smooth=0.1)
     medialSpline2 = SplineFit(medial2, smooth=0.1)
 
     originU1 = medialSpline1.findU([0.0, 0.0])
     originU2 = medialSpline2.findU([0.0, 0.0])
-
-    # distEst = 0.5
 
     if inPlace:
         # FULL LENGTH MEDIAL AXIS
@@ -882,8 +823,6 @@ def makeMedialOverlapConstraint(
                 u2 = medialSpline2.getUOfDist(originU2, distEst, distIter=0.001)
 
         else:
-            # u2 = medialSpline2.getUOfDist(originU2, -0.3, distIter = 0.001)
-
             if len(poseData.backProbeError[nodeID2]) > 0:
                 backSum = 0.0
                 backProbeError = poseData.backProbeError[nodeID2]
@@ -898,7 +837,6 @@ def makeMedialOverlapConstraint(
             else:
                 u2 = medialSpline2.getUOfDist(originU2, -distEst, distIter=0.001)
 
-            # u2 = 0.4
         logger.debug("%s %s %s %s", "computed u2 =", u2, "from originU2 =", originU2)
 
     else:

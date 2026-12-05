@@ -70,9 +70,6 @@ class HoldSlideTransition(Behavior):
     def step(self, probeState):
         Behavior.step(self, probeState)
 
-        # print self.isTransitioning, self.hasTransitioned
-        # print self.isTransitioning, self.hasTransitioned, self.isDone
-
         stateJoints = probeState["joints"]
 
         if self.isTransitioning:
@@ -88,12 +85,9 @@ class HoldSlideTransition(Behavior):
                 self.isDone = True
                 self.isTransitioning = False
 
-            # print "transitions =", self.hasTransitioned, self.isTransitioning
-            # print "caseA"
             return False
 
         if not self.isStep():
-            # print "caseB"
             return False
 
         self.resetJoints()
@@ -142,10 +136,7 @@ class HoldSlideTransition(Behavior):
                 if initState[i] is not None:
                     errSum += fabs(initState[i] - targetState[i])
 
-            # transTime = int(2.0*errSum)
-            # transTime = int(errSum/8.0)
             transTime = int(errSum / 8.0)
-            # print "HoldSlideTransition transTime:", transTime
 
             # set target and initial poses
             self.transition.setInit(initState)

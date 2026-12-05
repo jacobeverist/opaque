@@ -84,65 +84,6 @@ def dispOffset(p, offset):
     return p_off
 
 
-def disp(ai, bi, T):
-
-    temp = T * ai
-    result = bi - temp
-
-    result[2] = 1.0
-
-    return result
-
-
-def computeMatchError(offset, a, b, Ca, Cb):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    ax = a[0]
-    ay = a[1]
-
-    bx = b[0]
-    by = b[1]
-
-    tx = ax * math.cos(theta) - ay * math.sin(theta) + xd
-    ty = ax * math.sin(theta) + ay * math.cos(theta) + yd
-    dx = bx - tx
-    dy = by - ty
-
-    r11 = math.cos(theta)
-    r12 = -math.sin(theta)
-    r21 = math.sin(theta)
-    r22 = r11
-
-    c11 = Ca[0][0]
-    c12 = Ca[0][1]
-    c21 = Ca[1][0]
-    c22 = Ca[1][1]
-
-    b11 = Cb[0][0]
-    b12 = Cb[0][1]
-    b21 = Cb[1][0]
-    b22 = Cb[1][1]
-
-    res11 = b11 + r11 * (c11 * r11 + c12 * r12) + r12 * (c21 * r11 + c22 * r12)
-    res12 = b12 + r11 * (c11 * r21 + c12 * r22) + r12 * (c21 * r21 + c22 * r22)
-    res21 = b21 + r21 * (c11 * r11 + c12 * r12) + r22 * (c21 * r11 + c22 * r12)
-    res22 = b22 + r21 * (c11 * r21 + c12 * r22) + r22 * (c21 * r21 + c22 * r22)
-
-    resDet = res22 * res11 - res12 * res21
-
-    q11 = res22 / resDet
-    q12 = -res12 / resDet
-    q21 = -res21 / resDet
-    q22 = res11 / resDet
-
-    errVal = dx * (dx * q11 + dy * q12) + dy * (dx * q21 + dy * q22)
-
-    return errVal
-
-
 def computeVectorCovariance(vec, x_var, y_var):
 
     c11 = x_var
@@ -196,8 +137,6 @@ def findClosestPointInA(a_trans, b):
 
 
 def findClosestPointWithAngle(points1, pnt, angleThresh):
-
-    # print "findClosestPointWithAngle:", len(points1), pnt, angleThresh
 
     ax = pnt[0]
     ay = pnt[1]

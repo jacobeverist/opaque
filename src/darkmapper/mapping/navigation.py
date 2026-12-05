@@ -4,15 +4,12 @@ import logging
 from math import sqrt
 from operator import itemgetter
 
-# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-from darkmapper.mapping.functions import logFunction
 from darkmapper.mapping.landmarks import nodeToGlobalLandmarks
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
 
 
-@logFunction
 def computeNavigationPath(mapState, startPose, endPose):
     # get the trimmed paths
 
@@ -24,15 +21,9 @@ def computeNavigationPath(mapState, startPose, endPose):
     # splice minJ1 and minJ2
     # orderPathIDs = mapState.getPathPath(minI1, minI2)
 
-    # splicedPaths = mapState.splicePathIDs(orderPathIDs)
-
-    # allSplices, terminals, junctions = mapState.getAllSplices()
     allSplices = mapState.getAllSplices2()
 
-    # splicedPaths = allSplices
-
     splicedPaths = []
-    # for k, result in allSplices.iteritems():
     for sPath in allSplices:
         path = sPath["skelPath"]
         splicedPaths.append(path)
@@ -88,19 +79,14 @@ def computeNavigationPath(mapState, startPose, endPose):
             spliceIndex,
         )
 
-    # return splicePath[startIndex:endIndex+1]
     if spliceIndex[0] < spliceIndex[1]:
         return splicedPaths[minSplicePathID]
-        # pathSpline = SplineFit(splicedPaths[minSplicePathID])
-        # newPath = pathSpline.getUniformSamples()
-        # return newPath
     else:
         path = splicedPaths[minSplicePathID]
         path.reverse()
         return path
 
 
-@logFunction
 def computeEval(mapState):
 
     mapState.getParentHash()
@@ -230,6 +216,5 @@ def computeEval(mapState):
         totalSum = 6e100
 
     mapState.mapOverlapSum = totalSum
-    # mapState.mapOverlapSum = 0.0
 
     return totalSum

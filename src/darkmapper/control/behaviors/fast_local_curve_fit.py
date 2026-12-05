@@ -4,17 +4,14 @@ from math import cos, pi, sin, sqrt
 from numpy import arange
 
 from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.mapping.functions import LeftOnEdge, closestSegPoint
+from darkmapper.mapping.functions import LeftOnEdge
 
 fastLocalNodeCount = 0
 
 
 class FastLocalCurveFit(Behavior):
-    # def __init__(self, probe, startNode = 0, endNode = NUM_SEGS, curve = 0):
     def __init__(self, robotParam, anterior=True, curve=0, cutoff=19):
         global fastLocalNodeCount
-
-        # print "creating FastLocalCurveFit behavior"
 
         Behavior.__init__(self, robotParam)
 
@@ -30,7 +27,6 @@ class FastLocalCurveFit(Behavior):
         # anterior or posterior
         self.anterior = anterior
 
-        # print "setting rootNode to ", cutoff
         self.rootNode = cutoff
 
         # whether peaks are solid or not
@@ -91,69 +87,6 @@ class FastLocalCurveFit(Behavior):
         self.startNode = startNode
         self.endNode = endNode
 
-    def getPeakError(self, index):
-        # last round setting of joint angles and origins
-        # self.jointPositions = [None for i in range(0,39)]
-        # self.jointAngles = [None for i in range(0,39)]
-
-        stateJoints = self.probeState["joints"]
-
-        cmdPoints = []
-        actPoints = []
-
-        joints = self.getPeakJoints(index)
-        joints.sort()
-
-        if len(joints) == 0:
-            return 0.0
-
-        minIndex = joints[0]
-
-        if minIndex > 0:
-            origin = self.jointPositions[minIndex - 1]
-        else:
-            minIndex = 1
-            origin = self.jointPositions[minIndex - 1]
-
-        cmdPoints.append(copy(origin))
-        actPoints.append(copy(origin))
-
-        for i in joints:
-            sampAngle = stateJoints[i]
-            totalAngle = origin[2] - sampAngle
-            xTotal = origin[0] + self.segLength * cos(totalAngle)
-            zTotal = origin[1] + self.segLength * sin(totalAngle)
-            pnt = [xTotal, zTotal, totalAngle]
-            origin = pnt
-
-            cmdPoints.append(copy(self.jointPositions[i]))
-            actPoints.append(copy(origin))
-            maxIndex = i
-
-        # add one more joint over the peak
-        sampAngle = stateJoints[maxIndex + 1]
-        totalAngle = origin[2] - sampAngle
-        xTotal = origin[0] + self.segLength * cos(totalAngle)
-        zTotal = origin[1] + self.segLength * sin(totalAngle)
-        pnt = [xTotal, zTotal, totalAngle]
-        origin = pnt
-
-        cmdPoints.append(copy(self.jointPositions[i]))
-        actPoints.append(copy(origin))
-
-        sum = 0.0
-        for i in range(len(cmdPoints)):
-            pC = cmdPoints[i]
-            pA = actPoints[i]
-
-            dist = sqrt((pC[0] - pA[0]) ** 2 + (pC[1] - pA[1]) ** 2)
-
-            sum += dist
-
-        cost = sum / len(cmdPoints)
-
-        return cost
-
     def getPeakJoints(self, index):
         return self.jointClasses[index]
 
@@ -162,7 +95,6 @@ class FastLocalCurveFit(Behavior):
 
         # We haven't initialized the solid joint classes yet, return false
         if len(self.solidJointClasses[0]) == 0:
-            # print "jointclass 0 is empty"
             return False
 
         for i in range(len(self.solidJointClasses)):
@@ -189,14 +121,11 @@ class FastLocalCurveFit(Behavior):
                     else:
                         return False
 
-        # return self.solid[peakIndex]
-
     def getSolidIndex(self, joint):
         peakIndex = -1
 
         # We haven't initialized the solid joint classes yet, return false
         if len(self.solidJointClasses[0]) == 0:
-            # print "jointclass 0 is empty"
             return False
 
         for i in range(len(self.solidJointClasses)):
@@ -207,43 +136,6 @@ class FastLocalCurveFit(Behavior):
             raise
         else:
             return peakIndex
-
-    def getCenterPoints(self):
-
-        points = [
-            [self.curve.ampSpacing / 2.0 + i * self.curve.ampSpacing, -self.curve.peakAmp[0]]
-            for i in range(self.curve.numPeaks)
-        ]
-
-        # 1. at each inflection point, find the closest segment and it's point on segment
-        # 2. cycle through all 40 segments
-        # 3. transform those points to current estimated positions
-
-        centerPoints = []
-
-        for p in points:
-            minDist = 1e100
-            minPoint = [0.0, 0.0]
-            jointIndex = 0
-            segLen = 0.0
-
-            for i in range(len(self.solidJointPositions) - 1):
-                # for j in [[-ARMLENGTH,0.0]] + self.solidJointPositions:
-                p0 = self.solidJointPositions[i]
-                p1 = self.solidJointPositions[i + 1]
-                seg = [p0, p1]
-                dist, cp = closestSegPoint(seg, p)
-
-                if dist < minDist:
-                    minDist = dist
-                    minPoint = cp
-                    jointIndex = i
-                    segLen = sqrt((p0[0] - minPoint[0]) ** 2 + (p0[1] - minPoint[1]) ** 2)
-
-            # return joint number and position on segment
-            centerPoints.append([jointIndex, segLen])
-
-        return centerPoints
 
     def setSolid(self, index):
 
@@ -256,7 +148,6 @@ class FastLocalCurveFit(Behavior):
 
         self.solid[index] = True
 
-        # print "setting solid", index, "with joints", joints
         for i in joints:
             self.solidJoints[i] = pi / 180.0 * self.getJoints()[i]
             # self.solidJoints[i] = cmdJoints[i)
@@ -266,13 +157,8 @@ class FastLocalCurveFit(Behavior):
             if i == self.spliceJoint:
                 self.solidCompJoints[i] -= self.spliceAngle
 
-            # print "setting solid joint", i, stateJoints[i], self.solidCompJoints[i]
-
             self.solidJointClasses[index].append(i)
             self.solidJointPositions[i] = copy(self.jointPositions[i])
-            # print self.solidJoints[i], self.solidCompJoints[i]
-            # actAngle = stateJoints[i]
-            # self.setJoint(i,actAngle*180.0/pi)
 
         # don't set the previous joint solid if it's not part of this curve
         if index > 0:
@@ -280,7 +166,6 @@ class FastLocalCurveFit(Behavior):
                 # now set the maximum joint of the previous peak
                 minJoint = min(joints) - 1
                 if minJoint >= 0:
-                    # print "altering joint", minJoint, "at index", index
                     self.solidJoints[minJoint] = pi / 180.0 * self.getJoints()[minJoint]
                     # self.solidJoints[minJoint] = cmdJoints[minJoint)
 
@@ -297,7 +182,6 @@ class FastLocalCurveFit(Behavior):
                 # now set the maximum joint of the previous peak
                 maxJoint = max(joints) + 1
                 if maxJoint <= self.numJoints - 1:
-                    # print "altering joint", maxJoint, "at index", index
                     self.solidJoints[maxJoint] = pi / 180.0 * self.getJoints()[maxJoint]
                     # self.solidJoints[maxJoint] = cmdJoints[maxJoint)
 
@@ -309,8 +193,6 @@ class FastLocalCurveFit(Behavior):
                     # stateJoints[maxJoint), self.solidCompJoints[maxJoint]
 
                     self.solidJointPositions[maxJoint] = copy(self.jointPositions[maxJoint])
-
-        # print self.solid
 
     def classifyJoints(self):
 
@@ -345,12 +227,7 @@ class FastLocalCurveFit(Behavior):
                 self.jointClasses[ampIndex].append(i)
 
                 errIndex = int(pos[0] / self.curve.ampSpacing)
-                # print errIndex, i, pos
                 self.jointErrorClasses[errIndex].append(i)
-
-        # print self.curve.infPoints
-        # print self.jointPositions
-        # print self.jointClasses
 
     def forwardFit(self):
 
@@ -364,8 +241,6 @@ class FastLocalCurveFit(Behavior):
             minJoint = self.startNode
         if maxJoint > self.endNode:
             maxJoint = self.endNode
-
-        # print "forwardFit:", minJoint, maxJoint
 
         # indices
         ind = list(range(minJoint, maxJoint + 1))
@@ -407,9 +282,6 @@ class FastLocalCurveFit(Behavior):
                 originPose = pnt
 
                 self.jointAngles[currJoint] = sampAngle
-
-                # print "solid:", currJoint, self.solidCompJoints[currJoint]
-                # print "solid joint", currJoint, "has index", solidIndex
 
             else:
                 self.foo = 0
@@ -513,7 +385,6 @@ class FastLocalCurveFit(Behavior):
                         xTotal = originPose[0] + self.segLength * cos(totalAngle)
                         zTotal = originPose[1] + self.segLength * sin(totalAngle)
                         pnt = [xTotal, zTotal, totalAngle]
-                        # print pnt[0], originPose[0]
 
                         if pnt[0] > originPose[0]:
                             min, u, curvePoint = self.curve.findClosestPoint(
@@ -521,8 +392,6 @@ class FastLocalCurveFit(Behavior):
                             )
                             samples2.append([sampAngle, pnt, min, u, curvePoint])
 
-                            # print min, u, curvePoint, pnt
-                            # print minDist, min
                             if minDist > min:
                                 minDist = min
                                 candidate = [sampAngle, pnt, min, u, curvePoint]
@@ -583,8 +452,6 @@ class FastLocalCurveFit(Behavior):
             minJoint = self.startNode
         if maxJoint > self.endNode:
             maxJoint = self.endNode
-
-        # print "backwardFit:", minJoint, maxJoint
 
         ind = list(range(minJoint, maxJoint + 1))
         ind.reverse()
@@ -701,7 +568,6 @@ class FastLocalCurveFit(Behavior):
                 if breakFromFit:
                     break
 
-                # print len(crossOvers), "cross over events on joint", currJoint
                 if len(crossOvers) == 0:
                     crossOvers.append([1.0 * pi / 180.0 + localAng, -1.0 * pi / 180.0 + localAng])
 
@@ -728,7 +594,6 @@ class FastLocalCurveFit(Behavior):
 
                         pnt = [xTotal, zTotal, totalAngle]
 
-                        # print pnt[0], originPose[0]
                         if pnt[0] > originPose[0]:
                             min, u, curvePoint = self.curve.findClosestPoint(
                                 pnt, xNotLessThan=originPose[0]
@@ -791,15 +656,6 @@ class FastLocalCurveFit(Behavior):
         self.resetJoints()
 
         # load the angles of the solid joints
-        """
-		for i in range(len(self.solid)):
-			if self.solid[i]:
-				joints = self.getPeakJoints(i)
-				for j in joints:
-					self.setJoint(j,self.solidCompJoints[j]*180.0/pi)
-		"""
-
-        # print self.curve.control
 
         if self.anterior:
             self.forwardFit()

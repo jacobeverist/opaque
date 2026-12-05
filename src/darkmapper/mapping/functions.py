@@ -1,5 +1,4 @@
 import logging
-import sys
 import traceback
 from copy import copy, deepcopy
 from math import acos, floor, pi, sqrt
@@ -11,22 +10,6 @@ from darkmapper.geometry.polygons import alpha_shape
 from darkmapper.geometry.skeleton import skeleton_image
 
 logger = logging.getLogger(__name__)
-
-
-def logFunction(func):
-
-    def inner(*args, **kwargs):  # 1
-        # print "func: " + func.__name__ + "(%s, %s)" % (args, kwargs)
-        sys.stdout.flush()
-        retVal = func(*args, **kwargs)
-        # print "return: " + func.__name__ + " %s " % repr(retVal)
-
-        # traceback.print_stack()
-        # print "Exception:", sys.exc_info()[0]
-        sys.stdout.flush()
-        return retVal
-
-    return inner
 
 
 def normalizeAngle(angle):
@@ -47,8 +30,6 @@ def diffAngle(angle1, angle2):
 
     tempAngle1 = 0.0
     tempAngle2 = normalizeAngle(angle2 - midPhi)
-    # tempAngle1 = normalizeAngle(angle1)
-    # tempAngle2 = normalizeAngle(angle2 - midPhi)
 
     return tempAngle1 - tempAngle2
 
@@ -98,11 +79,9 @@ def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
             numCount = int(floor(dist / max_spacing))
 
             angStep = diffAngle(ang0, ang1) / float(numCount + 1)
-            # print "angStep:", angStep, numCount, dist
 
             for j in range(1, numCount + 1):
                 if interpAngle:
-                    # print "interp:", j*angStep
                     newP = [
                         j * max_spacing * vec[0] + p0[0],
                         j * max_spacing * vec[1] + p0[1],
@@ -162,8 +141,6 @@ def LeftOnEdge(edge, point):
 
 
 # determines if point C is left of line segment AB
-def LeftOn(Ax, Ay, Bx, By, Cx, Cy):
-    return Area2(Ax, Ay, Bx, By, Cx, Cy) >= 0
 
 
 # determine if point is located within a bounding box specified by vertices RectVert
@@ -173,50 +150,6 @@ def LeftOn(Ax, Ay, Bx, By, Cx, Cy):
 # 					   RectVert[(i+1)%4][0],RectVert[(i+1)%4][1], Point[0], Point[1])):
 # 			return False
 # 	return True
-
-
-def point_inside_polygon(x, y, poly):
-
-    n = len(poly)
-    inside = False
-
-    xinters = -1e30
-
-    p1x, p1y = poly[0]
-    for i in range(n + 1):
-        p2x, p2y = poly[i % n]
-        if y > min(p1y, p2y):
-            if y <= max(p1y, p2y):
-                if x <= max(p1x, p2x):
-                    if p1y != p2y:
-                        xinters = (y - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
-                    if p1x == p2x or x <= xinters:
-                        inside = not inside
-        p1x, p1y = p2x, p2y
-
-    return inside
-
-
-def segIntersection(seg1, seg2):
-
-    p0 = seg1[0]
-    p1 = seg1[1]
-    p2 = seg2[0]
-    p3 = seg2[1]
-
-    test1 = LeftOn(p0[0], p0[1], p1[0], p1[1], p2[0], p2[1])
-    test2 = LeftOn(p0[0], p0[1], p1[0], p1[1], p3[0], p3[1])
-
-    if test1 == test2:
-        return False
-
-    test3 = LeftOn(p2[0], p2[1], p3[0], p3[1], p0[0], p0[1])
-    test4 = LeftOn(p2[0], p2[1], p3[0], p3[1], p1[0], p1[1])
-
-    if test3 == test4:
-        return False
-
-    return True
 
 
 def Intersect(seg1, seg2):
@@ -300,7 +233,6 @@ def closestSegPoint(seg, tPoint):
         if val <= -1.0:
             val = -1.0
         a1 = acos(val)
-        # a1 = acos(dotP2/(magB*mag2))
 
         # obtuse angle, so p0 is closest
         if a0 > pi / 2:
@@ -339,8 +271,6 @@ def closestSegPoint(seg, tPoint):
         bVec = [a * n1[0], a * n1[1]]
 
         resultP = [bVec[0] + p0[0], bVec[1] + p0[1]]
-
-        # print vec1, n1, bVec, resultP
 
         return b, resultP
 

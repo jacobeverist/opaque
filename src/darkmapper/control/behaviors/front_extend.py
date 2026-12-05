@@ -31,8 +31,6 @@ class FrontExtend(Behavior):
         self.holdP = HoldPosition(robotParam)
         self.holdSlideT = HoldSlideTransition(robotParam)
 
-        # self.setDirection(direction)
-
         self.poses = []
 
     def setDirection(self, probeState, isForward):
@@ -99,11 +97,6 @@ class FrontExtend(Behavior):
                             self.poses[len(self.poses) - i - 1][1],
                         ]
                     )
-
-                # spl = SplineFit(points, kp=2)
-
-                # uvec = spl.getUVector(1.0)
-                # print uvec
 
             avgDist = 1e100
 

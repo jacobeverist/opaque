@@ -36,7 +36,6 @@ class AdaptiveStep(Behavior):
         self.concertinaFit = 0
 
         self.compliantTorque = 0.005
-        # self.compliantTorque = 3.0
 
         self.segLength = self.robotParam["segLength"]
         self.numJoints = self.robotParam["numJoints"]
@@ -65,10 +64,8 @@ class AdaptiveStep(Behavior):
         self.errorPose2 = [0.0, 0.0, 0.0]
         self.originPose = [0.0, 0.0, 0.0]
 
-        # self.jerkState = -1
         self.nomJerk = 0.0
         self.nomJerks = [0.0, 0.0, 0.0, 0.0]
-        self.nomJerks2 = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         self.jerkAngles = [0.0, 0.0, 0.0, 0.0]
         self.jerkAngles2 = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         self.prevJerkAngles = [0.0, 0.0, 0.0, 0.0]
@@ -117,7 +114,6 @@ class AdaptiveStep(Behavior):
         self.topJoint = topJoint
 
     def getMask(self):
-        # print "return mask:", self.mask
         return self.mask
 
     def setDirection(self, isForward):
@@ -142,7 +138,6 @@ class AdaptiveStep(Behavior):
         self.ampInc = 0.04
 
         self.currPeak = 0
-        # self.spliceJoint = 7
         self.lastSpliceAngle = 0.0
 
         if self.direction:
@@ -172,7 +167,6 @@ class AdaptiveStep(Behavior):
             self.frontAnchorFit.setSpliceJoint(self.spliceJoint)
 
         self.adaptiveCurve = BackConcertinaCurve(4 * pi, self.inversion)
-        # self.adaptiveCurve.setTailLength(2.0)
 
         if self.concertinaFit == 0:
             self.concertinaFit = FastLocalCurveFit(
@@ -190,9 +184,6 @@ class AdaptiveStep(Behavior):
             else:
                 self.concertinaFit.setEndNode(self.spliceJoint)
 
-        # self.adaptiveCurve.setPeakAmp(0,0.2)
-        # self.adaptiveCurve.setPeakAmp(1,0.2)
-        # self.adaptiveCurve.setPeakAmp(4,0.33)
         self.frontAnchorFit.step(self.probeState)
         self.concertinaFit.step(self.probeState)
 
@@ -206,15 +197,9 @@ class AdaptiveStep(Behavior):
 
         self.computeMaskAndOutput()
 
-        # self.adaptiveCurve.setTailLength(2.0)
-
     def spliceFitJoints(self, isStart=False):
 
         result = [None for i in range(self.numJoints)]
-
-        # print "spliceJoint = ", self.spliceJoint
-        # print "frontAnchorJoints =", joints1
-        # print "concertinaJoints =", joints2
 
         # if not self.concertinaFit.isJointSolid(self.spliceJoint):
         # 	newJointVal = joints1[self.spliceJoint] + joints2[self.spliceJoint]
@@ -234,9 +219,6 @@ class AdaptiveStep(Behavior):
             joints1[-2] = 0.0
             joints1[-3] = 0.0
 
-        # print "joints1 =", joints1
-        # print "joints2 =", joints2
-
         self.concertinaFit.spliceJoint = self.spliceJoint
         self.concertinaFit.spliceAngle = pi / 180.0 * joints1[self.spliceJoint]
 
@@ -254,11 +236,6 @@ class AdaptiveStep(Behavior):
                     result[i] = joints[i]
 
         return result
-
-    def getCenterPoints(self):
-
-        # return copy(self.cmdSegPoints)
-        return self.cPoints
 
     def computeCenterPoints(self):
 
@@ -310,7 +287,6 @@ class AdaptiveStep(Behavior):
             segLen = c[1]
 
             pose = self.contacts.getAveragePose(joint)
-            # pose = self.localNode.getJointPose(joint)
             point = [pose[0] + segLen * cos(pose[2]), pose[1] + segLen * sin(pose[2])]
 
             if point not in self.cPoints:
@@ -331,11 +307,6 @@ class AdaptiveStep(Behavior):
             # 	spliceJointAngle = self.lastDrawSpliceAngle
 
             spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi / 180.0
-
-            # spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-            # spliceJoint = 0.0
-
-            # print "joint =", spliceJointAngle
 
             self.cmdSegPoints = []
             cmdOrigin = [0.0, 0.0, -spliceJointAngle]
@@ -485,12 +456,8 @@ class AdaptiveStep(Behavior):
         if not self.isJerking:
             # perform amplitude operation here
 
-            # print "amps before:", self.minAmp, self.maxAmp, self.ampInc, currAmp, nextVal
-
             # error threshold that determines we have made an anchor contact
             if maxError > 0.3 and self.maxAmp != 0.0:
-                # print "errors =", errors
-
                 # if the difference between amplitudes is < 0.01
                 if fabs(self.maxAmp - self.minAmp) < 0.01:
                     # A: Section of snake successfully anchored
@@ -551,8 +518,6 @@ class AdaptiveStep(Behavior):
                 # maximum is the value we just set
                 self.maxAmp = nextVal
 
-            # print "amps after:", self.minAmp, self.maxAmp, self.ampInc, currAmp, nextVal
-
         # change the amplitude
         # print "setting amp = " , nextVal
         self.frontCurve.setPeakAmp(nextVal)
@@ -573,15 +538,6 @@ class AdaptiveStep(Behavior):
 
                     self.errorJoint = maxJoint
 
-                    """
-					self.jerkJoints2 = []
-					for k in range(4,12):
-						jointNum = maxJoint + k + 1
-						if jointNum > 38:
-							break
-						self.jerkJoints2.append(jointNum)
-					"""
-
                 else:
                     minJoint = min(anchorJoints)
                     self.jerkJoint = minJoint - 1
@@ -595,37 +551,12 @@ class AdaptiveStep(Behavior):
 
                     self.errorJoint = minJoint
 
-                    """
-					self.jerkJoints2 = []
-					for k in range(4,12):
-						jointNum = minJoint - k - 1
-						if jointNum < 0:
-							break
-						self.jerkJoints2.append(jointNum)
-					"""
-
-                # print "anchor joints =", anchorJoints
-                # print "setting jerkJoints to", self.jerkJoints
-
-                if self.jerkState == -1:
-                    for k in range(len(self.jerkJoints2)):
-                        self.nomJerks2[k] = stateJoints[self.jerkJoints2[k]] * 180.0 / pi
-
-                    for k in range(len(self.jerkJoints2)):
-                        if k % 2 == 0:
-                            self.jerkAngles2[k] = 80
-                        else:
-                            self.jerkAngles2[k] = -80
-
-                    self.jerkState = 0
-
-                elif self.jerkState == 0:
+                if self.jerkState == 0:
                     self.nomJerk = stateJoints[self.jerkJoint] * 180.0 / pi
 
                     for k in range(len(self.jerkJoints)):
                         self.nomJerks[k] = stateJoints[self.jerkJoints[k]] * 180.0 / pi
 
-                    # print "nominal = " , self.nomJerk, stateJoints[self.jerkJoint)
                     self.prevJerkAngle = self.jerkAngle
                     self.jerkAngle = 60
 
@@ -639,17 +570,9 @@ class AdaptiveStep(Behavior):
 
                     self.originPose = self.contacts.getAveragePose(self.errorJoint)
 
-                    # self.originGndPoses = []
-                    # for k in anchorJoints:
-                    # 	self.originGndPoses.append(self.contacs.getActualJointPose(k))
-
                     self.jerkState = 1
 
                 elif self.jerkState == 1:
-                    # print "setting jerk joint to ", self.jerkAngle + self.nomJerk
-                    # print "jerk angle error = " ,
-                    # stateJoints[self.jerkJoint]-cmdJoints[self.jerkJoint]
-
                     errs = []
                     for k in range(len(self.jerkJoints)):
                         errs.append(stateJoints[self.jerkJoints[k]] - cmdJoints[self.jerkJoints[k]])
@@ -682,8 +605,6 @@ class AdaptiveStep(Behavior):
                         tempPose[2] - self.originPose[2],
                     ]
 
-                    # print self.errorPoses1
-
                     self.originPoses = []
                     for k in anchorJoints:
                         self.originPoses.append(self.contacts.getAveragePose(k))
@@ -691,21 +612,14 @@ class AdaptiveStep(Behavior):
                     self.jerkState = 2
 
                 elif self.jerkState == 2:
-                    # print "jerk angle error = " ,
-                    # stateJoints[self.jerkJoint]-cmdJoints[self.jerkJoint]
                     self.jerkErrors.append(stateJoints[self.jerkJoint] - cmdJoints[self.jerkJoint])
 
-                    # error = (-0.09, 0.005) is good
-                    # error = (-2.73, -1.99) is bad
                     self.prevJerkAngle = self.jerkAngle
                     self.jerkAngle = 0
 
                     for k in range(len(self.jerkJoints)):
                         self.prevJerkAngles[k] = self.jerkAngles[k]
                         self.jerkAngles[k] = 0
-
-                    # for k in range(len(self.jerkJoints2)):
-                    # 	self.jerkAngles2[k] = 0
 
                     self.errorPoses2 = []
                     for k in range(len(anchorJoints)):
@@ -726,48 +640,8 @@ class AdaptiveStep(Behavior):
                         tempPose[2] - self.originPose[2],
                     ]
 
-                    # self.jerkState = 3
                     self.jerkState = 5
                     self.errorPoses3 = [[0.0, 0.0, 0.0] for i in range(4)]
-
-                    # print self.errorPoses2
-
-                elif self.jerkState == 3:
-                    self.prevJerkAngle = self.jerkAngle
-
-                    for k in range(len(self.jerkJoints)):
-                        self.prevJerkAngles[k] = self.jerkAngles[k]
-
-                    for k in range(len(self.jerkJoints)):
-                        if k % 2 == 0:
-                            self.jerkAngles[k] = 80
-                        else:
-                            self.jerkAngles[k] = -80
-
-                    self.jerkState = 4
-
-                elif self.jerkState == 4:
-                    self.prevJerkAngle = self.jerkAngle
-
-                    for k in range(len(self.jerkJoints)):
-                        self.prevJerkAngles[k] = self.jerkAngles[k]
-                        self.jerkAngles[k] = 0
-
-                    self.errorPoses3 = []
-                    for k in range(len(anchorJoints)):
-                        tempPose = self.contacts.getAveragePose(anchorJoints[k])
-                        originPose = self.originPoses[k]
-                        self.errorPoses3.append(
-                            [
-                                tempPose[0] - originPose[0],
-                                tempPose[1] - originPose[1],
-                                tempPose[2] - originPose[2],
-                            ]
-                        )
-
-                    # print "errorPoses3:", self.errorPoses3
-
-                    self.jerkState = 5
 
                 elif self.jerkState == 5:
                     self.jerkingDone = True
@@ -776,22 +650,11 @@ class AdaptiveStep(Behavior):
                         self.prevJerkAngles[k] = self.jerkAngles[k]
 
                     self.jerkState = 0
-                    # self.jerkState = -1
-
-                # print "setting jerk joint to ", self.jerkAngle + self.nomJerk
-                # print "jerk angle error = " , stateJoints[j]-cmdJoints[j]
 
         if self.isJerking and self.jerkingDone:
             # if the anchor is not secure, lets try it again
             err1, err2, err3 = self.computeAnchorErrors()
 
-            # print "errorPoses1:", self.errorPoses1
-            # print "errorPoses2:", self.errorPoses2
-            # print "errorPoses3:", self.errorPoses3
-            # print "anchor errors =", err1, err2, err3
-
-            # if err1 > 0.1 or err2 > 0.1 or err3 > 0.08:
-            # if err1 > 0.1 or err2 > 0.1:
             if False:
                 # TODO
                 # if the anchor failed, increment the splice joint higher
@@ -820,7 +683,6 @@ class AdaptiveStep(Behavior):
                             self.spliceJoint = self.topJoint
                             self.lastAttempt = True
 
-                    # print "out of segments, switching splice joint to", self.spliceJoint
                     self.mask = [0.0 for i in range(0, 40)]
                     self.count = 0
 
@@ -862,20 +724,15 @@ class AdaptiveStep(Behavior):
         # 30*2.5 is maximum
         anchorJoints = self.frontAnchorFit.getPeakJoints()
 
-        # print "anchorJoints =", len(anchorJoints), "amp =", self.frontCurve.getPeakAmp()
-        # if len(anchorJoints) > 0 and self.frontCurve.getPeakAmp() > 0 and self.isJerking:
-
         # Lead joints of the snake are weakened when not part of front-anchoring
         if len(anchorJoints) > 0 and self.frontCurve.getPeakAmp() > 0:
             if not self.direction:
                 maxJoint = max(anchorJoints)
-                # print "weakening joints", range(maxJoint+1,self.numJoints)
                 for i in range(maxJoint + 1, self.numJoints):
                     if i <= self.numJoints - 1:
                         self.torques[i] = self.compliantTorque
             else:
                 minJoint = min(anchorJoints)
-                # print "weakening joints", range(0,minJoint-1)
                 for i in range(0, minJoint - 1):
                     if i <= self.numJoints - 1:
                         self.torques[i] = self.compliantTorque
@@ -887,13 +744,8 @@ class AdaptiveStep(Behavior):
         self.holdT.reset(self.probeState, resultJoints)
 
         if self.isJerking:
-            # print "setting jerk joints", self.jerkJoints, "to", self.nomJerk + self.jerkAngle
-            # self.holdT.positions[self.jerkJoint] = self.nomJerk + self.jerkAngle
             for k in range(len(self.jerkJoints)):
                 self.holdT.positions[self.jerkJoints[k]] = self.nomJerks[k] + self.jerkAngles[k]
-
-            # for k in range(len(self.jerkJoints2)):
-            # 	self.holdT.positions[self.jerkJoints2[k]] = self.nomJerks2[k] + self.jerkAngles2[k]
 
     def doBackConcertina(self):
 
@@ -915,8 +767,6 @@ class AdaptiveStep(Behavior):
             err = errors[j]
             if fabs(err) > maxError:
                 maxError = fabs(err)
-
-        # print "maxError =", maxError
 
         # draw the state of the curve fitting
         # self.drawFit()
@@ -1003,8 +853,6 @@ class AdaptiveStep(Behavior):
                         self.torques[i] = self.compliantTorque
             else:
                 minJoint = min(peakJoints)
-                # print "weakening", 0, "to", minJoint-1
-                # for i in range(0, minJoint):
                 for i in range(0, minJoint - 1):
                     if i <= self.numJoints - 1:
                         self.torques[i] = self.compliantTorque
@@ -1023,10 +871,6 @@ class AdaptiveStep(Behavior):
             self.currPeak
         ) + self.concertinaFit.getPeakJoints(self.currPeak + 1)
         peakJoints.sort()
-
-        # print "amp =", nextVal, "min =", self.minAmp, "max =", self.maxAmp
-        # print "peak =", self.currPeak
-        # print "peakJoints =", peakJoints
 
     def step(self, probeState):
         Behavior.step(self, probeState)
@@ -1048,13 +892,10 @@ class AdaptiveStep(Behavior):
                 self.frontExtendDone = True
                 self.frontExtending = False
                 resultJoints = self.holdSlideT.getJoints()
-                # print "case_AB"
                 self.holdT.reset(self.probeState, resultJoints)
 
             # termination cases
             if not self.frontAnchoringState:
-                # return True
-
                 peakJoints = self.concertinaFit.getPeakJoints(
                     self.currPeak
                 ) + self.concertinaFit.getPeakJoints(self.currPeak + 1)
@@ -1088,40 +929,27 @@ class AdaptiveStep(Behavior):
             else:
                 if self.frontAnchoringState:
                     if self.frontExtending:
-                        # self.doExtendFront()
                         self.frontExtending = False
                         self.frontExtendDone = True
 
-                        # if self.frontExtendDone:
-                        # 	self.frontExtending = False
-
                     else:
-                        # print "Front Anchor Step"
-
                         self.doFrontAnchor()
 
                         # print "after doFrontAnchor, received
                         # frontAnchoringDone =", self.frontAnchoringDone
 
                         if self.frontAnchoringDone:
-                            # print "front anchoring done with splice joint =", self.spliceJoint
                             self.frontAnchoringDone = False
                             self.frontAnchoringState = False
 
                 else:
                     peakJoints = self.concertinaFit.getPeakJoints(self.currPeak)
 
-                    # print "Concertina Step"
                     self.doBackConcertina()
 
                 solids = []
                 for i in range(self.numJoints):
                     solids.append(self.concertinaFit.isJointSolid(i))
-                # print "solids =", solids
-
-                # print "joints =", self.spliceFitJoints()
-
-                # print torques
 
                 if not self.frontExtending:
                     self.transDone = self.holdT.step(self.probeState)
@@ -1151,7 +979,6 @@ class AdaptiveStep(Behavior):
             # 	self.frontAnchoringDone = True
 
             if self.lastAttempt:
-                # self.frontAnchoringDone = True
                 self.frontAnchoringDone = False
                 self.frontAnchoringState = False
 
@@ -1172,7 +999,6 @@ class AdaptiveStep(Behavior):
                         self.spliceJoint = self.topJoint
                         self.lastAttempt = True
 
-                # print "out of segments, switching splice joint to", self.spliceJoint
                 self.mask = [0.0 for i in range(0, 40)]
                 self.count = 0
 
@@ -1208,7 +1034,6 @@ class AdaptiveStep(Behavior):
             self.ampInc = 0.04
 
             self.currPeak = 0
-            # self.spliceJoint = 7
             self.lastSpliceAngle = 0.0
 
             self.lastAttempt = False
@@ -1255,8 +1080,6 @@ class AdaptiveStep(Behavior):
         # Set the joints
         if self.refDone:
             self.mergeJoints([joints])
-            # print "joints =", joints
-            # print "frontAnchoringState:", self.frontAnchoringState
 
             # update mask for ContactReference
             for i in range(self.numJoints):
@@ -1356,16 +1179,6 @@ class AdaptiveStep(Behavior):
 
         self.computeCurve()
 
-        # self.computeCenterPoints()
-        # self.frontCurve.saveAmps()
-
         # reset everything
-
-        # self.frontAnchorFit = 0
-        # self.frontCurve = 0
-        # self.computeCurve()
-
-        # self.mask = [0.0 for i in range(0,40)]
-        # self.count = 0
 
         self.currPeak = 0

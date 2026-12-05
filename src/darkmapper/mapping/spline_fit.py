@@ -51,8 +51,6 @@ class SplineFit:
                         vec[0] /= dist
                         vec[1] /= dist
 
-                    # print "dist=", repr(dist), repr(max_spacing)
-
                     if dist > max_spacing:
                         # cut into pieces max_spacing length or less
                         numCount = int(floor(dist / max_spacing))
@@ -79,8 +77,6 @@ class SplineFit:
         self.smoothNess = smooth
         self.kp = kp
 
-        # print "spline received", len(points), "points"
-
         newP = []
         for p in points:
             if p not in newP:
@@ -88,7 +84,6 @@ class SplineFit:
 
         # unzip the points
         intArray = [[], []]
-        # 		for p in points:
 
         # perturb the points to prevent degeneracies
         for p in newP:
@@ -133,16 +128,10 @@ class SplineFit:
 
         approxSamples = totalDist / spacing
         approxSamples = ceil(approxSamples) + 1.0
-        # print numSamples, approxSamples
 
-        # iterVal = 1.0 / float(numSamples)
         iterVal = 1.0 / float(approxSamples)
-        # iterVal = round(iterVal, 3)
         samples = numpy.arange(0.0, 1.0, iterVal)
         samples = append(samples, [1.0])
-        # samples.append(1.0)
-        # print "iterVal:", iterVal, approxSamples, len(samples), samples[-1]
-        # samples = numpy.arange(0.0,1.01,0.01)
         sample_points = self.getUVecSet(samples)
         sample_points = self.makePosesUniform(
             sample_points, max_spacing=spacing, interpAngle=interpAngle
@@ -173,11 +162,9 @@ class SplineFit:
                 numCount = int(floor(dist / max_spacing))
 
                 angStep = diffAngle(ang0, ang1) / float(numCount + 1)
-                # print "angStep:", angStep, numCount, dist
 
                 for j in range(1, numCount + 1):
                     if interpAngle:
-                        # print "interp:", j*angStep
                         newP = [
                             j * max_spacing * vec[0] + p0[0],
                             j * max_spacing * vec[1] + p0[1],
@@ -202,7 +189,6 @@ class SplineFit:
         magDist = abs(dist)
 
         returnVal = -1
-        # print "dist =", dist, "startU =", startU, "magDist =", magDist
 
         if dist >= 0:
             highU = 1.0
@@ -212,7 +198,6 @@ class SplineFit:
                 termDist = self.dist(startU, highU, iter=distIter)
             else:
                 termDist = self.dist(startU, highU)
-            # print "termDist =", termDist
             if termDist <= magDist:
                 returnVal = highU
                 return returnVal
@@ -224,7 +209,6 @@ class SplineFit:
                 termDist = self.dist(startU, lowU, iter=distIter)
             else:
                 termDist = self.dist(startU, lowU)
-            # print "termDist =", termDist
 
             if termDist <= magDist:
                 returnVal = lowU
@@ -241,8 +225,6 @@ class SplineFit:
                 else:
                     midDist = self.dist(startU, midU)
 
-                # print "midU =", midU, "midDist =", midDist
-
                 if dist >= 0:
                     if midDist > magDist:
                         highU = midU
@@ -257,8 +239,6 @@ class SplineFit:
                     else:
                         highU = midU
                         lowU = lowU
-
-                # print "highU =", highU, "lowU =", lowU
 
                 # terminate when close enough
                 if abs(magDist - midDist) < 0.01:
@@ -281,7 +261,6 @@ class SplineFit:
                         magDist,
                         termDist,
                     )
-                    # raise
 
                     # brute force search
                     bestDiff = 1e100
@@ -322,12 +301,6 @@ class SplineFit:
 
                     return uVal
 
-        # print "returnVals:", returnVal, returnVal2
-        # if returnVal - returnVal2 > 0.01:
-        # 	print "WOW"
-
-        # return returnVal
-
     def getPointOfDist(self, dist):
         # return a point of dist distance along the spline from the origin
 
@@ -335,10 +308,7 @@ class SplineFit:
 
         totalLen = self.dist_u(1.0)
 
-        # totalLen = self.length()
         if dist > totalLen:
-            # point = self.getU(1.0)
-
             point = self.densePoints[-1]
 
             extraLen = dist - totalLen
@@ -349,18 +319,14 @@ class SplineFit:
             yd = point[1] + extraLen * sin(angle)
 
             return [xd, yd, angle]
-            # raise
 
         if dist == totalLen:
             point = self.densePoints[-1]
-            # point = self.getU(1.0)
-            # print "returning 1.0", point
             return point
 
         # spline distance should not be negative
         if dist < 0:
             point = self.densePoints[0]
-            # point = self.getU(0.0)
 
             extraLen = dist
 
@@ -370,12 +336,9 @@ class SplineFit:
             yd = point[1] + extraLen * sin(angle)
 
             return [xd, yd, angle]
-            # raise
 
         if dist == 0.0:
             point = self.densePoints[0]
-            # point = self.getU(0.0)
-            # print "returning 0.0", point
             return point
 
         uInd = self.dist_search(dist)
@@ -385,8 +348,6 @@ class SplineFit:
         jumpVal = 0.5
 
         count = 0
-
-        # print "target =", dist
 
         while True:
             count += 1
@@ -400,9 +361,6 @@ class SplineFit:
                 estDist = self.dist(0.0, estU, iter=0.001)
 
             jumpVal /= 2.0
-            # print "estU, estDist, jumpVal, count =", estU, estDist, jumpVal, count
-
-            # print estDist, dist
 
             if abs(dist - estDist) < 0.01:
                 point = self.getU(estU)
@@ -440,18 +398,14 @@ class SplineFit:
             self.precompute()
 
         if u <= 0.0:
-            # print "dist_u(", u, ") = 0"
             return self.distPoints[0]
 
         if u >= 1.0:
-            # print "dist_u(", u, ") = -1"
             return self.distPoints[-1]
 
         ind = u * 1000.0
         indInt = int(ind)
-        # print "dist_u(", u, ") =", indInt
 
-        # print "returning", self.distPoints[indInt]
         return self.distPoints[indInt]
 
     def precompute(self):
@@ -479,8 +433,6 @@ class SplineFit:
         steps = numpy.sqrt(numpy.diff(x) ** 2 + numpy.diff(y) ** 2)
         self.distPoints = [0.0] + numpy.cumsum(steps).tolist()
 
-        # print "self.distPoints:", self.distPoints
-
     # compute the distance along the curve between the points parameterized by u1 and u2
     def dist(self, u1, u2, iter=0.005):
 
@@ -497,7 +449,6 @@ class SplineFit:
         dist1 = self.dist_u(u1)
         dist2 = self.dist_u(u2)
 
-        # print "return dist2-dist1=", dist2, dist1, dist2-dist1
         return dist2 - dist1
 
         unew = numpy.arange(u1, u2 + iter, iter)
@@ -510,19 +461,14 @@ class SplineFit:
         elif len(unew) == 1:
             points = [out]
 
-        # print "measuring", u1, "to", u2+iter, "with", len(points), "results"
-        # print points
-
         if len(unew) <= 1:
             return 0.0
 
         origin = points.pop(0)
         while len(points) > 0:
             pnt = points[0]
-            # print pnt, origin
             dist = sqrt((pnt[0] - origin[0]) ** 2 + (pnt[1] - origin[1]) ** 2)
             totalDist += dist
-            # print "totalDist =", totalDist
             origin = points.pop(0)
 
         return totalDist
@@ -530,21 +476,16 @@ class SplineFit:
     # compute the tangent vector to u1
     def getUVector(self, u1, iter=0.01):
 
-        # print "getUVector(", u1, ")"
-
         if u1 < 0.0 or u1 > 1.0:
             logger.debug("%s %s", "ERROR: u =", u1)
             raise
 
         iterVal = 1.0 - iter
-        # print "u1 > 1.0 - iter:", repr(u1), "> ", repr(iterVal)
         if u1 >= iterVal:
             u1 = u1 - iter
             # print "u1 changed to", u1
         # else:
         # 	print "u1 not changed", u1
-
-        # print "u1=", u1
 
         unew1 = [u1]
         newPoint1 = scipy.interpolate.splev(unew1, self.tck)
@@ -560,8 +501,6 @@ class SplineFit:
         except Exception:
             pass
 
-        # print unew1, newPoint1, unew2, newPoint2
-
         # tangent vector
         vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
 
@@ -570,7 +509,6 @@ class SplineFit:
         mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
         vec = [vec[0] / mag, vec[1] / mag]
 
-        # print "returning vec=", vec
         return vec
 
     # return the length of the curve
@@ -595,138 +533,11 @@ class SplineFit:
 
     # this matching algorithm tries to put the splines directly on top of each other
 
-    def matchSpline2(self, rearSpline, plot=False, index=0):
-
-        samples = numpy.arange(0.0, 1.0, 0.1)
-        sample_points = self.getUSet(samples)
-        sample_points2 = rearSpline.getUSet(samples)
-        distances = []
-
-        for i in range(len(sample_points)):
-            dist = sqrt(
-                (sample_points[i][0] - sample_points2[i][0]) ** 2
-                + (sample_points[i][1] - sample_points2[i][1]) ** 2
-            )
-            distances.append(dist)
-
-        cost = sum(distances)
-
-        """
-		if plot:
-			pylab.clf()
-			self.drawSpline()
-			rearSpline.drawSpline()
-
-			for i in range(0,len(sample_points)):
-				xP = [sample_points[i][0], sample_points2[i][0]]
-				yP = [sample_points[i][1], sample_points2[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-
-			pylab.xlim(-6,10)
-			pylab.ylim(-4,10)
-
-			pylab.title("Cost = %f" % cost)
-			pylab.savefig("test_%04u.png" % index)
-		"""
-
-        return cost
-
-    def matchSpline(self, rearSpline, plot=False, index=0):
-        # this spline is fore, the new one is rear
-        # the assumption here is represented by the function call
-        # whether this is forward, or the other is forward
-
-        # parametric boundaries of the spline sections we are comparing
-        u0_F = 0.0
-        u0_R = 0.0
-        u1_F = 1.0
-        u1_R = 1.0
-
-        # since this is forward, u = 0.0 for fore, needs to match with some u on rear
-        # get the this point for u=0.0
-        self.originF = self.getU(0.0)
-
-        # now find the closest point on the rear spline to self.originF
-        dist, u0_R, self.originR = rearSpline.findClosestPoint(self.originF)
-
-        # these are now our origins: self.originF, self.originR
-
-        # now find the terminator of fore from rear
-        self.termR = rearSpline.getU(1.0)
-        dist, u1_F, self.termF = self.findClosestPoint(self.termR)
-
-        # now we sample ten points in the fore spline boundaries
-        diff = u1_F - u0_F
-        inc = diff / 10.0
-        # print "u0_F =", u0_F, "u1_F =", u1_F
-        # print "u0_R =", u0_R, "u1_R =", u1_R
-
-        # if the end points are the same, lets default to a full length comparison
-        if u1_F == u0_F:
-            samples = numpy.arange(0.0, 1.0, 0.1)
-        else:
-            samples = numpy.arange(u0_F, u1_F, inc)
-
-        sample_points = self.getUSet(samples)
-
-        # for each sample point, compute the min distance to the rear spline
-        distances = []
-        closePoints = []
-        for p in sample_points:
-            dist, u_value, closest_p = rearSpline.findClosestPoint(p)
-            distances.append(dist)
-            closePoints.append(closest_p)
-
-        cost = sum(distances)
-
-        # now we sample ten points in the rear spline boundaries
-        diff = u1_R - u0_R
-        inc = diff / 10.0
-
-        if u1_R == u0_R:
-            samples2 = numpy.arange(0.0, 1.0, 0.1)
-        else:
-            samples2 = numpy.arange(u0_R, u1_R, inc)
-
-        sample_points2 = rearSpline.getUSet(samples2)
-
-        # for each sample point, compute the min distance to the rear spline
-        distances = []
-        closePoints2 = []
-        for p in sample_points2:
-            dist, u_value, closest_p = self.findClosestPoint(p)
-            distances.append(dist)
-            closePoints2.append(closest_p)
-
-        cost += sum(distances)
-
-        """
-		if plot:
-			pylab.scatter([self.originF[0], self.originR[0]], [self.originF[1], self.originR[1]])
-			pylab.scatter([self.termF[0], self.termR[0]], [self.termF[1], self.termR[1]])
-
-			for i in range(0,len(sample_points)):
-				xP = [sample_points[i][0], closePoints[i][0]]
-				yP = [sample_points[i][1], closePoints[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-
-			for i in range(0,len(sample_points2)):
-				xP = [sample_points2[i][0], closePoints2[i][0]]
-				yP = [sample_points2[i][1], closePoints2[i][1]]
-				pylab.plot(xP,yP,color='0.5')
-				pylab.scatter(xP,yP,color='0.5',linewidth='1')
-		"""
-
-        return cost
-
     def drawSpline(self, clr="0.5"):
         if not run_output.plots:
             return
         unew = numpy.arange(0, 1.01, 0.01)
         scipy.interpolate.splev(unew, self.tck)
-        # pylab.plot(out[0],out[1], color = clr)
 
     def getU(self, u):
         if u < 0.0 or u > 1.0:
@@ -786,9 +597,6 @@ class SplineFit:
         # we do this in three nested searches,
         # sampling 10 uniformly distributed points at each level
 
-        # sample = numpy.arange(0.0,1.01,0.01)
-        # points = self.getUSet(sample)
-
         if len(self.distPoints) == 0:
             self.precompute()
 
@@ -796,8 +604,6 @@ class SplineFit:
         queryPoint = [pos[0], pos[1]]
 
         minVal, min_i = self.denseTree.query(array(queryPoint))
-
-        # minVal, min_i = self.findMinDistancePoint(self.densePoints, pos)
 
         uVal = min_i / 1000.0
 

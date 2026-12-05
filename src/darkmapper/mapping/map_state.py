@@ -9,17 +9,13 @@ import pylab
 from darkmapper.mapping import junctions as _junctions
 from darkmapper.mapping import navigation as _navigation
 from darkmapper.mapping import paths as _paths
-
-# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from darkmapper.perception.io import to_plain
 
-from .functions import logFunction
 from .legacy_pose import Pose
 from .skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
 
-# from shoots import *
 
 pylab.ioff()
 
@@ -122,7 +118,6 @@ class MapState:
         else:
             self.numPoseParticles = 40
 
-        # self.numPoseParticles = 1
         self.poseParticles = {}
         self.poseParticles["numParticles"] = self.numPoseParticles
         self.poseParticles["updateCount"] = 0
@@ -193,8 +188,6 @@ class MapState:
         # number of branch hypotheses and spacing between them for a branch point distribution
         self.DIV_LEN = 0.2
         self.NUM_BRANCHES = 5
-        # self.DIV_LEN = 0.1
-        # self.NUM_BRANCHES = 1
 
         # the entrance point of the environment
         self.rootPoint = [-3.2, 0.0]
@@ -289,20 +282,13 @@ class MapState:
                     for part in particleDist2:
                         part.junctionData[pathID]["localNodePoses"][nodeID] = newPose
 
-    @logFunction
     def updatePoseData(self, poseData):
         self.poseData = deepcopy(poseData)
         logger.debug("%s %s %s", "updated poseData:", poseData.numNodes, self.poseData.numNodes)
 
-    @logFunction
     def copy(self, hypothesisID):
 
         logger.debug("%s %s", "creating hypothesis", hypothesisID)
-
-        # newObj = deepcopy(self)
-        # newObj.hypothesisID = hypothesisID
-
-        # return newObj
 
         newObj = MapState(self.poseData, hypothesisID)
 
@@ -348,9 +334,6 @@ class MapState:
 
         newObj.allSplices = deepcopy(self.allSplices)
         newObj.allSplices2 = deepcopy(self.allSplices2)
-
-        # newObj.orderedPathIDs1 = deepcopy(self.orderedPathIDs1)
-        # newObj.orderedPathIDs2 = deepcopy(self.orderedPathIDs2)
 
         # departure events for node 1
         # newObj.departures1 = deepcopy(self.departures1)
@@ -398,7 +381,6 @@ class MapState:
 
     # state save and restore methods
 
-    @logFunction
     def saveState(self, saveCount):
         state = {
             "pathClasses": self.pathClasses,
@@ -417,7 +399,6 @@ class MapState:
 
     # member access methods
 
-    @logFunction
     def setLocalTipPoint(self, pathID, tipPoint_L):
 
         if pathID != 0:
@@ -434,9 +415,6 @@ class MapState:
 
             logger.debug("%s %s %s", "tipPoint_G =", self.hypothesisID, tipPoint_G)
 
-            # self.pathClasses[pathID]["globalJunctionPose"] = globalJuncPose
-
-    @logFunction
     def setLocalJunctionPose(self, pathID, localJuncPose):
 
         if pathID != 0:
@@ -453,7 +431,6 @@ class MapState:
 
             self.pathClasses[pathID]["globalJunctionPose"] = globalJuncPose
 
-    @logFunction
     def getGlobalJunctionPose(self, pathID):
 
         try:
@@ -471,17 +448,14 @@ class MapState:
 
         return globJuncPose
 
-    @logFunction
     def getNodes(self, pathID):
         return self.pathClasses[pathID]["nodeSet"]
 
-    @logFunction
     def getPathIDs(self):
         allPathIDs = list(self.pathClasses.keys())
         allPathIDs.sort()
         return deepcopy(allPathIDs)
 
-    @logFunction
     def getParentHash(self):
 
         parentPathIDs = {}
@@ -511,7 +485,6 @@ class MapState:
 
         return childPathIDs
 
-    @logFunction
     def getControlPoses(self):
         controlPoses = {}
         allPathIDs = self.getPathIDs()
@@ -520,14 +493,12 @@ class MapState:
 
         return controlPoses
 
-    @logFunction
     def getGlobalControlPoses(self):
         parentPathIDs = self.getParentHash()
         controlPoses = self.getControlPoses()
         globalControlPoses = computeGlobalControlPoses(controlPoses, parentPathIDs)
         return globalControlPoses
 
-    @logFunction
     def getPath(self, pathID):
         return self.pathClasses[pathID]
 
@@ -559,15 +530,6 @@ class MapState:
     def mergePath(self, pathID):
         return _paths.mergePath(self, pathID=pathID)
 
-        # self.pathTermsData
-
-        # for termUUID, termData in self.pathTermsData.iteritems():
-        # 	termShootID = termData["frameID"]
-
-        # controlPoses = self.getControlPoses()
-        # globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
-
-    @logFunction
     def pathTermVisited(self, termID):
 
         try:
@@ -581,18 +543,15 @@ class MapState:
 
         logger.debug("%s %s %s", "pathTermVisited(", termID, self.pathTermsVisited)
 
-    @logFunction
     def getPathTermsVisited(self):
         return self.pathTermsVisited
 
-    @logFunction
     def resetTerms(self):
 
         for k, _v in self.pathTermsVisited.items():
             self.pathTermsVisited[k] = False
             self.pathTermsData[k]["isVisited"] = False
 
-    @logFunction
     def getPathTerms(self):
         return self.pathTerms
 
@@ -636,7 +595,6 @@ class MapState:
             shootIDs=shootIDs,
         )
 
-    @logFunction
     def getNearestPathPoint(self, originPoint):
         # find closest point out of all the global segments
 
@@ -658,6 +616,3 @@ class MapState:
 
     def computeNavigationPath(self, startPose, endPose):
         return _navigation.computeNavigationPath(self, startPose=startPose, endPose=endPose)
-        # pathSpline = SplineFit(path)
-        # newPath = pathSpline.getUniformSamples()
-        # return newPath
