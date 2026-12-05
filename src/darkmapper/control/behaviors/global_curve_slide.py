@@ -1,7 +1,7 @@
 
-from .Behavior import Behavior
-from .Transition import Transition
-from .GlobalCurveFit import GlobalCurveFit
+from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.control.behaviors.transition import Transition
+from darkmapper.control.behaviors.global_curve_fit import GlobalCurveFit
 from math import exp, pi
 from copy import copy
 

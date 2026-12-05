@@ -55,11 +55,11 @@ args = parser.parse_args()
 
 
 
-from opaque.robot.MuJoCoProbe import MuJoCoProbe
+from darkmapper.control.probe import MuJoCoProbe
 
-from opaque.TestNavigation import TestNavigation
-from opaque.ControlError import *
-from opaque.CmdDrawThings import CmdDrawThings
+from darkmapper.control.navigator import TestNavigation
+from darkmapper.control.control_error import *
+from darkmapper.viz.cmd_draw import CmdDrawThings
 
 import traceback 
 import cProfile

@@ -1,5 +1,5 @@
 
-from .Behavior import *
+from darkmapper.control.behaviors.behavior import *
 from copy import copy
 
 class Transition(Behavior):

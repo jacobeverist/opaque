@@ -42,8 +42,6 @@ class MuJoCoSnakeProbe:
 	def frameStarted(self):
 		self.sim.step()
 
-	def perturb(self):
-		pass
 
 	def savePose(self):
 		pass

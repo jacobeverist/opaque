@@ -1,5 +1,5 @@
-from .Behavior import *
-from .Transition import Transition
+from darkmapper.control.behaviors.behavior import *
+from darkmapper.control.behaviors.transition import Transition
 
 from math import pi, fabs
 

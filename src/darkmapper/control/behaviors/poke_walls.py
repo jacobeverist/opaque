@@ -1,6 +1,6 @@
-from .Behavior import Behavior
-from .Curl import Curl
-from .Anchor import Anchor
+from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.control.behaviors.curl import Curl
+from darkmapper.control.behaviors.anchor import Anchor
 
 class PokeWalls(Behavior):
 

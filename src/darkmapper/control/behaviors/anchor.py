@@ -1,4 +1,4 @@
-from .Behavior import Behavior
+from darkmapper.control.behaviors.behavior import Behavior
 from math import pi, cos
 
 class Anchor(Behavior):

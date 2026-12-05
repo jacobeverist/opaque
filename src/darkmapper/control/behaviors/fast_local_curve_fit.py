@@ -1,9 +1,9 @@
 
-from .Behavior import *
+from darkmapper.control.behaviors.behavior import *
 from copy import copy
 from math import sin, cos, sqrt, pi
 from numpy import arange
-from .functions import LeftOnEdge, closestSegPoint
+from darkmapper.control.behaviors.functions import LeftOnEdge, closestSegPoint
 
 fastLocalNodeCount = 0
 
@@ -84,11 +84,7 @@ class FastLocalCurveFit(Behavior):
 	def setEndNode(self, node):
 		self.endNode = node
 	
-	def setSide(self, val):
-		self.anterior = val
 
-	def setRootNode(self, node):
-		self.rootNode = node
 
 	def setCurve(self, curve):
 		self.curve = curve
@@ -221,20 +217,6 @@ class FastLocalCurveFit(Behavior):
 		else:
 			return peakIndex	
 		
-	def getSolidJoint(self, joint):
-		
-		peakIndex = -1
-		for i in range(len(self.solidJointClasses)):
-			if self.solidJointClasses[i].count(joint) > 0:
-				peakIndex = i
-				
-		if peakIndex == -1:
-			raise
-		
-		if not self.solid[peakIndex]:
-			raise
-		
-		return self.solidJoints[joint]
 	
 	def getCenterPoints(self):
 		
@@ -270,8 +252,6 @@ class FastLocalCurveFit(Behavior):
 		
 		return centerPoints
 
-	def getSolidJointPosition(self, joint):
-		return self.solidJointPositions[joint]
 
 	def setSolid(self, index):
 
@@ -343,11 +323,7 @@ class FastLocalCurveFit(Behavior):
 
 		#print self.solid
 		
-	def resetSolid(self, index):
-		self.solid[index] = False
 	
-	def getSolid(self, index):
-		return self.solid[index]
 
 	def classifyJoints(self):
 

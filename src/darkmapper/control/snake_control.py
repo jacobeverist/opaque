@@ -1,4 +1,4 @@
-from .ControlError import ControlError
+from darkmapper.control.control_error import ControlError
 
 class SnakeControl():
 
@@ -6,20 +6,10 @@ class SnakeControl():
 		self.timeInc = 1
 		self.globalTimer = 0
 
-	def testSuccess(self):
-		raise ControlError("test success")
 	
-	def testFail(self):
-		raise ControlError("test fail")
 
-	def setProbe(self, probe):
-		self.probe = probe
 		
-	def setCamera(self, camera):
-		self.camera = camera
 	
-	def setRenderWindow(self, renderWindow):
-		self.renderWindow = renderWindow
 	
 	def setTimerAliasing(self, timeInc):
 		self.timeInc = timeInc

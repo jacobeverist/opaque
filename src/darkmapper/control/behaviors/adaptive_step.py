@@ -1,55 +1,51 @@
 
-
-from .Behavior import Behavior
-from .VoronoiFit import VoronoiFit
-from .FrontAnchorFit import FrontAnchorFit
-from .FastLocalCurveFit import FastLocalCurveFit
-from .HoldTransition import HoldTransition
-from .HoldSlideTransition import HoldSlideTransition
-from .AdaptiveAnchorCurve import AdaptiveAnchorCurve
-from .BackConcertinaCurve import BackConcertinaCurve
-from .GlobalCurveFit import GlobalCurveFit
-from .GlobalCurveSlide import GlobalCurveSlide
-
+from darkmapper.control.behaviors.functions import *
 from copy import copy, deepcopy
-from math import pi, cos, sin, fabs, sqrt
+import pylab
+from math import pi, sin, cos, sqrt, fabs, acos
+from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.control.behaviors.front_anchor_fit import FrontAnchorFit
+from darkmapper.control.behaviors.fast_local_curve_fit import FastLocalCurveFit
+from darkmapper.control.behaviors.hold_transition import HoldTransition
+from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
+from darkmapper.control.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
+from darkmapper.control.behaviors.back_concertina_curve import BackConcertinaCurve
 
 """
+TODO
+
 1.  Check condition in FrontAnchorFit when curve goes beyond joint 0
 2.  If joint 0 passed and anchor is loose, start over with higher splice joint
 3.  Changing splice joint will shorten tail of BackConcertinaCurve
 4.  Add the front anchoring state and then the concertina gait state to behavior control
+
 """
 
-class PathStep(Behavior):
+class AdaptiveStep(Behavior):
 
-	def __init__(self, robotParam, probeState, contacts, mapGraph, inversion = 1):
+	def __init__(self, robotParam, probeState, contacts, mapGraph, direction = True, inversion = 1):
 		Behavior.__init__(self, robotParam)
 
-		print("creating PathStep")
-
-		self.numJoints = self.robotParam['numJoints']
-		self.numSegs = self.robotParam['numSegs']
-		self.maxTorque = self.robotParam['maxTorque']
 		self.probeState = probeState
-
 		self.mapGraph = mapGraph
-		#self.localNode = self.mapGraph.getCurrentNode()
+		self.localNode = self.mapGraph.getCurrentNode()
 		self.contacts = contacts
 		self.frontAnchorFit = 0
 		self.concertinaFit = 0
-
-		self.inversion = inversion
-
-		#self.compliantTorque = 0.005
-		self.compliantTorque = 0.1
+		
+		self.compliantTorque = 0.005
 		#self.compliantTorque = 3.0
 		
-		self.direction = True
+		self.segLength = self.robotParam['segLength']
+		self.numJoints = self.robotParam['numJoints'] 
+		self.maxTorque = self.robotParam['maxTorque']
+		
+		self.direction = direction
 		self.isInit = False
-
+		
+		self.lastAttempt = False
 		self.holdT = HoldTransition(robotParam)
-		#self.holdSlideT = HoldSlideTransition(robotParam, direction)
+		self.holdSlideT = HoldSlideTransition(robotParam, direction)
 
 		self.cPoints = []
 		
@@ -75,24 +71,17 @@ class PathStep(Behavior):
 		self.jerkAngles2 = [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
 		self.prevJerkAngles = [0.0,0.0,0.0,0.0]
 		
-		
-		#self.nomJerk = 0.0
-		#self.nomJerks = [0.0,0.0,0.0,0.0]
-		#self.jerkAngles = [0.0,0.0,0.0,0.0]
-		#self.prevJerkAngles = [0.0,0.0,0.0,0.0]
-		
-		#if direction:
-		if True:
+		if direction:
 			self.spliceJoint = 7
 		else:
 			self.spliceJoint = 31
 			
+		self.topJoint = 19
+
 		self.lastSpliceAngle = 0.0
 
 		self.mask = [0.0 for i in range(0,40)]
 		self.count = 0
-		
-		self.frozenJoints = [None for i in range(self.numJoints)]
 		
 		self.currPeak = 0
 		
@@ -101,7 +90,10 @@ class PathStep(Behavior):
 		self.ampInc = 0.04
 			
 		self.plotCount = 0
-		
+
+		self.torques = [None for i in range(0,self.numJoints)]
+		self.newJoints = [None for i in range(0,self.numJoints)]
+
 		" flag true when the HoldTransition behavior has completed its behavior, select next transition "
 		self.transDone = False
 
@@ -112,55 +104,28 @@ class PathStep(Behavior):
 		self.frontAnchoringDone = False
 		self.frontExtending = True
 		self.frontExtendDone = False
+		self.backExtendDone = False
+		
+		self.inversion = inversion
+
+		self.computeCurve()
+		
+	def setTopJoint(self, topJoint):
+		self.topJoint = topJoint
 				
 	def getMask(self):
+		#print "return mask:", self.mask
 		return self.mask
-
-	def setPath(self, path):
-		print("setting path: ", path)
-
-		self.path = deepcopy(path)
-		#self.computeCurve()
-
-		self.pathCurve1 = VoronoiFit(deepcopy(self.path))
-		self.pathCurve2 = VoronoiFit(deepcopy(self.path))
 		
-		print("creating GlobalCurveFit")
-		#self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts, self.pathCurve1, localNode = self.mapGraph.currNode)
-		self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts, self.pathCurve1)
-		#self.globalCurveFit.setTimerAliasing(10)
-		
-		print("creating GlobalCurveSlide")
-		#self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts, self.pathCurve2, localNode = self.mapGraph.currNode)
-		self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts, self.pathCurve2)
-		
-		#self.setDirection(not self.globalCurveFit.getPathDirection())
-		result = self.globalCurveSlide.getPathDirection()
-		
-		print("received", result, "from globalCurveSlide")
-		
-		self.setDirection(result)
-		
-		#self.globalCurveFit.clearDraw()
-		#self.globalCurveSlide.clearDraw()
-		
-	def reverseDirection(self):
-		self.path.reverse()
-		
-		self.setPath(self.path)
-		
-		self.computeCurve()
-						
-						
-	def getDirection(self):
-		return self.direction
-	
 	def setDirection(self, isForward):
 
 		self.direction = isForward
-		
-		print("setting PathStep direction =", self.direction)
 
+		if self.direction:
+			self.spliceJoint = 7
+		else:
+			self.spliceJoint = 31
+		
 		self.mask = [0.0 for i in range(0,40)]
 		self.count = 0
 
@@ -174,6 +139,7 @@ class PathStep(Behavior):
 		self.ampInc = 0.04
 		
 		self.currPeak = 0
+		#self.spliceJoint = 7
 		self.lastSpliceAngle = 0.0
 						
 		if self.direction:
@@ -186,11 +152,12 @@ class PathStep(Behavior):
 		self.frontCurve = 0
 		self.adaptiveCurve = 0
 		self.concertinaFit = 0
-				
+		
+		self.computeCurve()
+		
 	def computeCurve(self):
-
-				
-		self.frontCurve = AdaptiveAnchorCurve(4*pi, self.robotParam['segLength'], self.inversion)				
+		
+		self.frontCurve = AdaptiveAnchorCurve(4*pi, self.segLength, self.inversion)				
 
 		if self.frontAnchorFit == 0:
 			self.frontAnchorFit = FrontAnchorFit(self.robotParam, self.direction, self.spliceJoint)
@@ -203,8 +170,8 @@ class PathStep(Behavior):
 
 
 		self.adaptiveCurve = BackConcertinaCurve(4*pi, self.inversion)
-		self.adaptiveCurve.setTailLength(2.0)
-		
+		#self.adaptiveCurve.setTailLength(2.0)
+
 		if self.concertinaFit == 0:
 			self.concertinaFit = FastLocalCurveFit(self.robotParam, self.direction, self.adaptiveCurve, 38)
 
@@ -219,54 +186,53 @@ class PathStep(Behavior):
 			else:
 				self.concertinaFit.setEndNode(self.spliceJoint)
 
+
+		#self.adaptiveCurve.setPeakAmp(0,0.2)
+		#self.adaptiveCurve.setPeakAmp(1,0.2)
+		#self.adaptiveCurve.setPeakAmp(4,0.33)
 		self.frontAnchorFit.step(self.probeState)
 		self.concertinaFit.step(self.probeState)
 		
 		resultJoints = self.spliceFitJoints()
 		
-		" straighten the part of frontAnchorFit that is not actuated "
-		if self.frontAnchorFit.anterior:
-			startNode = 0
-			endNode = self.frontAnchorFit.lastJoint			
-		else:
-			startNode = self.frontAnchorFit.lastJoint
-			endNode = self.numJoints-1
-						
-		self.globalCurveFit.setBoundaries(startNode, endNode)
-			
-		for i in range(startNode, endNode+1):
-			#print "changing joint", i, "from", resultJoints[i], "to 0.0"
-			resultJoints[i] = 0.0
-			
-
+		self.holdSlideT.setSpliceJoint(self.spliceJoint)		
+		self.holdSlideT.reset(self.probeState, resultJoints, self.direction)
 		
-		#self.holdSlideT.setSpliceJoint(self.spliceJoint)
-
-		self.globalCurveSlide.reset(self.probeState, resultJoints)
-		
-		self.globalCurveSlide.step(self.probeState)
-		resultJoints2 = self.globalCurveSlide.getJoints()
-		
-		self.globalCurveFit.step(self.probeState)
-		
-		self.holdT.reset(self.probeState, resultJoints2)
+		self.holdT.reset(self.probeState, resultJoints)
 		self.refDone = False
-		
-		#self.globalCurveFit.clearDraw()
-		#self.globalCurveSlide.clearDraw()
-		
+
 		self.computeMaskAndOutput()
+		
+		#self.adaptiveCurve.setTailLength(2.0)
 
 	def spliceFitJoints(self, isStart = False):
 		
 		result = [None for i in range(self.numJoints)]
 		
-		if self.frontAnchoringState:
-			joints1 = self.frontAnchorFit.getJoints()
-		else:
-			joints1 = self.frozenJoints
-		
+		#print "spliceJoint = ", self.spliceJoint
+		#print "frontAnchorJoints =", joints1
+		#print "concertinaJoints =", joints2
+
+		#if not self.concertinaFit.isJointSolid(self.spliceJoint):
+		#	newJointVal = joints1[self.spliceJoint] + joints2[self.spliceJoint]
+		#	self.lastSpliceAngle = newJointVal
+		#else:
+		#	newJointVal = self.lastSpliceAngle
+				
+		joints1 = self.frontAnchorFit.getJoints()
 		joints2 = self.concertinaFit.getJoints()
+	
+		if self.direction:
+			joints1[0] = 0.0
+			joints1[1] = 0.0
+			joints1[2] = 0.0
+		else:
+			joints1[-1] = 0.0
+			joints1[-2] = 0.0
+			joints1[-3] = 0.0
+			
+		#print "joints1 =", joints1
+		#print "joints2 =", joints2
 		
 		self.concertinaFit.spliceJoint = self.spliceJoint
 		self.concertinaFit.spliceAngle = pi / 180.0 * joints1[self.spliceJoint]
@@ -276,76 +242,144 @@ class PathStep(Behavior):
 		tempJoints = copy(joints1)
 		tempJoints[self.spliceJoint] = newJointVal
 		
-		#print "splicing:"
-		#print tempJoints
-		#print joints2
-		
 		jointList = [tempJoints,joints2]
 		
-		" merge the joints prioritizing the first to last "
+		# merge the joints prioritizing the first to last
 		for joints in jointList:
 			for i in range(len(joints)):
 				if result[i] == None and joints[i] != None:
 					result[i] = joints[i]
 		
-		return result		
+		return result
+	
+		
+	def getCenterPoints(self):
+		
+		#return copy(self.cmdSegPoints)
+		return self.cPoints
+		
+	def computeCenterPoints(self):
+		
+		self.computeCmdSegPoints()
+		
+		#points = [[self.adaptiveCurve.ampSpacing/2.0 + i * self.adaptiveCurve.ampSpacing, -self.frontCurve.peakAmp[0]] for i in range(self.frontCurve.numPeaks)]
+		
+		points = [[0.0,0.0], [pi/self.frontCurve.initFreq, 0.0], [2*pi/self.frontCurve.initFreq, 0.0]]
+		points.reverse()
+		
+		" 1. at each inflection point, find the closest segment and it's point on segment"
+		" 2. cycle through all 40 segments "
+		" 3. transform those points to current estimated positions "
 
-	"""
+		self.localNode = self.mapGraph.getCurrentNode()
+		
+		c_configs = []
+		
+		for p in points:
+			minDist = 1e100
+			minPoint = [0.0,0.0]
+			jointIndex = 0
+			segLen = 0.0
+			
+			for i in range(len(self.cmdSegPoints)-1):
+
+				p0 = self.cmdSegPoints[i]
+				p1 = self.cmdSegPoints[i+1]
+				seg = [p0,p1]
+				dist, cp = closestSegPoint(seg, p)
+
+				if dist < minDist:
+					minDist = dist
+					minPoint = cp
+					jointIndex = i-1
+					segLen = sqrt((p0[0]-minPoint[0])**2 + (p0[1]-minPoint[1])**2)
+
+			" return joint number and position on segment "
+			c_configs.append([jointIndex,segLen])
+
+		self.cPoints = []
+		for c in c_configs:
+			joint = c[0]
+			segLen = c[1]
+			
+			pose = self.contacts.getAveragePose(joint)
+			#pose = self.localNode.getJointPose(joint)
+			point = [pose[0] + segLen*cos(pose[2]), pose[1] + segLen*sin(pose[2])]
+			
+			if point not in self.cPoints:
+				self.cPoints.append(point)
+
+	
 	def computeCmdSegPoints(self):
 
-		segLength = self.robotParam['segLength']
-
+		cmdJoints = self.probeState['cmdJoints']
+		
 		if self.direction:
+			
+			" the configuration of the snake as we've commanded it "
+			#self.cmdSegPoints = [[-self.segLength,0.0,0.0]]
+	
+			#if not self.concertinaFit.isJointSolid(self.spliceJoint):
+			#	spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
+			#	self.lastDrawSpliceAngle = spliceJointAngle
+			#else:
+			#	spliceJointAngle = self.lastDrawSpliceAngle
 
 			spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-						
+			
+			#spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
+			#spliceJoint = 0.0
+			
+			#print "joint =", spliceJointAngle
+			
 			self.cmdSegPoints = []
 			cmdOrigin = [0.0,0.0,-spliceJointAngle]
 			self.cmdSegPoints.append(cmdOrigin)
 			
-			ind = range(0,self.spliceJoint+1)
+			ind = list(range(0,self.spliceJoint+1))
 			ind.reverse()
 			
 			for i in ind:		
-				sampAngle = self.probe.getServoCmd(i)
+				sampAngle = cmdJoints[i]
 				totalAngle = cmdOrigin[2] + sampAngle
-				xTotal = cmdOrigin[0] - segLength*cos(totalAngle)
-				zTotal = cmdOrigin[1] - segLength*sin(totalAngle)
+				xTotal = cmdOrigin[0] - self.segLength*cos(totalAngle)
+				zTotal = cmdOrigin[1] - self.segLength*sin(totalAngle)
 				pnt = [xTotal, zTotal, totalAngle]
 				cmdOrigin = pnt
 				self.cmdSegPoints.insert(0, cmdOrigin)
 
-			cmdOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle]
+			cmdOrigin = [self.segLength*cos(-spliceJointAngle),self.segLength*sin(-spliceJointAngle),-spliceJointAngle]
 			self.cmdSegPoints.append(cmdOrigin)
 
 			for i in range(self.spliceJoint+1,self.numJoints):
 				
-				sampAngle = self.probe.getServoCmd(i)
+				sampAngle = cmdJoints[i]
 
 				totalAngle = cmdOrigin[2] - sampAngle
-				xTotal = cmdOrigin[0] + segLength*cos(totalAngle)
-				zTotal = cmdOrigin[1] + segLength*sin(totalAngle)
+				xTotal = cmdOrigin[0] + self.segLength*cos(totalAngle)
+				zTotal = cmdOrigin[1] + self.segLength*sin(totalAngle)
 				pnt = [xTotal, zTotal, totalAngle]
 				cmdOrigin = pnt
 				self.cmdSegPoints.append(cmdOrigin)
+			
 			
 		else:
 			
 			spliceJointAngle = -self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0 
 			
 			self.cmdSegPoints = []
-			cmdOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle + pi]
+			cmdOrigin = [self.segLength*cos(-spliceJointAngle),self.segLength*sin(-spliceJointAngle),-spliceJointAngle + pi]
 
 			self.cmdSegPoints.append(cmdOrigin)
 
-			ind = range(0,self.spliceJoint)
+			ind = list(range(0,self.spliceJoint))
 			ind.reverse()
 			
 			for i in ind:
-				sampAngle = self.probe.getServoCmd(i)
+				sampAngle = cmdJoints[i]
 				totalAngle = cmdOrigin[2] + sampAngle
-				xTotal = cmdOrigin[0] - segLength*cos(totalAngle)
-				zTotal = cmdOrigin[1] - segLength*sin(totalAngle)
+				xTotal = cmdOrigin[0] - self.segLength*cos(totalAngle)
+				zTotal = cmdOrigin[1] - self.segLength*sin(totalAngle)
 				pnt = [xTotal, zTotal, totalAngle]
 				cmdOrigin = pnt
 				self.cmdSegPoints.insert(0,cmdOrigin)
@@ -354,249 +388,14 @@ class PathStep(Behavior):
 			self.cmdSegPoints.append(cmdOrigin)
 			
 			for i in range(self.spliceJoint,self.numJoints):
-				sampAngle = self.probe.getServoCmd(i)
+				sampAngle = cmdJoints[i]
 				totalAngle = cmdOrigin[2] - sampAngle
-				xTotal = cmdOrigin[0] + segLength*cos(totalAngle)
-				zTotal = cmdOrigin[1] + segLength*sin(totalAngle)
+				xTotal = cmdOrigin[0] + self.segLength*cos(totalAngle)
+				zTotal = cmdOrigin[1] + self.segLength*sin(totalAngle)
 				pnt = [xTotal, zTotal, totalAngle]
 				cmdOrigin = pnt
 				self.cmdSegPoints.append(cmdOrigin)
-					
-	def drawFit(self):
-		
-		#peakJoints = self.frontAnchorFit.getPeakJoints(self.currPeak)
-
-		pylab.clf()
-		crvPoints = self.frontCurve.getPoints()		
-		xP = []
-		yP = []
-		for p in crvPoints:
-			px = p[0]*cos(pi) - p[1]*sin(pi)
-			py = p[0]*sin(pi) + p[1]*cos(pi)
 			
-			xP.append(px)
-			yP.append(py)
-		pylab.plot(xP,yP,color='0.3')
-
-		#pylab.clf()
-		crvPoints = self.adaptiveCurve.getPoints()		
-		xP = []
-		yP = []
-		for p in crvPoints:
-			xP.append(p[0])
-			yP.append(p[1])
-		pylab.plot(xP,yP,color='0.3')
-		
-		self.computeCmdSegPoints()
-
-		segLength = self.robotParam['segLength']
-
-		if self.direction:
-			" the actual configuration of the snake "
-			#actSegPoints = [[-segLength,0.0,0.0]]
-
-			#resultJoints = self.spliceFitJoints(self.frontAnchorFit.getJoints(), self.concertinaFit.getJoints())
-			#spliceJointAngle = resultJoints[self.spliceJoint]
-			#if not self.concertinaFit.isJointSolid(self.spliceJoint):
-			#	spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-			#	self.lastDrawSpliceAngle = spliceJointAngle
-			#else:
-			#	spliceJointAngle = self.lastDrawSpliceAngle
-	
-			spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-			
-			actSegPoints = []
-			actOrigin = [0.0,0.0,-spliceJointAngle]
-
-			actSegPoints.append(actOrigin)
-
-			ind = range(0,self.spliceJoint+1)
-			ind.reverse()
-			
-			for i in ind:
-				sampAngle = stateJoints[i]
-				totalAngle = actOrigin[2] + sampAngle
-				xTotal = actOrigin[0] - segLength*cos(totalAngle)
-				zTotal = actOrigin[1] - segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				actOrigin = pnt
-				actSegPoints.insert(0,actOrigin)
-	
-			actOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle]
-			actSegPoints.append(actOrigin)
-			
-			for i in range(self.spliceJoint+1,self.numJoints):
-				sampAngle = stateJoints[i]
-				totalAngle = actOrigin[2] - sampAngle
-				xTotal = actOrigin[0] + segLength*cos(totalAngle)
-				zTotal = actOrigin[1] + segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				actOrigin = pnt
-				actSegPoints.append(actOrigin)
-
-		else:
-			
-			spliceJointAngle = -self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0 
-			
-			actSegPoints = []
-			actOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle + pi]
-
-			actSegPoints.insert(0, actOrigin)
-
-			ind = range(0,self.spliceJoint)
-			ind.reverse()
-			
-			for i in ind:
-				sampAngle = stateJoints[i]
-				totalAngle = actOrigin[2] + sampAngle
-				xTotal = actOrigin[0] - segLength*cos(totalAngle)
-				zTotal = actOrigin[1] - segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				actOrigin = pnt
-				actSegPoints.insert(0,actOrigin)
-
-			actOrigin = [0.0,0.0,-spliceJointAngle + pi]			
-			actSegPoints.append(actOrigin)
-			
-			for i in range(self.spliceJoint,self.numJoints):
-				sampAngle = stateJoints[i]
-				totalAngle = actOrigin[2] - sampAngle
-				xTotal = actOrigin[0] + segLength*cos(totalAngle)
-				zTotal = actOrigin[1] + segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				actOrigin = pnt
-				actSegPoints.append(actOrigin)
-				
-		if self.direction:
-
-			
-			spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-
-			" local peak configurations "
-			peakCurves = [[]]
-
-			peakOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle]
-			peakCurves[-1].append(copy(peakOrigin))
-
-
-			for i in range(self.spliceJoint+1,self.numJoints):
-				sampAngle = stateJoints[i]
-				totalAngle = peakOrigin[2] - sampAngle
-				xTotal = peakOrigin[0] + segLength*cos(totalAngle)
-				zTotal = peakOrigin[1] + segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				peakOrigin = pnt
-				#peakCurves[-1].append(copy(peakOrigin))
-				
-				" if current joint is the minimum of a current peak, reset the origin "
-				peakIndex = -1
-				for index in range(len(self.concertinaFit.jointClasses)):
-					if self.concertinaFit.jointClasses[index].count(i) > 0:
-						peakIndex = index
-						break
-				
-				if peakIndex >= 1 and min(self.concertinaFit.jointClasses[peakIndex]) == i:
-					peakCurves.append([])
-					peakOrigin = self.cmdSegPoints[i+1]
-					peakCurves[-1].append(copy(peakOrigin))
-	
-					sampAngle = stateJoints[i]
-					totalAngle = peakOrigin[2] - sampAngle
-					xTotal = peakOrigin[0] + segLength*cos(totalAngle)
-					zTotal = peakOrigin[1] + segLength*sin(totalAngle)
-					pnt = [xTotal, zTotal, totalAngle]
-					peakOrigin = pnt
-					peakCurves[-1].append(copy(peakOrigin))
-				else:
-					peakCurves[-1].append(copy(peakOrigin))
-		else:
-
-			spliceJointAngle = -self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-
-			" local peak configurations "
-			peakCurves = [[]]
-
-			peakOrigin = [segLength*cos(-spliceJointAngle),segLength*sin(-spliceJointAngle),-spliceJointAngle + pi]
-			peakCurves[-1].append(copy(peakOrigin))
-			
-			ind = range(0,self.spliceJoint)
-			ind.reverse()
-
-			for i in ind:
-				sampAngle = stateJoints[i]
-				totalAngle = peakOrigin[2] + sampAngle
-				xTotal = peakOrigin[0] - segLength*cos(totalAngle)
-				zTotal = peakOrigin[1] - segLength*sin(totalAngle)
-				pnt = [xTotal, zTotal, totalAngle]
-				peakOrigin = pnt
-				#peakCurves[-1].append(copy(peakOrigin))
-				
-				" if current joint is the minimum of a current peak, reset the origin "
-				peakIndex = -1
-				for index in range(len(self.concertinaFit.jointClasses)):
-					if self.concertinaFit.jointClasses[index].count(i) > 0:
-						peakIndex = index
-						break
-				
-				if peakIndex >= 1 and max(self.concertinaFit.jointClasses[peakIndex]) == i:
-					peakCurves.append([])
-					peakOrigin = self.cmdSegPoints[i+1]
-					peakCurves[-1].append(copy(peakOrigin))
-	
-					sampAngle = stateJoints[i]
-					totalAngle = peakOrigin[2] + sampAngle
-					xTotal = peakOrigin[0] - segLength*cos(totalAngle)
-					zTotal = peakOrigin[1] - segLength*sin(totalAngle)
-					pnt = [xTotal, zTotal, totalAngle]
-					peakOrigin = pnt
-					peakCurves[-1].append(copy(peakOrigin))
-				else:
-					peakCurves[-1].append(copy(peakOrigin))
-					
-			
-		errors = []
-		for i in range(0,self.probe.numSegs-2):
-			errors.append(fabs(stateJoints[i]-self.probe.getServoCmd(i)))
-
-		if True:
-			xP = []
-			yP = []
-			for p in actSegPoints:
-				xP.append(p[0])
-				yP.append(p[1])		
-			pylab.plot(xP,yP,color='r')
-
-
-		if True:
-			xP = []
-			yP = []
-			for p in self.cmdSegPoints:
-				xP.append(p[0])
-				yP.append(p[1])		
-			pylab.scatter(xP,yP,color='g')
-		
-		if True	:
-			for curve in peakCurves:
-				xP = []
-				yP = []
-				for p in curve:
-					xP.append(p[0])
-					yP.append(p[1])
-					
-					
-				pylab.scatter(xP,yP, linewidth=1, color='b')
-				pylab.plot(xP,yP,color='b')
-		
-
-		#print "plotting graph", self.plotCount
-
-		pylab.xlim(-4,4)
-		#pylab.xlim(-0.5,4)
-		pylab.ylim(-3,3)
-		pylab.savefig("fitPlot%04u.png" % self.plotCount)
-		
-		self.plotCount += 1
-	"""	
 		
 	def computeAnchorErrors(self):
 		numPoses = len(self.errorPoses1)
@@ -643,23 +442,20 @@ class PathStep(Behavior):
 			
 	def doExtendFront(self):
 
-		print("Extend Front")
-
-		if self.globalCurveSlide.step(self.probeState):
+		self.transDone = self.holdSlideT.step(self.probeState)
+		
+		if self.transDone:
 			self.frontExtendDone = True
 			self.frontExtending = False
-			#self.globalCurveSlide.clearDraw()
-				
-		joints = self.globalCurveSlide.getJoints()
 
-		self.holdT.reset(self.probeState, joints)
-						
+		print("doExtendFront")
+			
 	def doFrontAnchor(self):
-		
+
 		stateJoints = self.probeState['joints']
 		cmdJoints = self.probeState['cmdJoints']
 		errors = self.probeState['errors']
-
+				
 		" compute the maximum error of the joints in the current peak "
 		anchorJoints = self.frontAnchorFit.getPeakJoints()
 		anchorJoints.sort()
@@ -671,7 +467,7 @@ class PathStep(Behavior):
 				maxError = fabs(err)
 		
 		" check for terminating criteria "
-		currAmp = self.frontCurve.getPeakAmp()	
+		currAmp = self.frontCurve.getPeakAmp()
 		nextVal = currAmp	
 
 		" draw the state of the curve fitting "
@@ -684,10 +480,10 @@ class PathStep(Behavior):
 			
 			" error threshold that determines we have made an anchor contact "
 			if maxError > 0.3 and self.maxAmp != 0.0:
-				
+
 				
 				#print "errors =", errors
-			
+				
 				" if the difference between amplitudes is < 0.01 "
 				if fabs(self.maxAmp-self.minAmp) < 0.01:
 					
@@ -702,8 +498,8 @@ class PathStep(Behavior):
 						nextVal = 0.0
 						self.ampInc = 0.04
 	
-					else:
-						self.isJerking = True						
+					else:						
+						self.isJerking = True
 
 				else:
 				
@@ -758,7 +554,7 @@ class PathStep(Behavior):
 		#print "setting amp = " , nextVal		
 		self.frontCurve.setPeakAmp(nextVal)
 		
-		
+			
 		if self.isJerking:
 			
 			anchorJoints = self.frontAnchorFit.getPeakJoints() 
@@ -774,7 +570,7 @@ class PathStep(Behavior):
 						if jointNum > 38:
 							break
 						self.jerkJoints.append(jointNum)
-						
+
 					self.errorJoint = maxJoint
 
 					"""
@@ -785,7 +581,7 @@ class PathStep(Behavior):
 							break
 						self.jerkJoints2.append(jointNum)
 					"""
-
+						
 				else:
 					minJoint = min(anchorJoints)
 					self.jerkJoint = minJoint - 1
@@ -810,7 +606,7 @@ class PathStep(Behavior):
 
 				#print "anchor joints =", anchorJoints
 				#print "setting jerkJoints to", self.jerkJoints
-				
+
 				if self.jerkState == -1:
 					
 					for k in range(len(self.jerkJoints2)):
@@ -956,9 +752,10 @@ class PathStep(Behavior):
 						
 					self.jerkState = 0
 					#self.jerkState = -1
+					
 
 				#print "setting jerk joint to ", self.jerkAngle + self.nomJerk
-				#print "jerk angle error = " , self.probe.getServo(j)-self.probe.getServoCmd(j)
+				#print "jerk angle error = " , stateJoints[j]-cmdJoints[j]
 
 		if self.isJerking and self.jerkingDone:
 			
@@ -968,30 +765,38 @@ class PathStep(Behavior):
 			#print "errorPoses1:", self.errorPoses1
 			#print "errorPoses2:", self.errorPoses2
 			#print "errorPoses3:", self.errorPoses3
-			print("anchor errors =", err1, err2, err3)
+			#print "anchor errors =", err1, err2, err3
 			
+			#if err1 > 0.1 or err2 > 0.1 or err3 > 0.08:
 			#if err1 > 0.1 or err2 > 0.1:
 			if False:
 
 				" TODO " 
 				" if the anchor failed, increment the splice joint higher "
 
-				#if self.direction:
-				#	self.spliceJoint = 7
-				#else:
-				#	self.spliceJoint = 31
-				
 				" if we've exhausted too many joints, lets just quit with what we have "
-				if self.direction and self.spliceJoint >= 15:
-					self.frontAnchoringDone = True
-				elif not self.direction and self.spliceJoint <= 23:
-					self.frontAnchoringDone = True
+				#if self.direction and self.spliceJoint >= 15:
+				#	self.frontAnchoringDone = True
+				#elif not self.direction and self.spliceJoint <= 23:
+				#	self.frontAnchoringDone = True
 				
+				if self.lastAttempt:
+					self.frontAnchoringDone = True
+					print("ERROR: Quit with error on jerk joints in Front Anchoring")
+					
 				else:
 					if self.direction:
 						self.spliceJoint += 2
+						
+						if self.spliceJoint >= self.topJoint:
+							self.spliceJoint = self.topJoint
+							self.lastAttempt = True
+
 					else:
 						self.spliceJoint -= 2
+						if self.spliceJoint <= self.topJoint:
+							self.spliceJoint = self.topJoint
+							self.lastAttempt = True
 						
 					#print "out of segments, switching splice joint to", self.spliceJoint
 					self.mask = [0.0 for i in range(0,40)]
@@ -1009,7 +814,7 @@ class PathStep(Behavior):
 					self.concertinaFit = 0
 	
 					self.computeCurve()
-
+					
 			else:
 				
 				" Front anchoring is done! "
@@ -1037,12 +842,15 @@ class PathStep(Behavior):
 		" 30*2.5 is maximum "
 		anchorJoints = self.frontAnchorFit.getPeakJoints()
 
-		" Lead joints of the snake are weakened when not part of front-anchoring "		
+		#print "anchorJoints =", len(anchorJoints), "amp =", self.frontCurve.getPeakAmp()
+		#if len(anchorJoints) > 0 and self.frontCurve.getPeakAmp() > 0 and self.isJerking:
+
+		" Lead joints of the snake are weakened when not part of front-anchoring "
 		if len(anchorJoints) > 0 and self.frontCurve.getPeakAmp() > 0:
 			
 			if not self.direction:
 				maxJoint = max(anchorJoints)
-				#print "weakening joints", range(maxJoint+1, self.numJoints)
+				#print "weakening joints", range(maxJoint+1,self.numJoints)
 				for i in range(maxJoint+1, self.numJoints):
 					if i <= self.numJoints-1:
 						self.torques[i] = self.compliantTorque
@@ -1052,36 +860,28 @@ class PathStep(Behavior):
 				for i in range(0, minJoint-1):					
 					if i <= self.numJoints-1:
 						self.torques[i] = self.compliantTorque
-	
+
 		" execute the local curve fitting "
 		self.frontAnchorFit.step(self.probeState)
 
-		" compute the bounds for behavior for global curve fitting "
-		if self.frontAnchorFit.anterior:
-			startNode = 0
-			endNode = self.frontAnchorFit.lastJoint
-			self.globalCurveFit.setBoundaries(startNode, endNode)
-		else:
-			startNode = self.frontAnchorFit.lastJoint
-			endNode = self.numJoints-1	
-			self.globalCurveFit.setBoundaries(startNode, endNode)
-
-		
-		#self.globalCurveFit.step()
-			
-		" Set the joints, with joints2 as priority over joints1 "
-		#self.mergeJoints([joints2, joints1])
-
 		resultJoints = self.spliceFitJoints()
-	
 		self.holdT.reset(self.probeState, resultJoints)
 		
 		if self.isJerking:
+			#print "setting jerk joints", self.jerkJoints, "to", self.nomJerk + self.jerkAngle
+			#self.holdT.positions[self.jerkJoint] = self.nomJerk + self.jerkAngle
 			for k in range(len(self.jerkJoints)):
 				self.holdT.positions[self.jerkJoints[k]] = self.nomJerks[k] + self.jerkAngles[k]
+
+			#for k in range(len(self.jerkJoints2)):
+			#	self.holdT.positions[self.jerkJoints2[k]] = self.nomJerks2[k] + self.jerkAngles2[k]
+		
 			
 	def doBackConcertina(self):
 		
+		stateJoints = self.probeState['joints']
+		cmdJoints = self.probeState['cmdJoints']
+
 		self.transDone = False
 		
 		" compute the maximum error of the joints in the current peak "
@@ -1089,21 +889,22 @@ class PathStep(Behavior):
 		peakJoints.sort()
 		
 		errors = self.probeState['errors']
-				
+		
 		maxError = 0.0	
 		for j in peakJoints:
 			err = errors[j]
 			if fabs(err) > maxError:
 				maxError = fabs(err)
 		
+		#print "maxError =", maxError
+		
+		" draw the state of the curve fitting "
+		#self.drawFit()
+
 		currAmp = self.adaptiveCurve.getPeakAmp(self.currPeak)
 		nextVal = currAmp
 
 		" perform amplitude operation here "
-		#print "errors:", maxError, errors
-		#print self.probeState['joints']
-		#print self.probeState['cmdJoints']
-		#print "amps before:", self.minAmp, self.maxAmp, self.ampInc, currAmp, nextVal
 		
 		" error threshold that determines we have made an anchor contact "
 		if maxError > 0.3 and self.maxAmp != 0.0:
@@ -1124,9 +925,9 @@ class PathStep(Behavior):
 				self.ampInc = 0.04
 				
 			else:
-				
+			
 				" B: Section of snake experiencing error, now narrow down a tight fit"
-				
+			
 				currAmp = self.adaptiveCurve.getPeakAmp(self.currPeak)
 				
 				if currAmp == self.minAmp:
@@ -1135,11 +936,11 @@ class PathStep(Behavior):
 					" Reduce amplitude minimum, set current to maximum"
 					
 					self.minAmp -= self.ampInc
-
+					
 					" do not allow the amplitude to go negative "
 					if self.minAmp < 0.0:
 						self.minAmp = 0.0
-
+						
 					self.maxAmp = currAmp
 					nextVal = self.minAmp
 
@@ -1166,7 +967,6 @@ class PathStep(Behavior):
 			" maximum is the value we just set "
 			self.maxAmp = nextVal
 
-		#print "amps after:", self.minAmp, self.maxAmp, self.ampInc, currAmp, nextVal
 
 		" reset all torques of the joints to maximum "
 		for i in range(self.numJoints):
@@ -1187,41 +987,64 @@ class PathStep(Behavior):
 			
 			if self.direction:
 				maxJoint = max(peakJoints)
-
 				for i in range(maxJoint+2, self.numJoints):
 					if i <= self.numJoints-1:
 						self.torques[i] = self.compliantTorque
 			else:
 				minJoint = min(peakJoints)
-
+				#print "weakening", 0, "to", minJoint-1
+				#for i in range(0, minJoint):					
 				for i in range(0, minJoint-1):					
 					if i <= self.numJoints-1:
 						self.torques[i] = self.compliantTorque
+							
 
 		resultJoints = self.spliceFitJoints()
+		
+		if self.backExtendDone:
+			self.holdT.reset(self.probeState, resultJoints)
+		else:
+			self.holdT.reset(self.probeState, resultJoints, transitionTime = 160)
+			self.backExtendDone = True
+		
 		self.holdT.reset(self.probeState, resultJoints)
+			
 
 		peakJoints = self.concertinaFit.getPeakJoints(self.currPeak) + self.concertinaFit.getPeakJoints(self.currPeak+1)
 		peakJoints.sort()
 		
+		#print "amp =", nextVal, "min =", self.minAmp, "max =", self.maxAmp
+		#print "peak =", self.currPeak
+		#print "peakJoints =", peakJoints
+		
+
 	def step(self, probeState):
 		Behavior.step(self, probeState)
-				
+		
 		self.count += 1
 		isDone = False
 
-		stateJoints = self.probeState['joints']		
+		stateJoints = self.probeState['joints']
 		torques = self.probeState['torques']
 
 		self.torques = []
 		for i in range(0,self.numJoints):
 			self.torques.append(torques[i])
-		
+			
 		if self.transDone:
 			self.transDone = False
 
+			if self.frontExtending:
+				self.frontExtendDone = True
+				self.frontExtending = False
+				resultJoints = self.holdSlideT.getJoints()
+				#print "case_AB"
+				self.holdT.reset(self.probeState, resultJoints)
+		
 			# termination cases
 			if not self.frontAnchoringState:
+				
+				#return True
 				
 				peakJoints = self.concertinaFit.getPeakJoints(self.currPeak) + self.concertinaFit.getPeakJoints(self.currPeak+1)
 				peakJoints.sort()
@@ -1242,86 +1065,106 @@ class PathStep(Behavior):
 
 			if isDone:
 					
-				joints = probeState['joints']
-				
 				" prevent the back anchor from slithering around or buckling "
 				if self.direction:
-					for i in range(self.numJoints-9, self.numJoints-1):				
-						self.holdT.positions[i] = 180.0 / pi * joints[i]
+					for i in range(self.numJoints-7, self.numJoints):				
+						self.holdT.positions[i] = 180.0 / pi * stateJoints[i]
 				else:
 					for i in range(0, 6):					
-						self.holdT.positions[i] = 180.0 / pi * joints[i]
+						self.holdT.positions[i] = 180.0 / pi * stateJoints[i]
 	
-				self.holdT.step(probeState)
+				self.holdT.step(self.probeState)
 				
 			else:
 							
 				if self.frontAnchoringState:
 					
 					if self.frontExtending:
-						
-						print("Front Extend Step")
-						self.doExtendFront()
-						if self.frontExtendDone:
-							self.frontExtending = False
+						#self.doExtendFront()
+						self.frontExtending = False
+						self.frontExtendDone = True
+		
+						#if self.frontExtendDone:
+						#	self.frontExtending = False
 						
 					else:
-						print("Front Anchor Step")
+						#print "Front Anchor Step"
+
 						self.doFrontAnchor()
-		
+
+						#print "after doFrontAnchor, received frontAnchoringDone =", self.frontAnchoringDone
+	
 						if self.frontAnchoringDone:
+							#print "front anchoring done with splice joint =", self.spliceJoint
 							self.frontAnchoringDone = False
 							self.frontAnchoringState = False
-							self.frontExtended = False
 							
-							" save the current joints and use them from now on "
-
-							joints = probeState['joints']
-							
-							" prevent the front anchor from causing error "
-							if self.direction:
-								for i in range(0, self.spliceJoint):				
-									self.frozenJoints[i] = 180.0 / pi * joints[i]
-								self.frozenJoints[self.spliceJoint] = self.frontAnchorFit.getJoints()[self.spliceJoint]
-							else:
-								for i in range(self.spliceJoint+1, self.numJoints):					
-									self.frozenJoints[i] = 180.0 / pi * joints[i]
-								self.frozenJoints[self.spliceJoint] = self.frontAnchorFit.getJoints()[self.spliceJoint]
-					
 				else:
 					peakJoints = self.concertinaFit.getPeakJoints(self.currPeak)	
 					
-					print("Concertina Step")
+					#print "Concertina Step"
 					self.doBackConcertina()
 
 
+				solids = []
+				for i in range(self.numJoints):
+					solids.append(self.concertinaFit.isJointSolid(i))
+				#print "solids =", solids
+				
+				#print "joints =", self.spliceFitJoints()
+
+				#print torques
+
+				
+				if not self.frontExtending:	
+					self.transDone = self.holdT.step(self.probeState)
+				else:
+					self.transDone = self.holdSlideT.step(self.probeState)
+		
 				self.refDone = False
-				self.transDone = self.holdT.step(probeState)
 				
 		else:
 			
 			" make no movements until all reference nodes are activated "
 			if self.refDone:
-				self.transDone = self.holdT.step(probeState)					
-				
+				if not self.frontExtending:
+					self.transDone = self.holdT.step(self.probeState)
+				else:
+					self.transDone = self.holdSlideT.step(self.probeState)
+
+		" compute the mask "
 		self.computeMaskAndOutput()
-
 		
-		if self.frontCurve.isOutOfSegments(self.frontAnchorFit.lastPosition):
+		if self.frontAnchoringState and self.frontCurve.isOutOfSegments(self.frontAnchorFit.lastPosition):
 
-			print("NOTE: ran out of segments on splice joint", self.spliceJoint)
-			
 			" if we've exhausted too many joints, lets just quit with what we have "
-			if self.direction and self.spliceJoint >= 15:
-				self.frontAnchoringDone = True
-			elif not self.direction and self.spliceJoint <= 23:
-				self.frontAnchoringDone = True
+			#if self.direction and self.spliceJoint >= 15:
+			#	self.frontAnchoringDone = True
+			#elif not self.direction and self.spliceJoint <= 23:
+			#	self.frontAnchoringDone = True
+
+			if self.lastAttempt:
+				#self.frontAnchoringDone = True
+				self.frontAnchoringDone = False
+				self.frontAnchoringState = False
+
+				print("ERROR: Quit with outOfSegments error on Front Anchoring")
+				print("received frontAnchoringDone =", self.frontAnchoringDone)
+				
 			else:
 				
 				if self.direction:
 					self.spliceJoint += 2
+					
+					if self.spliceJoint >= self.topJoint:
+						self.spliceJoint = self.topJoint
+						self.lastAttempt = True
+
 				else:
 					self.spliceJoint -= 2
+					if self.spliceJoint <= self.topJoint:
+						self.spliceJoint = self.topJoint
+						self.lastAttempt = True
 					
 				#print "out of segments, switching splice joint to", self.spliceJoint
 				self.mask = [0.0 for i in range(0,40)]
@@ -1329,7 +1172,8 @@ class PathStep(Behavior):
 				
 				self.minAmp = 0.0
 				self.maxAmp = 0.0			
-				self.ampInc = 0.04		
+				self.ampInc = 0.04
+							
 				self.currPeak = 0
 				
 				self.lastSpliceAngle = 0.0
@@ -1339,9 +1183,13 @@ class PathStep(Behavior):
 				self.concertinaFit = 0
 	
 				self.computeCurve()
+				
+				" compute the mask "
+				#self.computeMaskAndOutput()
 			
 		if isDone:
 			
+			self.computeCenterPoints()
 			self.mask = [0.0 for i in range(0,40)]
 			self.count = 0
 
@@ -1349,14 +1197,17 @@ class PathStep(Behavior):
 			self.frontAnchoringDone = False
 			self.frontExtending = True
 			self.frontExtendDone = False
-			
+						
 			self.minAmp = 0.0
 			self.maxAmp = 0.0			
 			self.ampInc = 0.04
-			
+						
 			self.currPeak = 0
+			#self.spliceJoint = 7
 			self.lastSpliceAngle = 0.0
-							
+						
+			self.lastAttempt = False
+			
 			if self.direction:
 				self.spliceJoint = 7
 			else:
@@ -1374,18 +1225,23 @@ class PathStep(Behavior):
 		return isDone
 	
 	def computeMaskAndOutput(self):
-		
+
+
+		self.mask = [0.0 for i in range(0,self.numJoints)]
+
 		anchorJoints = self.frontAnchorFit.getJoints()
 		
-		joints = self.holdT.getJoints()
+
+		if self.frontAnchoringState and self.frontExtending:
+			joints = self.holdSlideT.getJoints()
+		else:
+			joints = self.holdT.getJoints()
 		
 		if self.frontAnchoringState and self.frontExtendDone:
-			
-			self.globalCurveFit.step(self.probeState)
-			
 			" collect joint settings for both behaviors "
+			#joints2 = self.globalCurveFit.getJoints()
 			
-			joints2 = self.globalCurveFit.getJoints()			
+			joints2 = [0.0 for i in range(self.numJoints)]
 			
 			if self.frontAnchorFit.anterior:			
 				for p in range(0,self.frontAnchorFit.lastJoint+1):
@@ -1394,78 +1250,126 @@ class PathStep(Behavior):
 				for p in range(self.frontAnchorFit.lastJoint, self.numJoints):
 					joints[p] = joints2[p]
 
-		segLength = self.robotParam['segLength']
-
 		" Set the joints "
 		if self.refDone:
 
 			self.mergeJoints([joints])
+			#print "joints =", joints
+			#print "frontAnchoringState:", self.frontAnchoringState
+			
 			" update mask for ContactReference "
 			for i in range(self.numJoints):
 
-				if (not self.frontAnchoringState and anchorJoints[i] != None) or self.concertinaFit.isJointSolid(i) or joints[i] == None:
+				if (not self.frontAnchoringState and anchorJoints[i] != None):
 					self.mask[i] = 1.0
-				
-					" for activating the back anchor joints when front anchoring or extending "
-				#elif self.frontAnchoringState and self.direction and i > (self.spliceJoint + 2.0/segLength):
-				elif self.frontAnchoringState and self.direction and i > 19:
-					
-					self.mask[i] = 1.0
-							
-				#elif self.frontAnchoringState and not self.direction and i < (self.spliceJoint - 2.0/segLength):
-				elif self.frontAnchoringState and not self.direction and i < 19:
-					self.mask[i] = 1.0
-				
-				else:
-					self.mask[i] = 0.0
-								
-		else:
-			" transition the masks, and wait for them to be stable, then change the joints "
 
+				elif self.concertinaFit.isJointSolid(i):
+					self.mask[i] = 1.0
+
+				elif joints[i] == None:
+					if self.frontAnchoringState:
+						if self.direction and i > self.topJoint:
+							self.mask[i] = 1.0
+						
+						if not self.direction and i < self.topJoint:
+							self.mask[i] = 1.0
+
+					else:
+						self.mask[i] = 1.0			
+					
+		else:
+			
+			" transition the masks, and wait for them to be stable, then change the joints "
+			
 			allActive = True
 			" update mask for ContactReference "
 			for i in range(self.numJoints):
-				if (not self.frontAnchoringState and anchorJoints[i] != None) or self.concertinaFit.isJointSolid(i) or joints[i] == None:
+				if (not self.frontAnchoringState and anchorJoints[i] != None):
+					self.mask[i] = 1.0
+					
+					" check if all reference points have been created "
+					if not self.contacts.activeRef[i]:
+						allActive = False
+											
+				elif self.concertinaFit.isJointSolid(i):
 					self.mask[i] = 1.0
 
 					" check if all reference points have been created "
 					if not self.contacts.activeRef[i]:
 						allActive = False
-				
-				" for activating the back anchor joints when front anchoring or extending "
-				if self.frontAnchoringState:
-					#if self.direction and i > (self.spliceJoint + 2.0/segLength):
-					if self.direction and i > 19:
+
+				elif joints[i] == None:
+					if self.frontAnchoringState:
+						if self.direction and i > self.topJoint:
+							self.mask[i] = 1.0
+
+							" check if all reference points have been created "
+							if not self.contacts.activeRef[i]:
+								allActive = False
+						
+						if not self.direction and i < self.topJoint:
+							self.mask[i] = 1.0
+
+							" check if all reference points have been created "
+							if not self.contacts.activeRef[i]:
+								allActive = False
+
+					else:
 						self.mask[i] = 1.0
 
 						" check if all reference points have been created "
 						if not self.contacts.activeRef[i]:
 							allActive = False
 							
-						" add the mask for the inactive portion of the back concertina gait while front anchoring "
-					#elif not self.direction and i < (self.spliceJoint - 2.0/segLength):
-					elif not self.direction and i < 19:
-						self.mask[i] = 1.0
-				
-						" check if all reference points have been created "
-						if not self.contacts.activeRef[i]:
-							allActive = False
-					
 			if allActive:
 				self.refDone = True
 
+
 	def reset(self, probeState):
-		
+
 		self.probeState = probeState
 
-		"reset everything "
+		self.mask = [0.0 for i in range(0,39
+									)]
+		self.frontAnchoringState = True
+		self.frontAnchoringDone = False
+		self.frontExtending = True
+		self.frontExtendDone = False
+		self.backExtendDone = False
+					
+		self.minAmp = 0.0
+		self.maxAmp = 0.0			
+		self.ampInc = 0.04
+					
+		self.currPeak = 0
+		self.lastSpliceAngle = 0.0
+					
+		self.lastAttempt = False
 		
+		if self.direction:
+			self.spliceJoint = 7
+		else:
+			self.spliceJoint = 31
+		
+		"reset everything "
 		self.frontAnchorFit = 0
 		self.frontCurve = 0
+		self.adaptiveCurve = 0
+		self.concertinaFit = 0
+
 		self.computeCurve()
+			
+		#self.computeCenterPoints()
+		#self.frontCurve.saveAmps()
 		
-		self.mask = [0.0 for i in range(0,40)]
-		self.count = 0
+		"reset everything "
+		
+		#self.frontAnchorFit = 0
+		#self.frontCurve = 0
+		#self.computeCurve()
+		
+		#self.mask = [0.0 for i in range(0,40)]
+		#self.count = 0
 	
 		self.currPeak = 0
 	

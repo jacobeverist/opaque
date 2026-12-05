@@ -1,7 +1,7 @@
 
-from .functions import Pose
+from darkmapper.control.behaviors.functions import Pose
 from math import sin, cos, asin, acos, sqrt, fabs, pi
-from .Behavior import Behavior
+from darkmapper.control.behaviors.behavior import Behavior
 from numpy import arange
 from copy import copy
 

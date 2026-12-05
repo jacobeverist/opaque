@@ -105,52 +105,10 @@ class BackConcertinaCurve:
 
 		self.saveCount = 0
 		
-	def saveAmps(self):
-		f = open("amps%04u.txt" % self.saveCount, 'w')
-		f.write(repr(self.peakAmp))
-		f.close()
-		self.saveCount += 1
 
 	def getHeadLength(self):
 		return self.head_len
 
-	def setHeadLength(self, length):
-		self.head_len = length
-
-		if True:
-
-			" peak inflection points, spaced at every cross over the x-axis "
-			self.infPoints = []
-			for i in range(self.numPeaks):
-				totalSum = 0.0
-				totalSum += self.head_len
-
-				for j in range(i):
-					totalSum += self.peakSpacings[j]
-
-				totalSum += self.peakSpacings[i]
-				
-				self.infPoints.append(totalSum)	
-
-			p1 = self.origin
-			pA = [self.origin[0] + self.head_len, self.origin[1]]
-			self.x_len = self.infPoints[-1]
-			#varZ = -self.peakAmp[0]			
-			varZ = 0.0			
-			p2 = [self.x_len, pA[1] + varZ]
-	
-			followLen = self.tail_len - self.head_len
-			if followLen < 0:
-				followLen = 0.0
-
-			p3 = [p2[0] + followLen, p2[1]]
-
-			#print self.control
-
-			self.control['p1'] = p1
-			self.control['pA'] = pA
-			self.control['p2'] = p2
-			self.control['p3'] = p3
 
 			#print self.control
 
@@ -224,46 +182,6 @@ class BackConcertinaCurve:
 		
 		#print "infPoints =", self.infPoints
 	
-	def setPeakWidth(self, index, width):
-		
-		if index == 3 or index == 4:
-
-		#if False:
-			self.peakSpacings[index] = 2.5*self.ampSpacing
-		else:
-			self.peakSpacings[index] = width
-
-		self.infPoints = []
-		for i in range(self.numPeaks):
-			totalSum = 0.0
-			totalSum += self.head_len
-			for j in range(i):
-				totalSum += self.peakSpacings[j]
-
-			totalSum += self.peakSpacings[i]
-			
-			self.infPoints.append(totalSum)
-
-		p1 = self.control['p1']
-		pA = self.control['pA']
-		p2 = self.control['p2']
-		p3 = self.control['p3']
-
-		self.x_len = self.infPoints[-1]
-	
-		#varZ = -self.peakAmp[0]			
-		varZ = 0.0
-
-		p2 = [self.x_len, pA[1] + varZ]
-		
-		followLen = self.tail_len - self.head_len
-		if followLen < 0:
-			followLen = 0.0
-
-		p3 = [p2[0] + followLen, p2[1]]
-		
-		self.control['p2'] = p2
-		self.control['p3'] = p3
 
 	def getPeakWidth(self, index):
 		return self.peakSpacings[index]

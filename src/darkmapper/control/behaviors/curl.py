@@ -1,8 +1,8 @@
 
 from math import sqrt, pi, fabs, cos, sin
-from .Behavior import Behavior
-from .ValueStability import ValueStability
-from .Transition import Transition
+from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.control.behaviors.value_stability import ValueStability
+from darkmapper.control.behaviors.transition import Transition
 
 class Curl(Behavior):
 	

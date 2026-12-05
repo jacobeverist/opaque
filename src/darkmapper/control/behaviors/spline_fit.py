@@ -42,8 +42,6 @@ class SplineFit:
 		#unew = numpy.arange(0, 1.01, 0.01)
 		#out = scipy.interpolate.splev(unew,tck)
 
-	def findClosestFromPointSet(self):
-		pass
 
 	def getPointOfDist(self, dist):
 		# return a point of dist distance along the spline from the origin

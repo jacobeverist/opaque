@@ -45,6 +45,3 @@ class Behavior:
 			return True
 		
 		return False
-
-	def resetTimer(self):
-		self.gaitTimer = 0

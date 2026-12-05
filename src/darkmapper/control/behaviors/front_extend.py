@@ -1,6 +1,6 @@
-from .Behavior import *
-from .HoldSlideTransition import HoldSlideTransition
-from .HoldPosition import HoldPosition
+from darkmapper.control.behaviors.behavior import *
+from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
+from darkmapper.control.behaviors.hold_position import HoldPosition
 from math import sqrt
 from copy import copy
 
@@ -62,8 +62,6 @@ class FrontExtend(Behavior):
 	def getTopJoint(self):
 		return self.topJoint
 
-	def getSpliceJoint(self, joint):
-		return self.spliceJoint
 
 	def getMask(self):
 		return self.mask

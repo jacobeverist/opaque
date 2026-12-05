@@ -15,9 +15,9 @@ src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(1, src)
 
 # 1. startup
-from opaque.robot.MuJoCoProbe import MuJoCoProbe
-from opaque.TestNavigation import TestNavigation
-from opaque.CmdDrawThings import CmdDrawThings
+from darkmapper.control.probe import MuJoCoProbe
+from darkmapper.control.navigator import TestNavigation
+from darkmapper.viz.cmd_draw import CmdDrawThings
 from darkmapper.mapping.stable_curve import StableCurve
 import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.branches, darkmapper.estimation.particle_filter
 from darkmapper.mapping.functions import doAlpha, computeMedialAxis

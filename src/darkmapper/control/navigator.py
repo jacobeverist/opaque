@@ -1,18 +1,18 @@
 import random
 random.seed(0)
 
-from .SnakeControl import SnakeControl
+from darkmapper.control.snake_control import SnakeControl
 from copy import *
 from math import *
 import time
 
-from .behaviors.AnchorTransition import AnchorTransition
-from .behaviors.HoldTransition import HoldTransition
-from .behaviors.HoldPosition import HoldPosition
-from .behaviors.FrontExtend import FrontExtend
-from .behaviors.PokeWalls import PokeWalls
-from .behaviors.PathStep import PathStep
-from .behaviors.AdaptiveStep import AdaptiveStep
+from darkmapper.control.behaviors.anchor_transition import AnchorTransition
+from darkmapper.control.behaviors.hold_transition import HoldTransition
+from darkmapper.control.behaviors.hold_position import HoldPosition
+from darkmapper.control.behaviors.front_extend import FrontExtend
+from darkmapper.control.behaviors.poke_walls import PokeWalls
+from darkmapper.control.behaviors.path_step import PathStep
+from darkmapper.control.behaviors.adaptive_step import AdaptiveStep
 
 from darkmapper.estimation.contacts import AverageContacts
 #from maps.MapGraph import MapGraph
@@ -118,8 +118,6 @@ class TestNavigation(SnakeControl):
                 self.inversion = 1
                 
                 
-        def updateMaps(self):
-                pass
         
         def grabImage(self):
 
@@ -140,56 +138,7 @@ class TestNavigation(SnakeControl):
                         #f.write(repr(poses))
                         #f.close()
 
-        def grabPosture(self, isForce = False):
-                
-                if self.isCapture:
-                        inc = 50
                         
-                        if self.globalTimer % inc == 0 or isForce:
-                                
-                                localPosture = self.probe.getJointPoses([0.0,0.0,0.0], self.mapGraph.currNode.rootNode)
-                                
-                                posture_file = open("posture_snap_%03u_%06u.txt" % (self.mapGraph.numNodes-1, self.postureCounter), 'w')		
-                                posture_file.write(repr(localPosture))
-                                posture_file.write('\n')
-
-                                f = open("estpose_%03u_%06u.txt" % (self.mapGraph.numNodes-1, self.postureCounter), 'w')
-                                f.write(repr(self.mapGraph.currNode.estPose))
-                                f.write("\n")
-                                f.close()
-                
-                                f = open("gndpose_%03u_%06u.txt" % (self.mapGraph.numNodes-1, self.postureCounter), 'w')
-                                gndPose = self.probe.getActualJointPose(self.mapGraph.currNode.rootNode)
-                                f.write(repr(gndPose))
-                                #f.write(repr(self.mapGraph.currNode.gndPose))
-                                f.write("\n")
-                                f.close()
-
-                                self.postureCounter += 1
-
-                else:
-                        self.postureCounter = 0
-                        
-        def grabAngles(self):
-
-                if self.isCapture:
-                        inc = 10
-                        
-                        if self.globalTimer % inc == 0:
-                                
-                                angles = []
-                                for i in range(39):
-                                        angles.append(self.probe.getServo(i))
-                                        
-                                self.angle_output.write(repr(angles))
-                                self.angle_output.write('\n')
-                                
-                                poses = []
-                                for i in range(40):
-                                        poses.append(self.probe.getActualJointPose(i-1))
-
-                                self.global_output.write(repr(poses))
-                                self.global_output.write('\n')
                 
         def frameStarted(self):
                 

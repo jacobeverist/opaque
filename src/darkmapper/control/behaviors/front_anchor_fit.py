@@ -1,8 +1,8 @@
 
-from .Behavior import *
+from darkmapper.control.behaviors.behavior import *
 import math
 
-from .functions import LeftOnEdge
+from darkmapper.control.behaviors.functions import LeftOnEdge
 from math import pi , cos, sin, sqrt
 from numpy import arange
 from copy import copy

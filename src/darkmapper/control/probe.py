@@ -6,7 +6,7 @@
 from math import *
 from copy import *
 from darkmapper.geometry.chain import ChainFrames
-from .MuJoCoSnakeProbe import MuJoCoSnakeProbe
+from darkmapper.control.snake_probe import MuJoCoSnakeProbe
 
 
 
@@ -15,8 +15,6 @@ STD_WEIGHT = 1.11
 
 class MuJoCoProbe:
 
-	def __del(self):
-		del self.control
 
 	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction):
 		mode = -1
@@ -87,10 +85,6 @@ class MuJoCoProbe:
 
 		self.walls = []
 		
-	def perturbProbe(self, doForce):
-		if doForce:
-			print("PERTURB")
-			self.sim_snake.perturb()
 	
 	def setAnchor(self, isAnchor):
 		
@@ -151,8 +145,6 @@ class MuJoCoProbe:
 		
 		self.chainFrames = None
 
-	def translatePose(self, transDist):
-		pass
 		
 	def savePose(self):
 		self.sim_snake.savePose()
@@ -182,26 +174,6 @@ class MuJoCoProbe:
 			self._bodies[i].setOrientation(R)
 		"""
 
-	def getPose(self):
-		
-		poses = []
-		
-		"""
-		for i in range(self.numSegs):
-			
-			pos = self._bodies[i].getPosition()
-			
-			oriQuat = self._bodies[i].getOrientation()			
-			vec = ogre.Vector3(0.0,0.0,0.0)
-			radAngle = ogre.Radian(0.0)
-			val = oriQuat.ToAngleAxis(radAngle,vec)
-			curAngle = radAngle.valueRadians()
-			curAngle = self.normalizeAngle(curAngle)
-			
-			poses.append([pos[0],pos[1],pos[2],curAngle,vec[0],vec[1],vec[2]])
-			
-		return poses
-		"""
 		
 	def normalizeAngle(self,angle):
 		# this function converts the angle to its equivalent
@@ -215,8 +187,6 @@ class MuJoCoProbe:
 
 		return angle
 
-	def getError(self, index):
-		return abs(self.getServoCmd(index) - self.getServo(index))
 
 	def getProbeState(self):
 
@@ -247,20 +217,7 @@ class MuJoCoProbe:
 			return self.sim_snake.getServoCmd(index)
 		raise
 
-	def getWorldPose(self, i):
-		currPos = self.sim_snake.getGlobalPosition(i)
-		#if i == 0:
-		#	print "sim position:", currPos
-		return currPos
 
-	def getWorldOrientation(self, i):
-		quat_vars = self.sim_snake.getGlobalOrientation(i)
-		x = quat_vars[3]
-		y = quat_vars[0]
-		z = quat_vars[1]
-		w = quat_vars[2]
-		angQuat = [x,y,z,w]
-		return angQuat
 
 	def setJointTorque(self, i, torque):
 		#self.sim_snake.setJointTorque(i, 0.0005)

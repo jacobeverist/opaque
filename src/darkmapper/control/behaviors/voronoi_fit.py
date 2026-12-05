@@ -1,7 +1,7 @@
 from math import *
 from copy import *
 #import pylab
-from .SplineFit import SplineFit
+from darkmapper.control.behaviors.spline_fit import SplineFit
 
 
 class VoronoiFit:
@@ -130,68 +130,3 @@ class VoronoiFit:
 
 		return minDist, copy(linePoint1), vec
 
-	def findClosestPoint2(self, point):
-		# TWO CANDIDATES
-		# 1. check each of the path points
-		# 2. check orthogonal distance to each edge if less than both terminating points
-
-		pointDist = []
-		for p in self.points:
-			dist = sqrt((point[0]-p[0])**2 + (point[1]-p[1])**2)
-			pointDist.append(dist)
-
-		orthoDist = []
-		tanVecs = []
-		closePoints = []
-
-		for i in range(len(self.points)-1):
-			p0 = copy(self.points[i])
-			p1 = copy(self.points[i+1])
-
-			# rotate each edge to 0 degrees, and compare point distance to the horizontal
-			vec = [p1[0]-p0[0], p1[1]-p0[1]]
-			mag = sqrt(vec[0]**2 + vec[1]**2)
-			if mag == 0:
-				orthoDist.append( 1e100 )
-				tanVecs.append([1.0, 0.0])
-				closePoints.append(copy(self.points[i]))
-				print("degenerate")
-				continue
-
-			eAngle = acos(vec[0]/mag)
-			if asin(vec[1]/mag) < 0:
-				eAngle = -eAngle
-
-			# rotate the edge
-			rotVec = [vec[0] * cos(eAngle) + vec[1] * sin(eAngle), -vec[0] * sin(eAngle) + vec[1] * cos(eAngle)]
-
-			oPoint = [point[0]-p0[0], point[1]-p0[1]]
-			oPoint = [oPoint[0] * cos(eAngle) + oPoint[1] * sin(eAngle), -oPoint[0] * sin(eAngle) + oPoint[1] * cos(eAngle)]
-
-			dist = abs(oPoint[1])
-			if oPoint[0] < 0.0:
-				orthoDist.append( pointDist[i])
-				tanVecs.append([vec[0]/mag, vec[1]/mag])
-				closePoints.append(copy(self.points[i]))
-
-			elif oPoint[0] > mag:
-				orthoDist.append(pointDist[i+1])
-				tanVecs.append([vec[0]/mag, vec[1]/mag])
-				closePoints.append(copy(self.points[i+1]))
-
-			else:
-				orthoDist.append(dist)
-
-				tanVecs.append([vec[0]/mag, vec[1]/mag])
-				nearPoint = [oPoint[0],0.0]
-				nearPoint = [nearPoint[0] * cos(eAngle) - nearPoint[1] * sin(eAngle), nearPoint[0] * sin(eAngle) + nearPoint[1] * cos(eAngle)]
-				closePoints.append(copy(nearPoint))
-
-		minDist = 1e100
-		minIndex = 0
-		for i in range(len(orthoDist)):
-			if orthoDist[i] < minDist:
-				minDist = orthoDist[i]
-				minIndex = i
-				
-		return minDist, copy(closePoints[minIndex]), copy(tanVecs[minIndex])
