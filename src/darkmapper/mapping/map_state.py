@@ -105,7 +105,6 @@ but not properly merged or constrained.
 # 1.0
 
 
-@logFunction
 class MapState:
     def __init__(self, poseData, hypothesisID, args=None):
         # raw sensor data products
