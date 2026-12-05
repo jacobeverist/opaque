@@ -1,5 +1,3 @@
-import ctypes
-import multiprocessing as processing
 import os
 import random
 import sys
@@ -12,23 +10,12 @@ from . import gen_icp
 from .functions import diffAngle
 from .legacy_pose import Pose
 from .map_process import getInPlaceGuess, getStepGuess
+from .pool import map_jobs
 from .shoots import selectLocalCommonOrigin
 from .splices import getCurveOverlap, getMultiDeparturePoint, orientPath
 from .spline_fit import SplineFit
 
 renderGlobalPlotCount = 0
-
-qin_posePart = None
-qout_posePart = None
-pool_posePart = []
-
-qin_dispPosePart = None
-qout_dispPosePart = None
-pool_dispPosePart = []
-
-qin_branch = None
-qout_branch = None
-pool_branch = []
 
 
 def printStack():
@@ -43,201 +30,42 @@ def printStack():
     print(printStr)
 
 
-def __num_processors():
-
-    return processing.cpu_count()
-
-    return 4
-
-    if os.name == "nt":  # Windows
-        return int(os.getenv("NUMBER_OF_PROCESSORS"))
-    else:  # glibc (Linux, *BSD, Apple)
-        get_nprocs = ctypes.cdll.libc.get_nprocs
-        get_nprocs.restype = ctypes.c_int
-        get_nprocs.argtypes = []
-        return get_nprocs()
+def _displace_job(job):
+    (
+        poseData,
+        partObj,
+        particleIndex,
+        nodeID3,
+        prevPose0,
+        prevPose1,
+        initPose2,
+        initPose3,
+        supportLine,
+        pathSplices2,
+        pathSplices3,
+        landmarks_G,
+        landmarks_N,
+    ) = job[:13]
+    result = displaceParticle(
+        poseData,
+        partObj,
+        pathSplices2,
+        pathSplices3,
+        supportLine,
+        nodeID3,
+        initPose2,
+        initPose3,
+        prevPose0,
+        prevPose1,
+        particleIndex,
+        landmarks_G,
+        landmarks_N,
+    )
+    return (particleIndex,) + result
 
 
 def batchDisplaceParticles(displaceJobs):
-
-    global renderGlobalPlotCount
-    global pool_dispPosePart
-    global qin_dispPosePart
-    global qout_dispPosePart
-
-    ndata = len(displaceJobs)
-
-    args = []
-
-    for k in range(ndata):
-        arg = displaceJobs[k]
-        args.append(arg)
-
-    nproc = __num_processors()
-
-    # nproc *= 2
-    print("nproc =", nproc)
-
-    # compute chunk size
-    chunk_size = ndata // nproc
-    chunk_size = 2 if chunk_size < 2 else chunk_size
-
-    print("chunk_size =", chunk_size)
-    print("max_size =", ndata // chunk_size)
-
-    # set up a pool of processes
-    if len(pool_dispPosePart) == 0:
-        qin_dispPosePart = processing.Queue(maxsize=ndata // chunk_size)
-        qout_dispPosePart = processing.Queue(maxsize=ndata // chunk_size)
-        pool_dispPosePart = [
-            processing.Process(
-                target=__remote_displaceParticle,
-                # pool_dispPosePart = [processing.Process(target=__remote_prof_displaceParticle,
-                # args=(rank, qin_dispPosePart, qout_dispPosePart, splices,
-                # medial, initPose, pathIDs, nodeID))
-                args=(rank, qin_dispPosePart, qout_dispPosePart),
-            )
-            # args=(rank, qin_dispPosePart, qout_dispPosePart))
-            for rank in range(nproc)
-        ]
-        for p in pool_dispPosePart:
-            p.start()
-
-    # put data chunks in input queue
-    cur, nc = 0, 0
-    # print "args =", args
-    while 1:
-        _data = args[cur : cur + chunk_size]
-        print("nc = ", nc)
-        print("cur =", cur)
-        if len(_data) == 0:
-            break
-        qin_dispPosePart.put((nc, _data))
-        print("DONE")
-        cur += chunk_size
-        nc += 1
-
-    print("BATCH FINISHED")
-
-    # read output queue
-    knn = []
-    isFail = False
-    while len(knn) < nc:
-        thisKnn = qout_dispPosePart.get()
-        if thisKnn[0] is not None:
-            knn += [thisKnn]
-        else:
-            isFail = True
-            break
-
-    if isFail:
-        print("isFail =", isFail)
-        print("knn =", knn)
-
-        qin_dispPosePart.close()
-        qin_dispPosePart.join_thread()
-
-        qout_dispPosePart.close()
-        qout_dispPosePart.cancel_join_thread()
-
-        for p in pool_dispPosePart:
-            p.terminate()
-
-        raise
-
-    # avoid race condition
-    _knn = [n for i, n in sorted(knn)]
-    knn = []
-    for tmp in _knn:
-        knn += tmp
-
-    for p in pool_dispPosePart:
-        p.terminate()
-    pool_dispPosePart = []
-
-    print("returning")
-    return knn
-
-
-def __remote_displaceParticle(rank, qin, qout):
-
-    try:
-        # sys.stdout = open("displaceParticle_" + str(os.getpid()) + ".out", "w")
-        # sys.stderr = open("displaceParticle_" + str(os.getpid()) + ".err", "w")
-        sys.stdout = open("displaceParticle_" + str(rank) + ".out", "a")
-        sys.stderr = open("displaceParticle_" + str(rank) + ".err", "a")
-        print("module name:", __name__)
-        print("parent process:", os.getppid())
-        print("process id:", os.getpid())
-
-        print("started __remote_displaceParticle")
-
-        while 1:
-            # read input queue (block until data arrives)
-            results = []
-            nc, args = qin.get()
-
-            print("__remote_displaceParticle(", nc, len(args), args)
-            sys.stdout.flush()
-
-            # foo = None
-            # badVal = foo[0]
-
-            for job in args:
-                # [particleIndex, nodeID3, prevPose0, prevPose1, initPose2,
-                # initPose3, supportLine, pathSplices2, pathSplices3]
-                poseData = job[0]
-                partObj = job[1]
-                particleIndex = job[2]
-                nodeID3 = job[3]
-                prevPose0 = job[4]
-                prevPose1 = job[5]
-                initPose2 = job[6]
-                initPose3 = job[7]
-                supportLine = job[8]
-                pathSplices2 = job[9]
-                pathSplices3 = job[10]
-                landmarks_G = job[11]
-                landmarks_N = job[12]
-
-                result = displaceParticle(
-                    poseData,
-                    partObj,
-                    pathSplices2,
-                    pathSplices3,
-                    supportLine,
-                    nodeID3,
-                    initPose2,
-                    initPose3,
-                    prevPose0,
-                    prevPose1,
-                    particleIndex,
-                    landmarks_G,
-                    landmarks_N,
-                )
-                results.append((particleIndex,) + result)
-
-                print("result:", (particleIndex,) + result)
-                sys.stdout.flush()
-
-            print("qout.put(", nc, results)
-            sys.stdout.flush()
-
-            # write to output queue
-            qout.put((nc, results))
-
-    except Exception:
-        print("Worker process failed. Exiting")
-        # printStack()
-        traceback.print_exc()
-        print("Exception:", sys.exc_info()[0])
-
-        sys.stdout.flush()
-        sys.stderr.flush()
-        qout.put((None, None))
-        raise
-
-    print("process exited incorrectly")
+    return map_jobs(_displace_job, displaceJobs)
 
 
 def displaceParticle(
@@ -802,226 +630,77 @@ def displaceParticle(
         return currPose2, currPose3, currProb2, currProb3
 
 
-def __remote_multiParticle(rank, qin, qout):
+def _localize_job(job):
+    (
+        oldMedialP0,
+        oldMedialU0,
+        angGuess0,
+        oldMedialP1,
+        oldMedialU1,
+        angGuess1,
+        branchIndex,
+        spliceIndex,
+        orientedPath0,
+        medial0,
+        medial1,
+        initPose0,
+        initPose1,
+        prevMedial0,
+        prevMedial1,
+        prevPose0,
+        prevPose1,
+        pathIDs,
+        nodeID0,
+        nodeID1,
+        particleIndex,
+        updateCount,
+        hypID,
+        branchProbVal,
+        landmarks_G,
+        landmark0_N,
+        landmark1_N,
+    ) = job[:27]
 
-    try:
-        # sys.stdout = open("particle_" + str(os.getpid()) + ".out", "w")
-        # sys.stderr = open("particle_" + str(os.getpid()) + ".err", "w")
-        sys.stdout = open("particle_" + str(rank) + ".out", "a")
-        sys.stderr = open("particle_" + str(rank) + ".err", "a")
-        print("module name:", __name__)
-        print("parent process:", os.getppid())
-        print("process id:", os.getpid())
+    poseOrigin = Pose(initPose0)
+    globalMedialP0 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP0)
+    globalMedialP1 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP1)
 
-        print("started __remote_multiParticle")
+    orientedPathSpline0 = SplineFit(orientedPath0, smooth=0.1)
+    pathU0 = orientedPathSpline0.findU(globalMedialP0)
+    pathU1 = orientedPathSpline0.findU(globalMedialP1)
 
-        while 1:
-            # read input queue (block until data arrives)
-            results = []
-            nc, args = qin.get()
-            # print rank, "received", nc, args
-            # process data
-            # knn = __do_nothing(data, nc, someArg2, someArg3)
+    params0 = [pathU0, oldMedialU0, angGuess0]
+    params1 = [pathU1, oldMedialU1, angGuess1]
 
-            # foo = None
-            # badVal = foo[0]
-
-            for job in args:
-                # localizeJobs.append([pathU0, oldMedialU0, 0.0, pathU1,
-                # oldMedialU1, 0.0, spliceIndex, deepcopy(orientedPath0),
-                # deepcopy(medial0), deepcopy(medial1), deepcopy(hypPose0),
-                # deepcopy(hypPose1), [], nodeID0, particleIndex, updateCount,
-                # self.hypothesisID])
-
-                branchIndex = job[6]
-                spliceIndex = job[7]
-                # globalPath = job[8]
-                orientedPath0 = job[8]
-                medial0 = job[9]
-                medial1 = job[10]
-                initPose0 = job[11]
-                initPose1 = job[12]
-
-                prevMedial0 = job[13]
-                prevMedial1 = job[14]
-                prevPose0 = job[15]
-                prevPose1 = job[16]
-
-                pathIDs = job[17]
-                nodeID0 = job[18]
-                nodeID1 = job[19]
-                particleIndex = job[20]
-                updateCount = job[21]
-                hypID = job[22]
-                branchProbVal = job[23]
-                landmarks_G = job[24]
-                landmark0_N = job[25]
-                landmark1_N = job[26]
-
-                oldMedialP0 = job[0]
-                oldMedialU0 = job[1]
-                angGuess0 = job[2]
-                oldMedialP1 = job[3]
-                oldMedialU1 = job[4]
-                angGuess1 = job[5]
-
-                poseOrigin = Pose(initPose0)
-
-                globalMedial0 = []
-                for p in medial0:
-                    globalMedial0.append(poseOrigin.convertLocalOffsetToGlobal(p))
-
-                # globalMedial1 = []
-                # for p in medial1:
-                # 	globalMedial1.append(poseOrigin.convertLocalOffsetToGlobal(p))
-
-                globalMedialP0 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP0)
-                globalMedialP1 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP1)
-
-                # orientedPath0 = orientPathLean(globalPath, globalMedial0)
-                orientedPathSpline0 = SplineFit(orientedPath0, smooth=0.1)
-                pathU0 = orientedPathSpline0.findU(globalMedialP0)
-                pathU1 = orientedPathSpline0.findU(globalMedialP1)
-
-                params0 = [pathU0, oldMedialU0, angGuess0]
-                params1 = [pathU1, oldMedialU1, angGuess1]
-
-                result = multiParticleFitSplice(
-                    params0,
-                    params1,
-                    orientedPath0,
-                    medial0,
-                    medial1,
-                    initPose0,
-                    initPose1,
-                    prevMedial0,
-                    prevMedial1,
-                    prevPose0,
-                    prevPose1,
-                    pathIDs,
-                    nodeID0,
-                    nodeID1,
-                    landmarks_G,
-                    landmark0_N,
-                    landmark1_N,
-                    particleIndex,
-                    hypID=hypID,
-                    pathPlotCount=updateCount,
-                    branchIndex=branchIndex,
-                    spliceIndex=spliceIndex,
-                    branchProbVal=branchProbVal,
-                )
-                results.append(result)
-
-            # write to output queue
-            qout.put((nc, results))
-    except Exception:
-        print("Worker process failed. Exiting")
-        traceback.print_exc()
-        print("Exception:", sys.exc_info()[0])
-
-        sys.stdout.flush()
-        sys.stderr.flush()
-
-        qout.put((None, None))
-        raise
+    return multiParticleFitSplice(
+        params0,
+        params1,
+        orientedPath0,
+        medial0,
+        medial1,
+        initPose0,
+        initPose1,
+        prevMedial0,
+        prevMedial1,
+        prevPose0,
+        prevPose1,
+        pathIDs,
+        nodeID0,
+        nodeID1,
+        landmarks_G,
+        landmark0_N,
+        landmark1_N,
+        particleIndex,
+        hypID=hypID,
+        pathPlotCount=updateCount,
+        branchIndex=branchIndex,
+        spliceIndex=spliceIndex,
+        branchProbVal=branchProbVal,
+    )
 
 
 def batchLocalizeParticle(localizeJobs):
-
-    global renderGlobalPlotCount
-    global pool_posePart
-    global qin_posePart
-    global qout_posePart
-
-    ndata = len(localizeJobs)
-
-    args = []
-
-    for k in range(ndata):
-        arg = localizeJobs[k]
-        args.append(arg)
-
-    nproc = __num_processors()
-
-    # nproc *= 2
-    print("nproc =", nproc)
-
-    # compute chunk size
-    chunk_size = ndata // nproc
-    chunk_size = 2 if chunk_size < 2 else chunk_size
-
-    print("chunk_size =", chunk_size)
-    print("max_size =", ndata // chunk_size)
-
-    # set up a pool of processes
-    if len(pool_posePart) == 0:
-        qin_posePart = processing.Queue(maxsize=ndata // chunk_size)
-        qout_posePart = processing.Queue(maxsize=ndata // chunk_size)
-        pool_posePart = [
-            processing.Process(
-                target=__remote_multiParticle,
-                # pool_posePart = [processing.Process(target=__remote_prof_multiParticle,
-                # args=(rank, qin_posePart, qout_posePart, splices, medial,
-                # initPose, pathIDs, nodeID))
-                args=(rank, qin_posePart, qout_posePart),
-            )
-            for rank in range(nproc)
-        ]
-        for p in pool_posePart:
-            p.start()
-
-    # put data chunks in input queue
-    cur, nc = 0, 0
-    # print "args =", args
-    while 1:
-        _data = args[cur : cur + chunk_size]
-        print("nc = ", nc)
-        print("cur =", cur)
-        if len(_data) == 0:
-            break
-        qin_posePart.put((nc, _data))
-        print("DONE")
-        cur += chunk_size
-        nc += 1
-
-    print("BATCH FINISHED")
-
-    # read output queue
-    knn = []
-    isFail = False
-    while len(knn) < nc:
-        thisKnn = qout_posePart.get()
-        if thisKnn[0] is not None:
-            knn += [thisKnn]
-        else:
-            isFail = True
-            break
-
-    if isFail:
-        qin_posePart.close()
-        qin_posePart.join_thread()
-
-        qout_posePart.close()
-        qout_posePart.cancel_join_thread()
-
-        for p in pool_posePart:
-            p.terminate()
-
-        raise
-
-    # avoid race condition
-    _knn = [n for i, n in sorted(knn)]
-    knn = []
-    for tmp in _knn:
-        knn += tmp
-
-    for p in pool_posePart:
-        p.terminate()
-    pool_posePart = []
-
-    print("returning")
-    return knn
+    return map_jobs(_localize_job, localizeJobs)
 
 
 def multiParticleFitSplice(

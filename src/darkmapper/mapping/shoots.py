@@ -1,8 +1,6 @@
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-import ctypes
 import hashlib
 import math
-import multiprocessing as processing
 import os
 import random
 import sys
@@ -31,15 +29,13 @@ from .functions import (
 from .icp_compat import matchErrors
 from .legacy_pose import Pose
 from .local_node import getLongestPath
+from .pool import map_jobs
 from .splices import orientPath
 from .spline_fit import SplineFit
 
 renderGlobalPlotCount = 0
 pathPlotCount = 0
 
-qin_branch = None
-qout_branch = None
-pool_branch = []
 
 alphaPlotCount = 0
 medialCount = 0
@@ -1704,193 +1700,12 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
     return spliceSkeleton
 
 
-@logFunction
-def __num_processors():
-
-    return processing.cpu_count()
-
-    return 4
-
-    if os.name == "nt":  # Windows
-        return int(os.getenv("NUMBER_OF_PROCESSORS"))
-    else:  # glibc (Linux, *BSD, Apple)
-        get_nprocs = ctypes.cdll.libc.get_nprocs
-        get_nprocs.restype = ctypes.c_int
-        get_nprocs.argtypes = []
-        return get_nprocs()
-
-
-def __remote_multiBranch(rank, qin, qout):
-
-    try:
-        # sys.stdout = open("branch_" + str(os.getpid()) + ".out", "w")
-        # sys.stderr = open("branch_" + str(os.getpid()) + ".err", "w")
-        sys.stdout = open("branch_" + str(rank) + ".out", "a")
-        sys.stderr = open("branch_" + str(rank) + ".err", "a")
-        print("module name:", __name__)
-        print("parent process:", os.getppid())
-        print("process id:", os.getpid())
-
-        print("started __remote_multiBranch")
-
-        while 1:
-            # read input queue (block until data arrives)
-            results = []
-            nc, args = qin.get()
-
-            foo = None
-            foo[0]
-            # process data
-            for job in args:
-                # branchJobs.append((pathID, parentID, origGlobJuncPose,
-                # childPath, parentPath, trimmedParent, smoothPathSegs, arcDist))
-
-                pathID = job[0]
-                parentID = job[1]
-                localPathSegs = job[2]
-                localPaths = job[3]
-                arcDist = job[4]
-                localSkeletons = job[5]
-                controlPoses = job[6]
-                junctionPoses = job[7]
-                parentPathIDs = job[8]
-                numNodes = job[9]
-                hypID = job[10]
-
-                result = computeBranch(
-                    pathID,
-                    parentID,
-                    localPathSegs,
-                    localPaths,
-                    arcDist,
-                    localSkeletons,
-                    controlPoses,
-                    junctionPoses,
-                    parentPathIDs,
-                    numNodes,
-                    hypID,
-                )
-
-                results.append(result)
-
-            # write to output queue
-            qout.put((nc, results))
-    except Exception:
-        print("Worker process failed. Exiting")
-        qout.put((None, None))
-        raise
+def _joint_branch_job(job):
+    return computeJointBranch(*job[:12])
 
 
 def batchJointBranch(branchJobs):
-
-    global renderGlobalPlotCount
-    global pool_branch
-    global qin_branch
-    global qout_branch
-
-    ndata = len(branchJobs)
-
-    args = []
-
-    for k in range(ndata):
-        arg = branchJobs[k]
-        args.append(arg)
-
-    nproc = __num_processors()
-
-    # nproc *= 2
-    print("nproc =", nproc)
-
-    # compute chunk size
-    chunk_size = ndata // nproc
-    chunk_size = 2 if chunk_size < 2 else chunk_size
-
-    print("chunk_size =", chunk_size)
-    print("max_size =", ndata // chunk_size)
-
-    # set up a pool of processes
-    if len(pool_branch) == 0:
-        qin_branch = processing.Queue(maxsize=ndata // chunk_size)
-        qout_branch = processing.Queue(maxsize=ndata // chunk_size)
-        pool_branch = [
-            processing.Process(
-                target=__remote_multiJointBranch,
-                # pool_branch = [processing.Process(target=__remote_prof_multiJointBranch,
-                args=(rank, qin_branch, qout_branch),
-            )
-            for rank in range(nproc)
-        ]
-        for p in pool_branch:
-            p.start()
-
-    # put data chunks in input queue
-    cur, nc = 0, 0
-    # print "args =", args
-    while 1:
-        # _data = data[:,cur:cur+chunk_size]
-        _data = args[cur : cur + chunk_size]
-        # print "_data =", _data
-        print("nc = ", nc)
-        print("cur =", cur)
-        if len(_data) == 0:
-            break
-        # print "put(", (nc,_data), ")"
-        qin_branch.put((nc, _data))
-        print("DONE")
-        cur += chunk_size
-        nc += 1
-
-    print("BATCH FINISHED")
-
-    # read output queue
-    knn = []
-    isFail = False
-    while len(knn) < nc:
-        thisKnn = qout_branch.get()
-        if thisKnn[0] is not None:
-            knn += [thisKnn]
-        else:
-            isFail = True
-            break
-
-    if isFail:
-        qin_branch.close()
-        qin_branch.join_thread()
-
-        qout_branch.close()
-        qout_branch.cancel_join_thread()
-
-        for p in pool_branch:
-            p.terminate()
-        pool_branch = []
-
-        raise
-
-    # read output queue
-    # knn = []
-    # while len(knn) < nc:
-    # 	knn += [qout_branch.get()]
-
-    # print "received output:", knn
-
-    # avoid race condition
-    _knn = [n for i, n in sorted(knn)]
-    knn = []
-    for tmp in _knn:
-        knn += tmp
-
-    # print "sorted output:", knn
-
-    # print "terminating pool"
-    # terminate workers
-    for p in pool_branch:
-        # 	print "terminate"
-        p.terminate()
-    # 	print "terminated"
-    pool_branch = []
-
-    print("returning")
-    return knn
+    return map_jobs(_joint_branch_job, branchJobs)
 
 
 def printStack():
@@ -1903,75 +1718,6 @@ def printStack():
         printStr += line
 
     print(printStr)
-
-
-def __remote_multiJointBranch(rank, qin, qout):
-
-    try:
-        # sys.stdout = open("jointbranch_" + str(os.getpid()) + ".out", "w")
-        # sys.stderr = open("jointbranch_" + str(os.getpid()) + ".err", "w")
-        sys.stdout = open("jointbranch_" + str(rank) + ".out", "a")
-        sys.stderr = open("jointbranch_" + str(rank) + ".err", "a")
-        print("module name:", __name__)
-        print("parent process:", os.getppid())
-        print("process id:", os.getpid())
-
-        print("started __remote_multiJointBranch")
-
-        while 1:
-            # read input queue (block until data arrives)
-            results = []
-            nc, args = qin.get()
-
-            # foo = None
-            # badVal = foo[0]
-
-            # process data
-            for job in args:
-                localPathSegs = job[0]
-                localTerms = job[1]
-                localPaths = job[2]
-                localSkeletons = job[3]
-                controlPoses = job[4]
-                tipPoints = job[5]
-                junctionPoses = job[6]
-                landmarks = job[7]
-                parentPathIDs = job[8]
-                arcDists = job[9]
-                numNodes = job[10]
-                hypID = job[11]
-
-                result = computeJointBranch(
-                    localPathSegs,
-                    localTerms,
-                    localPaths,
-                    localSkeletons,
-                    controlPoses,
-                    tipPoints,
-                    junctionPoses,
-                    landmarks,
-                    parentPathIDs,
-                    arcDists,
-                    numNodes,
-                    hypID,
-                )
-                # result = None
-
-                results.append(result)
-
-            # write to output queue
-            qout.put((nc, results))
-
-    except Exception:
-        print("Worker process failed. Exiting")
-
-        traceback.print_exc()
-        print("Exception:", sys.exc_info()[0])
-
-        sys.stdout.flush()
-        sys.stderr.flush()
-        qout.put((None, None))
-        raise
 
 
 @logFunction
