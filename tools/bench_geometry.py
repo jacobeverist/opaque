@@ -61,7 +61,7 @@ def cases(data: dict[str, Any]) -> list[Case]:
         )
 
     out.extend(call_site_cases(data))
-    from opaque.maps import icp_compat
+    from darkmapper.mapping import icp_compat
 
     fn_case("matchPairs", "icp", "matchPairs", icp_compat.matchPairs)
     fn_case("ICPmin", "nelminICP", "ICPmin", icp_compat.ICPmin)

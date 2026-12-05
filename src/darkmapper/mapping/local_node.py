@@ -17,7 +17,7 @@ from darkmapper.perception.skeleton import compute_skeleton, is_featureless
 
 
 def computeHullAxis(nodeID, node2, tailCutOff=False):
-    """Hull and medial axis of a node in its GPAC frame."""
+    # Hull and medial axis of a node in its GPAC frame.
     node2.getBestMedialAxis()
     if tailCutOff:
         medial2 = node2.medialTailCuts[0]
@@ -41,13 +41,24 @@ def getLongestPath(node, currSum, currPath, tree, isVisited, nodePath, nodeSum):
 
 
 class LocalNode:
-    def __init__(self, probe, contacts, nodeID, rootNode, pixelSize, stabilizePose=False,
-                 faceDir=True, travelDir=True, useBloom=True, useBend=True):
+    def __init__(
+        self,
+        probe,
+        contacts,
+        nodeID,
+        rootNode,
+        pixelSize,
+        stabilizePose=False,
+        faceDir=True,
+        travelDir=True,
+        useBloom=True,
+        useBend=True,
+    ):
         self.pixelSize = pixelSize
         self.stabilizePose = stabilizePose
         self.robotParam = probe.robotParam
-        self.numSegs = self.robotParam['numSegs']
-        self.segLength = self.robotParam['segLength']
+        self.numSegs = self.robotParam["numSegs"]
+        self.segLength = self.robotParam["segLength"]
         self.mapSize = self.segLength * self.numSegs + 2.0 + 2.0
         self.faceDir = faceDir
         self.travelDir = travelDir
@@ -85,7 +96,7 @@ class LocalNode:
         self._reset()
 
     def _reset(self):
-        """Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before."""
+        # Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before.
         self.hullAComputed = False
         self.hullCComputed = False
         self.medialAComputed = False
@@ -149,7 +160,7 @@ class LocalNode:
         return to_gpac(self.correctedPosture, self.localGPACPose)
 
     def getJointPose(self, jointI):
-        """Pose of joint ``jointI`` relative to the root joint, from the current servo angles."""
+        # Pose of joint ``jointI`` relative to the root joint, from the current servo angles.
         x = z = angle = 0.0
         seg = self.probe.segLength
         if jointI > self.rootNode:
@@ -170,7 +181,8 @@ class LocalNode:
         self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
         # ground truth, kept for evaluation only
         self.gndRootPose = Pose(self.gndPose).global_pose_to_local(
-            self.probe.getActualJointPose(self.rootNode))
+            self.probe.getActualJointPose(self.rootNode)
+        )
 
     def updateCorrectPosture(self):
         self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
@@ -180,25 +192,8 @@ class LocalNode:
     def setPartnerNodeID(self, nodeID):
         self.partnerNodeID = nodeID
 
-    def getProbe(self):
-        return self.probe
-
-    def getContacts(self):
-        return self.contacts
-
     def getNodeID(self):
         return self.nodeID
-
-    def getRootNode(self):
-        return self.rootNode
-
-    def getOccMap(self):
-        return self.maps.occ
-
-    def getObstacleMap(self):
-        return self.maps.obstacle
-
-    # maps
 
     def _servos(self):
         return [self.probe.getServo(j) for j in range(self.numSegs - 1)]
@@ -221,7 +216,7 @@ class LocalNode:
         self.dirty = False
 
     def saveMap(self):
-        """Write the node state and maps (``node%04u.json``, ``node%04u_<map>.png``)."""
+        # Write the node state and maps (``node%04u.json``, ``node%04u_<map>.png``).
         if self.isDirty():
             self.synch()
         self.maps.plot_obstacles()
@@ -255,15 +250,16 @@ class LocalNode:
 
     def computeStaticAlphaBoundary(self):
         if not self.hullCComputed:
-            self.c_vert = static_hull(self.correctedPosture, self.probe.segLength,
-                                      self.probe.segWidth)
+            self.c_vert = static_hull(
+                self.correctedPosture, self.probe.segLength, self.probe.segWidth
+            )
             self.hullCComputed = True
 
     def getAlphaBoundary(self, static=False):
         return self.c_vert if static else self.a_vert
 
     def getBareHull(self):
-        """Hull in the GPAC frame, every fourth vertex, not closed (``computeBareHull``)."""
+        # Hull in the GPAC frame, every fourth vertex, not closed (``computeBareHull``).
         if self.isBowtie:
             self.computeStaticAlphaBoundary()
         else:
@@ -278,8 +274,9 @@ class LocalNode:
         sk = self._skeletons.get(static)
         if sk is None:
             hull = gpac_hull(self.getAlphaBoundary(static=static), self.localGPACPose)
-            sk = compute_skeleton(hull, self.getStableGPACPosture(), self.nodeID, self.useBloom,
-                                  self.useBend)
+            sk = compute_skeleton(
+                hull, self.getStableGPACPosture(), self.nodeID, self.useBloom, self.useBend
+            )
             self._skeletons[static] = sk
         self.longPaths = sk.long_paths
         self.medialLongPaths = sk.medial_long_paths

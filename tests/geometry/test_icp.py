@@ -1,4 +1,4 @@
-"""Parity of darkmapper.geometry.icp (through opaque.maps.icp_compat) with Cython icp/nelminICP."""
+"""Parity of darkmapper.geometry.icp (via mapping.icp_compat) with Cython icp/nelminICP."""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from opaque.maps import icp_compat  # noqa: E402
+from darkmapper.mapping import icp_compat  # noqa: E402
 
 
 def _close(a: Any, b: Any, rtol: float = 1e-9, atol: float = 1e-9) -> None:

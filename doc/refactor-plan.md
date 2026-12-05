@@ -155,6 +155,8 @@ Status: done. `perception/` has `local_maps` (occupancy, sweep, boundary and obs
 
 Exit: fixture test for the 3-4 pose map state (path and junction counts, path shapes within tolerance).
 
+Status: done. `src/opaque/maps` is now `src/darkmapper/mapping` (snake_case module names, history kept with `git mv`). Star imports are replaced with explicit imports from the defining modules, the code is ruff formatted and ruff clean (E501, UP031, B007 and E741 ignored for these modules), and about 60 dead functions, the dead multi-fit and ICP pools and the `exec` restore paths are removed. `shoots.py` is split into `skeletons.py`, `departures.py` and `branches.py`. The three hand-built `Process` + `Queue` pools are one `ProcessPoolExecutor` (`pool.py`) that starts once per run, which brings the bounded run from 20.4 s to 18.6 s. Map state files are JSON. Thresholds with one value across functions are in `constants.py`. Pyright found code that could not run (methods using removed attributes, an undefined plot counter), which is removed or fixed; ten modules that are not typed are excluded from pyright in `pyproject.toml`. `DARKMAPPER_SEED` makes the particle draws reproducible, and `tools/compare_fixtures.py` compares two recordings; every commit of this phase gives a run identical to the one before it. Not done: splitting the `MapState` class (its particle code moves to `estimation/` in phase 8 first), a `MapContext` object (the remaining module globals are plot counters), and a save/restore round trip (nothing restores map state now).
+
 ### Phase 8: Estimation
 
 - `estimation/particle_filter.py` with particles as arrays and vectorized displacement, localization and resampling.
