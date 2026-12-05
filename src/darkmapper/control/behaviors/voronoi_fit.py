@@ -1,6 +1,8 @@
 from copy import copy
 from math import floor, sqrt
 
+from darkmapper import output as run_output
+
 # import pylab
 from darkmapper.control.behaviors.spline_fit import SplineFit
 
@@ -76,6 +78,8 @@ class VoronoiFit:
         return new_points
 
     def draw(self):
+        if not run_output.plots:
+            return
         """
         xP = []
         yP = []

@@ -10,6 +10,7 @@ import pylab
 from numpy import array
 from scipy.spatial import cKDTree
 
+from darkmapper import output as run_output
 from darkmapper.geometry import graph
 
 from . import gen_icp
@@ -963,12 +964,13 @@ def getBranchPoint(
         print("trimDeparture:", pathPlotCount)
         printStack()
 
-        pylab.title(f"{juncDist1:1.2f} {juncDist2:1.2f} {juncAng:1.2f} {angDeriv:1.2f}")
-        # pylab.savefig("trimDeparture2_%04u_%04u_%04u.png" % (hypothesisID, nodeID, pathPlotCount))
-        pylab.savefig(
-            "trimDeparture2_%04u_%04u_%1.1f_%04u.png"
-            % (hypothesisID, nodeID, arcDist, pathPlotCount)
-        )
+        if run_output.plots:
+            pylab.title(f"{juncDist1:1.2f} {juncDist2:1.2f} {juncAng:1.2f} {angDeriv:1.2f}")
+            # pylab.savefig("trimDeparture2_%04u_%04u_%04u.png" % (hypothesisID, nodeID, pathPlotCount))
+            pylab.savefig(
+                "trimDeparture2_%04u_%04u_%1.1f_%04u.png"
+                % (hypothesisID, nodeID, arcDist, pathPlotCount)
+            )
 
         pathPlotCount += 1
 
@@ -1283,8 +1285,9 @@ def computeJointBranch(
         arcTuple = (hypothesisID, numNodes, pathID) + arcDistTuple
         nameStr = nameStr % arcTuple
 
-        pylab.savefig(nameStr)
-        print("saving", nameStr)
+        if run_output.plots:
+            pylab.savefig(nameStr)
+            print("saving", nameStr)
 
     return branchResult
 
@@ -1828,11 +1831,12 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
         pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
 
         gen_icp.plotEnv()
-        pylab.title("%u -- %s , %.1f, %d" % (n1, repr(n2), newCost, len(match_pairs)))
+        if run_output.plots:
+            pylab.title("%u -- %s , %.1f, %d" % (n1, repr(n2), newCost, len(match_pairs)))
 
-        pylab.xlim(-6, 10)
-        pylab.ylim(-8, 8)
-        pylab.savefig("cost_plot_%1.2f_%04u.png" % (arcDist, globalPlotCount))
+            pylab.xlim(-6, 10)
+            pylab.ylim(-8, 8)
+            pylab.savefig("cost_plot_%1.2f_%04u.png" % (arcDist, globalPlotCount))
         pylab.clf()
 
         # save inputs

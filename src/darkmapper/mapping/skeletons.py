@@ -11,6 +11,7 @@ from math import acos, cos, floor, sin, sqrt
 import PIL.Image as Image
 import pylab
 
+from darkmapper import output as run_output
 from darkmapper.geometry import graph
 
 from . import gen_icp
@@ -1206,10 +1207,11 @@ def computeShootSkeleton(
                 if angs is not None:
                     bufStr2 += f"{angs[0]:1.2f} {angs[1]:1.2f} "
 
-        pylab.axis("equal")
-        pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
-        pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
-        print("saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+        if run_output.plots:
+            pylab.axis("equal")
+            pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
+            pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+            print("saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
 
         # 1) plot the pose of local splines and postures
         # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
@@ -1327,12 +1329,13 @@ def computeShootSkeleton(
 
         print("pathAndHull:", topCount)
 
-        pylab.axis("equal")
-        pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
-        # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
-        pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+        if run_output.plots:
+            pylab.axis("equal")
+            pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
+            # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
+            # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
+            # mapHyp.hypothesisID, mapHyp.utility))
+            pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
 
         # self.topCount += 1
 

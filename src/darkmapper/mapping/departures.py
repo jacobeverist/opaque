@@ -8,6 +8,8 @@ import pylab
 from numpy import array
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 
+from darkmapper import output as run_output
+
 from . import gen_icp
 from .functions import (
     Intersect,
@@ -449,21 +451,24 @@ def getTangentIntersections(
         print("intersectDeparture:", plotCount)
         printStack()
 
-        pylab.title(
-            "%d intersections, %d %d tangent segments, angles %1.2f %1.2f %1.2f %1.2f %d %d"
-            % (
-                len(interPoints),
-                len(foreEdges),
-                len(backEdges),
-                juncForeAng1,
-                juncBackAng1,
-                juncForeAng,
-                juncBackAng,
-                hypothesisID,
-                nodeID,
+        if run_output.plots:
+            pylab.title(
+                "%d intersections, %d %d tangent segments, angles %1.2f %1.2f %1.2f %1.2f %d %d"
+                % (
+                    len(interPoints),
+                    len(foreEdges),
+                    len(backEdges),
+                    juncForeAng1,
+                    juncBackAng1,
+                    juncForeAng,
+                    juncBackAng,
+                    hypothesisID,
+                    nodeID,
+                )
             )
-        )
-        pylab.savefig("intersectDeparture_%04u_%04u_%04u.png" % (nodeID, hypothesisID, plotCount))
+            pylab.savefig(
+                "intersectDeparture_%04u_%04u_%04u.png" % (nodeID, hypothesisID, plotCount)
+            )
 
         return i_f, i_b, juncForeAng, juncBackAng
 
@@ -727,32 +732,33 @@ def getOverlapDeparture(
         for p in path1:
             xP.append(p[0])
             yP.append(p[1])
-        pylab.plot(xP, yP, color=(1.0, 0.5, 0.5))
+        if run_output.plots:
+            pylab.plot(xP, yP, color=(1.0, 0.5, 0.5))
 
-        pylab.xlim(-5, 10)
-        pylab.ylim(-8, 8)
-        pylab.title(
-            "hyp %d nodeID %d, %d %d %d %d %d %3.2f %3.2f %3.2f %d %3.2f %3.2f %3.2f"
-            % (
-                hypothesisID,
-                numNodes,
-                isExist1,
-                isExist2,
-                isInterior1,
-                isInterior2,
-                matchCount1,
-                overlapSum1,
-                angleSum1,
-                juncDist1,
-                matchCount2,
-                overlapSum2,
-                angleSum2,
-                juncDist2,
+            pylab.xlim(-5, 10)
+            pylab.ylim(-8, 8)
+            pylab.title(
+                "hyp %d nodeID %d, %d %d %d %d %d %3.2f %3.2f %3.2f %d %3.2f %3.2f %3.2f"
+                % (
+                    hypothesisID,
+                    numNodes,
+                    isExist1,
+                    isExist2,
+                    isInterior1,
+                    isInterior2,
+                    matchCount1,
+                    overlapSum1,
+                    angleSum1,
+                    juncDist1,
+                    matchCount2,
+                    overlapSum2,
+                    angleSum2,
+                    juncDist2,
+                )
             )
-        )
-        pylab.savefig("trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
+            pylab.savefig("trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
-        print("saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
+            print("saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
         pathPlotCount += 1
 
@@ -967,8 +973,9 @@ def getSoupDivergence(
         )
         nameStr = "soupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
 
-        pylab.savefig(nameStr)
-        print("saving", nameStr)
+        if run_output.plots:
+            pylab.savefig(nameStr)
+            print("saving", nameStr)
 
     return frontNoDiverge, backNoDiverge
 
@@ -1171,8 +1178,9 @@ def getSimpleSoupDeparture(
         )
         nameStr = "simpleSoupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
 
-        pylab.savefig(nameStr)
-        print("saving", nameStr)
+        if run_output.plots:
+            pylab.savefig(nameStr)
+            print("saving", nameStr)
 
     if tipPoint_G is not None:
         if tipDist1 < tipDist2:

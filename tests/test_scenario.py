@@ -33,5 +33,7 @@ def test_run_builds_a_map(tmp_path: Path) -> None:
     # max_poses 3 stops once the map has 4 nodes
     assert sorted(p.name for p in out.glob("node*.json")) == [f"node{i:04d}.json" for i in range(4)]
     assert (out / "stateSave_0003.json").exists()
+    # debug plots and mapper snapshots only with --plots
+    assert not list(out.glob("ICP_plot*.png")) and not list(out.glob("map_*.obj"))
     assert config.load(out / "config.toml") == config.RunConfig(max_poses=3)
     assert (tmp_path / "run.rrd").stat().st_size > 10_000

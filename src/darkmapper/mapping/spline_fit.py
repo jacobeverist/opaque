@@ -8,6 +8,8 @@ import scipy.interpolate
 from numpy import append, array
 from scipy.spatial import cKDTree
 
+from darkmapper import output as run_output
+
 from .functions import diffAngle
 
 
@@ -726,6 +728,8 @@ class SplineFit:
         return cost
 
     def drawSpline(self, clr="0.5"):
+        if not run_output.plots:
+            return
         unew = numpy.arange(0, 1.01, 0.01)
         scipy.interpolate.splev(unew, self.tck)
         # pylab.plot(out[0],out[1], color = clr)

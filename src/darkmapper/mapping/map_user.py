@@ -6,6 +6,7 @@ import matplotlib.patches as mpatches
 import numpy
 import pylab
 
+from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 
 from . import bayes_mapper as BayesMapper
@@ -51,10 +52,14 @@ class MapUser:
 
     def drawConstraints(self, id=None):
 
+        if not run_output.plots:
+            return
         pass
 
     def drawNavigation(self, path, goalPoint):
 
+        if not run_output.plots:
+            return
         pylab.clf()
 
         segWidth = self.probe.segWidth
@@ -356,11 +361,12 @@ class MapUser:
 
             # 	pylab.plot(xP,yP, color = 'g', alpha=0.7)
 
-        pylab.gca().invert_yaxis()
-        pylab.axis("equal")
-        # pylab.xlim(-4.0,2.0)
-        # pylab.ylim(-2.0,2.0)
-        pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
+        if run_output.plots:
+            pylab.gca().invert_yaxis()
+            pylab.axis("equal")
+            # pylab.xlim(-4.0,2.0)
+            # pylab.ylim(-2.0,2.0)
+            pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
         self.navPlotCount += 1
 
     def localizePose(self):
@@ -373,9 +379,10 @@ class MapUser:
 
         self.localNodes.append(self.foreNode)
         self.localNodes.append(self.backNode)
-        #
-        with open("map_%04u.obj" % self.backNode.nodeID, "wb") as output:
-            pickle.dump(self.mapAlgorithm, output, pickle.HIGHEST_PROTOCOL)
+        # pickled mapper snapshot for debugging; nothing reads it back
+        if run_output.plots:
+            with open("map_%04u.obj" % self.backNode.nodeID, "wb") as output:
+                pickle.dump(self.mapAlgorithm, output, pickle.HIGHEST_PROTOCOL)
 
     @property
     def numNodes(self):

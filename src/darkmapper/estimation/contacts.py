@@ -3,6 +3,8 @@ import cProfile
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
 
+from darkmapper import output as run_output
+
 # from ValueStability import ValueStability
 from darkmapper.perception.stability import JointStability
 
@@ -634,6 +636,8 @@ class AverageContacts:
         self.timeThresh = thresh
 
     def draw(self):
+        if not run_output.plots:
+            return
         pass
 
     def createNewNode(self, newJointID, forcePose=None):

@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import pylab
 from numpy import matrix
 
+from darkmapper import output as run_output
 from darkmapper.estimation.pose_particles import (
     batchDisplaceParticles,
     drawPoseParticles,
@@ -344,6 +345,8 @@ class BayesMapper:
     def plotEnv(self, axes=0):
 
         # walls = self.probe.getWalls()
+        if not run_output.plots:
+            return
         walls = self.walls
 
         """
@@ -388,6 +391,8 @@ class BayesMapper:
         # 4) plot the trimmed path
 
         # fig = plt.figure()
+        if not run_output.plots:
+            return
         fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
         # fig, (ax1, ax2) = plt.subplots(2,  sharex=True, sharey=True)
         fig.set_size_inches(16, 12)
@@ -658,20 +663,26 @@ class BayesMapper:
         # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
         # mapHyp.hypothesisID, mapHyp.utility))
 
-        ax1.set_title("Pose Robot Static Postures")
-        ax2.set_title("Pose Alpha Shapes")
-        ax3.set_title("Pose Union Medial Axes")
-        ax4.set_title("Trimmed Paths")
+        if run_output.plots:
+            ax1.set_title("Pose Robot Static Postures")
+            ax2.set_title("Pose Alpha Shapes")
+            ax3.set_title("Pose Union Medial Axes")
+            ax4.set_title("Trimmed Paths")
 
-        # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()),
-        # highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
-        fig.suptitle(
-            "paths: %s, nodeID: %d, hyp %d %3.2f"
-            % (repr(mapHyp.getPathIDs()), highestNodeID, mapHyp.hypothesisID, mapHyp.mapOverlapSum),
-            fontsize=18,
-            y=0.99,
-        )
-        plt.savefig("quadPath_%04u_%04u.png" % (highestNodeID, mapHyp.hypothesisID))
+            # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()),
+            # highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
+            fig.suptitle(
+                "paths: %s, nodeID: %d, hyp %d %3.2f"
+                % (
+                    repr(mapHyp.getPathIDs()),
+                    highestNodeID,
+                    mapHyp.hypothesisID,
+                    mapHyp.mapOverlapSum,
+                ),
+                fontsize=18,
+                y=0.99,
+            )
+            plt.savefig("quadPath_%04u_%04u.png" % (highestNodeID, mapHyp.hypothesisID))
 
         plt.clf()
         plt.close()

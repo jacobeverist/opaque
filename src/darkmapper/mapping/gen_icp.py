@@ -47,6 +47,8 @@ import scipy
 import scipy.linalg
 import scipy.optimize
 
+from darkmapper import output as run_output
+
 from . import functions
 from . import icp_compat as nelminICP
 from .functions import logFunction
@@ -690,13 +692,14 @@ def overlapICP(
             lowCount, midCount, highCount = overlapHistogram(
                 [currU, currAng], match_pairs, medialSpline1, medialSpline2, u1
             )
-            pylab.title(
-                "%s %s, ang = %1.3f, hist = %d %d %d"
-                % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
-            )
-            pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
-            pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
-            pylab.savefig("ICP_plot_%06u_0.png" % numIterations)
+            if run_output.plots:
+                pylab.title(
+                    "%s %s, ang = %1.3f, hist = %d %d %d"
+                    % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
+                )
+                pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
+                pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
+                pylab.savefig("ICP_plot_%06u_0.png" % numIterations)
             pylab.clf()
 
         newParam = scipy.optimize.fmin(
@@ -819,13 +822,14 @@ def overlapICP(
             lowCount, midCount, highCount = overlapHistogram(
                 [currU, currAng], match_pairs, medialSpline1, medialSpline2, u1
             )
-            pylab.title(
-                "%s %s, ang = %1.3f, hist = %d %d %d"
-                % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
-            )
-            pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
-            pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
-            pylab.savefig("ICP_plot_%06u_1.png" % numIterations)
+            if run_output.plots:
+                pylab.title(
+                    "%s %s, ang = %1.3f, hist = %d %d %d"
+                    % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
+                )
+                pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
+                pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
+                pylab.savefig("ICP_plot_%06u_1.png" % numIterations)
             pylab.clf()
 
         numIterations += 1
@@ -1115,10 +1119,13 @@ def overlapICP_GPU2(
 
         plotEnv(axes2)
 
-        axes2.set_title("%s %s, ang = %1.3f, inplace=%d" % (repr(n1), repr(n2), currAng, inPlace))
-        axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
-        axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
-        fig1.savefig("ICP_plot_%06u_%06u_%06u.png" % (n1, n2, globalPlotCount))
+        if run_output.plots:
+            axes2.set_title(
+                "%s %s, ang = %1.3f, inplace=%d" % (repr(n1), repr(n2), currAng, inPlace)
+            )
+            axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
+            axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
+            fig1.savefig("ICP_plot_%06u_%06u_%06u.png" % (n1, n2, globalPlotCount))
         globalPlotCount += 1
         pylab.clf()
         pylab.figure(1)
@@ -1331,14 +1338,15 @@ def globalOverlapICP_GPU2(
             pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
-                % (n1, n2, u1, currU, currAng, newCost)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
+                    % (n1, n2, u1, currU, currAng, newCost)
+                )
 
-            pylab.xlim(currPose[0] - 4, currPose[0] + 4)
-            pylab.ylim(currPose[1] - 3, currPose[1] + 3)
-            pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
+                pylab.xlim(currPose[0] - 4, currPose[0] + 4)
+                pylab.ylim(currPose[1] - 3, currPose[1] + 3)
+                pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
             pylab.clf()
 
             globalPlotCount += 1
@@ -1626,15 +1634,16 @@ def globalPathToNodeOverlapICP2(
                 xP.append(b[0])
                 yP.append(b[1])
 
-            pylab.title(
-                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, iter = %d"
-                % (n1, n2, u2, currU, currAng, numIterations)
-            )
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, iter = %d"
+                    % (n1, n2, u2, currU, currAng, numIterations)
+                )
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
 
-            pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-            pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
+                pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
+                pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
 
             globalPlotCount += 1
 
@@ -1711,15 +1720,16 @@ def globalPathToNodeOverlapICP2(
             pylab.scatter([p2[0]], [p2[1]], color=(1.0, 0.0, 0.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u1 = %1.3f, U = %1.3f, A = %1.3f, cost = %1.3f, %1.3f, %1.3f"
-                % (n1, n2, u1, currU, currAng, newCost, trueCost, trueCost2)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u1 = %1.3f, U = %1.3f, A = %1.3f, cost = %1.3f, %1.3f, %1.3f"
+                    % (n1, n2, u1, currU, currAng, newCost, trueCost, trueCost2)
+                )
 
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
 
-            pylab.savefig("ICP_plot_%06u_001.png" % globalPlotCount)
+                pylab.savefig("ICP_plot_%06u_001.png" % globalPlotCount)
 
             pylab.clf()
 
@@ -1760,14 +1770,15 @@ def globalPathToNodeOverlapICP2(
             pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
-                % (n1, n2, u2, currU, currAng, trueCost)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
+                    % (n1, n2, u2, currU, currAng, trueCost)
+                )
 
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
-            pylab.savefig("ICP_plot_%06u_002.png" % globalPlotCount)
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
+                pylab.savefig("ICP_plot_%06u_002.png" % globalPlotCount)
 
         globalPlotCount += 1
 
@@ -1912,14 +1923,15 @@ def globalPathToNodeOverlapICP2(
         ax2.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
 
         plotEnv(ax2)
-        ax2.set_title(
-            "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
-            % (n1, n2, u2, currU, currAng, trueCost)
-        )
+        if run_output.plots:
+            ax2.set_title(
+                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
+                % (n1, n2, u2, currU, currAng, trueCost)
+            )
 
-        ax2.set_xlim(-4, 4)
-        ax2.set_ylim(-3, 3)
-        plt.savefig("ICP_plot_%06u.png" % globalPlotCount)
+            ax2.set_xlim(-4, 4)
+            ax2.set_ylim(-3, 3)
+            plt.savefig("ICP_plot_%06u.png" % globalPlotCount)
         plt.clf()
         plt.close()
 
@@ -1955,6 +1967,8 @@ def plotEnv(axes=0):
 
     # cross - junctions, test 6
 
+    if not run_output.plots:
+        return
     wall1 = [
         [-14.0, -0.2],
         [-4.0, -0.2],
@@ -2000,6 +2014,8 @@ def plotEnv(axes=0):
 
 def draw_matches(match_pairs, offset, axes=0):
 
+    if not run_output.plots:
+        return
     if axes == 0:
         for pair in match_pairs:
             a_off = dispOffset(pair[0], offset)
