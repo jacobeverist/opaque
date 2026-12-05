@@ -1,9 +1,9 @@
 import json
 import random
 from copy import copy, deepcopy
+from itertools import count
 from math import fabs, floor, pi, sqrt
 from operator import itemgetter
-from uuid import uuid4
 
 import pylab
 
@@ -25,6 +25,10 @@ from .skeletons import (
     spliceSkeletons,
 )
 from .spline_fit import SplineFit
+
+# path term IDs: unique across map hypotheses (MapUser.pathTermVisited marks a term in every
+# hypothesis by ID) and the same from run to run; generatePaths runs in the main process only
+_TERM_IDS = count()
 
 # from shoots import *
 
@@ -864,7 +868,7 @@ class MapState:
                             dataVal["isVisited"] = False
                             dataVal["term_G"] = tuple(term1_G)
                             dataVal["minDist"] = None
-                            self.pathTermsData[uuid4().int] = dataVal
+                            self.pathTermsData[next(_TERM_IDS)] = dataVal
 
                     except Exception:
                         # no other matches, create new one
@@ -884,7 +888,7 @@ class MapState:
                     dataVal["isVisited"] = False
                     dataVal["term_G"] = tuple(term1_G)
                     dataVal["minDist"] = None
-                    self.pathTermsData[uuid4().int] = dataVal
+                    self.pathTermsData[next(_TERM_IDS)] = dataVal
                     # (pathID, tuple(term_L), False, term1_G, None)
                     # self.pathTermsVisited[(pathID, tuple(term_L))] = False
 
