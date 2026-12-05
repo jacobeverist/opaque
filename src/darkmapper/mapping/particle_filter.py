@@ -1,34 +1,19 @@
 import os
 import random
 import sys
-import traceback
 from copy import deepcopy
 from math import fabs, pi, sqrt
 from operator import itemgetter
 
 from . import gen_icp
+from .branches import selectLocalCommonOrigin
 from .constants import LANDMARK_THRESH
 from .functions import diffAngle
 from .legacy_pose import Pose
 from .map_process import getInPlaceGuess, getStepGuess
 from .pool import map_jobs
-from .shoots import selectLocalCommonOrigin
 from .splices import getCurveOverlap, getMultiDeparturePoint, orientPath
 from .spline_fit import SplineFit
-
-renderGlobalPlotCount = 0
-
-
-def printStack():
-
-    flist = traceback.format_stack()
-    flist = flist[:-1]
-
-    printStr = ""
-    for line in flist:
-        printStr += line
-
-    print(printStr)
 
 
 def _displace_job(job):

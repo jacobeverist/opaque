@@ -11,8 +11,6 @@ from .splices import getMultiDeparturePoint, orientPathLean
 from .spline_fit import SplineFit
 from .stable_curve import StableCurve
 
-renderGlobalPlotCount = 0
-
 
 @logFunction
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):

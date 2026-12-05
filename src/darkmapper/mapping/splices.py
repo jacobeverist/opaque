@@ -14,8 +14,6 @@ from .icp_compat import matchErrors, matchPairs
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
-renderGlobalPlotCount = 0
-
 
 def getMultiDeparturePoint(
     currPath,

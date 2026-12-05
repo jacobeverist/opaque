@@ -19,7 +19,7 @@ from opaque.robot.MuJoCoProbe import MuJoCoProbe
 from opaque.TestNavigation import TestNavigation
 from opaque.CmdDrawThings import CmdDrawThings
 from darkmapper.mapping.stable_curve import StableCurve
-import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.shoots, darkmapper.mapping.particle_filter
+import darkmapper.mapping.map_process, darkmapper.mapping.gen_icp, darkmapper.mapping.branches, darkmapper.mapping.particle_filter
 from darkmapper.mapping.functions import doAlpha, computeMedialAxis
 from darkmapper.geometry import graph
 from PIL import Image

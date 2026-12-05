@@ -60,12 +60,13 @@ include = ["src/darkmapper", "tests"]
 # ruff F821 still checks them for undefined names.
 exclude = [
     "src/darkmapper/mapping/bayes_mapper.py",
+    "src/darkmapper/mapping/branches.py",
     "src/darkmapper/mapping/gen_icp.py",
     "src/darkmapper/mapping/map_process.py",
     "src/darkmapper/mapping/map_state.py",
     "src/darkmapper/mapping/map_user.py",
     "src/darkmapper/mapping/particle_filter.py",
-    "src/darkmapper/mapping/shoots.py",
+    "src/darkmapper/mapping/skeletons.py",
     "src/darkmapper/mapping/splices.py",
     "src/darkmapper/mapping/spline_fit.py",
     "src/darkmapper/mapping/stable_pose.py",

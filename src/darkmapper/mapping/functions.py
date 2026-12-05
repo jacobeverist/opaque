@@ -1,4 +1,5 @@
 import sys
+import traceback
 from copy import copy, deepcopy
 from math import acos, floor, pi, sqrt
 
@@ -357,3 +358,15 @@ def computeMedialAxis(index, sizeX, sizeY, thickSize, resultImg, numPoints, poin
     img = skeleton_image(sizeX, sizeY, thickSize, points[:numPoints])
     resultImg.paste(Image.fromarray(numpy.ascontiguousarray(img.T)))
     return resultImg
+
+
+def printStack():
+
+    flist = traceback.format_stack()
+    flist = flist[:-1]
+
+    printStr = ""
+    for line in flist:
+        printStr += line
+
+    print(printStr)

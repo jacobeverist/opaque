@@ -1,7 +1,6 @@
 import json
 import random
 import time
-import traceback
 from copy import copy
 from math import pi, sqrt
 
@@ -12,25 +11,13 @@ from numpy import matrix
 from darkmapper.perception.io import to_plain
 
 from . import gen_icp
-from .functions import logFunction
+from .functions import logFunction, printStack
 from .legacy_pose import Pose
 from .local_node import computeHullAxis
 from .map_process import addToPaths2
 from .map_state import MapState
 from .pose_data import PoseData
-from .shoots import computeGlobalControlPoses
-
-
-def printStack():
-
-    flist = traceback.format_stack()
-    flist = flist[:-1]
-
-    printStr = ""
-    for line in flist:
-        printStr += line
-
-    print(printStr)
+from .skeletons import computeGlobalControlPoses
 
 
 class BayesMapper:
