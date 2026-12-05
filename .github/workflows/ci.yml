@@ -8,7 +8,7 @@ jobs:
   check:
     # the perception and pose fixture tests compare bitwise with outputs recorded on macOS arm64;
     # x86 Linux rounds some libm/BLAS results differently in the last digits
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
