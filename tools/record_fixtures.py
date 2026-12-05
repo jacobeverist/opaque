@@ -12,9 +12,10 @@ inside a temporary directory, then writes:
 
 Usage (about 20 s, 180 s cap):
 
-    .venv/bin/python tools/record_fixtures.py [--out DIR]
+    .venv/bin/python tools/record_fixtures.py [--out DIR] [--max-poses N]
 
---out writes elsewhere, for example to compare a run against the committed fixtures.
+--out writes elsewhere, for example to compare a run against the committed fixtures. --max-poses
+sets a longer run (10 takes about a minute); the time limit grows with it.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ def _arr(x: Any, cols: int) -> np.ndarray:
 
 
 def _timeout(signum: int, frame: Any) -> None:
-    raise TimeoutError(f"run exceeded {TIME_LIMIT_S} s")
+    raise TimeoutError("run exceeded the time limit")
 
 
 def main() -> None:
@@ -56,6 +57,7 @@ def main() -> None:
     sys.setrecursionlimit(10000)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
+    parser.add_argument("--max-poses", type=int, default=3, help="stop after this many nodes (+1)")
     opts = parser.parse_args()
     out = opts.out.resolve()
 
@@ -87,7 +89,7 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, _navigator, _walls = cli.build(RunConfig(max_poses=3))
+    probe, _navigator, _walls = cli.build(RunConfig(max_poses=opts.max_poses))
 
     samples: dict[str, list[np.ndarray]] = {
         "frame": [],
@@ -112,7 +114,7 @@ def main() -> None:
     probe.frameStarted = recording_frame
 
     signal.signal(signal.SIGALRM, _timeout)
-    signal.alarm(TIME_LIMIT_S)
+    signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
     start = time.time()
     try:
         cli.run(probe, [])  # returns once numNodes > max_poses
