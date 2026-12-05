@@ -4,7 +4,6 @@ import time
 import traceback
 from copy import copy
 from math import pi, sqrt
-from operator import itemgetter
 
 import matplotlib.pyplot as plt
 import pylab
@@ -20,8 +19,6 @@ from .map_process import addToPaths2
 from .map_state import MapState
 from .pose_data import PoseData
 from .shoots import computeGlobalControlPoses
-from .splices import getMultiDeparturePoint, orientPath
-from .spline_fit import SplineFit
 
 
 def printStack():
@@ -327,77 +324,6 @@ class BayesMapper:
 
         for k in list(self.mapHyps.keys()):
             self.mapHyps[k].saveState(saveCount)
-
-    @logFunction
-    def selectSplice(
-        self,
-        mapHyp,
-        nodeID1,
-        nodeID2,
-        medial1,
-        medial2,
-        estPose1,
-        estPose2,
-        orderedPathIDs1,
-        orderedPathIDs2,
-    ):
-
-        splicedPaths1 = mapHyp.splicePathIDs(orderedPathIDs1)
-        splicedPaths2 = mapHyp.splicePathIDs(orderedPathIDs2)
-
-        medialSpline1 = SplineFit(medial1, smooth=0.1)
-        medial1_vec = medialSpline1.getUniformSamples()
-        medialSpline2 = SplineFit(medial2, smooth=0.1)
-        medial2_vec = medialSpline2.getUniformSamples()
-
-        print("received", len(splicedPaths1), "spliced paths from path IDs", orderedPathIDs1)
-        print("received", len(splicedPaths2), "spliced paths from path IDs", orderedPathIDs2)
-
-        # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront,
-        # departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac,
-        # overlapSum, angDiff2 |
-        # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront,
-        # departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac,
-        # overlapSum, angDiff2
-
-        poseOrigin1 = Pose(estPose1)
-        globalMedial1 = []
-        for p in medial1:
-            globalMedial1.append(poseOrigin1.convertLocalToGlobal(p))
-
-        results1 = []
-        for k in range(len(splicedPaths1)):
-            path = splicedPaths1[k]
-            path = orientPath(path, globalMedial1)
-            result = getMultiDeparturePoint(
-                path, medial1_vec, estPose1, estPose1, orderedPathIDs1, nodeID1
-            )
-            results1.append(result + (k,))
-
-        results1 = sorted(results1, key=itemgetter(14))
-        results1 = sorted(results1, key=itemgetter(12), reverse=True)
-
-        poseOrigin2 = Pose(estPose2)
-        globalMedial2 = []
-        for p in medial2:
-            globalMedial2.append(poseOrigin2.convertLocalToGlobal(p))
-
-        results2 = []
-        for k in range(len(splicedPaths2)):
-            path = splicedPaths2[k]
-            path = orientPath(path, globalMedial2)
-            result = getMultiDeparturePoint(
-                path, medial2_vec, estPose2, estPose2, orderedPathIDs2, nodeID2
-            )
-            results2.append(result + (k,))
-
-        results2 = sorted(results2, key=itemgetter(14))
-        results2 = sorted(results2, key=itemgetter(12), reverse=True)
-
-        # NOTE:  We only discriminated based on node k but not node k+1
-        kIndex = results1[0][15]
-
-        return splicedPaths1[kIndex]
 
     @logFunction
     def getNearestPathPoint(self, originPoint):

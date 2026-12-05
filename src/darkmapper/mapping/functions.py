@@ -1,9 +1,8 @@
 import sys
 from copy import copy, deepcopy
-from math import acos, cos, floor, pi, sin, sqrt
+from math import acos, floor, pi, sqrt
 
 import numpy
-from numpy import matrix
 from PIL import Image
 
 from darkmapper.geometry.polygons import alpha_shape
@@ -36,26 +35,6 @@ def normalizeAngle(angle):
         angle = angle + 2 * pi
 
     return angle
-
-
-def closestAngle(angleOrigin, angleNext):
-
-    minDist = abs(angleOrigin - angleNext)
-    minAngle = angleNext
-
-    tempAngle = angleNext + 2 * pi
-    while abs(angleOrigin - tempAngle) < minDist:
-        minDist = abs(angleOrigin - tempAngle)
-        minAngle = tempAngle
-        tempAngle = tempAngle + 2 * pi
-
-    tempAngle = angleNext - 2 * pi
-    while abs(angleOrigin - tempAngle) < minDist:
-        minDist = abs(angleOrigin - tempAngle)
-        minAngle = tempAngle
-        tempAngle = tempAngle - 2 * pi
-
-    return minAngle
 
 
 def diffAngle(angle1, angle2):
@@ -132,33 +111,6 @@ def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
                         p0[2],
                     ]
 
-                new_points.append(newP)
-
-    return new_points
-
-
-def makePointsUniform(points, max_spacing=0.04):
-    # make the points uniformly distributed
-
-    new_points = []
-
-    for i in range(len(points) - 1):
-        p0 = points[i]
-        p1 = points[i + 1]
-        dist = sqrt((p0[0] - p1[0]) ** 2 + (p0[1] - p1[1]) ** 2)
-
-        vec = [p1[0] - p0[0], p1[1] - p0[1]]
-        vec[0] /= dist
-        vec[1] /= dist
-
-        new_points.append(copy(p0))
-
-        if dist > max_spacing:
-            # cut into pieces max_spacing length or less
-            numCount = int(floor(dist / max_spacing))
-
-            for j in range(1, numCount + 1):
-                newP = [j * max_spacing * vec[0] + p0[0], j * max_spacing * vec[1] + p0[1]]
                 new_points.append(newP)
 
     return new_points
@@ -393,47 +345,6 @@ def closestSegPoint(seg, tPoint):
         print("failed finding closest point of seg", seg, "to tPoint", tPoint)
 
         raise
-
-
-def decimatePoints(points):
-    result = []
-
-    for i in range(len(points)):
-        # if i%2 == 0:
-        if i % 4 == 0:
-            result.append(points[i])
-
-    return result
-
-
-def doTransform(T1, T2, E1, E2):
-
-    x1 = T1[0, 0]
-    y1 = T1[1, 0]
-    p1 = T1[2, 0]
-
-    x2 = T2[0, 0]
-    y2 = T2[1, 0]
-    p2 = T2[2, 0]
-
-    newT = matrix(
-        [
-            [x1 + x2 * cos(p1) - y2 * sin(p1)],
-            [y1 + x2 * sin(p1) + y2 * cos(p1)],
-            [normalizeAngle(p1 + p2)],
-        ],
-        dtype=float,
-    )
-
-    J1 = matrix(
-        [[1, 0, -x2 * sin(p1) - y2 * cos(p1)], [0, 1, x2 * cos(p1) - y2 * sin(p1)], [0, 0, 1]],
-        dtype=float,
-    )
-    J2 = matrix([[cos(p1), -sin(p1), 0], [sin(p1), cos(p1), 0], [0, 0, 1]], dtype=float)
-
-    newE = J1 * E1 * J1.T + J2 * E2 * J2.T
-
-    return newT, newE
 
 
 def doAlpha(radius, points):

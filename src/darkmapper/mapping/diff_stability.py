@@ -34,12 +34,6 @@ class DiffStability:
 
         return True
 
-    def initialize(self, newValue):
-        self.currAngle = newValue
-        self.nomAngle = newValue
-        self.isInit = True
-        self.count = self.sampleCount + 1
-
     def reset(self):
         self.currAngle = 0.0
         self.nomAngle = 0.0
