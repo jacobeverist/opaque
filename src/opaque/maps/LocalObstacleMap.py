@@ -181,17 +181,8 @@ class LocalObstacleMap(Map):
 			if highIndexY > self.yMax and highIndexY < self.numPixel:
 				self.yMax = highIndexY
 	
-			for i in range(lowIndexX,highIndexX+1,1):
-				for j in range(lowIndexY,highIndexY+1,1):
-					xP, yP = self.gridToReal([i, j])
-					
-					result = IsContained(polygon, [xP, yP])
-					
-					if result:
-						#print i, j
-						if self.boundMap.image[i,j] == 255:
-							# save this as an obstacle point
-							self.image[i,j] = 255
+			# obstacle where the polygon covers a boundary pixel
+			fillQuadPixels(self.mapImage, polygon, self.numPixel, self.pixelSize, self.divPix, where=self.boundMap.mapImage)
 
 		self.oldPolygons += self.polygons
 		self.polygons = []

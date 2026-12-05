@@ -445,38 +445,9 @@ class LocalOccMap:
 			
 		return actualConfig		
 	
-	def fillOpen(self, polygon, image):
-
-		# vertices of the 4-sided convex polygon
-		polyX = [polygon[0][0], polygon[1][0], polygon[2][0], polygon[3][0], polygon[0][0]]
-		polyY = [polygon[0][1], polygon[1][1], polygon[2][1], polygon[3][1], polygon[0][1]]
-
-		# bounding box of polygon
-		maxX = -10000.0
-		minX = 10000.0
-		maxY = -10000.0
-		minY = 10000.0
-		for i in range(4):
-			if polyX[i] > maxX:
-				maxX = polyX[i]
-			if polyX[i] < minX:
-				minX = polyX[i]
-			if polyY[i] > maxY:
-				maxY = polyY[i]
-			if polyY[i] < minY:
-				minY = polyY[i]
-
-		# set boundaries of map grid
-		highIndexX, highIndexY = self.realToGrid([maxX, maxY])
-		lowIndexX, lowIndexY = self.realToGrid([minX, minY])
-
-		# fill map grid cell if occupied by arm
-		for i in range(lowIndexX,highIndexX+1,1):
-			for j in range(lowIndexY,highIndexY+1,1):
-				point = self.gridToReal([i,j])
-				if IsContained(polygon, point):
-					# free space overwrites everything
-					image[i,j] = 255
+	def fillOpen(self, polygon, img):
+		" mark the cells inside the 4-sided convex polygon as free (255) in the PIL image img "
+		fillQuadPixels(img, polygon, self.numPixel, self.pixelSize, self.divPix)
 
 	def realToGrid(self, point):
 		indexX = int(floor(point[0]*self.divPix)) + self.numPixel//2 + 1
@@ -499,11 +470,11 @@ class LocalOccMap:
 		# 2. plot just the latest rectangles to the image
 		for snapshot in self.rectangles:
 			for rect in snapshot:
-				self.fillOpen(rect[1], self.image)
+				self.fillOpen(rect[1], self.mapImage)
 		
 		for snapshot in self.gnd_rectangles:
 			for rect in snapshot:
-				self.fillOpen(rect[1], self.gndMapImage.load())
+				self.fillOpen(rect[1], self.gndMapImage)
 
 		#for snapshot in self.stable_rectangles:
 		#	for rect in snapshot:

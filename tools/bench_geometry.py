@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import math
 import pickle
 import statistics
 import sys
@@ -59,10 +60,112 @@ def cases(data: dict[str, Any]) -> list[Case]:
             )
         )
 
+    out.extend(call_site_cases(data))
     fn_case("IsContained (per call)", "func", "IsContained", None)
     fn_case("computeMatchErrorP", "icp", "computeMatchErrorP", None)
     fn_case("matchPairs", "icp", "matchPairs", None)
     fn_case("ICPmin", "nelminICP", "ICPmin", None)
+    return out
+
+
+def call_site_cases(data: dict[str, Any]) -> list[Case]:
+    """Legacy call sites: one frame of joint poses, one frame of stability updates, RefNode
+    updates, and one quad fill of an occupancy map."""
+    import numpy as np
+    from PIL import Image
+
+    sys.path.insert(1, str(SRC))
+    from darkmapper.geometry.chain import ChainFrames
+    from darkmapper.perception.stability import JointStability
+    from opaque.maps.functions import fillQuadPixels
+    from opaque.pose.RefNode import RefNode as PyRefNode
+
+    out: list[Case] = []
+    rng = np.random.default_rng(0)
+
+    # joint poses: setJoints, then one origin joint to all 39 joints (LocalNode, TestNavigation)
+    postures = [rng.uniform(-1, 1, 39).tolist() for _ in range(50)]
+    Transform = _legacy("transform", "Transform")
+
+    def legacy_chain(q: list[float]) -> Any:
+        t = Transform()
+        t.setJoints(q)
+        return [t.getJointFromJoint([0.0, 0.0, 0.0], 19, j) for j in range(39)]
+
+    def new_chain(q: list[float]) -> Any:
+        return ChainFrames(q, 0.15).joint_poses([0.0, 0.0, 0.0], 19)[1:40].tolist()
+
+    out.append(
+        ("joint poses, 1 frame x 39", postures, legacy_chain if Transform else None, new_chain)
+    )
+
+    # stability: AverageContacts per frame, 39 addData then 39 isStable
+    ValueStability = _legacy("stability", "ValueStability")
+    frames = [rng.normal(0, 0.01, 39).tolist() for _ in range(200)]
+    legacy_vs = [ValueStability(0.001, 20) for _ in range(39)] if ValueStability else []
+    new_vs = JointStability(39, 0.001)
+
+    def legacy_stab(v: list[float]) -> Any:
+        for i in range(39):
+            legacy_vs[i].addData(v[i])
+        return [legacy_vs[j].isStable() for j in range(39)]
+
+    def new_stab(v: list[float]) -> Any:
+        new_vs.add(v)
+        return new_vs.is_stable()
+
+    out.append(
+        ("joint stability, 1 frame x 39", frames, legacy_stab if ValueStability else None, new_stab)
+    )
+
+    # RefNode: computeStabilityError + isMaxErrorReached per active node per frame
+    CRefNode = _legacy("reference", "RefNode")
+    joints0 = rng.uniform(-1, 1, 39).tolist()
+    c_nodes = [CRefNode(1, j, 0.0, 0.0, 0.0, 39, joints0) for j in range(39)] if CRefNode else []
+    from opaque.pose.RefNode import RefErrors
+
+    ref_errors = RefErrors(39)
+    for j in range(39):
+        ref_errors.attach(j, PyRefNode(1, j, 0.0, 0.0, 0.0, 39, joints0))
+    active = [True] * 39
+
+    def legacy_ref(q: list[float]) -> Any:
+        return [(n.computeStabilityError(q), n.isMaxErrorReached()) for n in c_nodes]
+
+    def new_ref(q: list[float]) -> Any:
+        ref_errors.update(q, active)
+        reached = ref_errors.reached
+        return [reached[j] for j in range(39)]
+
+    out.append(("RefNode, 39 nodes x 1 frame", postures, legacy_ref if CRefNode else None, new_ref))
+
+    # quad fill: LocalOccMap.fillOpen on recorded polygons
+    quads = list({tuple(map(tuple, q)) for (q, _), _ in data["samples"]["IsContained"]})
+    IsContained = _legacy("func", "IsContained")
+    num_pixel, pixel_size, div_pix = 401, 0.05, 40.0
+    img = Image.new("L", (num_pixel, num_pixel), 127)
+    px = img.load()
+
+    def legacy_fill(q: Any) -> None:
+        xs = [p[0] for p in q]
+        ys = [p[1] for p in q]
+        lo_x = int(math.floor(min(xs) * div_pix)) + num_pixel // 2 + 1
+        hi_x = int(math.floor(max(xs) * div_pix)) + num_pixel // 2 + 1
+        lo_y = int(math.floor(min(ys) * div_pix)) + num_pixel // 2 + 1
+        hi_y = int(math.floor(max(ys) * div_pix)) + num_pixel // 2 + 1
+        for i in range(lo_x, hi_x + 1):
+            for j in range(lo_y, hi_y + 1):
+                point = [
+                    (i - num_pixel // 2 - 1) * (pixel_size / 2.0) + pixel_size / 2.0,
+                    (j - num_pixel // 2 - 1) * (pixel_size / 2.0) + pixel_size / 2.0,
+                ]
+                if IsContained(q, point):
+                    px[i, j] = 255
+
+    def new_fill(q: Any) -> None:
+        fillQuadPixels(img, list(q), num_pixel, pixel_size, div_pix)
+
+    out.append(("occupancy quad fill", quads, legacy_fill if IsContained else None, new_fill))
     return out
 
 

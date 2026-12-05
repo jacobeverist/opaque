@@ -1,8 +1,8 @@
 #from RefNode import RefNode
 from .RefEdge import RefEdge
 #from ValueStability import ValueStability
-from stability import ValueStability
-from reference import RefNode
+from darkmapper.perception.stability import JointStability
+from .RefNode import RefNode, RefErrors
 
 from copy import copy, deepcopy
 from math import cos, sin, asin, acos, sqrt, fabs, pi
@@ -45,6 +45,7 @@ class AverageContacts:
 
 		self.activeRef = [False for i in range(num)]
 		self.activeRefPtr = [0 for i in range(num)]
+		self.refErrors = RefErrors(num)
 		self.lastActive = 0
 
 		# proposed reference points
@@ -75,10 +76,8 @@ class AverageContacts:
 		self.poseCount = 0
 
 		# variance estimator for determining stability
-		self.jointVar = []
-		for i in range(self.numJoints):
-			#self.jointVar.append(ValueStability(self.varThresh))
-			self.jointVar.append(ValueStability(self.varThresh, 2))
+		# window variance per joint; the C++ ValueStability ignored its sample size and used 20
+		self.jointVar = JointStability(self.numJoints, self.varThresh)
 	
 		self.L_saddlePoses = []
 		self.R_saddlePoses = []
@@ -113,17 +112,13 @@ class AverageContacts:
 		print("setCautious:", isCautious)
 		if isCautious:
 			self.varThresh = 0.001
-			self.jointVar = []
-			for i in range(self.numJoints):
-				self.jointVar.append(ValueStability(self.varThresh, 20))
+			self.jointVar = JointStability(self.numJoints, self.varThresh)
 				
 			#self.timeThresh = 50.0
 			self.setTimeThresh(50.0)
 		else:
 			self.varThresh = 0.1
-			self.jointVar = []
-			for i in range(self.numJoints):
-				self.jointVar.append(ValueStability(self.varThresh, 2))
+			self.jointVar = JointStability(self.numJoints, self.varThresh)
 			
 			#self.timeThresh = 1.0
 			self.setTimeThresh(1.0)
@@ -260,10 +255,11 @@ class AverageContacts:
 			return pose
 		
 	def deactivateNode(self, i):
+		self.refErrors.sync(i)
 		self.activeRef[i] = False
 		self.lastActive = i
 		self.numActiveRef -= 1
-		self.jointVar[i].reset()
+		self.jointVar.reset(i)
 		
 		" record the joints at this time step to determine what has moved in the future "
 		allJoints = []
@@ -470,6 +466,7 @@ class AverageContacts:
 
 		self.activeRef = [False for i in range(num)]
 		self.activeRefPtr = [0 for i in range(num)]
+		self.refErrors = RefErrors(num)
 
 		# deference the child nodes now
 		#for child in self._allRefNodes:
@@ -566,8 +563,7 @@ class AverageContacts:
 				self.avgErr[i] = (1.0 - self.K) * (self.avgErr[i]) + self.K * self.probe.errors[i]
 
 			# joint variance computation for stability checking
-			for i in range(self.numJoints):
-				self.jointVar[i].addData(self.probe.getServo(i))
+			self.jointVar.add([self.probe.getServo(i) for i in range(self.numJoints)])
 
 			# include all joints for node creation
 			startJoint = 0
@@ -578,16 +574,16 @@ class AverageContacts:
 			# 3. hypothesize the slip mode
 			# 4. reactivate the nodes when things become stable again
 
+			# stability error of every active reference node, one call for all joints; nodes
+			# activated or deactivated in the loop below only change their own joint
+			self.refErrors.update(self.probe.getProbeState()['joints'], self.activeRef)
+			refReached = self.refErrors.reached
+
 			for i in range(startJoint,endJoint):
 
 				if self.activeRef[i]:
 
-					probeState = self.probe.getProbeState()
-					joints = probeState['joints']
-
-					self.activeRefPtr[i].computeStabilityError(joints)
-					
-					if self.activeRefPtr[i].isMaxErrorReached():
+					if refReached[i]:
 
 						#print "maxErrorReached for", i, "because maxError =", self.activeRefPtr[i].getMaxStabilityError(), "and currError =", self.activeRefPtr[i].getStabilityError()
 						self.deactivateNode(i)
@@ -599,7 +595,7 @@ class AverageContacts:
 							#print "WARNING: all active reference nodes lost!  Last is node", i, "due to maxError"
 
 						# reset variance calculation
-						self.jointVar[i].reset()
+						self.jointVar.reset(i)
 
 				if self.mask[i] < 1.0 and self.maxErrorReached[i]:
 					self.maxErrorReached[i] = False
@@ -623,9 +619,10 @@ class AverageContacts:
 					#	print "WARNING: all active reference nodes lost!  Last is node", i, "due to mask"
 
 					# reset variance calculation
-					self.jointVar[i].reset()
+					self.jointVar.reset(i)
 
 
+			jointStable = self.jointVar.is_stable()
 			for i in range(startJoint,endJoint):
 				if not self.activeRef[i]:
 
@@ -639,9 +636,8 @@ class AverageContacts:
 					if high >= self.numJoints:
 						high = self.numJoints
 
-					for j in range(low,high):
-						if not self.jointVar[j].isStable():
-							isStable = False
+					if not jointStable[low:high].all():
+						isStable = False
 
 					# the neighborhood has stabled, now lets reactivate the reference
 					if isStable and self.mask[i] > self.maskThresh and self.maskTime[i] > self.timeThresh:
@@ -815,6 +811,7 @@ class AverageContacts:
 		newNode.setGroundTruthPose(gndPose[0],gndPose[1],gndPose[2])
 
 		self.activeRefPtr[newJointID] = newNode	
+		self.refErrors.attach(newJointID, newNode)
 
 		# record it to the array so we can access it later
 		self.refPoints.append(newNode)	
@@ -970,6 +967,7 @@ class AverageContacts:
 		newNode.setGroundTruthPose(gndPose[0],gndPose[1],gndPose[2])
 
 		self.activeRefPtr[newJointID] = newNode	
+		self.refErrors.attach(newJointID, newNode)
 
 		# record it to the array so we can access it later
 		self.refPoints.append(newNode)	

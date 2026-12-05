@@ -12,6 +12,8 @@ Runs one bounded legacy run (``tools/record_fixtures.py``, 4 nodes, about 25 s) 
 
 The pickle holds only lists, tuples, floats, ints and strings. Run while the Cython modules
 still exist; the replacements are tested against this file after the modules are deleted.
+``transform``, ``stability``, ``reference`` and ``func`` were deleted in phase 5, so rerunning this
+needs a checkout from before that commit.
 
     .venv/bin/python tools/record_geometry_parity.py [--out PATH] [--trace DIR]
 """
@@ -128,6 +130,25 @@ def refnode_sequence() -> list:
     return seqs
 
 
+def transform_grid() -> list:
+    """getJointFromJoint for every (origin, target) pair in -1..39 on random postures."""
+    from transform import Transform
+
+    rng = random.Random(2)
+    out = []
+    for _ in range(3):
+        joints = [rng.uniform(-1.2, 1.2) for _ in range(39)]
+        t = Transform()
+        t.setJoints(joints)
+        origin = [rng.uniform(-2, 2), rng.uniform(-2, 2), rng.uniform(-3, 3)]
+        res = {}
+        for o in range(-1, 40):
+            for g in range(-1, 40):
+                res[(o, g)] = list(t.getJointFromJoint(list(origin), o, g))
+        out.append((joints, origin, res))
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
@@ -147,6 +168,7 @@ def main() -> None:
         "transform_log": merged["Transform"]["samples"][:TRANSFORM_LOG],
         "stability_seq": stability_sequence(),
         "refnode_seq": refnode_sequence(),
+        "transform_grid": transform_grid(),
     }
     opts.out.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(opts.out, "wb") as f:
