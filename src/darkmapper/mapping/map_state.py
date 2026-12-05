@@ -1,3 +1,4 @@
+import json
 import random
 import time
 from copy import copy, deepcopy
@@ -7,6 +8,8 @@ from operator import itemgetter
 from uuid import uuid4
 
 import pylab
+
+from darkmapper.perception.io import to_plain
 
 from .functions import diffAngle, logFunction
 from .landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
@@ -2182,39 +2185,20 @@ class MapState:
 
     @logFunction
     def saveState(self, saveCount):
-
-        saveFile = ""
-
-        saveFile += "self.pathClasses = " + repr(self.pathClasses) + "\n"
-        saveFile += "self.pathTermsVisited = " + repr(self.pathTermsVisited) + "\n"
-        saveFile += "self.pathIDs = " + repr(self.pathIDs) + "\n"
-        saveFile += "self.paths = " + repr(self.paths) + "\n"
-        saveFile += "self.hulls = " + repr(self.hulls) + "\n"
-
-        saveFile += "self.nodeRawPoses = " + repr(self.nodeRawPoses) + "\n"
-        saveFile += "self.nodePoses = " + repr(self.nodePoses) + "\n"
-        saveFile += "self.gndPoses = " + repr(self.gndPoses) + "\n"
-        saveFile += "self.gndRawPoses = " + repr(self.gndRawPoses) + "\n"
-        saveFile += "self.hypothesisID = " + repr(self.hypothesisID) + "\n"
-
-        f = open("mapStateSave_%04u_%04u.txt" % (self.hypothesisID, saveCount), "w")
-        f.write(saveFile)
-        f.close()
-
-    @logFunction
-    def restoreState(self, dirName, numNodes):
-
-        print(
-            "loading" + dirName + "/mapStateSave_%04u_%04u.txt" % (self.hypothesisID, numNodes + 1)
-        )
-        f = open(dirName + "/mapStateSave_%04u_%04u.txt" % (self.hypothesisID, numNodes + 1))
-        saveStr = f.read()
-        print(saveStr)
-        f.close()
-
-        saveStr = saveStr.replace("\r\n", "\n")
-
-        exec(saveStr)
+        state = {
+            "pathClasses": self.pathClasses,
+            "pathTermsVisited": self.pathTermsVisited,
+            "pathIDs": self.pathIDs,
+            "paths": self.paths,
+            "hulls": self.hulls,
+            "nodeRawPoses": self.nodeRawPoses,
+            "nodePoses": self.nodePoses,
+            "gndPoses": self.gndPoses,
+            "gndRawPoses": self.gndRawPoses,
+            "hypothesisID": self.hypothesisID,
+        }
+        with open("mapStateSave_%04u_%04u.json" % (self.hypothesisID, saveCount), "w") as f:
+            json.dump(state, f, default=to_plain)
 
     # member access methods
 

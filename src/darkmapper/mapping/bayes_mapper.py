@@ -1,3 +1,4 @@
+import json
 import random
 import time
 import traceback
@@ -8,6 +9,8 @@ from operator import itemgetter
 import matplotlib.pyplot as plt
 import pylab
 from numpy import matrix
+
+from darkmapper.perception.io import to_plain
 
 from . import gen_icp
 from .functions import logFunction
@@ -297,59 +300,33 @@ class BayesMapper:
 
     @logFunction
     def saveState(self):
+        """Write ``stateSave_<node>.json`` and one ``mapStateSave_<hyp>_<node>.json`` per map
+        hypothesis into the cwd."""
+        p = self.poseData
+        state = {
+            "walls": self.walls,
+            "numNodes": p.numNodes,
+            "particleIDs": self.particleIDs,
+            "medialAxes": p.medialAxes,
+            "aHulls": p.aHulls,
+            "isBowties": p.isBowties,
+            "faceDirs": p.faceDirs,
+            "medialLongPaths": p.medialLongPaths,
+            "numLeafs": p.numLeafs,
+            "correctedPostures": p.correctedPostures,
+            "isNodeFeatureless": p.isNodeFeatureless,
+            "frontProbeError": p.frontProbeError,
+            "backProbeError": p.backProbeError,
+            "travelDirs": p.travelDirs,
+            "spatialFeatures": p.spatialFeatures,
+            "mapHypIDs": list(self.mapHyps.keys()),
+        }
+        saveCount = p.numNodes - 1
+        with open("stateSave_%04u.json" % saveCount, "w") as f:
+            json.dump(state, f, default=to_plain)
 
-        saveFile = ""
-
-        saveFile += "self.walls = " + repr(self.walls) + "\n"
-
-        saveFile += "self.poseData.numNodes = " + repr(self.poseData.numNodes) + "\n"
-        saveFile += "self.particleIDs = " + repr(self.particleIDs) + "\n"
-        saveFile += "self.poseData.medialAxes = " + repr(self.poseData.medialAxes) + "\n"
-        saveFile += "self.poseData.aHulls = " + repr(self.poseData.aHulls) + "\n"
-        saveFile += "self.poseData.isBowties = " + repr(self.poseData.isBowties) + "\n"
-        saveFile += "self.poseData.faceDirs = " + repr(self.poseData.faceDirs) + "\n"
-        saveFile += "self.poseData.medialLongPaths = " + repr(self.poseData.medialLongPaths) + "\n"
-        saveFile += "self.poseData.numLeafs = " + repr(self.poseData.numLeafs) + "\n"
-        saveFile += (
-            "self.poseData.correctedPostures = " + repr(self.poseData.correctedPostures) + "\n"
-        )
-        saveFile += (
-            "self.poseData.isNodeFeatureless = " + repr(self.poseData.isNodeFeatureless) + "\n"
-        )
-        saveFile += "self.poseData.frontProbeError = " + repr(self.poseData.frontProbeError) + "\n"
-        saveFile += "self.poseData.backProbeError = " + repr(self.poseData.backProbeError) + "\n"
-        saveFile += "self.poseData.travelDirs = " + repr(self.poseData.travelDirs) + "\n"
-        saveFile += "self.poseData.spatialFeatures = " + repr(self.poseData.spatialFeatures) + "\n"
-
-        saveFile += "mapHypIDs = " + repr(list(self.mapHyps.keys())) + "\n"
-
-        f = open("stateSave_%04u.txt" % (self.poseData.numNodes - 1), "w")
-        f.write(saveFile)
-        f.close()
-
-        # SAVE STATE
         for k in list(self.mapHyps.keys()):
-            self.mapHyps[k].saveState(self.poseData.numNodes - 1)
-
-    @logFunction
-    def restoreState(self, dirName, numNodes):
-
-        print("loading" + dirName + "/stateSave_%04u.txt" % (numNodes))
-        f = open(dirName + "/stateSave_%04u.txt" % (numNodes))
-        saveStr = f.read()
-        print(saveStr)
-        f.close()
-
-        saveStr = saveStr.replace("\r\n", "\n")
-
-        self.poseData = PoseData()
-        saveVars = {"self": self}
-        exec(saveStr, globals(), saveVars)
-        mapHypIDs = saveVars.get("mapHypIDs")
-
-        for hid in mapHypIDs:
-            self.mapHyps[hid] = MapState(self.poseData, hid)
-            self.mapHyps[hid].restoreState(dirName, numNodes)
+            self.mapHyps[k].saveState(saveCount)
 
     @logFunction
     def selectSplice(
