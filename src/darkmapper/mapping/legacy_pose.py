@@ -1,7 +1,9 @@
-from .functions import copy, normalizeAngle, numpy
 from copy import copy
+from math import acos, asin, cos, fabs, sin, sqrt
+
 from numpy import array, dot, transpose
-from math import acos, asin, cos, dist, fabs, sin, sqrt
+
+from .functions import normalizeAngle
 
 
 class Pose:

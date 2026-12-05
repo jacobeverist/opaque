@@ -1,58 +1,35 @@
-from .legacy_pose import Pose
-import math
-import ctypes, os, sys
-import multiprocessing as processing
-from copy import copy, deepcopy
-from math import comb, fabs, radians
-from copy import replace
-from .functions import Image, computeMedialAxis, copy, deepcopy, diffAngle, dist, doAlpha, findClosestPoint, floor, logFunction, matrix, numpy, pi, sys, traceback
 import random
-from subprocess import Popen, PIPE
-from PIL import Image
-from .functions import computeMedialAxis, doAlpha
-from darkmapper.geometry import graph
-from .local_node import getLongestPath
-from . import gen_icp
-from .spline_fit import SplineFit
-import pylab
-import numpy
+import time
+from copy import copy, deepcopy
+from itertools import product
+from math import fabs, floor, pi, sqrt
 from operator import itemgetter
-import hashlib
-from .splices import getMultiDeparturePoint, orientPath, orientPathLean
+from uuid import uuid4
+
+import pylab
+
+from .functions import diffAngle, logFunction
+from .landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
+from .legacy_pose import Pose
 
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from .particle_filter import (
-    multiParticleFitSplice,
-    batchLocalizeParticle,
-    batchDisplaceParticles,
     Particle,
+    batchDisplaceParticles,
+    batchLocalizeParticle,
 )
-import time
-import traceback
-from uuid import uuid4
-
-from itertools import product
-
 from .shoots import (
-    computeShootSkeleton,
-    spliceSkeletons,
-    computeGlobalControlPoses,
     batchJointBranch,
-    trimBranch,
-    getBranchPoint,
+    computeGlobalControlPoses,
+    computeShootSkeleton,
     ensureEnoughPoints,
     getInitSkeletonBranchPoint,
-    getSkeletonBranchPoint,
     getSkeletonPath,
+    spliceSkeletons,
 )
-from .landmarks import (
-    Pose,
-    computeConsistency,
-    computeGlobalControlPoses,
-    getNodeLandmark,
-    nodeToGlobalLandmarks,
-    sqrt,
-)
+from .splices import orientPathLean
+from .spline_fit import SplineFit
+
 # from shoots import *
 
 pylab.ioff()
@@ -2204,7 +2181,7 @@ class MapState:
         print(
             "loading" + dirName + "/mapStateSave_%04u_%04u.txt" % (self.hypothesisID, numNodes + 1)
         )
-        f = open(dirName + "/mapStateSave_%04u_%04u.txt" % (self.hypothesisID, numNodes + 1), "r")
+        f = open(dirName + "/mapStateSave_%04u_%04u.txt" % (self.hypothesisID, numNodes + 1))
         saveStr = f.read()
         print(saveStr)
         f.close()
@@ -3320,7 +3297,7 @@ class MapState:
     def addNode(self, nodeID, pathID):
 
         print("adding node", nodeID, "to path", pathID)
-        if not nodeID in self.pathClasses[pathID]["nodeSet"]:
+        if nodeID not in self.pathClasses[pathID]["nodeSet"]:
             self.pathClasses[pathID]["nodeSet"].append(nodeID)
 
             """ convert the controlPose to coordinates local to the parent frame """

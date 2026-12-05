@@ -1,7 +1,8 @@
 #!/usr/bin/python
+from math import sqrt
+
 from .legacy_pose import Pose
 from .shoots import computeGlobalControlPoses
-from math import sqrt
 
 
 def nodeToGlobalLandmarks(
@@ -28,7 +29,7 @@ def nodeToGlobalLandmarks(
 
                 # print "landmark_N:", nodeID, landmarkPoint_N, nodePose_L
 
-                if not nodeID in exemptNodes:
+                if nodeID not in exemptNodes:
                     # nodeID != nodeID0 and nodeID != nodeID1:
                     landmarkPoint_L = poseFrame_L.convertLocalToGlobal(landmarkPoint_N)
                     # print "landmark_L:", nodeID, landmarkPoint_L, controlPoses_G[pathID]

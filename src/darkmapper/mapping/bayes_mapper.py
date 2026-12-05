@@ -1,27 +1,24 @@
-from .local_node import getLongestPath, computeHullAxis
-from .stable_curve import StableCurve
-from .spline_fit import SplineFit
-from .legacy_pose import Pose
-from .pose_data import PoseData
-from .map_process import addToPaths2
-from .shoots import computeGlobalControlPoses
-from . import gen_icp
-from copy import replace
-from .functions import copy, dist, logFunction, matrix, pi, sqrt, traceback
-from operator import itemgetter
-import cProfile
+import random
 import time
 import traceback
-import math
-import cProfile
+from copy import copy
+from math import pi, sqrt
+from operator import itemgetter
 
-from .splices import getMultiDeparturePoint, orientPath
-import pylab
 import matplotlib.pyplot as plt
+import pylab
+from numpy import matrix
 
+from . import gen_icp
+from .functions import logFunction
+from .legacy_pose import Pose
+from .local_node import computeHullAxis
+from .map_process import addToPaths2
 from .map_state import MapState
-
-import random
+from .pose_data import PoseData
+from .shoots import computeGlobalControlPoses
+from .splices import getMultiDeparturePoint, orientPath
+from .spline_fit import SplineFit
 
 
 def printStack():
@@ -339,7 +336,7 @@ class BayesMapper:
     def restoreState(self, dirName, numNodes):
 
         print("loading" + dirName + "/stateSave_%04u.txt" % (numNodes))
-        f = open(dirName + "/stateSave_%04u.txt" % (numNodes), "r")
+        f = open(dirName + "/stateSave_%04u.txt" % (numNodes))
         saveStr = f.read()
         print(saveStr)
         f.close()

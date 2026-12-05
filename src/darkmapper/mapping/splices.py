@@ -1,17 +1,17 @@
-import pylab
-import numpy
-import os, sys
-from .gen_icp import findClosestPointWithAngle, computeMatchErrorP
-from .functions import normalizeAngle, diffAngle, logFunction
 from copy import copy, deepcopy
-from .spline_fit import SplineFit
-from .legacy_pose import Pose
-from math import pi, sqrt, acos, fabs, cos, sin
-from . import icp_compat as nelminICP
-from .icp_compat import matchPairs, matchErrors
+from math import acos, cos, fabs, pi, sin, sqrt
 
-from scipy.spatial import cKDTree
+import numpy
+import pylab
 from numpy import array
+from scipy.spatial import cKDTree
+
+from . import icp_compat as nelminICP
+from .functions import diffAngle, normalizeAngle
+from .gen_icp import findClosestPointWithAngle
+from .icp_compat import matchErrors, matchPairs
+from .legacy_pose import Pose
+from .spline_fit import SplineFit
 
 renderGlobalPlotCount = 0
 

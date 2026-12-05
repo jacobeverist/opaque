@@ -1,5 +1,7 @@
-from .functions import cos, normalizeAngle, sin
+from math import cos, sin
+
 from .diff_stability import DiffStability
+from .functions import normalizeAngle
 
 """
 1. reset the root node to (0,0,0)

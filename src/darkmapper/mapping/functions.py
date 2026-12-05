@@ -1,12 +1,13 @@
-from math import acos, cos, dist, floor, pi, sin, sqrt
+import sys
 from copy import copy, deepcopy
+from math import acos, cos, floor, pi, sin, sqrt
+
 import numpy
+from numpy import matrix
 from PIL import Image
+
 from darkmapper.geometry.polygons import alpha_shape
 from darkmapper.geometry.skeleton import skeleton_image
-from numpy import matrix
-import sys
-import traceback
 
 
 def logFunction(func):

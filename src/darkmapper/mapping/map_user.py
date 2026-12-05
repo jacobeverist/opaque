@@ -1,17 +1,19 @@
-from . import bayes_mapper as BayesMapper
-from .local_node import LocalNode, getLongestPath, computeHullAxis
-from .map_process import getInPlaceGuess, getStepGuess
-from .legacy_pose import Pose
-import pylab
-import numpy
-from math import pi
-import matplotlib.patches as mpatches
-from .spline_fit import SplineFit
-
-from math import fabs
-from .functions import cos, deepcopy, dist, findClosestPoint, normalizeAngle, numpy, pi, sin, sqrt
 import pickle as pickle
+from copy import deepcopy
+from math import cos, fabs, sin, sqrt
+
+import matplotlib.patches as mpatches
+import numpy
+import pylab
+
+from . import bayes_mapper as BayesMapper
+from .functions import normalizeAngle
+from .legacy_pose import Pose
+from .local_node import LocalNode, computeHullAxis
+from .map_process import getInPlaceGuess, getStepGuess
+from .spline_fit import SplineFit
 from .stable_pose import StablePose
+
 # from math import *
 
 # Map Space Parameters

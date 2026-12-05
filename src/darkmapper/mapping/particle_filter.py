@@ -1,31 +1,20 @@
+import ctypes
 import multiprocessing as processing
+import os
 import random
+import sys
+import traceback
 from copy import deepcopy
-from .spline_fit import SplineFit
-import pylab
-from math import sqrt, pi
-from .legacy_pose import Pose
-from . import gen_icp
-from math import acos, asin, fabs
-from numpy import array
-import ctypes, os, sys
+from math import fabs, pi, sqrt
 from operator import itemgetter
 
+from . import gen_icp
 from .functions import diffAngle
-from .splices import getMultiDeparturePoint, orientPath, getCurveOverlap, orientPathLean
-from .map_process import getStepGuess, getInPlaceGuess
+from .legacy_pose import Pose
+from .map_process import getInPlaceGuess, getStepGuess
 from .shoots import selectLocalCommonOrigin
-
-from scipy.spatial import KDTree, cKDTree
-from scipy.cluster.hierarchy import fclusterdata, fcluster
-
-from matplotlib.pyplot import show, savefig, clf
-from scipy.spatial.distance import pdist
-from scipy.cluster.hierarchy import linkage, dendrogram
-from numpy.random import rand
-
-import traceback
-import cProfile
+from .splices import getCurveOverlap, getMultiDeparturePoint, orientPath
+from .spline_fit import SplineFit
 
 renderGlobalPlotCount = 0
 

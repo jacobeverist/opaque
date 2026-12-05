@@ -1,19 +1,16 @@
-import os, sys
-from .spline_fit import SplineFit
-from . import gen_icp
-from .legacy_pose import Pose
-from .splices import getMultiDeparturePoint, orientPath, orientPathLean
-
-from .stable_curve import StableCurve
-import math
+from copy import deepcopy
+from math import fabs, sqrt
 from operator import itemgetter
-import time
-import pylab
 
 from numpy import matrix
-from .shoots import Pose, SplineFit, cProfile, deepcopy, diffAngle, fabs, gen_icp, getMultiDeparturePoint, itemgetter, logFunction, matchErrors, math, orientPath, os, pathPlotCount, pylab, renderGlobalPlotCount, sqrt, sys, traceback
-import traceback
-import cProfile
+
+from . import gen_icp
+from .functions import diffAngle, logFunction
+from .legacy_pose import Pose
+from .shoots import renderGlobalPlotCount
+from .splices import getMultiDeparturePoint, orientPathLean
+from .spline_fit import SplineFit
+from .stable_curve import StableCurve
 
 renderGlobalPlotCount = 0
 

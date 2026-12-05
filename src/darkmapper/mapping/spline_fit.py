@@ -1,15 +1,14 @@
-import numpy
-from math import sqrt
-import scipy.interpolate
 import random
-from random import gauss
 from copy import copy
-from math import floor, asin, acos, cos, sin, ceil
-from time import time
-from .functions import closestAngle, diffAngle, makePosesUniform
+from math import acos, asin, ceil, cos, floor, sin, sqrt
+from random import gauss
 
+import numpy
+import scipy.interpolate
+from numpy import append, array
 from scipy.spatial import cKDTree
-from numpy import array, append
+
+from .functions import diffAngle
 
 
 class SplineFit:

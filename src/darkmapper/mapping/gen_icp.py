@@ -38,48 +38,26 @@ http://jacobeverist.com/gen_icp
 
 """
 
-import sys
-import numpy
+import math
+from copy import copy, deepcopy
+
+import matplotlib.pyplot as plt
+import pylab
 import scipy
 import scipy.linalg
 import scipy.optimize
-import math
-import pylab
-from darkmapper.geometry.pca import principal_axes
+
 from . import functions
 from .functions import logFunction
-from subprocess import run
-import traceback
-from math import cos, sin, pi
-import cProfile
-
-from matplotlib.patches import Circle
-import matplotlib.pyplot as plt
-
-from copy import copy
-from copy import deepcopy
-
+from .icp_compat import matchErrors, matchPairs, shapeCostC
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
-
-from PIL import Image
-
-from .icp_compat import shapeCostC
-from .icp_compat import computeMatchErrorP, matchErrors
-from .icp_compat import matchPairs
-
-import time
-
-import os
 
 numIterations = 0
 globalPlotCount = 0
 
+
 from . import icp_compat as nelminICP
-
-
-from scipy.spatial import cKDTree
-from numpy import array
 
 
 def computeOffset(point1, point2, ang1, ang2):

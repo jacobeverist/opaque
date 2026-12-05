@@ -1,15 +1,14 @@
-import numpy
-from math import sqrt
-import scipy.interpolate
-from random import gauss
 from copy import copy
-from math import floor, asin, acos
-from time import time
-from numpy import linspace, concatenate
+from math import acos, asin, floor, sqrt
+
+import numpy
+import scipy
+import scipy.interpolate
+from numpy import linspace
+
+from darkmapper.geometry.pca import principal_axes
 
 from .legacy_pose import Pose
-from darkmapper.geometry.pca import principal_axes
-import scipy
 
 "Gross Posture Approximation Curve"
 

@@ -1,31 +1,38 @@
-import cProfile
-import random
-import math
-import os
-import sys
-from darkmapper.geometry import graph
-from math import fabs
-from copy import replace
-from .functions import Image, Intersect, acos, computeMedialAxis, copy, cos, deepcopy, diffAngle, dist, doAlpha, floor, logFunction, makePolygonUniform, normalizeAngle, numpy, pi, sin, sqrt, sys, traceback
-from PIL import Image
-import hashlib
-from .functions import computeMedialAxis, doAlpha
-from .spline_fit import SplineFit
-from .legacy_pose import Pose
-from .local_node import getLongestPath
-import pylab
-from . import gen_icp
-from .icp_compat import computeMatchErrorP, matchErrors
-from .splices import getMultiDeparturePoint, orientPath
-
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-import traceback
 import ctypes
+import hashlib
+import math
 import multiprocessing as processing
-from scipy.spatial import cKDTree
-from numpy import array
+import os
+import random
+import sys
+import traceback
+from copy import copy, deepcopy
+from math import acos, cos, fabs, floor, pi, sin, sqrt
 from operator import itemgetter
 
+import PIL.Image as Image
+import pylab
+from numpy import array
+from scipy.spatial import cKDTree
+
+from darkmapper.geometry import graph
+
+from . import gen_icp
+from .functions import (
+    Intersect,
+    computeMedialAxis,
+    diffAngle,
+    doAlpha,
+    logFunction,
+    makePolygonUniform,
+    normalizeAngle,
+)
+from .icp_compat import matchErrors
+from .legacy_pose import Pose
+from .local_node import getLongestPath
+from .splices import orientPath
+from .spline_fit import SplineFit
 
 renderGlobalPlotCount = 0
 pathPlotCount = 0
