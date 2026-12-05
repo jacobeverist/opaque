@@ -1,4 +1,4 @@
-"""Parity of darkmapper.geometry.icp (through darkmapper.mapping.icp_compat) with Cython icp/nelminICP."""
+"""Parity of darkmapper.geometry.icp (via mapping.icp_compat) with Cython icp/nelminICP."""
 
 import sys
 from pathlib import Path

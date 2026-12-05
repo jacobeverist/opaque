@@ -213,8 +213,8 @@ def main() -> None:
 def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
     """Record, per node, the ordered map events: occupancy updates, contacts, synchs, plots.
     Keyed by the node's maps object: a node can be replaced by a new one with the same ID."""
-    from darkmapper.perception.local_maps import LocalMaps
     from darkmapper.mapping.local_node import LocalNode
+    from darkmapper.perception.local_maps import LocalMaps
 
     events: dict[int, list[tuple[str, Any]]] = {}
 
