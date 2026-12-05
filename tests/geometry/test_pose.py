@@ -1,7 +1,7 @@
 """Pose against the legacy maps/Pose.py arithmetic.
 
 The arrays are equal bitwise on the development machine; numpy selects its vectorized sin/cos by
-CPU, so other machines differ in the last digits and those comparisons have a tolerance."""
+CPU, so other machines differ in the last digits and the comparisons have a tolerance."""
 
 import sys
 from pathlib import Path
@@ -25,5 +25,9 @@ def test_pose_matches_legacy() -> None:
         want = np.array([old.convertLocalToGlobal(list(p)) for p in pts])
         np.testing.assert_allclose(new.local_to_global(pts), want, rtol=0, atol=1e-9)
         q = list(rng.normal(size=3))
-        assert new.global_pose_to_local(q) == old.convertGlobalPoseToLocal(q)
-        assert new.local_offset_to_global(q) == old.convertLocalOffsetToGlobal(q)
+        np.testing.assert_allclose(
+            new.global_pose_to_local(q), old.convertGlobalPoseToLocal(q), atol=1e-9
+        )
+        np.testing.assert_allclose(
+            new.local_offset_to_global(q), old.convertLocalOffsetToGlobal(q), atol=1e-9
+        )
