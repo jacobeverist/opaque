@@ -1,8 +1,9 @@
 name: ci
 
+# Disabled by default: tests run locally (uv run ruff check, ruff format --check, pyright,
+# pytest). Runs only when started by hand from the Actions tab or `gh workflow run ci`.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
