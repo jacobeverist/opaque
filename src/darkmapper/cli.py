@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from darkmapper import config as cfg_mod
+from darkmapper import output as run_output
 from darkmapper.config import RunConfig
 
 
@@ -39,13 +40,15 @@ def build(cfg: RunConfig) -> tuple[Any, Any, list]:
 
 
 def run(probe: Any, visualizers: list) -> None:
-    """Step until the navigator ends the run (it calls ``exit()`` after ``max_poses`` nodes)."""
+    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes)."""
+    from darkmapper.control.navigator import RunFinished
+
     try:
         while True:
             probe.frameStarted()
             for vis in visualizers:
                 vis.update(probe.errors)
-    except SystemExit:
+    except RunFinished:
         print("finished: max_poses reached")
     finally:
         for vis in visualizers:
@@ -69,6 +72,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--record", help="write a video of the run (.mp4 or .gif)")
     p.add_argument("--record-every", type=int, default=4, help="video frame stride")
     p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
+    p.add_argument("--plots", action="store_true", help="write debug plots and map snapshots")
     return parser
 
 
@@ -93,6 +97,7 @@ def main(argv: list[str] | None = None) -> None:
 
     matplotlib.use("Agg")
     sys.setrecursionlimit(10000)
+    run_output.set_plots(args.plots)
 
     out = args.out or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     record = str(Path(args.record).resolve()) if args.record else None

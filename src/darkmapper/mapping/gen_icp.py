@@ -47,10 +47,21 @@ import scipy
 import scipy.linalg
 import scipy.optimize
 
+from darkmapper import output as run_output
+
 from . import functions
 from . import icp_compat as nelminICP
 from .functions import logFunction
 from .icp_compat import matchErrors, matchPairs, shapeCostC
+from .icp_geometry import (
+    addGPACVectorCovariance,
+    computeEnclosingCircle,
+    computeOffset,
+    dispOffset,
+    dispPoint,
+    findClosestPointInA,
+    isInCircle,
+)
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
@@ -58,255 +69,14 @@ numIterations = 0
 globalPlotCount = 0
 
 
-def computeOffset(point1, point2, ang1, ang2):
-    # corner points and orientations
-    overlapPoint1Pose = [point1[0], point1[1], ang1]
-    overlapPoint2Pose = [point2[0], point2[1], ang2]
-
-    # convert the desired intersection point on curve 1 into global coordinates
-    poseProfile1 = Pose([0.0, 0.0, 0.0])
-
-    # now convert this point into a pose, and perform the inverse transform using corner2Pose
-    desGlobalPose2 = Pose(overlapPoint1Pose)
-
-    # perform inverse offset from the destination pose
-    negCurve2Pose = desGlobalPose2.doInverse(overlapPoint2Pose)
-
-    # relative pose between pose 1 and pose 2 to make corners coincide and same angle
-    resPose2 = desGlobalPose2.convertLocalOffsetToGlobal(negCurve2Pose)
-    localOffset = poseProfile1.convertGlobalPoseToLocal(resPose2)
-
-    return [localOffset[0], localOffset[1], localOffset[2]]
-
-
 # displace the point by the offset plus modify it's covariance
 # displace the point by the offset plus modify it's covariance
-
-
-def dispPoint(p, offset):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    px = p[0]
-    py = p[1]
-
-    tx = px * math.cos(theta) - py * math.sin(theta) + xd
-    ty = px * math.sin(theta) + py * math.cos(theta) + yd
-
-    p_off = [tx, ty]
-
-    Cv = p[2]
-
-    r11 = math.cos(theta)
-    r12 = -math.sin(theta)
-    r21 = math.sin(theta)
-    r22 = r11
-
-    c11 = Cv[0][0]
-    c12 = Cv[0][1]
-    c21 = Cv[1][0]
-    c22 = Cv[1][1]
-
-    res11 = r11 * (c11 * r11 + c12 * r12) + r12 * (c21 * r11 + c22 * r12)
-    res12 = r11 * (c11 * r21 + c12 * r22) + r12 * (c21 * r21 + c22 * r22)
-    res21 = r21 * (c11 * r11 + c12 * r12) + r22 * (c21 * r11 + c22 * r12)
-    res22 = r21 * (c11 * r21 + c12 * r22) + r22 * (c21 * r21 + c22 * r22)
-
-    Ca = [[res11, res12], [res21, res22]]
-    p_off.append(Ca)
-
-    return p_off
 
 
 # displace the point by the offset only.  No covariance
 
 
-def dispOffset(p, offset):
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    px = p[0]
-    py = p[1]
-
-    p_off = [
-        px * math.cos(theta) - py * math.sin(theta) + xd,
-        px * math.sin(theta) + py * math.cos(theta) + yd,
-    ]
-
-    return p_off
-
-
-def disp(ai, bi, T):
-
-    temp = T * ai
-    result = bi - temp
-
-    result[2] = 1.0
-
-    return result
-
-
-def computeMatchError(offset, a, b, Ca, Cb):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    ax = a[0]
-    ay = a[1]
-
-    bx = b[0]
-    by = b[1]
-
-    tx = ax * math.cos(theta) - ay * math.sin(theta) + xd
-    ty = ax * math.sin(theta) + ay * math.cos(theta) + yd
-    dx = bx - tx
-    dy = by - ty
-
-    r11 = math.cos(theta)
-    r12 = -math.sin(theta)
-    r21 = math.sin(theta)
-    r22 = r11
-
-    c11 = Ca[0][0]
-    c12 = Ca[0][1]
-    c21 = Ca[1][0]
-    c22 = Ca[1][1]
-
-    b11 = Cb[0][0]
-    b12 = Cb[0][1]
-    b21 = Cb[1][0]
-    b22 = Cb[1][1]
-
-    res11 = b11 + r11 * (c11 * r11 + c12 * r12) + r12 * (c21 * r11 + c22 * r12)
-    res12 = b12 + r11 * (c11 * r21 + c12 * r22) + r12 * (c21 * r21 + c22 * r22)
-    res21 = b21 + r21 * (c11 * r11 + c12 * r12) + r22 * (c21 * r11 + c22 * r12)
-    res22 = b22 + r21 * (c11 * r21 + c12 * r22) + r22 * (c21 * r21 + c22 * r22)
-
-    resDet = res22 * res11 - res12 * res21
-
-    q11 = res22 / resDet
-    q12 = -res12 / resDet
-    q21 = -res21 / resDet
-    q22 = res11 / resDet
-
-    errVal = dx * (dx * q11 + dy * q12) + dy * (dx * q21 + dy * q22)
-
-    return errVal
-
-
-def computeVectorCovariance(vec, x_var, y_var):
-
-    c11 = x_var
-    c12 = c21 = 0.0
-    c22 = y_var
-
-    mag = math.sqrt(vec[0] ** 2 + vec[1] ** 2)
-    normVec = [vec[0] / mag, vec[1] / mag]
-
-    if normVec[1] == 0:
-        r22 = r11 = 1.0
-        r12 = r21 = 0.0
-
-    else:
-        B = -1 / (normVec[1] + normVec[0] ** 2 / normVec[1])
-        A = -normVec[0] * B / normVec[1]
-
-        r22 = r11 = A
-        r12 = -B
-        r21 = B
-
-    res11 = r11 * (c11 * r11 + c12 * r21) + r21 * (c21 * r11 + c22 * r21)
-    res12 = r11 * (c11 * r12 + c12 * r22) + r21 * (c21 * r12 + c22 * r22)
-    res21 = r12 * (c11 * r11 + c12 * r21) + r22 * (c21 * r11 + c22 * r21)
-    res22 = r12 * (c11 * r12 + c12 * r22) + r22 * (c21 * r12 + c22 * r22)
-
-    Ca = [[res11, res12], [res21, res22]]
-
-    return Ca
-
-
-def findClosestPointInA(a_trans, b):
-
-    minDist = 1e100
-    minPoint = None
-    min_i = 0
-
-    for i in range(len(a_trans)):
-        p = a_trans[i]
-
-        dist = math.sqrt((p[0] - b[0]) ** 2 + (p[1] - b[1]) ** 2)
-        if dist < minDist:
-            minPoint = copy(p)
-            minDist = dist
-            min_i = i
-
-    if minPoint is not None:
-        return minPoint, min_i, minDist
-    else:
-        raise
-
-
-def findClosestPointWithAngle(points1, pnt, angleThresh):
-
-    # print "findClosestPointWithAngle:", len(points1), pnt, angleThresh
-
-    ax = pnt[0]
-    ay = pnt[1]
-    a_theta = pnt[2]
-
-    minDist = 1e100
-    minPoint = None
-    minI = 0
-
-    for i in range(len(points1)):
-        p = points1[i]
-
-        angDiff = abs(functions.normalizeAngle(a_theta - p[2]))
-
-        if angleThresh > angDiff or (math.pi - angleThresh) < angDiff:
-            dist = math.sqrt((p[0] - ax) ** 2 + (p[1] - ay) ** 2)
-            if dist < minDist:
-                minPoint = copy(p)
-                minDist = dist
-                minI = i
-
-    if minPoint is not None:
-        return minPoint, minI, minDist
-    else:
-        raise
-
-
 # for point T*a, find the closest point b in B
-def findClosestPointInB(b_data, a, offset):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    ax = a[0]
-    ay = a[1]
-    a_off = [
-        ax * math.cos(theta) - ay * math.sin(theta) + xd,
-        ax * math.sin(theta) + ay * math.cos(theta) + yd,
-    ]
-
-    minDist = 1e100
-    minPoint = None
-
-    for p in b_data:
-        dist = math.sqrt((p[0] - a_off[0]) ** 2 + (p[1] - a_off[1]) ** 2)
-        if dist < minDist:
-            minPoint = copy(p)
-            minDist = dist
-
-    if minPoint is not None:
-        return minPoint, minDist
-    else:
-        raise
 
 
 def medialOverlapCostFunc(params, match_pairs, poses_1, poses_2, uHigh, uLow, u1):
@@ -422,60 +192,10 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
     return lowCount, midCount, highCount
 
 
-def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):
-
-    newPoints = []
-
-    for p in points:
-        C = [[high_var, 0.0], [0.0, high_var]]
-
-        # the covariance matrix that enforces the point-to-plane constraint
-        normVec = [math.cos(p[2] + math.pi / 2.0), math.sin(p[2] + math.pi / 2.0)]
-        C = computeVectorCovariance(normVec, low_var, high_var)
-
-        newPoints.append([p[0], p[1], C])
-
-    return newPoints
-
-
 # check if a point is contained in a circle
 
 
-def isInCircle(p, radius, center):
-
-    dist = math.sqrt((p[0] - center[0]) ** 2 + (p[1] - center[1]) ** 2)
-    if dist < radius:
-        return True
-
-    return False
-
-
 # check if a point is contained in the polygon, use radius and center to quicken check
-
-
-def computeEnclosingCircle(a_data):
-
-    maxA = 0.0
-    a_p1 = []
-    a_p2 = []
-    for i in range(len(a_data)):
-        p1 = a_data[i]
-
-        for j in range(i + 1, len(a_data)):
-            p2 = a_data[j]
-
-            dist = math.sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
-
-            if dist > maxA:
-                maxA = dist
-                a_p1 = copy(p1)
-                a_p2 = copy(p2)
-
-    radiusA = maxA / 2.0
-
-    centerA = [(a_p1[0] + a_p2[0]) / 2.0, (a_p1[1] + a_p2[1]) / 2.0]
-
-    return radiusA, centerA
 
 
 @logFunction
@@ -690,13 +410,14 @@ def overlapICP(
             lowCount, midCount, highCount = overlapHistogram(
                 [currU, currAng], match_pairs, medialSpline1, medialSpline2, u1
             )
-            pylab.title(
-                "%s %s, ang = %1.3f, hist = %d %d %d"
-                % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
-            )
-            pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
-            pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
-            pylab.savefig("ICP_plot_%06u_0.png" % numIterations)
+            if run_output.plots:
+                pylab.title(
+                    "%s %s, ang = %1.3f, hist = %d %d %d"
+                    % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
+                )
+                pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
+                pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
+                pylab.savefig("ICP_plot_%06u_0.png" % numIterations)
             pylab.clf()
 
         newParam = scipy.optimize.fmin(
@@ -819,13 +540,14 @@ def overlapICP(
             lowCount, midCount, highCount = overlapHistogram(
                 [currU, currAng], match_pairs, medialSpline1, medialSpline2, u1
             )
-            pylab.title(
-                "%s %s, ang = %1.3f, hist = %d %d %d"
-                % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
-            )
-            pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
-            pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
-            pylab.savefig("ICP_plot_%06u_1.png" % numIterations)
+            if run_output.plots:
+                pylab.title(
+                    "%s %s, ang = %1.3f, hist = %d %d %d"
+                    % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
+                )
+                pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
+                pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
+                pylab.savefig("ICP_plot_%06u_1.png" % numIterations)
             pylab.clf()
 
         numIterations += 1
@@ -1115,10 +837,13 @@ def overlapICP_GPU2(
 
         plotEnv(axes2)
 
-        axes2.set_title("%s %s, ang = %1.3f, inplace=%d" % (repr(n1), repr(n2), currAng, inPlace))
-        axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
-        axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
-        fig1.savefig("ICP_plot_%06u_%06u_%06u.png" % (n1, n2, globalPlotCount))
+        if run_output.plots:
+            axes2.set_title(
+                "%s %s, ang = %1.3f, inplace=%d" % (repr(n1), repr(n2), currAng, inPlace)
+            )
+            axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
+            axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
+            fig1.savefig("ICP_plot_%06u_%06u_%06u.png" % (n1, n2, globalPlotCount))
         globalPlotCount += 1
         pylab.clf()
         pylab.figure(1)
@@ -1331,14 +1056,15 @@ def globalOverlapICP_GPU2(
             pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
-                % (n1, n2, u1, currU, currAng, newCost)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
+                    % (n1, n2, u1, currU, currAng, newCost)
+                )
 
-            pylab.xlim(currPose[0] - 4, currPose[0] + 4)
-            pylab.ylim(currPose[1] - 3, currPose[1] + 3)
-            pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
+                pylab.xlim(currPose[0] - 4, currPose[0] + 4)
+                pylab.ylim(currPose[1] - 3, currPose[1] + 3)
+                pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
             pylab.clf()
 
             globalPlotCount += 1
@@ -1626,15 +1352,16 @@ def globalPathToNodeOverlapICP2(
                 xP.append(b[0])
                 yP.append(b[1])
 
-            pylab.title(
-                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, iter = %d"
-                % (n1, n2, u2, currU, currAng, numIterations)
-            )
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, iter = %d"
+                    % (n1, n2, u2, currU, currAng, numIterations)
+                )
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
 
-            pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-            pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
+                pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
+                pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
 
             globalPlotCount += 1
 
@@ -1711,15 +1438,16 @@ def globalPathToNodeOverlapICP2(
             pylab.scatter([p2[0]], [p2[1]], color=(1.0, 0.0, 0.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u1 = %1.3f, U = %1.3f, A = %1.3f, cost = %1.3f, %1.3f, %1.3f"
-                % (n1, n2, u1, currU, currAng, newCost, trueCost, trueCost2)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u1 = %1.3f, U = %1.3f, A = %1.3f, cost = %1.3f, %1.3f, %1.3f"
+                    % (n1, n2, u1, currU, currAng, newCost, trueCost, trueCost2)
+                )
 
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
 
-            pylab.savefig("ICP_plot_%06u_001.png" % globalPlotCount)
+                pylab.savefig("ICP_plot_%06u_001.png" % globalPlotCount)
 
             pylab.clf()
 
@@ -1760,14 +1488,15 @@ def globalPathToNodeOverlapICP2(
             pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
 
             plotEnv()
-            pylab.title(
-                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
-                % (n1, n2, u2, currU, currAng, trueCost)
-            )
+            if run_output.plots:
+                pylab.title(
+                    "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
+                    % (n1, n2, u2, currU, currAng, trueCost)
+                )
 
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
-            pylab.savefig("ICP_plot_%06u_002.png" % globalPlotCount)
+                pylab.xlim(-5, 10)
+                pylab.ylim(-8, 8)
+                pylab.savefig("ICP_plot_%06u_002.png" % globalPlotCount)
 
         globalPlotCount += 1
 
@@ -1912,14 +1641,15 @@ def globalPathToNodeOverlapICP2(
         ax2.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
 
         plotEnv(ax2)
-        ax2.set_title(
-            "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
-            % (n1, n2, u2, currU, currAng, trueCost)
-        )
+        if run_output.plots:
+            ax2.set_title(
+                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
+                % (n1, n2, u2, currU, currAng, trueCost)
+            )
 
-        ax2.set_xlim(-4, 4)
-        ax2.set_ylim(-3, 3)
-        plt.savefig("ICP_plot_%06u.png" % globalPlotCount)
+            ax2.set_xlim(-4, 4)
+            ax2.set_ylim(-3, 3)
+            plt.savefig("ICP_plot_%06u.png" % globalPlotCount)
         plt.clf()
         plt.close()
 
@@ -1955,6 +1685,8 @@ def plotEnv(axes=0):
 
     # cross - junctions, test 6
 
+    if not run_output.plots:
+        return
     wall1 = [
         [-14.0, -0.2],
         [-4.0, -0.2],
@@ -2000,6 +1732,8 @@ def plotEnv(axes=0):
 
 def draw_matches(match_pairs, offset, axes=0):
 
+    if not run_output.plots:
+        return
     if axes == 0:
         for pair in match_pairs:
             a_off = dispOffset(pair[0], offset)

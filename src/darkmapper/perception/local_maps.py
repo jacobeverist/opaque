@@ -232,6 +232,7 @@ class LocalMaps:
         self.plot_obstacles()
 
     def plot_obstacles(self) -> None:
+        # rasterizes the recorded obstacle quads into the obstacle map (legacy name)
         for quad in self._obstacles:
             fill_quad(self.obstacle, quad, self.grid, where=self.boundary)
         self._obstacles.clear()

@@ -8,7 +8,9 @@ import pylab
 from numpy import array
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 
-from . import gen_icp
+from darkmapper import output as run_output
+
+from . import icp_geometry
 from .functions import (
     Intersect,
     diffAngle,
@@ -292,10 +294,10 @@ def getTangentIntersections(
     else:
         p_f = path1[path1FrontDepI]
         if len(forePoints) > 0:
-            a_f, i_af, minDist_af = gen_icp.findClosestPointInA(forePoints, p_f)
+            a_f, i_af, minDist_af = icp_geometry.findClosestPointInA(forePoints, p_f)
             juncForeAng = forePoints[i_af][2]
         elif len(interPoints) > 0:
-            a_f, i_af, minDist_af = gen_icp.findClosestPointInA(interPoints, p_f)
+            a_f, i_af, minDist_af = icp_geometry.findClosestPointInA(interPoints, p_f)
             juncForeAng = interPoints[i_af][2]
         else:
             juncForeAng = 0.0
@@ -332,10 +334,10 @@ def getTangentIntersections(
         p_b = path1[path1BackDepI]
 
         if len(backPoints) > 0:
-            a_b, i_ab, minDist_ab = gen_icp.findClosestPointInA(backPoints, p_b)
+            a_b, i_ab, minDist_ab = icp_geometry.findClosestPointInA(backPoints, p_b)
             juncBackAng = backPoints[i_ab][2]
         elif len(interPoints) > 0:
-            a_b, i_ab, minDist_ab = gen_icp.findClosestPointInA(interPoints, p_b)
+            a_b, i_ab, minDist_ab = icp_geometry.findClosestPointInA(interPoints, p_b)
             juncBackAng = interPoints[i_ab][2]
         else:
             juncBackAng = 0.0
@@ -346,23 +348,23 @@ def getTangentIntersections(
     juncForeAng1 = foreAvg[2]
     juncBackAng1 = backAvg[2]
 
-    p_f, i_f, minDist_f = gen_icp.findClosestPointInA(path1, foreAvg)
-    p_b, i_b, minDist_b = gen_icp.findClosestPointInA(path1, backAvg)
+    p_f, i_f, minDist_f = icp_geometry.findClosestPointInA(path1, foreAvg)
+    p_b, i_b, minDist_b = icp_geometry.findClosestPointInA(path1, backAvg)
 
     if len(forePoints) > 0:
-        a_f, i_af, minDist_af = gen_icp.findClosestPointInA(forePoints, p_f)
+        a_f, i_af, minDist_af = icp_geometry.findClosestPointInA(forePoints, p_f)
         juncForeAng = forePoints[i_af][2]
     elif len(interPoints) > 0:
-        a_f, i_af, minDist_af = gen_icp.findClosestPointInA(interPoints, p_f)
+        a_f, i_af, minDist_af = icp_geometry.findClosestPointInA(interPoints, p_f)
         juncForeAng = interPoints[i_af][2]
     else:
         juncForeAng = 0.0
 
     if len(backPoints) > 0:
-        a_b, i_ab, minDist_ab = gen_icp.findClosestPointInA(backPoints, p_b)
+        a_b, i_ab, minDist_ab = icp_geometry.findClosestPointInA(backPoints, p_b)
         juncBackAng = backPoints[i_ab][2]
     elif len(interPoints) > 0:
-        a_b, i_ab, minDist_ab = gen_icp.findClosestPointInA(interPoints, p_b)
+        a_b, i_ab, minDist_ab = icp_geometry.findClosestPointInA(interPoints, p_b)
         juncBackAng = interPoints[i_ab][2]
     else:
         juncBackAng = 0.0
@@ -449,21 +451,24 @@ def getTangentIntersections(
         print("intersectDeparture:", plotCount)
         printStack()
 
-        pylab.title(
-            "%d intersections, %d %d tangent segments, angles %1.2f %1.2f %1.2f %1.2f %d %d"
-            % (
-                len(interPoints),
-                len(foreEdges),
-                len(backEdges),
-                juncForeAng1,
-                juncBackAng1,
-                juncForeAng,
-                juncBackAng,
-                hypothesisID,
-                nodeID,
+        if run_output.plots:
+            pylab.title(
+                "%d intersections, %d %d tangent segments, angles %1.2f %1.2f %1.2f %1.2f %d %d"
+                % (
+                    len(interPoints),
+                    len(foreEdges),
+                    len(backEdges),
+                    juncForeAng1,
+                    juncBackAng1,
+                    juncForeAng,
+                    juncBackAng,
+                    hypothesisID,
+                    nodeID,
+                )
             )
-        )
-        pylab.savefig("intersectDeparture_%04u_%04u_%04u.png" % (nodeID, hypothesisID, plotCount))
+            pylab.savefig(
+                "intersectDeparture_%04u_%04u_%04u.png" % (nodeID, hypothesisID, plotCount)
+            )
 
         return i_f, i_b, juncForeAng, juncBackAng
 
@@ -509,7 +514,7 @@ def getOverlapDeparture(
     indices = []
     for i in range(0, len(pathPoints2)):
         p_2 = pathPoints2[i]
-        p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
+        p_1, i_1, minDist = icp_geometry.findClosestPointInA(pathPoints1, p_2)
 
         # keep the distance information
         distances.append(minDist)
@@ -727,32 +732,33 @@ def getOverlapDeparture(
         for p in path1:
             xP.append(p[0])
             yP.append(p[1])
-        pylab.plot(xP, yP, color=(1.0, 0.5, 0.5))
+        if run_output.plots:
+            pylab.plot(xP, yP, color=(1.0, 0.5, 0.5))
 
-        pylab.xlim(-5, 10)
-        pylab.ylim(-8, 8)
-        pylab.title(
-            "hyp %d nodeID %d, %d %d %d %d %d %3.2f %3.2f %3.2f %d %3.2f %3.2f %3.2f"
-            % (
-                hypothesisID,
-                numNodes,
-                isExist1,
-                isExist2,
-                isInterior1,
-                isInterior2,
-                matchCount1,
-                overlapSum1,
-                angleSum1,
-                juncDist1,
-                matchCount2,
-                overlapSum2,
-                angleSum2,
-                juncDist2,
+            pylab.xlim(-5, 10)
+            pylab.ylim(-8, 8)
+            pylab.title(
+                "hyp %d nodeID %d, %d %d %d %d %d %3.2f %3.2f %3.2f %d %3.2f %3.2f %3.2f"
+                % (
+                    hypothesisID,
+                    numNodes,
+                    isExist1,
+                    isExist2,
+                    isInterior1,
+                    isInterior2,
+                    matchCount1,
+                    overlapSum1,
+                    angleSum1,
+                    juncDist1,
+                    matchCount2,
+                    overlapSum2,
+                    angleSum2,
+                    juncDist2,
+                )
             )
-        )
-        pylab.savefig("trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
+            pylab.savefig("trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
-        print("saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
+            print("saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
         pathPlotCount += 1
 
@@ -814,7 +820,7 @@ def getSoupDivergence(
         p_2 = pathPoints2[i]
         queryPoint = p_2[0:2]
         minDist, i_1 = pointSoupTree.query(array(queryPoint))
-        # p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
+        # p_1, i_1, minDist = icp_geometry.findClosestPointInA(pathPoints1, p_2)
 
         # keep the distance information
         distances.append(minDist)
@@ -967,8 +973,9 @@ def getSoupDivergence(
         )
         nameStr = "soupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
 
-        pylab.savefig(nameStr)
-        print("saving", nameStr)
+        if run_output.plots:
+            pylab.savefig(nameStr)
+            print("saving", nameStr)
 
     return frontNoDiverge, backNoDiverge
 
@@ -1002,7 +1009,7 @@ def getSimpleSoupDeparture(
         p_2 = pathPoints2[i]
         queryPoint = p_2[0:2]
         minDist, i_1 = pointSoupTree.query(array(queryPoint))
-        # p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
+        # p_1, i_1, minDist = icp_geometry.findClosestPointInA(pathPoints1, p_2)
 
         # keep the distance information
         distances.append(minDist)
@@ -1045,11 +1052,11 @@ def getSimpleSoupDeparture(
     )
 
     if tipPoint_G is not None:
-        # p_1, i_1, tipDist1 = gen_icp.findClosestPointInA(pathPoints2[0:frontIndex+1], tipPoint_G)
+        # p_1, i_1, tipDist1 = icp_geometry.findClosestPointInA(pathPoints2[0:frontIndex+1], tipPoint_G)
         tipDist1 = sqrt(
             (pathPoints2[0][0] - tipPoint_G[0]) ** 2 + (pathPoints2[0][1] - tipPoint_G[1]) ** 2
         )
-        # p_2, i_2, tipDist2 = gen_icp.findClosestPointInA(pathPoints2[backIndex:], tipPoint_G)
+        # p_2, i_2, tipDist2 = icp_geometry.findClosestPointInA(pathPoints2[backIndex:], tipPoint_G)
         tipDist2 = sqrt(
             (pathPoints2[-1][0] - tipPoint_G[0]) ** 2 + (pathPoints2[-1][1] - tipPoint_G[1]) ** 2
         )
@@ -1171,8 +1178,9 @@ def getSimpleSoupDeparture(
         )
         nameStr = "simpleSoupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
 
-        pylab.savefig(nameStr)
-        print("saving", nameStr)
+        if run_output.plots:
+            pylab.savefig(nameStr)
+            print("saving", nameStr)
 
     if tipPoint_G is not None:
         if tipDist1 < tipDist2:
@@ -1250,7 +1258,7 @@ def getClosestPairs(pathPoints2, pathPoints1):
 
     for i in range(0, len(pathPoints2)):
         p_2 = pathPoints2[i]
-        p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
+        p_1, i_1, minDist = icp_geometry.findClosestPointInA(pathPoints1, p_2)
 
         # keep the distance information
         distances.append(minDist)

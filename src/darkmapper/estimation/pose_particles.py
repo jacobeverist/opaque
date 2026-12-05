@@ -11,6 +11,7 @@ from operator import itemgetter
 
 import pylab
 
+from darkmapper import output as run_output
 from darkmapper.estimation.particle_filter import Particle, batchLocalizeParticle
 
 # from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
@@ -19,9 +20,7 @@ from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle, logFunction
 from darkmapper.mapping.landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
 from darkmapper.mapping.legacy_pose import Pose
-from darkmapper.mapping.skeletons import (
-    computeGlobalControlPoses,
-)
+from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
 
@@ -1348,6 +1347,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
 @logFunction
 def drawPoseParticles(mapState):
 
+    if not run_output.plots:
+        return
     mapState.poseParticles["updateCount"]
     # particleDist = mapState.poseParticles["snapshots"][updateCount]
     particleDist2 = mapState.poseParticles["snapshots2"][0]
@@ -1613,19 +1614,22 @@ def drawPoseParticles(mapState):
         xP.append(p1[0])
         yP.append(p1[1])
     # pylab.plot(xP,yP,color='k', zorder=9, alpha=0.2)
-    pylab.plot(xP, yP, color="k", zorder=10, linewidth=1)
-    # pylab.plot(xP,yP,color='k', zorder=8, linewidth=1)
+    if run_output.plots:
+        pylab.plot(xP, yP, color="k", zorder=10, linewidth=1)
+        # pylab.plot(xP,yP,color='k', zorder=8, linewidth=1)
 
-    # pylab.xlim(-6,16.48)
+        # pylab.xlim(-6,16.48)
 
-    # pylab.ylim(-16,16)
-    pylab.axis("equal")
-    # pylab.xlim(-16,16)
-    # pylab.title("%d particles" % len(particleDist))
-    pylab.title("nodeIDs %d %d hypID %d" % (nodeID0, nodeID1, mapState.hypothesisID))
+        # pylab.ylim(-16,16)
+        pylab.axis("equal")
+        # pylab.xlim(-16,16)
+        # pylab.title("%d particles" % len(particleDist))
+        pylab.title("nodeIDs %d %d hypID %d" % (nodeID0, nodeID1, mapState.hypothesisID))
 
-    # pylab.savefig("moveEstimate2_%04u_%04u.png" % (mapState.posePlotCount, mapState.hypothesisID))
-    pylab.savefig("moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount))
+        # pylab.savefig("moveEstimate2_%04u_%04u.png" % (mapState.posePlotCount, mapState.hypothesisID))
+        pylab.savefig(
+            "moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount)
+        )
     print("moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount))
 
     mapState.posePlotCount += 1

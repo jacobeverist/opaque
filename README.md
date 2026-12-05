@@ -54,7 +54,7 @@ uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 
 ### Running
 
-**Run** (headless; plots, node and map state files and the config used go to `runs/<timestamp>/`):
+**Run** (headless; node and map state files and the config used go to `runs/<timestamp>/`; add `--plots` for the debug plots):
 ```bash
 .venv/bin/darkmapper run --max-poses 10
 ```
@@ -105,9 +105,9 @@ The mapping architecture uses a sophisticated probabilistic approach:
 1. **Pose Estimation** (`darkmapper/estimation/contacts.py`): Extract robot configuration from joint angles and contact points
 2. **Bayesian Mapping** (`darkmapper/mapping/bayes_mapper.py`): Incremental map building with uncertainty
 3. **Particle Filter** (`darkmapper/estimation/pose_particles.py`): Localization within the map
-4. **Path Graphs** (`darkmapper/mapping/map_state.py`): Represent environment as branching paths with junctions
+4. **Path Graphs** (`darkmapper/mapping/map_state.py`, `paths.py`, `junctions.py`): Represent environment as branching paths with junctions
 5. **ICP Alignment** (`darkmapper/mapping/gen_icp.py`): Iterative Closest Point for path matching
-6. **Branch Detection**: Identify when robot departs from known paths
+6. **Branch Detection** (`darkmapper/mapping/branch_points.py`, `branches.py`): Identify when robot departs from known paths
 
 **Key Concept**: Poses are organized into **paths** that branch at **junctions**. The system detects new branches when the robot explores previously unmapped areas, using spline-fitted skeletons to represent paths and ICP to align overlapping segments.
 

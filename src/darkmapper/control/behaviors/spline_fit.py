@@ -8,6 +8,8 @@ import numpy
 import scipy
 import scipy.interpolate
 
+from darkmapper import output as run_output
+
 
 class SplineFit:
     def __init__(self, points, smooth=0.1, kp=5):
@@ -294,6 +296,8 @@ class SplineFit:
         return cost
 
     def drawSpline(self, clr="0.5"):
+        if not run_output.plots:
+            return
         unew = numpy.arange(0, 1.01, 0.01)
         scipy.interpolate.splev(unew, self.tck)
         # pylab.plot(out[0],out[1], color = clr)

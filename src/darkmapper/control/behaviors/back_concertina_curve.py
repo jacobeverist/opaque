@@ -4,6 +4,8 @@ from math import fabs, pi, sin, sqrt
 import pylab
 from numpy import arange
 
+from darkmapper import output as run_output
+
 """
 Class for dynamic adaptation anchoring to unknown wall contours with varying widths.
 
@@ -181,6 +183,8 @@ class BackConcertinaCurve:
         return self.peakAmp[index]
 
     def draw(self):
+        if not run_output.plots:
+            return
         points = self.getPoints()
 
         xP = []

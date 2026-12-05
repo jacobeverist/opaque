@@ -4,6 +4,8 @@ from math import fabs, pi, sin, sqrt
 import pylab
 from numpy import arange
 
+from darkmapper import output as run_output
+
 
 class AdaptiveAnchorCurve:
     def __init__(self, freq, segLength=0.15, inversion=1):
@@ -55,6 +57,8 @@ class AdaptiveAnchorCurve:
         return self.peakAmp[0]
 
     def draw(self):
+        if not run_output.plots:
+            return
         points = self.getPoints()
 
         xP = []

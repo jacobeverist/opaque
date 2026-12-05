@@ -22,7 +22,7 @@ uv run pytest tests/control
 .venv/bin/darkmapper run --max-poses 10
 ```
 
-Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.toml` with the settings used, plots, node and map state JSON files.
+Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.toml` with the settings used, node and map state JSON files and per-node PNG maps. Debug plots and pickled mapper snapshots (`map_*.obj`) are written only with `--plots`.
 
 ### Command-Line Arguments
 
@@ -34,6 +34,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
 - `--start-offset <float>`: probe start displacement (default 0.0)
 - `--out <dir>`: run directory
+- `--plots`: write the debug plots and mapper snapshots (`darkmapper.output.plots`; the `DARKMAPPER_PLOTS` environment variable carries it to the pool workers)
 - `--viewer` (live MuJoCo viewer; on macOS run with `.venv/bin/mjpython -m darkmapper.cli run --viewer`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--record-every N` (offscreen video, default every 4th frame = real time); `src/darkmapper/viz/mujoco_view.py`
 - `--rerun spawn` or `--rerun run.rrd`: rerun.io logging (`src/darkmapper/viz/rerun_log.py`). `world/` holds ground truth (walls, actual posture); `map/` holds the map frame (estimated posture, node poses, paths, particles, per-node hull and medial axis).
 
@@ -44,7 +45,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 
 **Control** (`src/darkmapper/control/`, moved from `src/opaque` in phase 9):
 - `probe.py`: `MuJoCoProbe`, the probe interface (formerly `BulletProbe`); `snake_probe.py` is its backend on `darkmapper.sim.MuJoCoSnake`, reporting poses in the old Bullet frame. About 40 segments with configurable length, width and torque limits.
-- `navigator.py`: `TestNavigation`, the exploration and path-following controller (global states and `doPathFollow` local states)
+- `navigator.py`: `TestNavigation`, the exploration and path-following controller. Its states are `NavState` (13 global states, method `_global_<state>`) and `PathState` (6 `doPathFollow` states, method `_path_<state>`). It raises `RunFinished` once the map has more than `max_poses` nodes; `darkmapper.cli.run` stops on it.
 - `snake_control.py`: base control interface; `control_error.py`
 - `behaviors/`: motion behaviors on `behavior.Behavior` (`step(probeState) -> bool`, True when done; joint targets in degrees, `None` leaves a joint to a lower-priority behavior). Gaits `adaptive_step.py`, `path_step.py`; primitives `hold_position.py`, `front_extend.py`, `anchor.py`, `curl.py`, `poke_walls.py`; curve fitting (`adaptive_anchor_curve.py`, `back_concertina_curve.py`, `front_anchor_fit.py`, `fast_local_curve_fit.py`, `global_curve_fit.py`, `global_curve_slide.py`, `voronoi_fit.py`); transitions (`anchor_transition.py`, `hold_transition.py`, `hold_slide_transition.py`, `transition.py`).
 - Control reads the simulator pose once, as the insertion pose of joint 19 before the probe moves; after that it uses the estimator only.
@@ -53,12 +54,12 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 
 - `map_user.py`: `MapUser`, the interface `TestNavigation` calls
 - `bayes_mapper.py`: `BayesMapper`, map hypotheses and node integration
-- `map_state.py`: `MapState`, one map hypothesis: paths, junctions, particles
+- `map_state.py`: `MapState`, one map hypothesis: the data (node poses, paths, junctions, particles) and small accessors. The larger operations are functions taking the `MapState` as `mapState`: `paths.py` (path generation, add/delete/merge paths and nodes), `junctions.py` (branch precomputation, unique branch checks, branch pairs), `navigation.py` (navigation paths, hypothesis evaluation). Methods called from other modules keep a one-line method that calls the function.
 - `local_node.py`: `LocalNode`, an adapter over `darkmapper.perception` (maps, hulls, GPAC frame, medial axis, features)
 - `splices.py`: path splicing and overlap detection
-- `skeletons.py`, `departures.py`, `branches.py` (formerly `shoots.py`): path skeletons and splicing; departure points; branch point search and joint branches
+- `skeletons.py` (skeleton extraction), `skeleton_paths.py` (control poses, splicing skeletons, paths through a skeleton), `departures.py` (departure points), `branches.py` (formerly `shoots.py`; joint branch evaluation), `branch_points.py` (branch point search and trimming), `origins.py` (common origin of two paths)
 - `map_process.py`: adding nodes to paths, divergence and fore/back branch checks
-- `gen_icp.py`: ICP drivers for pose alignment
+- `gen_icp.py`: ICP drivers for pose alignment; `icp_geometry.py`: their offset, closest point, covariance and circle helpers
 - `pool.py`: the process pool for the branch and particle batches
 - `constants.py`: thresholds shared between functions
 - Legacy-named helpers: `functions.py`, `legacy_pose.py`, `spline_fit.py`, `stable_curve.py`, `stable_pose.py`, `diff_stability.py`, `pose_data.py`, `landmarks.py`, `icp_compat.py`

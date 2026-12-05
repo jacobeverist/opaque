@@ -6,11 +6,13 @@ import pylab
 from numpy import array
 from scipy.spatial import cKDTree
 
+from darkmapper import output as run_output
+
 from . import icp_compat as nelminICP
 from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
-from .gen_icp import findClosestPointWithAngle
 from .icp_compat import matchErrors, matchPairs
+from .icp_geometry import findClosestPointWithAngle
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
@@ -39,16 +41,20 @@ def getMultiDeparturePoint(
     angle2 = 0.0
 
     if len(currPath) == 0:
+        # same 15 fields as the final return (dist, maxFront, ..., dist, maxBack, contigFrac,
+        # overlapSum, angDiff2)
         return (
             departurePoint1,
             angle1,
             isInterior1,
             isExist1,
             0.0,
+            0.0,
             departurePoint2,
             angle2,
             isInterior2,
             isExist2,
+            0.0,
             0.0,
             0.0,
             0.0,
@@ -485,34 +491,35 @@ def getMultiDeparturePoint(
         for p in pathPoints:
             xP.append(p[0])
             yP.append(p[1])
-        pylab.plot(xP, yP, color="r")
+        if run_output.plots:
+            pylab.plot(xP, yP, color="r")
 
-        pylab.axis("equal")
-        # pylab.xlim(-5,10)
-        # pylab.ylim(-8,8)
-        # pylab.title("nodeID %d: %d %d" % (nodeID, isInterior, isExist))
-        # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d]
-        # [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2,
-        # angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
-        pylab.title(
-            "%d %s: [%d,%d] [%d,%d] %1.2f %1.2f %1.2f %1.2f"
-            % (
-                nodeID,
-                repr(pathIDs),
-                isExist1,
-                isExist2,
-                isInterior1,
-                isInterior2,
-                contigFrac,
-                angDiff2,
-                angle1,
-                angle2,
+            pylab.axis("equal")
+            # pylab.xlim(-5,10)
+            # pylab.ylim(-8,8)
+            # pylab.title("nodeID %d: %d %d" % (nodeID, isInterior, isExist))
+            # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d]
+            # [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2,
+            # angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
+            pylab.title(
+                "%d %s: [%d,%d] [%d,%d] %1.2f %1.2f %1.2f %1.2f"
+                % (
+                    nodeID,
+                    repr(pathIDs),
+                    isExist1,
+                    isExist2,
+                    isInterior1,
+                    isInterior2,
+                    contigFrac,
+                    angDiff2,
+                    angle1,
+                    angle2,
+                )
             )
-        )
-        pylab.savefig(
-            "multi_departure_%04u_%02u_%04u_%03u_%01u.png"
-            % (nodeID, hypID, pathPlotCount, spliceIndex, particleIndex)
-        )
+            pylab.savefig(
+                "multi_departure_%04u_%02u_%04u_%03u_%01u.png"
+                % (nodeID, hypID, pathPlotCount, spliceIndex, particleIndex)
+            )
 
     print(
         "multi_departure %d: %1.2f %1.2f %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d] [%d,%d], [%d,%d]"
@@ -1074,19 +1081,20 @@ def globalOverlapICP_GPU2(
             xP.append(p1[0])
             yP.append(p1[1])
 
-        pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
+        if run_output.plots:
+            pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
 
-        # pylab.scatter([pose2[0]],[pose2[1]],color=(1.0,0.0,0.0))
+            # pylab.scatter([pose2[0]],[pose2[1]],color=(1.0,0.0,0.0))
 
-        # plotEnv()
-        pylab.title(
-            "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
-            % (n1, n2, u1, currU, currAng, newCost)
-        )
+            # plotEnv()
+            pylab.title(
+                "(%u,%u) u1 = %1.3f, u2 = %1.3f, ang = %1.3f, cost = %f"
+                % (n1, n2, u1, currU, currAng, newCost)
+            )
 
-        pylab.xlim(currPose[0] - 4, currPose[0] + 4)
-        pylab.ylim(currPose[1] - 3, currPose[1] + 3)
-        pylab.savefig("spline_plot_%04u.png" % globalPlotCount)
+            pylab.xlim(currPose[0] - 4, currPose[0] + 4)
+            pylab.ylim(currPose[1] - 3, currPose[1] + 3)
+            pylab.savefig("spline_plot_%04u.png" % globalPlotCount)
         pylab.clf()
 
         # save inputs
@@ -1245,19 +1253,20 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
         for p in vecPoints2:
             xP.append(p[0])
             yP.append(p[1])
-        pylab.plot(xP, yP, color="b")
+        if run_output.plots:
+            pylab.plot(xP, yP, color="b")
 
-        for pair in support_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-            xP = [p1[0], p2[0]]
-            yP = [p1[1], p2[1]]
-            pylab.plot(xP, yP)
+            for pair in support_pairs:
+                p1 = pair[0]
+                p2 = pair[1]
+                xP = [p1[0], p2[0]]
+                yP = [p1[1], p2[1]]
+                pylab.plot(xP, yP)
 
-        pylab.xlim(-5, 10)
-        pylab.ylim(-8, 8)
-        pylab.title("cost = %f, count = %d" % (cost, len(support_pairs)))
-        pylab.savefig("overlapCost_%04u.png" % overlapPlotCount)
+            pylab.xlim(-5, 10)
+            pylab.ylim(-8, 8)
+            pylab.title("cost = %f, count = %d" % (cost, len(support_pairs)))
+            pylab.savefig("overlapCost_%04u.png" % overlapPlotCount)
         # overlapPlotCount += 1
 
     if len(support_pairs) == 0:
@@ -1332,6 +1341,8 @@ def dispPoint(p, offset):
 
 def draw_matches(match_pairs, offset, axes=0):
 
+    if not run_output.plots:
+        return
     if axes == 0:
         for pair in match_pairs:
             a_off = dispOffset(pair[0], offset)

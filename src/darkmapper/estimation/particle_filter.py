@@ -7,10 +7,10 @@ from operator import itemgetter
 
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
-from darkmapper.mapping.branches import selectLocalCommonOrigin
 from darkmapper.mapping.constants import LANDMARK_THRESH
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
+from darkmapper.mapping.origins import selectLocalCommonOrigin
 from darkmapper.mapping.pool import map_jobs
 from darkmapper.mapping.splices import getCurveOverlap, getMultiDeparturePoint, orientPath
 from darkmapper.mapping.spline_fit import SplineFit
