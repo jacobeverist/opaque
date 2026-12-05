@@ -87,11 +87,7 @@ cd src
 ```
 opaque/
 ├── src/                    # All source code
-│   ├── opaque/            # Core navigation & mapping system
-│   │   ├── robot/         # Snake robot model (MuJoCoProbe)
-│   │   ├── behaviors/     # Motion primitives and gaits
-│   │   └── tests/         # Integration tests
-│   ├── darkmapper/        # New package: sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter)
+│   ├── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors)
 │   ├── testData/          # Test datasets and results
 │   ├── tests/             # Unit tests
 │   ├── startSim.py        # Main entry point (with visualization)
@@ -125,7 +121,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 
 ### Navigation Behaviors
 
-Hierarchical motion primitives (`opaque/behaviors/`):
+Hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkmapper/control/navigator.py`:
 - **AdaptiveStep**: Adaptive stepping for general navigation
 - **PathStep**: Follow computed paths through the map
 - **PokeWalls**: Tactile wall exploration

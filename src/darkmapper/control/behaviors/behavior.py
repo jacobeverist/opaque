@@ -3,7 +3,7 @@ from typing import Any
 
 class Behavior:
     """Base of the motion behaviors. The controller calls ``step(probeState)`` every frame; a
-    behavior sets joint targets in radians (``getJoints``: one value per joint, ``None`` leaves the
+    behavior sets joint targets in degrees (``getJoints``: one value per joint, ``None`` leaves the
     joint to a lower-priority behavior) and returns True when it has finished."""
 
     def __init__(self, robotParam: dict[str, Any]):

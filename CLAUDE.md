@@ -43,23 +43,12 @@ cd src
 
 ### Core Components
 
-**Robot Models** (`src/opaque/robot/`):
-- `MuJoCoProbe.py`: legacy probe interface (formerly `BulletProbe`); `MuJoCoSnakeProbe.py` is its backend on `darkmapper.sim.MuJoCoSnake`, reporting poses in the old Bullet frame
-- `SnakeProbe.py`: Base snake robot interface
-- Each probe has ~40 segments with configurable length, width, and torque limits
-
-**Control & Navigation** (`src/opaque/`):
-- `TestNavigation.py`: Main navigation controller with exploration and path-following
-- `SnakeControl.py`: Base control interface
-
-**Behaviors** (`src/opaque/behaviors/`):
-Hierarchical motion primitives:
-- `AdaptiveStep.py`: Adaptive stepping behavior for navigation
-- `PathStep.py`: Follow computed paths
-- `PokeWalls.py`: Tactile wall exploration
-- `FrontExtend.py`, `HoldPosition.py`: Basic motion primitives
-- `AnchorTransition.py`, `HoldTransition.py`: Behavior transitions
-- Concertina gaits and curve-fitting behaviors for complex locomotion
+**Control** (`src/darkmapper/control/`, moved from `src/opaque` in phase 9; `src/opaque` has no Python code left):
+- `probe.py`: `MuJoCoProbe`, the probe interface (formerly `BulletProbe`); `snake_probe.py` is its backend on `darkmapper.sim.MuJoCoSnake`, reporting poses in the old Bullet frame. About 40 segments with configurable length, width and torque limits.
+- `navigator.py`: `TestNavigation`, the exploration and path-following controller (global states and `doPathFollow` local states)
+- `snake_control.py`: base control interface; `control_error.py`
+- `behaviors/`: motion behaviors on `behavior.Behavior` (`step(probeState) -> bool`, True when done; joint targets in degrees, `None` leaves a joint to a lower-priority behavior). Gaits `adaptive_step.py`, `path_step.py`; primitives `hold_position.py`, `front_extend.py`, `anchor.py`, `curl.py`, `poke_walls.py`; curve fitting (`adaptive_anchor_curve.py`, `back_concertina_curve.py`, `front_anchor_fit.py`, `fast_local_curve_fit.py`, `global_curve_fit.py`, `global_curve_slide.py`, `voronoi_fit.py`); transitions (`anchor_transition.py`, `hold_transition.py`, `hold_slide_transition.py`, `transition.py`).
+- Control reads the simulator pose once, as the insertion pose of joint 19 before the probe moves; after that it uses the estimator only.
 
 **Mapping System** (`src/darkmapper/mapping/`, moved from `src/opaque/maps` in phase 7):
 
@@ -88,10 +77,10 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 - `motion.py`: motion model, the pose of a new node pair from the previous pair (step or in place) and the medial overlap constraints behind it
 - `particle_filter.py`: particle displacement and localization jobs (run on `darkmapper.mapping.pool`)
 - `pose_particles.py`: the particle filter over a map hypothesis (initialize, displace, localize, maximum-likelihood particle, plot), functions taking the `MapState`
-- Ground truth is an evaluation channel only: `LocalNode.setGndPose` records actual node poses in `MapState.gndPoses` for plots. `TestNavigation` still resets the estimator to the actual pose of joint 19 at startup; phase 9 removes that.
+- Ground truth is an evaluation channel only: `LocalNode.setGndPose` records actual node poses in `MapState.gndPoses` for plots. `record_fixtures.py` writes them to `map_state.npz` as `h{hid}_gnd_poses`. The startup reset of the estimator uses its own estimate (phase 9), so the map frame is not the world frame.
 
-**Visualization** (`src/opaque/`):
-- `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
+**Visualization** (`src/darkmapper/viz/`):
+- `cmd_draw.py`: `CmdDrawThings`, headless visualization (matplotlib plots of robot configurations)
 - `darkmapper.viz`: MuJoCo viewer and video recording of the physics state (`startSim.py --viewer`, `--record`)
 
 ### Physics and Geometry
@@ -211,4 +200,4 @@ Dissertation materials: `doc/Dissertation/`
 - Default recursion limit is 10000 for deep mapping computations
 - Random seed is fixed to 0 for reproducibility in both main scripts
 - All non-vendored Python code compiles on Python 3.13; runtime coverage is the smoke test plus the first few poses of `startSim.py` (see Migration Status)
-- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  The src/ directory contains all code with the `src/opaque` directory being the core software for running simulations and producing maps as results.
+- This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  The src/ directory contains all code; `src/darkmapper` is the software for running simulations and producing maps, and `src/startSim.py` is the entry point until phase 10.
