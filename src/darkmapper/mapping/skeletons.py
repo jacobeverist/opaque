@@ -7,6 +7,7 @@ import os
 import random
 from copy import copy, deepcopy
 from math import acos, cos, sin, sqrt
+from typing import Any
 
 import PIL.Image as Image
 import pylab
@@ -62,6 +63,7 @@ def extendBackToHull(path, hull):
 
     # find the intersection points with the hull
     interPoints = []
+    isIntersect2, point2 = False, None
     for k in range(len(hull) - 1):
         hullEdge = [hull[k], hull[k + 1]]
         isIntersect2, point2 = Intersect(edge2, hullEdge)
@@ -114,6 +116,7 @@ def extendToHull(path, hull):
 
     # find the intersection points with the hull
     interPoints = []
+    isIntersect1, point1 = False, None
     for k in range(len(hull) - 1):
         hullEdge = [hull[k], hull[k + 1]]
         isIntersect1, point1 = Intersect(edge1, hullEdge)
@@ -121,6 +124,7 @@ def extendToHull(path, hull):
             interPoints.append(point1)
             break
 
+    isIntersect2, point2 = False, None
     for k in range(len(hull) - 1):
         hullEdge = [hull[k], hull[k + 1]]
         isIntersect2, point2 = Intersect(edge2, hullEdge)
@@ -148,6 +152,7 @@ def computeSkeletonFromImage(medialPointSoup):
 
     # attempt to compute the alpha hull multiple times until it is successful
     isDone = False
+    vertices = []
     while not isDone:
         """ add a little bit of noise to each of the points to avoid degenerate
 			conditions in CGAL.  Catch the exception in case of a math domain error """
@@ -653,6 +658,8 @@ def computeShootSkeleton(
     logger.debug("%s %s", "all real junctions:", allRealJunctions)
 
     allJunctions = []
+    theoryJunc: Any = None
+    theoryLeaf: list = []
     if globalJunctionPose is not None:
         """ If this is a branching shoot, then we want to find the point on the skeleton
 			that is closest to the originally located junction point.
@@ -662,7 +669,7 @@ def computeShootSkeleton(
         # go through all grid points in the unidirectional MST and find the closest point
         # in real coordinates
         minKey = None
-        minCand = None
+        minCand: Any = None
         minJuncDist = 1e100
         for k, v in list(uni_mst.items()):
             gCand = gridHash[k]

@@ -27,7 +27,7 @@ MAPSIZE = 40.0
 
 
 class MapUser:
-    def __init__(self, probe, contacts, isStable=False, args=None):
+    def __init__(self, probe, contacts, isStable=False, args: Any = None):
 
         #
         self.isStable = isStable

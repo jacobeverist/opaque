@@ -4,6 +4,7 @@ import random
 from copy import deepcopy
 from math import fabs, pi, sqrt
 from operator import itemgetter
+from typing import Any
 
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
@@ -557,7 +558,7 @@ def displaceParticle(
             logger.debug("%s %s %s", "fitted poses:", currPose2, currPose3)
             logger.debug("%s %s %s", "currProbs:", currProb2, currProb3)
 
-        return currPose2, currPose3, currProb2, currProb3
+    return currPose2, currPose3, currProb2, currProb3
 
 
 def _localize_job(job):
@@ -768,8 +769,8 @@ def multiParticleFitSplice(
     poseSum = 0.0
     landmark0_G = None
     landmark1_G = None
-    thresh0 = None
-    thresh1 = None
+    thresh0: Any = None
+    thresh1: Any = None
 
     if landmark0_N is not None:
         landmark0_G = (frame0.convertLocalToGlobal(landmark0_N[0]), landmark0_N[1], landmark0_N[2])

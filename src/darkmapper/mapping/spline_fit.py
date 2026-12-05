@@ -3,11 +3,12 @@ import random
 from copy import copy
 from math import ceil, cos, floor, sin, sqrt
 from random import gauss
+from typing import Any
 
 import numpy
 import scipy.interpolate
 from numpy import append, array
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 from darkmapper import output as run_output
 
@@ -109,7 +110,7 @@ class SplineFit:
         self.densePoints = []
         self.distPoints = []
         self.denseAngles = []
-        self.denseTree = None
+        self.denseTree: Any = None
 
         random.setstate(rState)
 
@@ -427,7 +428,7 @@ class SplineFit:
 
         self.denseAngles = angles.tolist()
         self.densePoints = numpy.column_stack((x, y, angles)).tolist()
-        self.denseTree = cKDTree(numpy.column_stack((x, y)))
+        self.denseTree = KDTree(numpy.column_stack((x, y)))
 
         # 1000 distances, summed in order
         steps = numpy.sqrt(numpy.diff(x) ** 2 + numpy.diff(y) ** 2)

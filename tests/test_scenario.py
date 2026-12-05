@@ -1,11 +1,8 @@
-"""`darkmapper run` on the junction map for a few poses (about 20 s), and the config file."""
+"""`darkmapper run` on the junction map for 4 nodes (in-process, about 15 s), and the config."""
 
-import os
-import subprocess
-import sys
 from pathlib import Path
 
-from darkmapper import config
+from darkmapper import cli, config
 
 
 def test_config_toml_round_trip(tmp_path: Path) -> None:
@@ -22,14 +19,13 @@ def test_default_walls_are_closed() -> None:
     assert (walls[-1][0] == walls[0][0]).all() and (walls[-1][1] == walls[0][-1]).all()
 
 
-def test_run_builds_a_map(tmp_path: Path) -> None:
+def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("DARKMAPPER_SEED", "0")
+    monkeypatch.chdir(tmp_path)  # restored after the test; main changes into the run directory
     out = tmp_path / "run"
-    env = dict(os.environ, DARKMAPPER_SEED="0", MPLBACKEND="Agg")
-    cmd = [sys.executable, "-m", "darkmapper.cli", "run", "--max-poses", "3", "--out", str(out)]
-    cmd += ["--rerun", str(tmp_path / "run.rrd")]
-    proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)
-    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
-    assert "finished: max_poses reached" in proc.stdout
+    argv = ["run", "--max-poses", "3", "--out", str(out), "--rerun", str(tmp_path / "run.rrd")]
+    navigator = cli.main(argv)
+    assert "finished: max_poses reached" in capsys.readouterr().out
     # max_poses 3 stops once the map has 4 nodes
     assert sorted(p.name for p in out.glob("node*.json")) == [f"node{i:04d}.json" for i in range(4)]
     assert (out / "stateSave_0003.json").exists()
@@ -37,3 +33,6 @@ def test_run_builds_a_map(tmp_path: Path) -> None:
     assert not list(out.glob("ICP_plot*.png")) and not list(out.glob("map_*.obj"))
     assert config.load(out / "config.toml") == config.RunConfig(max_poses=3)
     assert (tmp_path / "run.rrd").stat().st_size > 10_000
+    # a hypothesis is copied when the map branches, which this run does not reach
+    hyp = next(iter(navigator.mapGraph.mapAlgorithm.mapHyps.values()))
+    assert hyp.copy(1).paths.keys() == hyp.paths.keys()

@@ -1,12 +1,13 @@
 from copy import copy
 from math import pi
+from typing import Any
 
 from darkmapper.control.behaviors.behavior import Behavior
 from darkmapper.control.behaviors.global_curve_fit import GlobalCurveFit
 
 
 class GlobalCurveSlide(Behavior):
-    def __init__(self, robotParam, contacts, curve=0, localNode=0):
+    def __init__(self, robotParam, contacts, curve: Any = 0, localNode=0):
 
         Behavior.__init__(self, robotParam)
 

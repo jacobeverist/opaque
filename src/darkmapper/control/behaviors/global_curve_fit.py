@@ -1,6 +1,7 @@
 import logging
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
+from typing import Any
 
 from darkmapper.control.behaviors.behavior import Behavior
 
@@ -10,7 +11,7 @@ globalNodeCount = 0
 
 
 class GlobalCurveFit(Behavior):
-    def __init__(self, robotParam, contacts, curve=0, localNode=0):
+    def __init__(self, robotParam, contacts, curve: Any = 0, localNode=0):
         global globalNodeCount
 
         Behavior.__init__(self, robotParam)

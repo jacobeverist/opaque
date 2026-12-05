@@ -1,11 +1,12 @@
 import logging
 from copy import copy, deepcopy
 from math import acos, cos, fabs, pi, sin, sqrt
+from typing import Any
 
 import numpy
 import pylab
 from numpy import array
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 from darkmapper import output as run_output
 
@@ -134,7 +135,7 @@ def getMultiDeparturePoint(
     for j in range(0, len(pathPoints)):
         p_1 = pathPoints[j]
         kdInput.append(p_1[0:2])
-    kdTree = cKDTree(array(kdInput))
+    kdTree = KDTree(array(kdInput))
 
     for i in range(0, len(points2_offset)):
         p_2 = points2_offset[i]
@@ -272,8 +273,8 @@ def getMultiDeparturePoint(
         d2[i] = foo.count(i)
 
     # find the point that has the most matches
-    max1 = max(d1, key=d1.get)
-    max2 = max(d2, key=d2.get)
+    max1 = max(d1, key=d1.__getitem__)
+    max2 = max(d2, key=d2.__getitem__)
 
     arr1 = numpy.array(deepcopy(indices[0 : frontDepI + 1]))
     arr2 = numpy.array(deepcopy(indices[backDepI:]))
@@ -530,7 +531,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
     for j in range(0, len(globalPath)):
         p_2 = globalPath[j]
         kdInput.append(p_2[0:2])
-    kdTree = cKDTree(array(kdInput))
+    kdTree = KDTree(array(kdInput))
 
     for i in range(0, len(globalRefPath)):
         p_1 = globalRefPath[i]
@@ -568,7 +569,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum2 += ang2
 
     # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         orientedGlobalPath = pathPointsReverse
     else:
@@ -597,13 +598,13 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     for j in range(0, len(globalPath)):
         p_2 = globalPath[j]
         kdInput.append(p_2[0:2])
-    kdTree = cKDTree(array(kdInput))
+    kdTree = KDTree(array(kdInput))
 
     kdInput_R = []
     for j in range(0, len(globalPathReverse)):
         p_2_R = globalPathReverse[j]
         kdInput_R.append(p_2_R[0:2])
-    kdTree_R = cKDTree(array(kdInput_R))
+    kdTree_R = KDTree(array(kdInput_R))
 
     for i in range(0, len(globalRefPath)):
         p_1 = globalRefPath[i]
@@ -638,7 +639,7 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum2 += ang2
 
     # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         orientedGlobalPath = pathPointsReverse
     else:
@@ -855,7 +856,7 @@ def dispPoint(p, offset):
     return p_off
 
 
-def draw_matches(match_pairs, offset, axes=0):
+def draw_matches(match_pairs, offset, axes: Any = 0):
 
     if not run_output.plots:
         return

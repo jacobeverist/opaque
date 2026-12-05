@@ -1,4 +1,5 @@
 from math import cos, sin
+from typing import Any
 
 from .diff_stability import DiffStability
 from .functions import normalizeAngle
@@ -16,16 +17,16 @@ class StablePose:
     def __init__(self, probe):
         self.valStabs = [DiffStability(0.05, 1) for i in range(39)]
         self.probe = probe
-        self.node = 0
+        self.node: Any = 0
         self.direction = True
         self.refPoses = [[0.0, 0.0, 0.0] for i in range(39)]
         self.isStables = [False for i in range(39)]
-        self.maxWidth = 0
+        self.maxWidth: Any = 0
 
-        self.lowIndex = 0
-        self.highIndex = 0
+        self.lowIndex: Any = 0
+        self.highIndex: Any = 0
         self.prevStables = [False for i in range(39)]
-        self.count = 0
+        self.count: Any = 0
 
     def isStable(self):
 

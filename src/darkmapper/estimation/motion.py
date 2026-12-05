@@ -450,9 +450,7 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 # select global path orientation based on which has the smallest
                 # angle between tangent vectors
-                logger.debug(
-                    "%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
-                )
+                logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
                     medial2Reverse.reverse()
@@ -627,9 +625,7 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 # select global path orientation based on which has the smallest
                 # angle between tangent vectors
-                logger.debug(
-                    "%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
-                )
+                logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
                     medial2Reverse.reverse()

@@ -1,5 +1,6 @@
 import math
 from math import cos, pi, sin, sqrt
+from typing import Any
 
 from numpy import arange
 
@@ -23,16 +24,16 @@ class FrontAnchorFit(Behavior):
         self.anterior = anterior
 
         if self.anterior:
-            self.startNode = 0
+            self.startNode: Any = 0
             self.endNode = spliceJoint
         else:
             self.startNode = spliceJoint
             self.endNode = self.numJoints - 1
 
-        self.curve = 0
+        self.curve: Any = 0
 
         self.lastPosition = [0.0, 0.0, 0.0]
-        self.lastJoint = 0
+        self.lastJoint: Any = 0
 
     def setSpliceJoint(self, spliceJoint):
 
@@ -93,8 +94,8 @@ class FrontAnchorFit(Behavior):
         maxU = 0.0
 
         # positions and angles of the joints computed for this step
-        self.jointPositions = [None for i in range(self.numJoints)]
-        self.jointAngles = [None for i in range(self.numJoints)]
+        self.jointPositions: list[Any] = [None for i in range(self.numJoints)]
+        self.jointAngles: list[Any] = [None for i in range(self.numJoints)]
 
         radius = self.segLength
         breakFromFit = False

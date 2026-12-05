@@ -1,5 +1,6 @@
 from copy import copy
 from math import cos, pi, sin, sqrt
+from typing import Any
 
 from numpy import arange
 
@@ -10,7 +11,7 @@ fastLocalNodeCount = 0
 
 
 class FastLocalCurveFit(Behavior):
-    def __init__(self, robotParam, anterior=True, curve=0, cutoff=19):
+    def __init__(self, robotParam, anterior=True, curve: Any = 0, cutoff=19):
         global fastLocalNodeCount
 
         Behavior.__init__(self, robotParam)
@@ -19,7 +20,7 @@ class FastLocalCurveFit(Behavior):
         self.numSegs = self.robotParam["numSegs"]
         self.segLength = self.robotParam["segLength"]
 
-        self.startNode = 0
+        self.startNode: Any = 0
         self.endNode = 39
 
         self.curve = curve
@@ -33,24 +34,24 @@ class FastLocalCurveFit(Behavior):
         self.solid = [False for i in range(30)]
 
         # the commanded angles for solid joints, None if joint is not solid
-        self.solidJoints = [None for i in range(0, 39)]
+        self.solidJoints: list[Any] = [None for i in range(0, 39)]
 
         # the actual angles for solid joints, None if joint is not solid
-        self.solidCompJoints = [None for i in range(0, 39)]
+        self.solidCompJoints: list[Any] = [None for i in range(0, 39)]
 
         # joints classified according to their solid index, does not change
         self.solidJointClasses = [[] for i in range(30)]
 
         # location of joint origin of commanded in curve space, does not change
-        self.solidJointPositions = [None for i in range(0, 39)]
+        self.solidJointPositions: list[Any] = [None for i in range(0, 39)]
 
         # classification of joints into peak indices, updated every step
         self.jointClasses = [[] for i in range(30)]
         self.jointErrorClasses = [[] for i in range(30)]
 
         # last round setting of joint angles and origins
-        self.jointPositions = [None for i in range(0, 39)]
-        self.jointAngles = [None for i in range(0, 39)]
+        self.jointPositions: list[Any] = [None for i in range(0, 39)]
+        self.jointAngles: list[Any] = [None for i in range(0, 39)]
 
         self.plotCount = 0
 
@@ -432,7 +433,8 @@ class FastLocalCurveFit(Behavior):
                     break
 
         # position of last joint iterated through
-        self.jointPositions[currJoint] = originPose
+        # ind is never empty
+        self.jointPositions[currJoint] = originPose  # pyright: ignore[reportPossiblyUnboundVariable]
 
         # now classify the joints to their assigned peaks
         self.classifyJoints()
@@ -639,7 +641,8 @@ class FastLocalCurveFit(Behavior):
                     break
 
         # position of last joint iterated through
-        self.jointPositions[currJoint] = originPose
+        # ind is never empty
+        self.jointPositions[currJoint] = originPose  # pyright: ignore[reportPossiblyUnboundVariable]
 
         # now classify the joints to their assigned peaks
         self.classifyJoints()

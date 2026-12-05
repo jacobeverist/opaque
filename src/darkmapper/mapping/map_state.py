@@ -3,6 +3,7 @@ import logging
 import random
 from copy import copy, deepcopy
 from math import sqrt
+from typing import Any
 
 import pylab
 
@@ -105,6 +106,21 @@ but not properly merged or constrained.
 
 
 class MapState:
+    # set by the functions in paths.py (generatePaths) and map_process.py (departure checks)
+    localLongPaths: Any
+    globalLongPaths: Any
+    localSegments: Any
+    globalSegments: Any
+    localTerms: Any
+    globalTerms: Any
+    subsumedTerms_L: Any
+    departureResultSet1: Any
+    departureResultSet2: Any
+    overlapSplice1: Any
+    overlapSplice2: Any
+    memberShootIDs1: Any
+    memberShootIDs2: Any
+
     def __init__(self, poseData, hypothesisID, args=None):
         # raw sensor data products
         self.poseData = deepcopy(poseData)
@@ -370,7 +386,7 @@ class MapState:
         newObj.globalSegments = deepcopy(self.globalSegments)
         newObj.localTerms = deepcopy(self.localTerms)
         newObj.globalTerms = deepcopy(self.globalTerms)
-        newObj.subsumedTerms = deepcopy(self.subsumedTerms)
+        newObj.subsumedTerms_L = deepcopy(self.subsumedTerms_L)
 
         newObj.branchDiverges = deepcopy(self.branchDiverges)
 

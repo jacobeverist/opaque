@@ -92,7 +92,8 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
     return replace(cfg, **overrides)
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> Any:
+    """Run ``darkmapper`` with ``argv``; returns the navigator (its ``mapGraph`` holds the map)."""
     args = _parser().parse_args(argv)
     cfg = config_from_args(args)
     # plots are only saved to files; a GUI backend fails when mjpython runs this off the main
@@ -131,6 +132,7 @@ def main(argv: list[str] | None = None) -> None:
 
         visualizers.append(RerunLog(probe, navigator, walls, rerun))
     run(probe, visualizers)
+    return navigator
 
 
 if __name__ == "__main__":

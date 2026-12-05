@@ -41,6 +41,7 @@ http://jacobeverist.com/gen_icp
 import logging
 import math
 from copy import copy
+from typing import Any
 
 import matplotlib.pyplot as plt
 import pylab
@@ -211,8 +212,8 @@ def overlapICP(
     rootPose2,
     inPlace=False,
     plotIter=False,
-    n1=0,
-    n2=0,
+    n1: Any = 0,
+    n2: Any = 0,
     uRange=1.5,
 ):
 
@@ -567,8 +568,8 @@ def overlapICP_GPU2(
     rootPose2,
     inPlace=False,
     plotIter=False,
-    n1=0,
-    n2=0,
+    n1: Any = 0,
+    n2: Any = 0,
     uRange=1.5,
 ):
 
@@ -859,8 +860,8 @@ def globalPathToNodeOverlapICP2(
     globalPath,
     medialPoints,
     plotIter=False,
-    n1=0,
-    n2=0,
+    n1: Any = 0,
+    n2: Any = 0,
     minMatchDist=1.0,
     arcLimit=0.5,
     origPose=None,
@@ -1437,7 +1438,7 @@ def globalPathToNodeOverlapICP2(
     return resultPose, newCost, len(match_pairs), currAng, currU
 
 
-def plotEnv(axes=0):
+def plotEnv(axes: Any = 0):
     # Y - junction, test 1
     """
     WLEN2 = 7.0
@@ -1506,7 +1507,7 @@ def plotEnv(axes=0):
             axes.plot(xP, yP, linewidth=2, color="g")
 
 
-def draw_matches(match_pairs, offset, axes=0):
+def draw_matches(match_pairs, offset, axes: Any = 0):
 
     if not run_output.plots:
         return

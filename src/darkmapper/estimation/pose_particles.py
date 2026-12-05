@@ -9,6 +9,7 @@ from copy import copy, deepcopy
 from itertools import product
 from math import fabs, floor, pi, sqrt
 from operator import itemgetter
+from typing import Any
 
 import pylab
 
@@ -106,7 +107,7 @@ def updateMaxParticle(mapState, maxIndex):
     branchPathIDs.sort()
 
     if partBranchTupleIndex is not None:
-        branchResult = mapState.jointBranchEvaluations[partBranchTupleIndex]
+        branchResult: Any = mapState.jointBranchEvaluations[partBranchTupleIndex]
     else:
         branchResult = None
 
@@ -199,7 +200,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
         exemptNodes=[nodeID0, nodeID1],
     )
 
-    targetNodeLandmarks_N = {nodeID0: None, nodeID1: None}
+    targetNodeLandmarks_N: dict[Any, Any] = {nodeID0: None, nodeID1: None}
     targetNodeLandmarks_N[nodeID0] = getNodeLandmark(nodeID0, mapState.poseData)
     targetNodeLandmarks_N[nodeID1] = getNodeLandmark(nodeID1, mapState.poseData)
 

@@ -5,7 +5,7 @@ from math import pi, sqrt
 
 import pylab
 from numpy import array
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 from darkmapper.geometry import graph
 
@@ -158,7 +158,7 @@ def getInitSkeletonBranchPoint(
                 p_1 = splicePoints[j]
                 kdInput.append(p_1[0:2])
 
-            kdTree = cKDTree(array(kdInput))
+            kdTree = KDTree(array(kdInput))
 
             contigCount = 0
             maxContig = 0
@@ -229,7 +229,7 @@ def getInitSkeletonBranchPoint(
 				p_1 = seg[j]
 				kdInput.append(p_1[0:2])
 
-			kdTree = cKDTree(array(kdInput))
+			kdTree = KDTree(array(kdInput))
 
 			contigCount = 0
 			maxContig = 0

@@ -4,6 +4,7 @@ import random
 import time
 from copy import copy
 from math import pi, sqrt
+from typing import Any
 
 import matplotlib.pyplot as plt
 import pylab
@@ -308,7 +309,7 @@ class BayesMapper:
     def computeNavigationPath(self, startPose, endPose):
         return self.mapHyps[self.activeHypID].computeNavigationPath(startPose, endPose)
 
-    def plotEnv(self, axes=0):
+    def plotEnv(self, axes: Any = 0):
 
         if not run_output.plots:
             return

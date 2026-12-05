@@ -1,6 +1,7 @@
 import logging
 from copy import copy, deepcopy
 from math import fabs, pi, sqrt
+from typing import Any
 
 from darkmapper.control.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
 from darkmapper.control.behaviors.back_concertina_curve import BackConcertinaCurve
@@ -35,8 +36,8 @@ class PathStep(Behavior):
 
         self.mapGraph = mapGraph
         self.contacts = contacts
-        self.frontAnchorFit = 0
-        self.concertinaFit = 0
+        self.frontAnchorFit: Any = 0
+        self.concertinaFit: Any = 0
 
         self.inversion = inversion
 
@@ -51,19 +52,19 @@ class PathStep(Behavior):
 
         self.isJerking = False
         self.jerkingDone = False
-        self.jerkAngle = 0
+        self.jerkAngle: Any = 0
         self.prevJerkAngle = self.jerkAngle
         self.jerkErrors = []
-        self.jerkJoint = 0
+        self.jerkJoint: Any = 0
         self.jerkJoints = [0, 1, 2, 3]
-        self.jerkState = 0
+        self.jerkState: Any = 0
 
-        self.errorJoint = 0
+        self.errorJoint: Any = 0
         self.errorPose1 = [0.0, 0.0, 0.0]
         self.errorPose2 = [0.0, 0.0, 0.0]
         self.originPose = [0.0, 0.0, 0.0]
 
-        self.nomJerk = 0.0
+        self.nomJerk: Any = 0.0
         self.nomJerks = [0.0, 0.0, 0.0, 0.0]
         self.jerkAngles = [0.0, 0.0, 0.0, 0.0]
         self.jerkAngles2 = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -76,15 +77,15 @@ class PathStep(Behavior):
 
         self.lastSpliceAngle = 0.0
 
-        self.mask = [0.0 for i in range(0, 40)]
+        self.mask: list[Any] = [0.0 for i in range(0, 40)]
         self.count = 0
 
-        self.frozenJoints = [None for i in range(self.numJoints)]
+        self.frozenJoints: list[Any] = [None for i in range(self.numJoints)]
 
         self.currPeak = 0
 
-        self.minAmp = 0.0
-        self.maxAmp = 0.0
+        self.minAmp: Any = 0.0
+        self.maxAmp: Any = 0.0
         self.ampInc = 0.04
 
         self.plotCount = 0
@@ -159,8 +160,8 @@ class PathStep(Behavior):
 
         # reset everything
         self.frontAnchorFit = 0
-        self.frontCurve = 0
-        self.adaptiveCurve = 0
+        self.frontCurve: Any = 0
+        self.adaptiveCurve: Any = 0
         self.concertinaFit = 0
 
     def computeCurve(self):
@@ -227,7 +228,7 @@ class PathStep(Behavior):
 
     def spliceFitJoints(self, isStart=False):
 
-        result = [None for i in range(self.numJoints)]
+        result: list[Any] = [None for i in range(self.numJoints)]
 
         if self.frontAnchoringState:
             joints1 = self.frontAnchorFit.getJoints()

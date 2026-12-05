@@ -3,6 +3,7 @@
 import logging
 from copy import copy
 from math import floor, sqrt
+from typing import Any
 
 from darkmapper.geometry import graph
 
@@ -60,7 +61,7 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
         origControlOrigin = Pose(controlPose)
 
         if parentPathID is not None:
-            globalJuncPose = origControlOrigin.convertLocalOffsetToGlobal(juncPose)
+            globalJuncPose: Any = origControlOrigin.convertLocalOffsetToGlobal(juncPose)
         else:
             globalJuncPose = None
 

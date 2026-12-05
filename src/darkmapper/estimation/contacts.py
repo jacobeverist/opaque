@@ -2,6 +2,7 @@ import cProfile
 import logging
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
+from typing import Any
 
 from darkmapper import output as run_output
 from darkmapper.perception.stability import JointStability
@@ -36,9 +37,9 @@ class AverageContacts:
         # contact parameter arrays
         num = self.numJoints
 
-        self.errorTime = [0 for i in range(num)]
-        self.maskTime = [0 for i in range(num)]
-        self.avgErr = [0.0 for i in range(num)]
+        self.errorTime: list[Any] = [0 for i in range(num)]
+        self.maskTime: list[Any] = [0 for i in range(num)]
+        self.avgErr: list[Any] = [0.0 for i in range(num)]
         self.mask = [False for i in range(num)]
         self.maxErrorReached = [False for i in range(num)]
 
@@ -50,9 +51,9 @@ class AverageContacts:
         self.numActiveRef = 0
 
         self.activeRef = [False for i in range(num)]
-        self.activeRefPtr = [0 for i in range(num)]
+        self.activeRefPtr: list[Any] = [0 for i in range(num)]
         self.refErrors = RefErrors(num)
-        self.lastActive = 0
+        self.lastActive: Any = 0
 
         # proposed reference points
         self.numRef = 0
