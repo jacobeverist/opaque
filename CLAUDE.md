@@ -68,7 +68,7 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `MapUser.py`: High-level mapping interface connecting robot to map algorithms
 - `BayesMapper.py`: Core Bayesian mapping algorithm
 - `MapState.py`: Global map state management with path graphs and junction detection
-- `LocalNode.py`: Individual pose nodes with sensor data
+- `LocalNode.py`: Individual pose nodes with sensor data; an adapter over `darkmapper.perception` (maps, hulls, GPAC frame, medial axis, features)
 - `Splices.py`: Path splicing and overlap detection
 - `ParticleFilter.py`: Particle filter for pose estimation and localization
 - `shoots.py`: Skeleton-based path representation and branching
@@ -94,7 +94,8 @@ The mapping architecture uses a sophisticated probabilistic approach:
 **Geometry** (`src/darkmapper/geometry/`, phase 5): replaces the Cython modules (`transform`, `stability`, `reference`, `func`, `icp`, `nelminICP`) and the vendored `graph`, `pca_module`, `alphamod` and `medialaxis`. No compiled extension remains.
 - `se2.py`, `chain.py` (joint chain poses, numba), `polygons.py` (`in_convex_quad`, `alpha_shape`), `skeleton.py` (medial axis thinning), `graph.py` (python-graph interface, heap MST and Dijkstra with python-graph's tie order), `pca.py` (NIPALS principal axes, same iteration as `nipals_mat`), `icp.py` (match pairs, match cost and Nelder-Mead ICP, numba).
 - `src/darkmapper/perception/stability.py`: joint stability windows (numba).
-- Legacy adapters: `opaque/maps/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `opaque/maps/functions.py` (`doAlpha`, `computeMedialAxis`, `fillQuadPixels`), `opaque/pose/RefNode.py`.
+- `src/darkmapper/perception/` (phase 6): `local_maps.py` (node occupancy, sweep, boundary and obstacle maps as uint8 arrays indexed [y, x]), `hull.py` (alpha hulls), `posture.py` (GPAC frame, root pose stabilization), `curves.py` (`SplineFit`/`StableCurve` subset), `skeleton.py` (medial axis, widths, spatial features, bowtie and featureless tests), `io.py` (node JSON and PNG maps). `geometry/pose.py` is the legacy `Pose` arithmetic, vectorized. All match the legacy outputs bitwise on `tests/fixtures/perception.pkl.gz`; keep the arithmetic order when changing them (elementwise products, `np.sum` where the legacy code summed numpy scalars).
+- Legacy adapters: `opaque/maps/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `opaque/maps/functions.py` (`doAlpha`, `computeMedialAxis`), `opaque/pose/RefNode.py`.
 - The Cython code existed because these functions were bottlenecks. Replacements were benchmarked against it on recorded inputs (`tools/bench_geometry.py`, needs a checkout from before phase 5 for the legacy column) and kept at or below its time per call. numba kernels use `cache=True`; the first call in a process loads the cache (about 0.1 s).
 
 ### Map File Format
@@ -192,7 +193,7 @@ cd src
 
 New `darkmapper` package (repo root): `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest`.
 
-`tests/fixtures/*.npz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes). Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `startSim.py --maxNumPoses 3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
+`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. `map_state.npz` differs between runs because `ParticleFilter` calls `random.seed()`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `startSim.py --maxNumPoses 3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
 
 
 ## Documentation

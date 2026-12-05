@@ -1,0 +1,45 @@
+"""Skeleton of the recorded node hulls against the legacy computeFullSkeleton outputs."""
+
+from typing import Any
+
+from darkmapper.perception.hull import gpac_hull
+from darkmapper.perception.skeleton import compute_skeleton, is_featureless
+
+
+def test_skeleton_matches_legacy(perception: dict[int, dict[str, Any]]) -> None:
+    for node_id, rec in perception.items():
+        p = rec["params"]
+        posture = rec["stable_gpac_posture"]
+        gpac = rec["local_gpac_pose"]
+        first = compute_skeleton(
+            gpac_hull(rec["a_vert"], gpac), posture, node_id, p["use_bloom"], p["use_bend"]
+        )
+        assert first.is_bowtie == rec["is_bowtie"]
+        sk = first
+        if first.is_bowtie:
+            sk = compute_skeleton(
+                gpac_hull(rec["c_vert"], gpac), posture, node_id, p["use_bloom"], p["use_bend"]
+            )
+        assert sk.long_paths == rec["long_paths"]
+        assert sk.medial_long_paths == rec["medial_long_paths"]
+        assert sk.medial_tail_cuts == rec["medial_tail_cuts"]
+        assert sk.medial_widths == rec["long_medial_widths"]
+        assert sk.bowtie_values == rec["bowtie_values"]
+        assert sk.spatial_features == rec["spatial_features"]
+        assert sk.medial_long_paths[0] == rec["medial_gpac"]
+
+
+def test_leafs_and_featureless_match_legacy(perception: dict[int, dict[str, Any]]) -> None:
+    for node_id, rec in perception.items():
+        p = rec["params"]
+        hull = rec["c_vert"] if rec["is_bowtie"] else rec["a_vert"]
+        sk = compute_skeleton(
+            gpac_hull(hull, rec["local_gpac_pose"]),
+            rec["stable_gpac_posture"],
+            node_id,
+            p["use_bloom"],
+            p["use_bend"],
+        )
+        if not rec["is_bowtie"]:
+            assert sk.num_leafs == rec["num_leafs"]
+        assert is_featureless(sk.medial_long_paths[0]) == rec["is_featureless"]
