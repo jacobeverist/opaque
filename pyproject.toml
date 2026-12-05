@@ -69,7 +69,6 @@ exclude = [
     "src/darkmapper/control/behaviors/fast_local_curve_fit.py",
     "src/darkmapper/control/behaviors/front_anchor_fit.py",
     "src/darkmapper/control/behaviors/path_step.py",
-    "src/darkmapper/control/navigator.py",
     "src/darkmapper/estimation/contacts.py",
     "src/darkmapper/estimation/motion.py",
     "src/darkmapper/estimation/particle_filter.py",

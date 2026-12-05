@@ -40,13 +40,15 @@ def build(cfg: RunConfig) -> tuple[Any, Any, list]:
 
 
 def run(probe: Any, visualizers: list) -> None:
-    """Step until the navigator ends the run (it calls ``exit()`` after ``max_poses`` nodes)."""
+    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes)."""
+    from darkmapper.control.navigator import RunFinished
+
     try:
         while True:
             probe.frameStarted()
             for vis in visualizers:
                 vis.update(probe.errors)
-    except SystemExit:
+    except RunFinished:
         print("finished: max_poses reached")
     finally:
         for vis in visualizers:

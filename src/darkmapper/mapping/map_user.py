@@ -1,6 +1,7 @@
 import pickle as pickle
 from copy import deepcopy
 from math import cos, fabs, sin, sqrt
+from typing import Any
 
 import matplotlib.patches as mpatches
 import numpy
@@ -38,9 +39,10 @@ class MapUser:
         # self.mapAlgorithm = PoseGraph(self.probe, self.contacts)
         self.mapAlgorithm = BayesMapper.BayesMapper(self.probe.getWalls(), args=self.args)
 
-        self.currNode = 0
-        self.foreNode = 0
-        self.backNode = 0
+        # LocalNode once the first node pair exists (0 before)
+        self.currNode: Any = 0
+        self.foreNode: Any = 0
+        self.backNode: Any = 0
         self.localNodes = []
 
         self.pixelSize = PIXELSIZE
