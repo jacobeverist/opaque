@@ -6,11 +6,12 @@ import matplotlib.patches as mpatches
 import numpy
 import pylab
 
+from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
+
 from . import bayes_mapper as BayesMapper
 from .functions import normalizeAngle
 from .legacy_pose import Pose
 from .local_node import LocalNode, computeHullAxis
-from .map_process import getInPlaceGuess, getStepGuess
 from .spline_fit import SplineFit
 from .stable_pose import StablePose
 

@@ -8,6 +8,11 @@ import matplotlib.pyplot as plt
 import pylab
 from numpy import matrix
 
+from darkmapper.estimation.pose_particles import (
+    batchDisplaceParticles,
+    drawPoseParticles,
+    localizePoseParticles,
+)
 from darkmapper.perception.io import to_plain
 
 from . import gen_icp
@@ -189,9 +194,9 @@ class BayesMapper:
                 if nodeID % 2 == 1:
                     for pID, currHyp in hypSet.items():
                         time1 = time.time()
-                        currHyp.batchDisplaceParticles(nodeID - 1, nodeID)
+                        batchDisplaceParticles(currHyp, nodeID - 1, nodeID)
 
-                        currHyp.drawPoseParticles()
+                        drawPoseParticles(currHyp)
                         time2 = time.time()
                         print("TIME displace", currHyp.hypothesisID, "=", time2 - time1)
 
@@ -212,14 +217,14 @@ class BayesMapper:
                 self.shootIDs, self.particleIDs, hypSet, nodeID1, nodeID2
             )
             for pID, currHyp in hypSet.items():
-                currHyp.drawPoseParticles()
+                drawPoseParticles(currHyp)
             time2 = time.time()
             print("TIME addToPaths =", time2 - time1)
 
             for pID, mapHyp in hypSet.items():
                 time1 = time.time()
 
-                mapHyp.localizePoseParticles(nodeID1, nodeID2)
+                localizePoseParticles(mapHyp, nodeID1, nodeID2)
 
                 time2 = time.time()
 
@@ -231,7 +236,7 @@ class BayesMapper:
                     if 1 in list(currHyp.pathClasses.keys()):
                         currHyp.mergePath(1)
                         currHyp.generatePaths()
-                        currHyp.drawPoseParticles()
+                        drawPoseParticles(currHyp)
 
                 else:
                     isSubsumed = False
@@ -249,7 +254,7 @@ class BayesMapper:
                             if divergeCount >= 2:
                                 currHyp.mergePath(pathID)
                                 currHyp.generatePaths()
-                                currHyp.drawPoseParticles()
+                                drawPoseParticles(currHyp)
 
                                 break
 
