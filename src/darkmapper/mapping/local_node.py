@@ -41,13 +41,24 @@ def getLongestPath(node, currSum, currPath, tree, isVisited, nodePath, nodeSum):
 
 
 class LocalNode:
-    def __init__(self, probe, contacts, nodeID, rootNode, pixelSize, stabilizePose=False,
-                 faceDir=True, travelDir=True, useBloom=True, useBend=True):
+    def __init__(
+        self,
+        probe,
+        contacts,
+        nodeID,
+        rootNode,
+        pixelSize,
+        stabilizePose=False,
+        faceDir=True,
+        travelDir=True,
+        useBloom=True,
+        useBend=True,
+    ):
         self.pixelSize = pixelSize
         self.stabilizePose = stabilizePose
         self.robotParam = probe.robotParam
-        self.numSegs = self.robotParam['numSegs']
-        self.segLength = self.robotParam['segLength']
+        self.numSegs = self.robotParam["numSegs"]
+        self.segLength = self.robotParam["segLength"]
         self.mapSize = self.segLength * self.numSegs + 2.0 + 2.0
         self.faceDir = faceDir
         self.travelDir = travelDir
@@ -170,7 +181,8 @@ class LocalNode:
         self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
         # ground truth, kept for evaluation only
         self.gndRootPose = Pose(self.gndPose).global_pose_to_local(
-            self.probe.getActualJointPose(self.rootNode))
+            self.probe.getActualJointPose(self.rootNode)
+        )
 
     def updateCorrectPosture(self):
         self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
@@ -238,8 +250,9 @@ class LocalNode:
 
     def computeStaticAlphaBoundary(self):
         if not self.hullCComputed:
-            self.c_vert = static_hull(self.correctedPosture, self.probe.segLength,
-                                      self.probe.segWidth)
+            self.c_vert = static_hull(
+                self.correctedPosture, self.probe.segLength, self.probe.segWidth
+            )
             self.hullCComputed = True
 
     def getAlphaBoundary(self, static=False):
@@ -261,8 +274,9 @@ class LocalNode:
         sk = self._skeletons.get(static)
         if sk is None:
             hull = gpac_hull(self.getAlphaBoundary(static=static), self.localGPACPose)
-            sk = compute_skeleton(hull, self.getStableGPACPosture(), self.nodeID, self.useBloom,
-                                  self.useBend)
+            sk = compute_skeleton(
+                hull, self.getStableGPACPosture(), self.nodeID, self.useBloom, self.useBend
+            )
             self._skeletons[static] = sk
         self.longPaths = sk.long_paths
         self.medialLongPaths = sk.medial_long_paths
