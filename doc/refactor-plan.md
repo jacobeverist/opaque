@@ -83,7 +83,7 @@ Each phase is one or more PRs. After every phase, `src/tests/smoke_test.py` (leg
 ### Phase 0: Tooling
 
 - `pyproject.toml` (uv), package skeleton `src/darkmapper/`, `tests/`.
-- ruff, pyright, pytest, pre-commit; GitHub Actions running lint, type check and tests on Python 3.13.
+- ruff, pyright, pytest, pre-commit; GitHub Actions running lint, type check and tests on Python 3.13. The workflow (`.github/workflows/ci.yml`) is kept but runs only when started by hand; checks run locally.
 - Legacy `src/opaque` excluded from lint and type checks.
 
 Exit: `uv run pytest` passes in CI.
