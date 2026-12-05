@@ -575,50 +575,12 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
     return nextPath
 
 
-def computeShootSkeleton(
+def _shoot_medial_point_soup(
     poseData,
-    pathID,
-    globalJunctionPose,
     nodeSet,
     nodePoses,
-    localLandmarks,
-    tipPoint_L,
-    hypothesisID,
-    color,
-    topCount,
-    plotIter=False,
 ):
-
-    logger.debug(
-        "%s %s %s %s %s %s",
-        "computeShootSkeleton(",
-        pathID,
-        globalJunctionPose,
-        hypothesisID,
-        topCount,
-        ")",
-    )
-
-    # establish recomputability for debugging
-    random.seed(0)
-
-    # flush the print buffer for debugging
-
-    # delete the previous computed shoot skeleton
-    theoryMedialLongPaths = []
-    # Select the leaf-to-leaf path that will be our defacto shoot
-    medialLongPaths = []
-    leaf2LeafPathJunctions = {}
-
-    # get the junction point of this shoot if it is not the root
-    # branchNodeID = self.pathClasses[pathID]["branchNodeID"]
-    # globalJunctionPose = None
-
-    # if there is no data, return an empty skeleton
-    # nodeSet = self.getNodes(pathID)
-    if nodeSet == []:
-        return [], [], {}, [], []
-
+    """Global hull points of the nodes in nodeSet."""
     # collect the local hulls of each the spatial images attached to this shoot
     medialPointSoup = []
     for nodeID in nodeSet:
@@ -646,10 +608,16 @@ def computeShootSkeleton(
             m.update(repr(p1).encode())
 
             medialPointSoup.append(p1)
+    return medialPointSoup
 
-    # compute the alpha shape and then the medial axis skeleton from the result
-    vertices, junctions, leaves, uni_mst, gridHash = computeSkeletonFromImage(medialPointSoup)
 
+def _shoot_junction_candidates(
+    globalJunctionPose,
+    junctions,
+    uni_mst,
+    gridHash,
+):
+    """Real junction points, candidate junctions and the theoretical leaf."""
     allRealJunctions = []
     for junc in junctions:
         gJunc = gridHash[junc]
@@ -733,8 +701,14 @@ def computeShootSkeleton(
         # 	allJunctions.append(theoryJunc)
 
     logger.debug("%s %s", "allJunctions:", allJunctions)
+    return allRealJunctions, allJunctions, theoryJunc, theoryLeaf
 
-    # FIND ALL THE PATHS BETWEEN LEAVES
+
+def _shoot_leaf_paths(
+    leaves,
+    uni_mst,
+):
+    """Longest-path data structure for each leaf."""
     nodePaths = {}
     for leaf in leaves:
         # INITIALIZE DATA DICTS FOR VISITED, PATH SO FAR, AND NODE HOP COUNT
@@ -751,38 +725,15 @@ def computeShootSkeleton(
 
         # SAVE THE RESULTING PATH DATA STRUCTURE
         nodePaths[leaf] = nodePath
+    return nodePaths
 
-    """ get the shoot skeleton as sets of order points representing curve segments
-		with junctions and leaves as terminals """
-    smoothLeafSegments, smoothInternalSegments, localSkeletonGraph, smoothLeafTerms = (
-        computePathSegments(junctions, leaves, uni_mst, gridHash, vertices)
-    )
 
-    logger.debug(
-        "%s %s %s %s %s %s %s %s %s %s %s %s",
-        "computePathSegments:",
-        len(smoothLeafSegments),
-        len(smoothInternalSegments),
-        "paths from",
-        len(junctions),
-        "junctions and",
-        len(leaves),
-        "leaves",
-        [len(pMem) for pMem in smoothLeafSegments],
-        [len(pMem) for pMem in smoothInternalSegments],
-        "terms =",
-        smoothLeafTerms,
-    )
-
-    """
-	1) convert to real
-	2) get theory leaf as well
-	3) extrapolate the leaf segments to the boundary of the hull
-	4) spline smooth
-	5) convert to oriented points
-	6) return set of points based on return condition
-	"""
-
+def _shoot_leaf_to_leaf_tuples(
+    leaves,
+    nodePaths,
+    allJunctions,
+):
+    """Leaf pair paths longer than two points with their junction indices."""
     # FOR EVERY PAIR OF LEAVES, SAVE ITS PATH IF ITS LONG ENOUGH
     leafToLeafPathTuples = []
     MAX_LEN = 2
@@ -806,41 +757,56 @@ def computeShootSkeleton(
 
                     # save the path length, the path, and the junction indexes
                     leafToLeafPathTuples.append((len(nPath), nPath, juncIndices))
+    return leafToLeafPathTuples
 
-    if globalJunctionPose is not None:
-        # every path from a leaf to the theoretical junction point
-        theoryPaths = []
-        logger.debug("theoryPaths:")
-        for leaf1 in leaves:
-            nPath = deepcopy(nodePaths[leaf1][theoryJunc[0]])
-            theoryPaths.append((len(nPath), nPath))
-            logger.debug("%s %s %s", leaf1, theoryJunc, len(nPath))
 
-        # sort by longest path first
-        theoryPaths.sort(reverse=True)
+def _shoot_theory_paths(
+    leaves,
+    nodePaths,
+    theoryJunc,
+    theoryLeaf,
+    gridHash,
+    vertices,
+):
+    """Leaf-to-theoretical-junction paths extended to the hull."""
+    theoryMedialLongPaths = []
+    # every path from a leaf to the theoretical junction point
+    theoryPaths = []
+    logger.debug("theoryPaths:")
+    for leaf1 in leaves:
+        nPath = deepcopy(nodePaths[leaf1][theoryJunc[0]])
+        theoryPaths.append((len(nPath), nPath))
+        logger.debug("%s %s %s", leaf1, theoryJunc, len(nPath))
 
-        # extend these theoretical leaves to the boundary of the hull
-        for k in range(len(theoryPaths)):
-            path = theoryPaths[k][1]
-            realPath = []
-            for p in path:
-                realPath.append(gridHash[p])
+    # sort by longest path first
+    theoryPaths.sort(reverse=True)
 
-            theoryPaths[k] = realPath + theoryLeaf
+    # extend these theoretical leaves to the boundary of the hull
+    for k in range(len(theoryPaths)):
+        path = theoryPaths[k][1]
+        realPath = []
+        for p in path:
+            realPath.append(gridHash[p])
 
-            logger.debug(
-                "%s %s %s %s %s %s", "theoryPath(", k, ")", len(realPath), realPath[-1], theoryLeaf
-            )
+        theoryPaths[k] = realPath + theoryLeaf
 
-            theoryPath = theoryPaths[k]
-            logger.debug("%s %s", "theoryPath:", len(theoryPath))
+        logger.debug(
+            "%s %s %s %s %s %s", "theoryPath(", k, ")", len(realPath), realPath[-1], theoryLeaf
+        )
 
-            leafPath = deepcopy(theoryPath)
+        theoryPath = theoryPaths[k]
+        logger.debug("%s %s", "theoryPath:", len(theoryPath))
 
-            resultPath = extendToHull(theoryPath, vertices)
-            theoryMedialLongPaths.append(resultPath)
+        resultPath = extendToHull(theoryPath, vertices)
+        theoryMedialLongPaths.append(resultPath)
+    return theoryMedialLongPaths
 
-    # SORT FROM THE LONGEST TO SHORTEST
+
+def _shoot_split_tuples(
+    leafToLeafPathTuples,
+    gridHash,
+):
+    """Separate the leaf-to-leaf tuples into junction and path lists."""
     leafToLeafPathTuples.sort(reverse=True)
 
     # Separate the tuple information into individual lists
@@ -879,8 +845,18 @@ def computeShootSkeleton(
         leaf2LeafPathLengths.append(leafToLeafPathTuples[k][0])
 
     logger.debug("%s %s", "juncIndices:", juncIndices)
+    return juncGrids, juncReals, juncIndices, leaf2LeafPathLengths, leafToLeafPaths
 
-    # extend these leaf2leaf paths to the boundary of the hull
+
+def _shoot_extend_long_paths(
+    leafToLeafPaths,
+    vertices,
+    juncReals,
+    juncIndices,
+    globalJunctionPose,
+):
+    """Extend leaf-to-leaf paths to the hull and compute junction indices and angle errors."""
+    medialLongPaths = []
     juncAngSet = []
     juncLongIndices = []
     logger.debug("%s %s", len(leafToLeafPaths), "long paths")
@@ -979,31 +955,15 @@ def computeShootSkeleton(
                 else:
                     juncAngs.append(None)
         juncAngSet.append(juncAngs)
+    return medialLongPaths, juncAngSet, juncLongIndices
 
-    # distance of points to declared junction
-    juncDists = []
-    for junc in allJunctions:
-        juncDists.append(junc[2])
 
-    # record all the data into data structure for leaf-to-leaf paths
-    leaf2LeafPathJunctions["juncIndices"] = juncIndices
-    leaf2LeafPathJunctions["juncAngSet"] = juncAngSet
-    leaf2LeafPathJunctions["juncDists"] = juncDists
-    leaf2LeafPathJunctions["leaf2LeafPathLengths"] = leaf2LeafPathLengths
-    leaf2LeafPathJunctions["juncReals"] = juncReals
-    leaf2LeafPathJunctions["juncGrids"] = juncGrids
-    leaf2LeafPathJunctions["juncLongIndices"] = juncLongIndices
-    leaf2LeafPathJunctions["leafSegments"] = smoothLeafSegments
-    leaf2LeafPathJunctions["internalSegments"] = smoothInternalSegments
-    leaf2LeafPathJunctions["skeletonGraph"] = localSkeletonGraph
-    leaf2LeafPathJunctions["realJunctions"] = allRealJunctions
-    leaf2LeafPathJunctions["leafTerms"] = smoothLeafTerms
-
-    localPathSegs = smoothLeafSegments + smoothInternalSegments
-
-    leaf2LeafPathJunctions["localSegments"] = localPathSegs
-
-    # get the neighbor points along the path at the junction so we can describe the occupancy state
+def _shoot_junction_points(
+    juncLongIndices,
+    juncIndices,
+    medialLongPaths,
+):
+    """Junction points, arm points and descriptions along the long paths."""
     juncPoints = []
     juncArmPoints = []
     juncDesc = {}
@@ -1065,6 +1025,339 @@ def computeShootSkeleton(
     for k, v in juncDesc.items():
         v1 = set(v)
         juncDesc[k] = list(v1)
+    return juncPoints, juncArmPoints, juncDesc
+
+
+def _shoot_plot(
+    medialLongPaths,
+    globalJunctionPose,
+    theoryMedialLongPaths,
+    vertices,
+    leafToLeafPaths,
+    juncDists,
+    juncAngSet,
+    hypothesisID,
+    pathID,
+    maxNodeID,
+    topCount,
+    color,
+    nodeSet,
+    nodePoses,
+    poseData,
+    localLandmarks,
+):
+    """Plot the long paths and the node hulls."""
+    pylab.clf()
+
+    for path in medialLongPaths:
+        xP = []
+        yP = []
+        for p in path:
+            xP.append(p[0])
+            yP.append(p[1])
+
+        pylab.plot(xP, yP)
+
+    if globalJunctionPose is not None:
+        for path in theoryMedialLongPaths:
+            xP = []
+            yP = []
+            for p in path:
+                xP.append(p[0])
+                yP.append(p[1])
+
+            pylab.plot(xP, yP, color="k")
+
+    if globalJunctionPose is not None:
+        pylab.scatter(
+            [
+                globalJunctionPose[0],
+            ],
+            [
+                globalJunctionPose[1],
+            ],
+            color="k",
+        )
+
+    xP = []
+    yP = []
+    for p in vertices:
+        xP.append(p[0])
+        yP.append(p[1])
+    pylab.plot(xP, yP, color="r")
+
+    sizes = []
+    for path in leafToLeafPaths:
+        sizes.append(len(path))
+
+    bufStr1 = ""
+    for dist in juncDists:
+        if dist is not None:
+            bufStr1 += f"{dist:1.2f} "
+
+    bufStr2 = ""
+    for juncAngs in juncAngSet:
+        for angs in juncAngs:
+            if angs is not None:
+                bufStr2 += f"{angs[0]:1.2f} {angs[1]:1.2f} "
+
+    if run_output.plots:
+        pylab.axis("equal")
+        pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
+        pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+        logger.debug(
+            "%s", "saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount)
+        )
+
+    # 1) plot the pose of local splines and postures
+    # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
+    # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
+    # 4) plot the trimmed path
+
+    pylab.clf()
+
+    # if len(allNodes) > 0:
+    # 	highestNodeID = allNodes[-1]
+    # else:
+    # 	highestNodeID = 1e100
+
+    xP = []
+    yP = []
+
+    for path in medialLongPaths:
+        xP = []
+        yP = []
+        for p in path:
+            xP.append(p[0])
+            yP.append(p[1])
+
+        pylab.plot(xP, yP, color=color, linewidth=4)
+
+    if globalJunctionPose is not None:
+        for path in theoryMedialLongPaths:
+            xP = []
+            yP = []
+            for p in path:
+                xP.append(p[0])
+                yP.append(p[1])
+
+            pylab.plot(xP, yP, color="k")
+
+    logger.debug("%s %s %s %s", "drawing pathID", pathID, "for nodes:", nodeSet)
+    for nodeID in nodeSet:
+        xP = []
+        yP = []
+
+        estPose1 = nodePoses[nodeID]
+
+        if poseData.isBowties[nodeID]:
+            hull1 = poseData.aHulls[nodeID]
+        else:
+            hull1 = poseData.aHulls[nodeID]
+
+        # set the origin of pose 1
+        poseOrigin = Pose(estPose1)
+
+        points = []
+        for p in hull1:
+            p1 = poseOrigin.convertLocalToGlobal(p)
+            points.append(p1)
+
+        for p in points:
+            xP.append(p[0])
+            yP.append(p[1])
+
+        # if nodeID == highestNodeID:
+        # 	pylab.plot(xP,yP, color=(0,0,0))
+        # elif nodeID == highestNodeID-1:
+        # 	pylab.plot(xP,yP, color=(0.5,0.5,0.5))
+        # else:
+        # 	pylab.plot(xP,yP, color=color)
+        pylab.plot(xP, yP, color=color)
+
+    xP = []
+    yP = []
+    for p in vertices:
+        xP.append(p[0])
+        yP.append(p[1])
+
+    pylab.plot(xP, yP, "--", color=color, linewidth=4)
+
+    xP = []
+    yP = []
+    for point_L, _pThresh, _pName in localLandmarks:
+        xP.append(point_L[0])
+        yP.append(point_L[1])
+
+    pylab.scatter(xP, yP, zorder=9, color="k")
+
+    if globalJunctionPose is not None:
+        pylab.scatter(
+            [
+                globalJunctionPose[0],
+            ],
+            [
+                globalJunctionPose[1],
+            ],
+            color="m",
+            zorder=10,
+        )
+
+    logger.debug("%s %s", "pathAndHull:", topCount)
+
+    if run_output.plots:
+        pylab.axis("equal")
+        pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
+        # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
+        # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
+        # mapHyp.hypothesisID, mapHyp.utility))
+        pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+
+
+def _shoot_smooth_paths(
+    medialLongPaths,
+):
+    """Spline-smoothed uniform samples of each long path."""
+    enoughLongPaths = []
+    for path in medialLongPaths:
+        newPath3 = ensureEnoughPoints(path, max_spacing=0.08, minPoints=5)
+        longSpline = SplineFit(newPath3, smooth=0.1)
+        smoothedPath = longSpline.getUniformSamples()
+        enoughLongPaths.append(smoothedPath)
+    return enoughLongPaths
+
+
+def computeShootSkeleton(
+    poseData,
+    pathID,
+    globalJunctionPose,
+    nodeSet,
+    nodePoses,
+    localLandmarks,
+    tipPoint_L,
+    hypothesisID,
+    color,
+    topCount,
+    plotIter=False,
+):
+
+    logger.debug(
+        "%s %s %s %s %s %s",
+        "computeShootSkeleton(",
+        pathID,
+        globalJunctionPose,
+        hypothesisID,
+        topCount,
+        ")",
+    )
+
+    # establish recomputability for debugging
+    random.seed(0)
+
+    # flush the print buffer for debugging
+
+    # delete the previous computed shoot skeleton
+    theoryMedialLongPaths = []
+    # Select the leaf-to-leaf path that will be our defacto shoot
+    medialLongPaths = []
+    leaf2LeafPathJunctions = {}
+
+    # get the junction point of this shoot if it is not the root
+    # branchNodeID = self.pathClasses[pathID]["branchNodeID"]
+    # globalJunctionPose = None
+
+    # if there is no data, return an empty skeleton
+    # nodeSet = self.getNodes(pathID)
+    if nodeSet == []:
+        return [], [], {}, [], []
+
+    medialPointSoup = _shoot_medial_point_soup(poseData, nodeSet, nodePoses)
+
+    # compute the alpha shape and then the medial axis skeleton from the result
+    vertices, junctions, leaves, uni_mst, gridHash = computeSkeletonFromImage(medialPointSoup)
+
+    allRealJunctions, allJunctions, theoryJunc, theoryLeaf = _shoot_junction_candidates(
+        globalJunctionPose, junctions, uni_mst, gridHash
+    )
+
+    # FIND ALL THE PATHS BETWEEN LEAVES
+    nodePaths = _shoot_leaf_paths(leaves, uni_mst)
+
+    """ get the shoot skeleton as sets of order points representing curve segments
+		with junctions and leaves as terminals """
+    smoothLeafSegments, smoothInternalSegments, localSkeletonGraph, smoothLeafTerms = (
+        computePathSegments(junctions, leaves, uni_mst, gridHash, vertices)
+    )
+
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s",
+        "computePathSegments:",
+        len(smoothLeafSegments),
+        len(smoothInternalSegments),
+        "paths from",
+        len(junctions),
+        "junctions and",
+        len(leaves),
+        "leaves",
+        [len(pMem) for pMem in smoothLeafSegments],
+        [len(pMem) for pMem in smoothInternalSegments],
+        "terms =",
+        smoothLeafTerms,
+    )
+
+    """
+	1) convert to real
+	2) get theory leaf as well
+	3) extrapolate the leaf segments to the boundary of the hull
+	4) spline smooth
+	5) convert to oriented points
+	6) return set of points based on return condition
+	"""
+
+    leafToLeafPathTuples = _shoot_leaf_to_leaf_tuples(leaves, nodePaths, allJunctions)
+
+    if globalJunctionPose is not None:
+        theoryMedialLongPaths = _shoot_theory_paths(
+            leaves, nodePaths, theoryJunc, theoryLeaf, gridHash, vertices
+        )
+
+    # SORT FROM THE LONGEST TO SHORTEST
+    juncGrids, juncReals, juncIndices, leaf2LeafPathLengths, leafToLeafPaths = _shoot_split_tuples(
+        leafToLeafPathTuples, gridHash
+    )
+
+    # extend these leaf2leaf paths to the boundary of the hull
+    medialLongPaths, juncAngSet, juncLongIndices = _shoot_extend_long_paths(
+        leafToLeafPaths, vertices, juncReals, juncIndices, globalJunctionPose
+    )
+
+    # distance of points to declared junction
+    juncDists = []
+    for junc in allJunctions:
+        juncDists.append(junc[2])
+
+    # record all the data into data structure for leaf-to-leaf paths
+    leaf2LeafPathJunctions["juncIndices"] = juncIndices
+    leaf2LeafPathJunctions["juncAngSet"] = juncAngSet
+    leaf2LeafPathJunctions["juncDists"] = juncDists
+    leaf2LeafPathJunctions["leaf2LeafPathLengths"] = leaf2LeafPathLengths
+    leaf2LeafPathJunctions["juncReals"] = juncReals
+    leaf2LeafPathJunctions["juncGrids"] = juncGrids
+    leaf2LeafPathJunctions["juncLongIndices"] = juncLongIndices
+    leaf2LeafPathJunctions["leafSegments"] = smoothLeafSegments
+    leaf2LeafPathJunctions["internalSegments"] = smoothInternalSegments
+    leaf2LeafPathJunctions["skeletonGraph"] = localSkeletonGraph
+    leaf2LeafPathJunctions["realJunctions"] = allRealJunctions
+    leaf2LeafPathJunctions["leafTerms"] = smoothLeafTerms
+
+    localPathSegs = smoothLeafSegments + smoothInternalSegments
+
+    leaf2LeafPathJunctions["localSegments"] = localPathSegs
+
+    # get the neighbor points along the path at the junction so we can describe the occupancy state
+    juncPoints, juncArmPoints, juncDesc = _shoot_junction_points(
+        juncLongIndices, juncIndices, medialLongPaths
+    )
 
     # update to data structure
     leaf2LeafPathJunctions["juncPoints"] = juncPoints
@@ -1073,171 +1366,24 @@ def computeShootSkeleton(
 
     maxNodeID = max(nodeSet)
     if plotIter:
-        pylab.clf()
-
-        for path in medialLongPaths:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP)
-
-        if globalJunctionPose is not None:
-            for path in theoryMedialLongPaths:
-                xP = []
-                yP = []
-                for p in path:
-                    xP.append(p[0])
-                    yP.append(p[1])
-
-                pylab.plot(xP, yP, color="k")
-
-        if globalJunctionPose is not None:
-            pylab.scatter(
-                [
-                    globalJunctionPose[0],
-                ],
-                [
-                    globalJunctionPose[1],
-                ],
-                color="k",
-            )
-
-        xP = []
-        yP = []
-        for p in vertices:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="r")
-
-        sizes = []
-        for path in leafToLeafPaths:
-            sizes.append(len(path))
-
-        bufStr1 = ""
-        for dist in juncDists:
-            if dist is not None:
-                bufStr1 += f"{dist:1.2f} "
-
-        bufStr2 = ""
-        for juncAngs in juncAngSet:
-            for angs in juncAngs:
-                if angs is not None:
-                    bufStr2 += f"{angs[0]:1.2f} {angs[1]:1.2f} "
-
-        if run_output.plots:
-            pylab.axis("equal")
-            pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
-            pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
-            logger.debug(
-                "%s", "saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount)
-            )
-
-        # 1) plot the pose of local splines and postures
-        # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
-        # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
-        # 4) plot the trimmed path
-
-        pylab.clf()
-
-        # if len(allNodes) > 0:
-        # 	highestNodeID = allNodes[-1]
-        # else:
-        # 	highestNodeID = 1e100
-
-        xP = []
-        yP = []
-
-        for path in medialLongPaths:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, color=color, linewidth=4)
-
-        if globalJunctionPose is not None:
-            for path in theoryMedialLongPaths:
-                xP = []
-                yP = []
-                for p in path:
-                    xP.append(p[0])
-                    yP.append(p[1])
-
-                pylab.plot(xP, yP, color="k")
-
-        logger.debug("%s %s %s %s", "drawing pathID", pathID, "for nodes:", nodeSet)
-        for nodeID in nodeSet:
-            xP = []
-            yP = []
-
-            estPose1 = nodePoses[nodeID]
-
-            if poseData.isBowties[nodeID]:
-                hull1 = poseData.aHulls[nodeID]
-            else:
-                hull1 = poseData.aHulls[nodeID]
-
-            # set the origin of pose 1
-            poseOrigin = Pose(estPose1)
-
-            points = []
-            for p in hull1:
-                p1 = poseOrigin.convertLocalToGlobal(p)
-                points.append(p1)
-
-            for p in points:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            # if nodeID == highestNodeID:
-            # 	pylab.plot(xP,yP, color=(0,0,0))
-            # elif nodeID == highestNodeID-1:
-            # 	pylab.plot(xP,yP, color=(0.5,0.5,0.5))
-            # else:
-            # 	pylab.plot(xP,yP, color=color)
-            pylab.plot(xP, yP, color=color)
-
-        xP = []
-        yP = []
-        for p in vertices:
-            xP.append(p[0])
-            yP.append(p[1])
-
-        pylab.plot(xP, yP, "--", color=color, linewidth=4)
-
-        xP = []
-        yP = []
-        for point_L, _pThresh, _pName in localLandmarks:
-            xP.append(point_L[0])
-            yP.append(point_L[1])
-
-        pylab.scatter(xP, yP, zorder=9, color="k")
-
-        if globalJunctionPose is not None:
-            pylab.scatter(
-                [
-                    globalJunctionPose[0],
-                ],
-                [
-                    globalJunctionPose[1],
-                ],
-                color="m",
-                zorder=10,
-            )
-
-        logger.debug("%s %s", "pathAndHull:", topCount)
-
-        if run_output.plots:
-            pylab.axis("equal")
-            pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
-            # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-            # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
-            # mapHyp.hypothesisID, mapHyp.utility))
-            pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+        _shoot_plot(
+            medialLongPaths,
+            globalJunctionPose,
+            theoryMedialLongPaths,
+            vertices,
+            leafToLeafPaths,
+            juncDists,
+            juncAngSet,
+            hypothesisID,
+            pathID,
+            maxNodeID,
+            topCount,
+            color,
+            nodeSet,
+            nodePoses,
+            poseData,
+            localLandmarks,
+        )
 
     logger.debug("%s %s", "juncAngSet:", juncAngSet)
 
@@ -1279,12 +1425,7 @@ def computeShootSkeleton(
         leaf2LeafPathJunctions["bestFit"] = bestFit
         leaf2LeafPathJunctions["branchArm"] = branchArm
 
-        enoughLongPaths = []
-        for path in medialLongPaths:
-            newPath3 = ensureEnoughPoints(path, max_spacing=0.08, minPoints=5)
-            longSpline = SplineFit(newPath3, smooth=0.1)
-            smoothedPath = longSpline.getUniformSamples()
-            enoughLongPaths.append(smoothedPath)
+        enoughLongPaths = _shoot_smooth_paths(medialLongPaths)
 
         leaf2LeafPathJunctions["longPaths"] = enoughLongPaths
 
@@ -1293,76 +1434,6 @@ def computeShootSkeleton(
         return leaf2LeafPathJunctions, medialLongPaths[bestFit], vertices
 
     # select longest path that has the best angle fit
-    """
-	branchArm = None
-	if globalJunctionPose != None:
-		bestFit = -1
-		minDiff = 1e100
-		minTipDist = 1e100
-		for cand in pathCands:
-			k = cand[1]
-			juncAngs = juncAngSet[k]
-			jlIndices = juncLongIndices[k]
-
-			#for angs in juncAngs:
-			for l in range(len(juncAngs)):
-
-				angs = juncAngs[l]
-				jIndex = jlIndices[l]
-
-				if angs != None:
-					angDiff1 = angs[0]
-					angDiff2 = angs[1]
-
-					p_1, i_1, minDist = icp_geometry.findClosestPointInA(medialLongPaths[k], tipPoint_L)
-
-					print "minDiff:", minDiff, angDiff1, angDiff2, minDist
-
-
-					if minDist < minTipDist:
-						minTipDist = minDist
-						bestFit = k
-						branchArm = medialLongPaths[bestFit][jIndex+1]
-
-					#if fabs(angDiff1) < minDiff:
-					#	minDiff = fabs(angDiff1)
-					#	bestFit = k
-					#	branchArm = medialLongPaths[bestFit][jIndex+1]
-
-					#if fabs(angDiff2) < minDiff:
-					#	minDiff = fabs(angDiff2)
-					#	bestFit = k
-					#	branchArm = medialLongPaths[bestFit][jIndex-1]
-
-			pass
-
-
-
-		if bestFit != -1:
-
-			if fabs(minDiff) < 1.047:
-
-				print "returning bestFit:", bestFit, minDiff
-				leaf2LeafPathJunctions["bestFit"] = bestFit
-				leaf2LeafPathJunctions["branchArm"] = branchArm
-				leaf2LeafPathJunctions["longPaths"] = medialLongPaths
-				leaf2LeafPathJunctions["theoryPaths"] = theoryMedialLongPaths
-				return leaf2LeafPathJunctions, medialLongPaths[bestFit], vertices
-			else:
-				print "not returning bestFit"
-
-			#else:
-			#	" FIXME:  return theory junction information if this is selected "
-			#	print "returning bestFit theory:", theoryJunc
-			#	leaf2LeafPathJunctions["bestFit"] = 0
-			#	leaf2LeafPathJunctions["branchArm"] = branchArm
-			#	leaf2LeafPathJunctions["longPaths"] = medialLongPaths
-			#	leaf2LeafPathJunctions["theoryPaths"] = theoryMedialLongPaths
-			#	return leaf2LeafPathJunctions, theoryMedialLongPaths[0], vertices
-
-		else:
-			print "not returning bestFit"
-	"""
 
     logger.debug("returning longest fit")
 
@@ -1379,12 +1450,7 @@ def computeShootSkeleton(
     # jIndex = juncLongIndices[maxIndex][0]
     leaf2LeafPathJunctions["branchArm"] = medialLongPaths[maxIndex][1]
 
-    enoughLongPaths = []
-    for path in medialLongPaths:
-        newPath3 = ensureEnoughPoints(path, max_spacing=0.08, minPoints=5)
-        longSpline = SplineFit(newPath3, smooth=0.1)
-        smoothedPath = longSpline.getUniformSamples()
-        enoughLongPaths.append(smoothedPath)
+    enoughLongPaths = _shoot_smooth_paths(medialLongPaths)
 
     leaf2LeafPathJunctions["longPaths"] = enoughLongPaths
 
