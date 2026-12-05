@@ -55,6 +55,8 @@ def _timeout(signum: int, frame: Any) -> None:
 
 def main() -> None:
     os.environ.setdefault("MPLBACKEND", "Agg")
+    # reproducible particle motion draws, also in the spawned worker processes
+    os.environ.setdefault("DARKMAPPER_SEED", "0")
     _setup_legacy_path()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")

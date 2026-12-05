@@ -278,7 +278,9 @@ def displaceParticle( poseData, partObj, pathSplices2, pathSplices3, supportLine
 		if nodeID % 2 == 1:
 
 			rState = random.getstate()
-			random.seed()	
+			# DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS
+			seed = os.environ.get("DARKMAPPER_SEED")
+			random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
 			moveChance = random.random()
 			moveDist = random.random()
 			
