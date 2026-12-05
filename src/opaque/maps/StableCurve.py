@@ -291,28 +291,6 @@ class StableCurve:
 
         return newPoints1 + newPoints2
       
-    def getTips(self):
-
-        
-        x1 = self.rotatedPoints[0][0]
-        y1 = self.foreSpline(x1)
-        
-        newPoint1 = [x1, y1]
-
-        if self.rotated:
-            newPoint1 = self.rotateProfile.convertLocalToGlobal(newPoint1)
-
-        x2 = self.rotatedPoints[-1][0]
-        y2 = self.backSpline(x2)
-        
-        newPoint2 = [x2, y2]
-
-        if self.rotated:
-            newPoint2 = self.rotateProfile.convertLocalToGlobal(newPoint2)
-            
-        return newPoint1,  newPoint2
-    
-      
     def getPoses(self):
         
         knots1 = self.foreSpline.get_knots()

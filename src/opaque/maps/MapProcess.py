@@ -1,9 +1,8 @@
-import multiprocessing as processing
-import ctypes, os, sys
+import os, sys
 from .SplineFit import SplineFit
 from . import gen_icp
 from .Pose import Pose
-from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath, orientPathLean
+from .Splices import getMultiDeparturePoint, orientPath, orientPathLean
 from .functions import *
 from .StableCurve import StableCurve
 import math
@@ -17,35 +16,6 @@ import traceback
 import cProfile
 
 renderGlobalPlotCount = 0
-
-qin_move = None
-qout_move =  None
-pool_move = []
-
-qin_eval = None
-qout_eval =  None
-pool_eval = []
-
-qin_localize = None
-qout_localize = None
-pool_localize = []
-
-qin_generate = None
-qout_generate =  None
-pool_generate = []
-
-def __num_processors():
-	
-	return 4
-	
-	if os.name == 'nt': # Windows
-		return int(os.getenv('NUMBER_OF_PROCESSORS'))
-	else: # glibc (Linux, *BSD, Apple)
-		get_nprocs = ctypes.cdll.libc.get_nprocs
-		get_nprocs.restype = ctypes.c_int
-		get_nprocs.argtypes = []
-		return get_nprocs()
-
 
 @logFunction
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):
@@ -872,11 +842,6 @@ def makeMedialOverlapConstraint(poseData, nodeID1, nodeID2, estPose1, estPose2, 
 	print("making overlap constraint:", result[0], result[1], result[2])
 
 	return transform, hist
-
-@logFunction
-def generateAll(hypSet):
-	for pID, mapHyp in hypSet.items():
-		generateMap(mapHyp)
 
 @logFunction
 def generateMap(mapHyp):

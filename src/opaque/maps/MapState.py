@@ -18,7 +18,7 @@ import pylab
 import numpy
 from operator import itemgetter
 import hashlib
-from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath, getTipAngles, orientPathLean
+from .Splices import getMultiDeparturePoint, orientPath, orientPathLean
 #from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from .ParticleFilter import multiParticleFitSplice, batchLocalizeParticle, batchDisplaceParticles, Particle
 import time
@@ -27,7 +27,7 @@ from uuid import uuid4
 
 from itertools import product
 
-from .shoots import computeShootSkeleton, spliceSkeletons, computeGlobalControlPoses, batchJointBranch, batchBranch, trimBranch, getBranchPoint, ensureEnoughPoints, getInitSkeletonBranchPoint, getSkeletonBranchPoint, getSkeletonPath
+from .shoots import computeShootSkeleton, spliceSkeletons, computeGlobalControlPoses, batchJointBranch, trimBranch, getBranchPoint, ensureEnoughPoints, getInitSkeletonBranchPoint, getSkeletonBranchPoint, getSkeletonPath
 from .landmarks import *
 #from shoots import *
 
@@ -148,104 +148,6 @@ def computePathAngleVariance(pathSamples):
 		pathVar.append((meanSamp, varSamp))		 
 
 	return pathVar
-
-
-@logFunction
-def getOverlapCondition(medial2, estPose2, supportLine, nodeID, plotIter = False, overlapPlotCount = 0):
-
-	if len(supportLine) == 0:
-		return 1e100
-
-	#medial2 = self.poseData.medialAxes[nodeID]
-
-	#estPose2 = self.nodePoses[nodeID]
-	
-	minMatchDist2 = 0.2
-		
-	" set the initial guess "
-	poseOrigin = Pose(estPose2)
-	
-	localSupport = []
-	for pnt in supportLine:
-		localSupport.append(poseOrigin.convertGlobalToLocal(pnt))
-
-	supportSpline = SplineFit(localSupport, smooth=0.1)		   
-	vecPoints1 = supportSpline.getUniformSamples()
-	supportPoints = gen_icp.addGPACVectorCovariance(vecPoints1,high_var=0.05, low_var = 0.001)
-		
-	medialSpline2 = SplineFit(medial2, smooth=0.1)
-	vecPoints2 = medialSpline2.getUniformSamples()
-	points2 = gen_icp.addGPACVectorCovariance(vecPoints2,high_var=0.05, low_var = 0.001)
-
-	" transformed points without associated covariance "
-	poly2 = []
-	for p in points2:
-		poly2.append([p[0],p[1]])			 
-	
-	support_pairs = []
-	for i in range(len(vecPoints2)):
-		
-		p_2 = vecPoints2[i]
-
-		" for every transformed point of A, find it's closest neighbor in B "
-		try:
-			p_1, minI, minDist = gen_icp.findClosestPointWithAngle(vecPoints1, p_2, math.pi/8.0)
-
-			if minDist <= minMatchDist2:
-				C2 = points2[i][2]
-				C1 = supportPoints[minI][2]
-
-				" we store the untransformed point, but the transformed covariance of the A point "
-				support_pairs.append([points2[i],supportPoints[minI],C2,C1])
-		except:
-			pass
-
-	cost = 0.0
-	if len(support_pairs) == 0:
-		cost = 1e100
-	else:
-		# match error of every pair in one call (was computeMatchErrorP per pair)
-		vals = gen_icp.matchErrors([0.0,0.0,0.0], support_pairs)
-		sum1 = sum(vals, 0.0)
-			
-		cost = sum1 / len(support_pairs)
-		
-
-	if plotIter:
-		pylab.clf()
-		xP = []
-		yP = []
-		for p in supportPoints:
-			xP.append(p[0])
-			yP.append(p[1])
-		pylab.plot(xP,yP, color='b')
-
-		xP = []
-		yP = []
-		for p in poly2:
-			xP.append(p[0])
-			yP.append(p[1])
-		pylab.plot(xP,yP, color='r')
-		
-		for pair in support_pairs:
-			p1 = pair[0]
-			p2 = pair[1]
-			xP = [p1[0],p2[0]]
-			yP = [p1[1],p2[1]]
-			pylab.plot(xP,yP)
-				
-		pylab.xlim(-5,10)
-		pylab.ylim(-8,8)
-		pylab.title("nodeID %d, cost = %f, count = %d" % (nodeID, cost, len(support_pairs)))
-		pylab.savefig("overlapCost_%04u.png" % overlapPlotCount)
-		#overlapPlotCount += 1
-	
-	if len(support_pairs) == 0:
-		return 1e100
-
-	return cost
-
-
 
 
 class MapState:
@@ -754,88 +656,6 @@ class MapState:
 		self.setNodePose(nodeID1, deepcopy(particleDist2[self.currMaxIndex].pose1))
 
 
-	@logFunction
-	def displacePoseParticles(self, nodeID0, nodeID1, travelDist0, travelDist1):
-
-		#self.isChanged = True
-
-		updateCount = self.poseParticles["updateCount"] 
-		particleDist2 = self.poseParticles["snapshots2"][0]
-
-		updateCount += 1
-		self.poseParticles["updateCount"] = updateCount
-
-		medial0 = self.poseData.medialAxes[nodeID0]
-		medial1 = self.poseData.medialAxes[nodeID1]
-
-
-		medialSpline = SplineFit(medial0, smooth=0.1)
-
-		newPartDist2 = []
-		for part in particleDist2:
-
-
-			hypPose0 = part.pose0
-			hypPose1 = part.pose1
-			pathID = part.memberPaths[0]
-			hypDist = part.hypDist
-			spliceID = part.spliceName
-
-			currSplice0 = part.spliceCurve
-
-			poseOrigin0 = Pose(hypPose0)
-			globalMedial0 = []
-			for p in medial0:
-				globalMedial0.append(poseOrigin0.convertLocalToGlobal(p))
-
-			orientedSplicePath = orientPath(currSplice0, globalMedial0)				
-			pathSpline = SplineFit(orientedSplicePath, smooth=0.1)
-
-
-			minDist0, oldU0, oldP0 = pathSpline.findClosestPoint(hypPose0)
-			minDist1, oldU1, oldP1 = pathSpline.findClosestPoint(hypPose1)
-
-			thisDist0 = travelDist0
-			thisDist1 = travelDist1
-
-			moveChance = random.random()
-			" 80% chance we move forward, 20% we move backward "    
-			if moveChance >= 0.1:
-				thisDist0 = travelDist0
-				thisDist1 = travelDist1
-			else:
-				thisDist0 = -travelDist0
-				thisDist1 = -travelDist1
-
-			thisDist0 = random.gauss(thisDist0,0.6)
-			thisDist1 = random.gauss(thisDist1,0.6)
-
-
-			newU0 = pathSpline.getUOfDist(oldU0, thisDist0)
-			newU1 = pathSpline.getUOfDist(oldU1, thisDist1)
-
-			newDist0 = pathSpline.dist_u(newU0)
-			newP0 = pathSpline.point_u(newU0)
-			newAng0 = pathSpline.angle_u(newU0)
-			oldAng0 = hypPose0[2]
-			newPose0 = copy(newP0)
-
-			newDist1 = pathSpline.dist_u(newU1)
-			newP1 = pathSpline.point_u(newU1)
-			newAng1 = pathSpline.angle_u(newU1)
-			oldAng1 = hypPose1[2]
-			newPose1 = copy(newP1)
-
-			particleObj = part.copy()
-			particleObj.displacePose(newPose0, newPose1)
-			particleObj.newDist0 = newDist0
-
-			newPartDist2.append(particleObj)
-
-
-		self.poseParticles["snapshots2"][0] = newPartDist2
-
-	#@logFunction
 	def localizePoseParticles(self, nodeID0, nodeID1):
 
 		#cProfile.run('runTest(probe)', 'test_prof')
@@ -2290,12 +2110,6 @@ class MapState:
 	""" member access methods """
 
 	@logFunction
-	def getControlPose(self, pathID):
-
-		controlPose = self.pathClasses[pathID]["controlPose"]
-		return controlPose
-
-	@logFunction
 	def setLocalTipPoint(self, pathID, tipPoint_L):
 
 		if pathID != 0:
@@ -2401,15 +2215,6 @@ class MapState:
 	
 
 	@logFunction
-	def getFinalControlPose(self, pathID):
-		
-		parentPathIDs = self.getParentHash()
-		controlPoses = self.getControlPoses()
-		globalControlPoses = computeGlobalControlPoses(controlPoses, parentPathIDs)
-		return globalControlPoses[pathID]
-
-
-	@logFunction
 	def getGlobalControlPoses(self):
 		parentPathIDs = self.getParentHash()
 		controlPoses = self.getControlPoses()
@@ -2417,11 +2222,6 @@ class MapState:
 		return globalControlPoses
 
 
-	@logFunction
-	def getParentPathID(self, pathID):
-		parentID = self.pathClasses[pathID]["parentID"]
-		return parentID
-	
 	@logFunction
 	def getPath(self, pathID):
 		return self.pathClasses[pathID]
@@ -2790,39 +2590,6 @@ class MapState:
 
 
 	@logFunction
-	def isNodeExist(self, nodeID, pathID):
-		return nodeID in self.pathClasses[pathID]["nodeSet"]
-
-	
-	def localizeBranchPoint(self, orientedPathSoup, junctionPose1, parentPathID, pathID1, plotIter = False):
-
-		parentPath = self.paths[parentPathID]
-
-		juncOrigin1 = Pose(junctionPose1)
-		
-		" curves of both paths "
-
-		globalPath2 = parentPath
-
-		globalSpline2 = SplineFit(globalPath2, smooth=0.1)
-		globalSamples2 = globalSpline2.getUniformSamples(spacing = 0.04)
-		originU2 = globalSpline2.findU(junctionPose1)
-		minDist, originU2, uPoint = globalSpline2.findClosestPoint(junctionPose1)
-		
-		u2 = originU2
-		u1 = 0.5  # value is meaningless since data is not a spline curve
-		#angGuess = 0.0
-		#angGuess = -uPoint[2] + junctionPose1[2]
-		angGuess = junctionPose1[2]
-		
-		resultPose1, lastCost1, matchCount1 = gen_icp.branchEstimateICP([u1,u2,angGuess], junctionPose1, orientedPathSoup, globalPath2, plotIter = plotIter, n1 = pathID1, n2 = parentPathID)
-
-		print("matchCount,cost,result:", matchCount1, lastCost1, resultPose1)
-		
-		return resultPose1, lastCost1, matchCount1
-	 
-
-	@logFunction
 	def resetBranches(self):
 
 
@@ -2909,54 +2676,6 @@ class MapState:
 			
 
 		self.jointBranchEvaluations = {}
-
-
-	@logFunction
-	def getPrecomputedBranch(self, pathID, arcDist):
-
-		"""
-		result values are as follows:
-		0 = parent ID
-		1 = pose of the branch point
-		2 = arc distance on the parent curve of the branch point
-		3 = child ID
-		4 = match count from ICP algorithm
-		5 = last cost from ICP algorithm
-		6 = discrepancy distance of new pose from old pose, zeroed for this function
-		7 = angle discrepancy difference of new pose from old pose
-		8 = initial probability value of this branch position, initialized to 0.0 in this function
-		9 = set of splices including the branch at this position
-		10 = angle discrepancy 
-		11 = dist discrepancy 
-		"""
-
-		if self.pathClasses[pathID]["parentID"] != None: 
-			currBranchSpace = self.branchArcBins[pathID]
-
-			currKeys = list(currBranchSpace.keys())
-			currKeys.sort()
-
-
-			" find the bin for this arc distance "
-			thisKey = currKeys[0]
-			for k in range(len(currKeys)):
-				val = currKeys[k]
-				if val >= arcDist:
-					break
-				thisKey = val
-
-			#print "precompute value:", arcDist, thisKey
-
-			if currBranchSpace[thisKey] != None:
-				#print "returned precomputation of branch", thisKey
-				return deepcopy(currBranchSpace[thisKey])
-			else:
-
-				print("returned precomputation of branch", arcDist, thisKey, None)
-
-			raise
-
-			return None
 
 
 	@logFunction
@@ -4081,59 +3800,6 @@ class MapState:
 		#	return False, parentPathID
 
 		return True, -1
-		
-
-	@logFunction
-	def determineBranchSingle(self, nodeID1, frontExist1, frontInterior1, depAngle1, depPoint1, parentPathID1, dirFlag):
-	   
-		"""
-		3) one node is departing only
-			- is only one departure ( other node has no departure, or has external departure but not same angle )
-			- is a false departure	( falseness happens if bad map data, ignore )
-		
-		Now, we have the departing angles, but we need to compare them with each other. 
-		
-		dirFlag specifies which node we want to check branches on.	We do not want to branch with the anchored end of a probe sweep   
-		"""
-
-		foreTerm1 = frontInterior1 and frontExist1
-
-		pathBranchID = -1
-		isBranch = False
-		isNew = False
-		
-		if foreTerm1:
-
-			isUnique1, duplicatePathID1 = self.checkUniqueBranch(parentPathID1, nodeID1, depAngle1, depPoint1)
-				
-			if isUnique1:
-				   
-				" foreTerm1 has unique departure "	  
-				pathID = parentPathID1
-				branchNodeID = nodeID1
-				globalJunctionPoint = depPoint1
-				depAng = depAngle1
-				junctionAug = [globalJunctionPoint[0], globalJunctionPoint[1], depAng]
-
-				poseOrigin = Pose(self.nodeRawPoses[branchNodeID])
-				newPathID = self.addPath(branchNodeID, poseOrigin.convertGlobalPoseToLocal(junctionAug))
-				pathBranchID = newPathID
-				isBranch = True
-				isNew = True
-
-					
-			if duplicatePathID1 != -1:
-				pathBranchID = duplicatePathID1
-				isBranch = True
-
-		else:
-			" no new departure, just add nodes to the leaf paths "
-			pathID = parentPathID1
-			branchNodeID = nodeID1
-			globalJunctionPoint = depPoint1
-			
-		
-		return isBranch, pathBranchID, isNew
 		
 
 	@logFunction

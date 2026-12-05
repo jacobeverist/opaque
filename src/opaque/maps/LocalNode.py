@@ -180,25 +180,8 @@ class LocalNode:
     def setPartnerNodeID(self, nodeID):
         self.partnerNodeID = nodeID
 
-    def getProbe(self):
-        return self.probe
-
-    def getContacts(self):
-        return self.contacts
-
     def getNodeID(self):
         return self.nodeID
-
-    def getRootNode(self):
-        return self.rootNode
-
-    def getOccMap(self):
-        return self.maps.occ
-
-    def getObstacleMap(self):
-        return self.maps.obstacle
-
-    # maps
 
     def _servos(self):
         return [self.probe.getServo(j) for j in range(self.numSegs - 1)]

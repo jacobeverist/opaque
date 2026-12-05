@@ -184,47 +184,6 @@ class SplineFit:
 		
 		return new_points		
 
-	def getTransformCurve(self, offset = 0.0, compareAngle = None):
-		
-		#points = self.getUniformSamples(spacing = 0.01)
-
-		samples = numpy.arange(0.0,1.0,0.01)
-		sample_points = self.getUVecSet(samples)
-		points = self.makePosesUniform(sample_points, max_spacing = 0.01)
-
-		" transform angle to y coordinate, and total distance to the x coordinate "
-
-		totalDist = 0.0
-		candAngle = points[0][2]+offset
-		if compareAngle != None:
-			nextAngle = closestAngle(compareAngle, candAngle)
-			print("compareAngle:", compareAngle, candAngle, nextAngle)
-		else:
-			nextAngle = candAngle
-		
-		points_trans = [[totalDist, nextAngle]]
-		for i in range(len(points)-1):
-			p0 = points[i]
-			p1 = points[i+1]
-			dist = sqrt((p0[0]-p1[0])**2 + (p0[1]-p1[1])**2)
-			totalDist += dist
-			prevAngle = points_trans[i][1]
-			candAngle = p1[2] + offset
-			nextAngle = closestAngle(prevAngle, candAngle)
-			if i == 0:
-				print("closestAngle:", offset, prevAngle, candAngle, nextAngle)
-			points_trans.append([totalDist, nextAngle])
-			
-		" thin out the points "
-		points2 = []
-		for i in range(len(points_trans)):
-			if i % 2 == 0:
-				points2.append(points_trans[i])
-			
-		return points2
-
-
-
 	def getUOfDist(self, startU, dist, distIter = None):
 
 		" search algorithm.   Find a high and a low "
@@ -475,36 +434,6 @@ class SplineFit:
 		
 		#print "returning", self.distPoints[indInt]
 		return self.distPoints[indInt]
-
-	def point_u(self, u):
-		if len(self.densePoints) == 0:
-			self.precompute()
-
-		if u <= 0.0:
-			return self.densePoints[0]
-		
-		if u >= 1.0:
-			return self.densePoints[-1]
-		
-		ind = u * 1000.
-		indInt = int(ind)
-
-		return self.densePoints[indInt]
-
-	def angle_u(self, u):
-		if len(self.denseAngles) == 0:
-			self.precompute()
-
-		if u <= 0.0:
-			return self.denseAngles[0]
-		
-		if u >= 1.0:
-			return self.denseAngles[-1]
-		
-		ind = u * 1000.
-		indInt = int(ind)
-
-		return self.denseAngles[indInt]
 
 	def precompute(self):
 		

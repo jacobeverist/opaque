@@ -21,9 +21,6 @@ class DiffStability:
 		4. reset
 		"""	
 		
-	def getDiff(self):
-		return self.currAngle - self.nomAngle
-		
 	def setThresh(self, val):
 		self.thresh = val
 		

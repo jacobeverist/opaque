@@ -53,9 +53,6 @@ class MapUser:
 		pass
 
 
-	def drawWalls(self):
-		pass
-
 	def drawNavigation(self, path, goalPoint):
 
 		pylab.clf()
@@ -354,25 +351,6 @@ class MapUser:
 		return self.mapAlgorithm.nodeHash
 		#return self.mapAlgorithm.localNodes
 
-
-	def newInPlaceNode(self, faceDir, travelDir):
-		
-		#if self.numNodes > 0:
-		#	
-		#	if self.currNode.isDirty():
-		#		self.currNode.synch()
-		#
-		#	self.currNode.saveToFile()
-
-		self.currNode = LocalNode(self.probe, self.contacts, self.numNodes, 19, self.pixelSize, stabilizePose = self.isStable, faceDir = faceDir, travelDir = travelDir)
-		
-		self.mapAlgorithm.addInPlaceNode(self.currNode)
-
-		self.stablePose.reset()
-		self.stablePose.setNode(self.currNode)
-
-	def loadWalls(self, walls):
-		self.walls = walls
 
 	def getWalls(self):
 		return self.walls

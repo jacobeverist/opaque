@@ -150,68 +150,6 @@ class GPACurve:
 	  
 
 
-	def getMidPose(self):
-		
-		knots = self.spline.get_knots()
-		
-		xSum = 0.0
-		for i in range(len(knots)):
-			xSum += knots[i]
-			
-		xMid = xSum / len(knots)
-		#xMid = (knots[0] + knots[1])/2.0
-		yMid = self.spline(xMid)
-
-		x2 = xMid + 0.001
-		y2 = self.spline(x2)
-		
-		newPoint1 = [xMid, yMid]
-		newPoint2 = [x2, y2]
-
-		if self.rotated:
-			newPoint1 = self.rotateProfile.convertLocalToGlobal(newPoint1)
-			newPoint2 = self.rotateProfile.convertLocalToGlobal(newPoint2)
-
-		# tangent vector
-		vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
-
-		# normalize
-		mag = sqrt(vec[0]**2 + vec[1]**2)
-		vec = [vec[0]/mag, vec[1]/mag]
-
-		angle = acos(vec[0])
-		if asin(vec[1]) < 0:
-			angle = -angle
-		
-		return [xMid, yMid, angle]
-		
-		
-		
-		
-		vecPoint = self.getU(0.5)
-		
-		u_set = numpy.arange(0.45, 0.56, 0.01)
-		vecs = self.getUVecSet(u_set)
-		
-		totalNum = len(vecs)
-		totalVec = [0.0,0.0]
-		
-		newAngle = 0.0
-		
-		for vec1 in vecs:
-			newAngle += vec1[2]
-		
-		newAngle /= totalNum
-		
-		return [vecPoint[0], vecPoint[1], newAngle]
-		
-		#angle = acos(vec[0])
-		#if asin(vec[1]) < 0:
-		#	angle = -angle
-		
-		#return [vecPoint[0], vecPoint[1], angle]	
-
-
 	def getUniformSamples(self):
 		
 		samples = numpy.arange(0.0,1.0,0.01)

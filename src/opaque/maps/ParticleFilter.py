@@ -165,19 +165,6 @@ def batchDisplaceParticles(displaceJobs):
 	print("returning")
 	return knn
 
-def __remote_prof_displaceParticle(rank, qin, qout):
-
-	try:
-		pid = os.getpid()
-		" while loop "		
-		#cProfile.run('__remote_displaceParticle(rank, qin, qout)', "particle_%d.prof" % pid )
-		cProfile.runctx("__remote_displaceParticle(rank, qin, qout)", globals(), locals(), "displaceParticle_%d.prof" % pid)	
-	
-	except:
-		traceback.print_exc()
-		print("Exception:", sys.exc_info()[0])
-
-
 def __remote_displaceParticle(rank, qin, qout):
 
 
@@ -723,19 +710,6 @@ def displaceParticle( poseData, partObj, pathSplices2, pathSplices3, supportLine
 
 
 		return currPose2, currPose3, currProb2, currProb3
-
-def __remote_prof_multiParticle(rank, qin, qout):
-
-	try:
-		pid = os.getpid()
-		" while loop "		
-		#cProfile.run('__remote_multiParticle(rank, qin, qout)', "particle_%d.prof" % pid )
-		cProfile.runctx("__remote_multiParticle(rank, qin, qout)", globals(), locals(), "particle_%d.prof" % pid)	
-	
-	except:
-		traceback.print_exc()
-		print("Exception:", sys.exc_info()[0])
-
 
 def __remote_multiParticle(rank, qin, qout):
 

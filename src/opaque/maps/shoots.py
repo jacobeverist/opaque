@@ -14,7 +14,7 @@ from .LocalNode import getLongestPath
 import pylab
 from . import gen_icp
 from .icp_compat import computeMatchErrorP, matchErrors
-from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath, getTipAngles
+from .Splices import getMultiDeparturePoint, orientPath
 #from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 import traceback
 import ctypes
@@ -1724,19 +1724,6 @@ def __num_processors():
 		get_nprocs.argtypes = []
 		return get_nprocs()
 
-def __remote_prof_multiBranch(rank, qin, qout):
-
-	try:
-		pid = os.getpid()
-		" while loop "		
-		#cProfile.run('__remote_multiBranch(rank, qin, qout)', "branch_%d.prof" % pid )
-		cProfile.runctx("__remote_multiBranch(rank, qin, qout)", globals(), locals(), "branch_%d.prof" % pid)	
-	
-	except:
-		traceback.print_exc()
-		print("Exception:", sys.exc_info()[0])
-
-
 def __remote_multiBranch(rank, qin, qout):
 
 
@@ -1906,19 +1893,6 @@ def printStack():
 		
 	print(printStr)
 
-def __remote_prof_multiJointBranch(rank, qin, qout):
-
-	try:
-		pid = os.getpid()
-		" while loop "		
-		#cProfile.run('__remote_multiJointBranch(rank, qin, qout)', "branch_%d.prof" % pid )
-		cProfile.runctx("__remote_multiJointBranch(rank, qin, qout)", globals(), locals(), "jointbranch_%d.prof" % pid)	
-	
-	except:
-		traceback.print_exc()
-		print("Exception:", sys.exc_info()[0])
-
-
 def __remote_multiJointBranch(rank, qin, qout):
 
 	try:
@@ -1977,89 +1951,6 @@ def __remote_multiJointBranch(rank, qin, qout):
 		qout.put((None,None))
 		raise
 
-
-def batchBranch(branchJobs):
-
-	global renderGlobalPlotCount
-	global pool_branch
-	global qin_branch
-	global qout_branch
-
-	ndata = len(branchJobs)
-	
-	args = []
-	
-	for k in range(ndata):
-		arg = branchJobs[k]
-		args.append(arg)
-	
-	nproc = __num_processors()
-	
-	#nproc *= 2
-	print("nproc =", nproc)
-	
-	# compute chunk size
-	chunk_size = ndata // nproc
-	chunk_size = 2 if chunk_size < 2 else chunk_size
-	
-	print("chunk_size =", chunk_size)
-	print("max_size =", ndata//chunk_size)
-	
-	# set up a pool of processes
-	if len(pool_branch) == 0:
-
-		qin_branch = processing.Queue(maxsize=ndata//chunk_size)
-		qout_branch = processing.Queue(maxsize=ndata//chunk_size)
-		pool_branch = [processing.Process(target=__remote_multiBranch,
-		#pool_branch = [processing.Process(target=__remote_prof_multiBranch,
-				args=(rank, qin_branch, qout_branch))
-					for rank in range(nproc)]
-		for p in pool_branch: p.start()
-	
-	# put data chunks in input queue
-	cur, nc = 0, 0
-	#print "args =", args
-	while 1:
-		#_data = data[:,cur:cur+chunk_size]
-		_data = args[cur:cur+chunk_size]
-		#print "_data =", _data
-		print("nc = ", nc)
-		print("cur =", cur)
-		if len(_data) == 0: break
-		#print "put(", (nc,_data), ")"
-		qin_branch.put((nc,_data))
-		print("DONE")
-		cur += chunk_size
-		nc += 1
-	
-	print("BATCH FINISHED")
-	
-	
-	# read output queue
-	knn = []
-	while len(knn) < nc:
-		knn += [qout_branch.get()]
-	
-	#print "received output:", knn
-		
-	# avoid race condition
-	_knn = [n for i,n in sorted(knn)]
-	knn = []
-	for tmp in _knn:
-		knn += tmp
-
-	#print "sorted output:", knn
-		
-
-	#print "terminating pool"
-	# terminate workers
-	#for p in pool_branch:
-	#	print "terminate"
-	#	p.terminate()
-	#	print "terminated"
-		
-	print("returning")
-	return knn
 
 @logFunction
 def getTangentIntersections(path1, path2, frontDepI, backDepI, path1FrontDepI, path1BackDepI, path2JuncI, path1JuncI, plotCount, hypothesisID = 0, nodeID = 0, plotIter = False):
@@ -2732,143 +2623,6 @@ def getOverlapDeparture(globalJunctionPose, parentPathID, childPathID, path1, pa
 		
 	
 	return secP1, secP2
-
-@logFunction
-def getSimpleDeparture(globalJunctionPose, path1, path2, plotIter = False):
-
-	" return exception if we receive an invalid path "		  
-	if len(path1) == 0:
-		print("path1 has zero length")
-		raise
-
-	" return exception if we receive an invalid path "		  
-	if len(path2) == 0:
-		print("path2 has zero length")
-		raise
-
-
-	" make sure the overlap of both paths are oriented the same way "
-	path1Spline = SplineFit(path1, smooth=0.1)
-	path2Spline = SplineFit(path2, smooth=0.1)
-
-	path2Reverse = deepcopy(path2)
-	path2Reverse.reverse()
-	path2SplineReverse = SplineFit(path2Reverse, smooth=0.1)
-	
-	orientedPath2 = orientPath(path2, path1, dist_thresh=0.1)
-		
-	path2Spline = SplineFit(orientedPath2, smooth=0.1)
-
-
-	" for each point on the child path, find its closest pair on the parent path "
-	
-	pathPoints1 = path1Spline.getUniformSamples()
-	pathPoints2 = path2Spline.getUniformSamples()
-
-	distances = []
-	indices = []
-	for i in range(0,len(pathPoints2)):
-		p_2 = pathPoints2[i]
-		p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
-		
-		" keep the distance information "
-		distances.append(minDist)
-		" and the associated index of the point on the parent path "
-		indices.append(i_1)
-
-	DIST_THRESH = 0.1
-
-	""" find the point that first crosses distance threshold """
-	currI = 0
-	try:
-		while distances[currI] > DIST_THRESH:
-			currI += 1
-	except:
-		""" index out of bounds, back track """
-		currI -= 1
-	
-	frontPoint = pathPoints1[indices[currI]]
-	frontIndex = currI
-
-	currI = len(distances)-1
-	try:
-		#while distances[currI] > DIST_THRESH:
-		while currI >= 0 and distances[currI] > DIST_THRESH:
-			currI -= 1
-	except:
-		""" index out of bounds, back track """
-		currI += 1
-
-	if currI < 0:
-		currI = 0
-
-	backPoint = pathPoints1[indices[currI]]
-	backIndex = currI
-	
-	juncDist1 = sqrt((globalJunctionPose[0]-frontPoint[0])**2 + (globalJunctionPose[1]-frontPoint[1])**2)
-	juncDist2 = sqrt((globalJunctionPose[0]-backPoint[0])**2 + (globalJunctionPose[1]-backPoint[1])**2)
-
-	"""
-	frontIndexEnd = frontIndex-20
-	if frontIndexEnd < 0:
-		frontIndexEnd = 0
-	if frontIndex-frontIndexEnd > 0:
-		frontVecSum = [0.0,0.0]
-
-		revRange = range(frontIndexEnd+1, frontIndex+1)
-		revRange.reverse()
-		for k in revRange:
-			p1 = pathPoints2[k]
-			p2 = pathPoints2[k-1]
-			frontVecSum[0] += p2[0]-p1[0]
-			frontVecSum[1] += p2[1]-p1[1]
-		
-		vecMag = sqrt(frontVecSum[0]**2 + frontVecSum[1]**2)
-
-		frontVec = [frontVecSum[0]/vecMag, frontVecSum[1]/vecMag]
-
-		frontVecAngle = acos(frontVec[0])
-		if frontVec[1] < 0.0:
-			frontVecAngle = -frontVecAngle
-
-		frontPose = [frontPoint[0], frontPoint[1], frontVecAngle]
-	else:
-		frontPose = None
-
-
-	#pathPoints2[backIndex:len(distances)]
-
-	backIndexEnd = backIndex+20
-	if backIndexEnd >= len(distances):
-		backIndexEnd = len(distances)-1
-	if backIndexEnd-backIndex > 0:
-		backVecSum = [0.0,0.0]
-		for k in range(backIndex, backIndexEnd):
-			p1 = pathPoints2[k]
-			p2 = pathPoints2[k+1]
-			backVecSum[0] += p2[0]-p1[0]
-			backVecSum[1] += p2[1]-p1[1]
-		
-		vecMag = sqrt(backVecSum[0]**2 + backVecSum[1]**2)
-
-		backVec = [backVecSum[0]/vecMag, backVecSum[1]/vecMag]
-
-		backVecAngle = acos(backVec[0])
-		if backVec[1] < 0.0:
-			backVecAngle = -backVecAngle
-
-		backPose = [backPoint[0], backPoint[1], backVecAngle]
-	else:
-		backPose = None
-	"""
-
-
-
-	if juncDist1 < juncDist2:
-		return frontPoint
-	else:
-		return backPoint
-
 
 @logFunction
 def getSoupDivergence(globalJunctionPose, pointSoup, path2, angThresh = 0.8, hypothesisID = 0, numNodes = 0, pathID = 0, plotIter = False):

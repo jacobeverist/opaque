@@ -15,7 +15,7 @@ import traceback
 import math
 import cProfile
 
-from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath
+from .Splices import getMultiDeparturePoint, orientPath
 import pylab
 import matplotlib.pyplot as plt
 
@@ -139,12 +139,6 @@ class BayesMapper:
 	def numNodes(self):
 		return self.poseData.numNodes
 
-	@property
-	def topHyp(self):
-		hypIDs = list(self.mapHyps.keys())
-		topID = hypIDs[0]
-		return self.mapHyps[topID]
-
 	@logFunction
 	def loadNewNode(self, newNode):
 
@@ -208,60 +202,6 @@ class BayesMapper:
 
 		self.mapHyps = self.integrateNode(currHyps, nodeID)
 
-
-	@logFunction
-	def restoreNode(self, dirName, numNodes):
-		
-		print("loading" + dirName + "/stateSave_%04u.txt" % (numNodes))
-		f = open(dirName + "/stateSave_%04u.txt" % (numNodes), 'r')		
-		saveStr = f.read()
-		print(saveStr)
-		f.close()
-		
-		saveStr = saveStr.replace('\r\n','\n')
-
-		nodeID = 'foo'
-
-		existMapHyp = self.mapHyps
-		existParticleIDs = self.particleIDs
-		existWalls = self.walls
-
-		self.travelDirs
-
-		# Py3 exec cannot bind function locals: run in a namespace and read back
-		saveVars = {'self': self}
-		exec(saveStr, globals(), saveVars)
-		mapHypIDs = saveVars.get('mapHypIDs')
-		self.poseData.travelDirs = self.poseData.travelDirs[nodeID]
-		self.particleIDs = existParticleIDs
-		self.walls = existWalls
-
-		self.mapHyps = existMapHyp
-		nodeID = numNodes 
-		self.poseData.numNodes = numNodes+1
-
-		" get node poses from some map hypothesis "
-		hid = list(mapHypIDs.values())[0]
-		tempMapState = MapState(self.poseData, hid)
-		tempMapState.restoreState(dirName, numNodes)
-
-		for mid, mapHyp in self.mapHyps.items():
-			mapHyp.updatePoseData(self.poseData)
-
-		""" for each current map hypothesis, integrate the new node """
-		currHyps = self.mapHyps
-		for mid, mapHyp in currHyps.items():
-
-			mapHyp.gndPoses[nodeID] = tempMapState.gndPoses[nodeID]
-			mapHyp.gndRawPoses[nodeID] = tempMapState.gndRawPoses[nodeID]
-			mapHyp.nodePoses[nodeID] = tempMapState.nodePoses[nodeID]
-			#mapHyp.setNodePose(nodeID, newNode.getGlobalGPACPose())
-
-			#print "rawPoses:", mapHyp.nodeRawPoses[nodeID], newNode.getEstPose()
-			" FIXME:  raw pose does not get updated yet with GPAC pose "
-			mapHyp.nodeRawPoses[nodeID] = tempMapState.nodeRawPoses[nodeID]
-
-		self.mapHyps = self.integrateNode(currHyps, nodeID)
 
 	@logFunction
 	def integrateNode(self, hypSet, nodeID):
@@ -861,127 +801,3 @@ class BayesMapper:
 
 		self.pathDrawCount += 1
 			
-
-	@logFunction
-	def drawPathAndHull(self, mapHyp):
-		
-		" 1) plot the pose of local splines and postures "
-		" 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree "
-		" 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis "
-		" 4) plot the trimmed path "
-
-		#fig = plt.figure()
-		#fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
-		#ax1.plot(x)
-		
-		pylab.clf()
-		pathIDs = mapHyp.getPathIDs()
-
-		allNodes = []
-		for k in pathIDs:
-			nodeSet = mapHyp.getNodes(k)
-			allNodes += copy(nodeSet)
-		
-		allNodes.sort() 
-		
-		if len(allNodes) > 0:
-			highestNodeID = allNodes[-1]
-		else:
-			highestNodeID = 1e100		
-			
-			
-		for k in pathIDs:
-			xP = []
-			yP = []
-			
-			for p in mapHyp.paths[k]:
-				xP.append(p[0])
-				yP.append(p[1])
-			pylab.plot(xP,yP, color=self.colors[k], linewidth=4)
-
-
-			nodeSet = mapHyp.getNodes(k)
-
-			print("drawing pathID", k, "for nodes:", nodeSet)
-			for nodeID in nodeSet:
-				xP = []
-				yP = []
-
-				estPose1 = mapHyp.getNodePose(nodeID)
-		
-				if self.poseData.isBowties[nodeID]:			
-					hull1 = self.poseData.aHulls[nodeID]
-					#medial1 = self.poseData.medialAxes[nodeID]
-					#hull1 = computeBareHull(self.nodeHash[nodeID], sweep = False, static = True)
-				else:
-					#hull1 = computeBareHull(self.nodeHash[nodeID], sweep = False)
-					hull1 = self.poseData.aHulls[nodeID]
-		
-				" set the origin of pose 1 "
-				poseOrigin = Pose(estPose1)
-		
-				points = []
-				for p in hull1:
-					p1 = poseOrigin.convertLocalToGlobal(p)
-					points.append(p1)
-				
-				for p in points:
-					xP.append(p[0])
-					yP.append(p[1])
-				
-				if nodeID == highestNodeID:
-					pylab.plot(xP,yP, color=(0,0,0))
-				elif nodeID == highestNodeID-1:
-					pylab.plot(xP,yP, color=(0.5,0.5,0.5))
-				else:
-					pylab.plot(xP,yP, color=self.colors[k])
-					
-			
-			xP = []
-			yP = []
-			for p in mapHyp.hulls[k]:
-				xP.append(p[0])
-				yP.append(p[1])
-				
-			pylab.plot(xP,yP, '--', color=self.colors[k], linewidth=4)
-
-		allPathIDs = mapHyp.getPathIDs()
-
-		controlPoses_L = {}
-		for pathID in pathIDs:
-			controlPoses_L[pathID] = self.pathClasses[pathID]["controlPose"]
-
-		parentPathIDs = mapHyp.getParentHash()
-		controlPoses_G = computeGlobalControlPoses(controlPoses_L, parentPathIDs)
-
-
-		xP = []
-		yP = []
-		for pathID in allPathIDs:
-			currFrame = Pose(controlPoses_G[pathID])
-			for point_L in mapHyp.localLandmarks[pathID]:
-				point_G = currFrame.convertLocalToGlobal(point_L)
-				xP.append(point_G[0])
-				yP.append(point_G[1])
-
-		pylab.scatter(xP, yP, zorder=9, color='k')
-
-
-		for k in pathIDs:
-
-			globJuncPose = mapHyp.getGlobalJunctionPose(k)
-			if globJuncPose != None:
-				pylab.scatter([globJuncPose[0],], [globJuncPose[1],], color='m', zorder=10)
-
-		self.plotEnv()
-		
-		print("pathAndHull:", self.pathDrawCount)
-		printStack()
-
-		pylab.axis("equal")
-		#pylab.xlim(-10, 12)
-		#pylab.ylim(-10, 10)
-		pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID, mapHyp.hypothesisID, mapHyp.utility))
-		pylab.savefig("pathAndHull_%04u_%04u.png" % (self.pathDrawCount, mapHyp.hypothesisID))
-
-		self.pathDrawCount += 1
