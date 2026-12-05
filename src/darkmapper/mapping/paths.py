@@ -1,5 +1,6 @@
 """Path graph edits and path generation for a map hypothesis (moved from MapState; each function takes the MapState as ``mapState``)."""
 
+import logging
 from copy import copy, deepcopy
 from itertools import count
 from math import floor, sqrt
@@ -21,6 +22,8 @@ from darkmapper.mapping.skeleton_paths import (
 )
 from darkmapper.mapping.skeletons import computeShootSkeleton
 from darkmapper.mapping.spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 # path term IDs: unique across map hypotheses (MapUser.pathTermVisited marks a term in every
 # hypothesis by ID) and the same from run to run; generatePaths runs in the main process only
@@ -48,7 +51,9 @@ def generatePaths(mapState):
 
     pathIDs = mapState.getPathIDs()
     for pathID in pathIDs:
-        print("computing path for node set", pathID, ":", mapState.getNodes(pathID))
+        logger.debug(
+            "%s %s %s %s", "computing path for node set", pathID, ":", mapState.getNodes(pathID)
+        )
         localResults = computeShootSkeleton(
             mapState.poseData,
             pathID,
@@ -91,9 +96,9 @@ def generatePaths(mapState):
 
     finalPoses = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-    print("controlPoses:", controlPoses)
-    print("finalPoses:", finalPoses)
-    print("junctionPoses:", junctionPoses)
+    logger.debug("%s %s", "controlPoses:", controlPoses)
+    logger.debug("%s %s", "finalPoses:", finalPoses)
+    logger.debug("%s %s", "junctionPoses:", junctionPoses)
 
     # convert local to max likelihood global
     for pathID, localPath in mapState.localPaths.items():
@@ -183,7 +188,14 @@ def generatePaths(mapState):
             parentTerm1_G = parentFrame.convertLocalToGlobal(parentTerm1)
             parentTerm2_G = parentFrame.convertLocalToGlobal(parentTerm2)
 
-            print("controlCurve:", pathID, parentPathID, parentTerm1_G, parentTerm2_G)
+            logger.debug(
+                "%s %s %s %s %s",
+                "controlCurve:",
+                pathID,
+                parentPathID,
+                parentTerm1_G,
+                parentTerm2_G,
+            )
 
             mapState.controlCurves[pathID] = getSkeletonPath(
                 parentSkeleton, parentTerm1, parentTerm2
@@ -254,7 +266,7 @@ def computeAllSplices2(mapState, plotIter=False):
                             if dist2 < minDist2:
                                 minDist2 = dist2
 
-            print(pathID1, minDist2, "terms:", term1_G)
+            logger.debug("%s %s %s %s", pathID1, minDist2, "terms:", term1_G)
             if minDist2 > DIST_THRESH:
                 allTerms_L[pathID1].append(term1)
                 allTerms_G[pathID1].append(term1_G)
@@ -376,13 +388,13 @@ def computeAllSplices2(mapState, plotIter=False):
         mapState.pathTermsVisited[uuidVal] = termData["isVisited"]
         mapState.pathTerms[uuidVal] = termData["term_G"]
 
-    print("mapState.pathTermsVisited:", mapState.pathTermsVisited)
-    print("mapState.pathTerms:", mapState.pathTerms)
-    print("mapState.pathTermsData:", mapState.pathTermsData)
+    logger.debug("%s %s", "mapState.pathTermsVisited:", mapState.pathTermsVisited)
+    logger.debug("%s %s", "mapState.pathTerms:", mapState.pathTerms)
+    logger.debug("%s %s", "mapState.pathTermsData:", mapState.pathTermsData)
 
     mapState.getPathTermsVisited()
-    print("mapState.getPathTerms():", mapState.getPathTerms())
-    print("mapState.getPathTermsVisited:", mapState.getPathTermsVisited())
+    logger.debug("%s %s", "mapState.getPathTerms():", mapState.getPathTerms())
+    logger.debug("%s %s", "mapState.getPathTermsVisited:", mapState.getPathTermsVisited())
 
     termList = []
     pathIDs = list(allTerms_G.keys())
@@ -398,7 +410,7 @@ def computeAllSplices2(mapState, plotIter=False):
 
     finalResults = []
 
-    print("termCombos:", termCombos)
+    logger.debug("%s %s", "termCombos:", termCombos)
 
     for termPath in termCombos:
         memberShootIDs = {}
@@ -406,7 +418,7 @@ def computeAllSplices2(mapState, plotIter=False):
         startPose = termPath[0]
         endPose = termPath[1]
 
-        print("startPose, endPose:", startPose, endPose)
+        logger.debug("%s %s %s", "startPose, endPose:", startPose, endPose)
 
         minStartDist = 1e100
         minStartNode = None
@@ -452,7 +464,7 @@ def computeAllSplices2(mapState, plotIter=False):
         startNode = minStartNode
         endNode = minEndNode
 
-        print("nodes path from", startNode, "to", endNode)
+        logger.debug("%s %s %s %s", "nodes path from", startNode, "to", endNode)
         shortestSpliceTree, shortestSpliceDist = mapState.spliceSkeleton.shortest_path(endNode)
         currNode = shortestSpliceTree[startNode]
 
@@ -493,7 +505,7 @@ def computeAllSplices2(mapState, plotIter=False):
         finalResults.append(sPath)
 
     if plotIter:
-        print("plotting splicedPath2")
+        logger.debug("plotting splicedPath2")
         pylab.clf()
 
         xP = []
@@ -516,9 +528,10 @@ def computeAllSplices2(mapState, plotIter=False):
 
         # mapState.drawWalls()
 
-        print(
+        logger.debug(
+            "%s",
             "saving splicedPath_%04u_%04u_%04u.png"
-            % (mapState.hypothesisID, mapState.poseData.numNodes, mapState.spliceCount)
+            % (mapState.hypothesisID, mapState.poseData.numNodes, mapState.spliceCount),
         )
         if run_output.plots:
             pylab.title(f"Spliced Paths, pathIDs = {mapState.getPathIDs()}")
@@ -562,8 +575,13 @@ def updateLandmarks(mapState):
             mapState.nodeLandmarks[pathID][nodeID] = None
 
             if spatialFeature["bloomPoint"] is not None:
-                print(
-                    mapState.hypothesisID, "adding bloomPoint for node", nodeID, "in path", pathID
+                logger.debug(
+                    "%s %s %s %s %s",
+                    mapState.hypothesisID,
+                    "adding bloomPoint for node",
+                    nodeID,
+                    "in path",
+                    pathID,
                 )
                 landmarkPoint_N = spatialFeature["bloomPoint"]
                 landmarkPoint_L = poseFrame_L.convertLocalToGlobal(landmarkPoint_N)
@@ -577,14 +595,22 @@ def updateLandmarks(mapState):
                 )
 
             elif spatialFeature["archPoint"] is not None:
-                print(mapState.hypothesisID, "adding archPoint for node", nodeID, "in path", pathID)
+                logger.debug(
+                    "%s %s %s %s %s",
+                    mapState.hypothesisID,
+                    "adding archPoint for node",
+                    nodeID,
+                    "in path",
+                    pathID,
+                )
                 landmarkPoint_N = spatialFeature["archPoint"]
                 landmarkPoint_L = poseFrame_L.convertLocalToGlobal(landmarkPoint_N)
                 mapState.localLandmarks[pathID].append((landmarkPoint_L, ARCH_THRESH, "archPoint"))
                 mapState.nodeLandmarks[pathID][nodeID] = (landmarkPoint_N, ARCH_THRESH, "archPoint")
 
             elif spatialFeature["inflectionPoint"] is not None:
-                print(
+                logger.debug(
+                    "%s %s %s %s %s",
                     mapState.hypothesisID,
                     "adding inflectionPoint for node",
                     nodeID,
@@ -602,13 +628,13 @@ def updateLandmarks(mapState):
 
             # mapState.nodeLandmarks[pathID][nodeID] = landmarkPoint_N
 
-    print(mapState.hypothesisID, "landmarks:", mapState.localLandmarks)
+    logger.debug("%s %s %s", mapState.hypothesisID, "landmarks:", mapState.localLandmarks)
 
 
 @logFunction
 def addNode(mapState, nodeID, pathID):
 
-    print("adding node", nodeID, "to path", pathID)
+    logger.debug("%s %s %s %s", "adding node", nodeID, "to path", pathID)
     if nodeID not in mapState.pathClasses[pathID]["nodeSet"]:
         mapState.pathClasses[pathID]["nodeSet"].append(nodeID)
 
@@ -626,7 +652,7 @@ def addNode(mapState, nodeID, pathID):
         mapState.pathClasses[pathID]["localNodePoses"][nodeID] = nodePose_C
 
     else:
-        print("node", nodeID, "already present in path", pathID)
+        logger.debug("%s %s %s %s", "node", nodeID, "already present in path", pathID)
 
     mapState.poseParticles["updateCount"]
     particleDist = mapState.poseParticles["snapshots2"][0]
@@ -635,7 +661,7 @@ def addNode(mapState, nodeID, pathID):
         nodePose_C = mapState.pathClasses[pathID]["localNodePoses"][nodeID]
         p.addNode(nodeID, pathID, nodePose_C)
 
-    print(pathID, "has nodes", mapState.pathClasses[pathID]["nodeSet"])
+    logger.debug("%s %s %s", pathID, "has nodes", mapState.pathClasses[pathID]["nodeSet"])
 
     updateLandmarks(mapState)
     mapState.isChanged = True
@@ -643,7 +669,7 @@ def addNode(mapState, nodeID, pathID):
 
 @logFunction
 def delNode(mapState, nodeID, pathID):
-    print("deleting node", nodeID, "from path", pathID)
+    logger.debug("%s %s %s %s", "deleting node", nodeID, "from path", pathID)
     mapState.pathClasses[pathID]["nodeSet"].remove(nodeID)
     del mapState.pathClasses[pathID]["localNodePoses"][nodeID]
 
@@ -663,14 +689,14 @@ def moveNode(mapState, nodeID, targetPathID):
     # remove node from other shoots first
     for pathID in pathIDs:
         if nodeID in mapState.pathClasses[pathID]["nodeSet"]:
-            print("removing node", nodeID, "from path", pathID)
+            logger.debug("%s %s %s %s", "removing node", nodeID, "from path", pathID)
             mapState.pathClasses[pathID]["nodeSet"].remove(nodeID)
             del mapState.pathClasses[pathID]["localNodePoses"][nodeID]
 
             for p in particleDist:
                 p.delNode(nodeID, pathID)
 
-    print("adding node", nodeID, "to path", targetPathID)
+    logger.debug("%s %s %s %s", "adding node", nodeID, "to path", targetPathID)
     mapState.pathClasses[targetPathID]["nodeSet"].append(nodeID)
     # addNode(mapState, nodeID,pathID)
 
@@ -691,7 +717,13 @@ def moveNode(mapState, nodeID, targetPathID):
     for p in particleDist:
         p.addNode(nodeID, targetPathID, nodePose_C)
 
-    print("shoot", targetPathID, "has nodes", mapState.pathClasses[targetPathID]["nodeSet"])
+    logger.debug(
+        "%s %s %s %s",
+        "shoot",
+        targetPathID,
+        "has nodes",
+        mapState.pathClasses[targetPathID]["nodeSet"],
+    )
 
     updateLandmarks(mapState)
     mapState.isChanged = True
@@ -705,7 +737,7 @@ def mergePath(mapState, pathID):
     # target shoot we want to merge to
     mergeTargetPathID = parentPathIDs[pathID]
 
-    print("merging", pathID, "to", mergeTargetPathID)
+    logger.debug("%s %s %s %s", "merging", pathID, "to", mergeTargetPathID)
 
     # if the root shoot, return after doing nothing
     if mergeTargetPathID is None:
@@ -739,7 +771,7 @@ def delPath(mapState, pathID, mergeTargetID):
 
     partSetControlPoses_G = []
 
-    print("deleting path", pathID, "merging to path", mergeTargetID)
+    logger.debug("%s %s %s %s", "deleting path", pathID, "merging to path", mergeTargetID)
     try:
         del mapState.pathClasses[pathID]
         # del mapState.pathTermsVisited[pathID]
@@ -768,7 +800,7 @@ def delPath(mapState, pathID, mergeTargetID):
             else:
                 part.maxLikelihoodBranch = None
 
-            print("oldTuple, newTuple:", branchTupleIndex, newTupleIndex)
+            logger.debug("%s %s %s", "oldTuple, newTuple:", branchTupleIndex, newTupleIndex)
 
         for childPathID, pathClass in mapState.pathClasses.items():
             if pathClass["parentID"] == pathID:
@@ -832,7 +864,7 @@ def delPath(mapState, pathID, mergeTargetID):
 
                     mapState.setNodePose(nodeID, nodePose_G)
 
-                print("reparented pathClass:", childPathID, pathClass)
+                logger.debug("%s %s %s", "reparented pathClass:", childPathID, pathClass)
 
                 for k in range(len(particleDist2)):
                     part = particleDist2[k]
@@ -856,7 +888,7 @@ def delPath(mapState, pathID, mergeTargetID):
                     part.junctionData[childPathID]["parentID"] = mergeTargetID
 
     except Exception:
-        print("FAIL to delete path!")
+        logger.debug("FAIL to delete path!")
         raise
         pass
 
@@ -886,7 +918,7 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
 
     """
 
-    print("addPath(", mapState.shootIDs, branchNodeID, localDivergencePose_R)
+    logger.debug("%s %s %s %s", "addPath(", mapState.shootIDs, branchNodeID, localDivergencePose_R)
 
     # the raw pose and posture pose
     nodePose_G = mapState.getNodePose(branchNodeID)
@@ -1018,7 +1050,7 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
         "controlTerm2_P": controlTerm2_P,
     }
 
-    print("new pathClass:", mapState.pathClasses[newPathID])
+    logger.debug("%s %s", "new pathClass:", mapState.pathClasses[newPathID])
 
     # mapState.pathTermsVisited[newPathID] = False
 
@@ -1123,7 +1155,7 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
             controlPoses_P,
         )
 
-    print("newPath", newPathID, "=", mapState.pathClasses[newPathID])
+    logger.debug("%s %s %s %s", "newPath", newPathID, "=", mapState.pathClasses[newPathID])
 
     updateLandmarks(mapState)
 

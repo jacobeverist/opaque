@@ -1,5 +1,6 @@
 """Navigation paths and hypothesis evaluation (moved from MapState; each function takes the MapState as ``mapState``)."""
 
+import logging
 from math import sqrt
 from operator import itemgetter
 
@@ -7,6 +8,8 @@ from operator import itemgetter
 from darkmapper.mapping.functions import logFunction
 from darkmapper.mapping.landmarks import nodeToGlobalLandmarks
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -34,7 +37,7 @@ def computeNavigationPath(mapState, startPose, endPose):
         path = sPath["skelPath"]
         splicedPaths.append(path)
 
-    print(len(splicedPaths), "spliced paths for path finding ")
+    logger.debug("%s %s", len(splicedPaths), "spliced paths for path finding ")
 
     # again, find closest point of start and end pose
 
@@ -70,7 +73,8 @@ def computeNavigationPath(mapState, startPose, endPose):
             minSplicePathID = i
             spliceIndex = (minJ1, minJ2)
 
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s %s %s %s %s %s",
             i,
             path[0],
             path[-1],
@@ -110,11 +114,11 @@ def computeEval(mapState):
     # OUTLIER_THRESH = 1.5
     # OUTLIER_THRESH = 0.4
 
-    print("controlPoses_L:", mapState.getControlPoses())
+    logger.debug("%s %s", "controlPoses_L:", mapState.getControlPoses())
 
     controlPoses_G = computeGlobalControlPoses(mapState.getControlPoses(), mapState.getParentHash())
 
-    print("controlPoses_G:", controlPoses_G)
+    logger.debug("%s %s", "controlPoses_G:", controlPoses_G)
 
     # collect the current landmarks
     landmarks_G = nodeToGlobalLandmarks(
@@ -125,9 +129,9 @@ def computeEval(mapState):
         mapState.pathClasses,
     )
 
-    print("check for outliers:", landmarks_G)
+    logger.debug("%s %s", "check for outliers:", landmarks_G)
 
-    print("computeEval:", mapState.hypothesisID)
+    logger.debug("%s %s", "computeEval:", mapState.hypothesisID)
 
     allNearestNeighbors = []
     bloomNearestNeighbors = []
@@ -152,7 +156,7 @@ def computeEval(mapState):
                 if (landmarkType1 == "archPoint" or landmarkType1 == "bloomPoint") and (
                     landmarkType2 == "archPoint" or landmarkType2 == "bloomPoint"
                 ):
-                    print(landmarkType1, landmarkType2)
+                    logger.debug("%s %s", landmarkType1, landmarkType2)
                     # bloom only nearest neighbors
                     thisLandmarksBloomNeighbors.append(
                         (
@@ -193,32 +197,32 @@ def computeEval(mapState):
             bloomNearestNeighbors.append(thisLandmarksBloomNeighbors)
 
     isReject = False
-    print(mapState.hypothesisID, "bloom neighbors:")
+    logger.debug("%s %s", mapState.hypothesisID, "bloom neighbors:")
     for result in bloomNearestNeighbors:
-        print(result)
+        logger.debug("%s", result)
 
         if len(result) > 1:
-            print(result[0][2], result[1][2])
+            logger.debug("%s %s", result[0][2], result[1][2])
             if result[0][2] > 0.4 or result[1][2] > 0.4:
                 isReject = True
         else:
-            print(result[0][2])
+            logger.debug("%s", result[0][2])
             if result[0][2] > 0.4:
                 isReject = True
 
     if isReject:
         totalSum = 5e100
 
-    print(mapState.hypothesisID, "bloom/bend neighbors:")
+    logger.debug("%s %s", mapState.hypothesisID, "bloom/bend neighbors:")
     for result in allNearestNeighbors:
-        print(result)
+        logger.debug("%s", result)
 
         if len(result) > 1:
-            print(result[0][2], result[1][2])
+            logger.debug("%s %s", result[0][2], result[1][2])
             if result[0][2] > 1.0 or result[1][2] > 1.0:
                 isReject = True
         else:
-            print(result[0][2])
+            logger.debug("%s", result[0][2])
             if result[0][2] > 1.0:
                 isReject = True
 

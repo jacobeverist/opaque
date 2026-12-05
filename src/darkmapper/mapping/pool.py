@@ -7,6 +7,8 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
+from darkmapper import output as run_output
+
 _executor: ProcessPoolExecutor | None = None
 
 
@@ -19,7 +21,9 @@ def executor() -> ProcessPoolExecutor:
     once, not once per batch)."""
     global _executor
     if _executor is None:
-        _executor = ProcessPoolExecutor(max_workers=num_workers())
+        _executor = ProcessPoolExecutor(
+            max_workers=num_workers(), initializer=run_output.setup_logging
+        )
         atexit.register(shutdown)
     return _executor
 

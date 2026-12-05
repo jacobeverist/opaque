@@ -1,6 +1,7 @@
 """Path skeletons: hull extension, skeleton from image, path segments, control poses, shoot skeletons and splicing (from shoots.py)."""
 
 import hashlib
+import logging
 import math
 import os
 import random
@@ -28,6 +29,8 @@ from .legacy_pose import Pose
 from .local_node import getLongestPath
 from .skeleton_paths import ensureEnoughPoints
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 alphaPlotCount = 0
 medialCount = 0
@@ -127,7 +130,7 @@ def extendToHull(path, hull):
             interPoints.append(point2)
             break
 
-    print(isIntersect1, isIntersect2, interPoints)
+    logger.debug("%s %s %s", isIntersect1, isIntersect2, interPoints)
 
     # replace the extended edges with a termination point at the hull edge
     if isIntersect1:
@@ -202,14 +205,14 @@ def computeSkeletonFromImage(medialPointSoup):
             # if the hull doesn't have enough vertices, then we throw an exception, retry again
             numVert = len(vertices)
             if numVert <= 2:
-                print("Failed, hull had only", numVert, "vertices")
+                logger.debug("%s %s %s", "Failed, hull had only", numVert, "vertices")
                 raise
 
             # success!  Now exit the infinite loop
             isDone = True
 
         except Exception:
-            print("hull has holes!	retrying...")
+            logger.debug("hull has holes!	retrying...")
 
     # cut out the repeat vertex
     vertices = vertices[:-1]
@@ -361,8 +364,8 @@ def computeSkeletonFromImage(medialPointSoup):
         if len(v) > 2:
             junctions.append(k)
 
-    print("junctions:", junctions)
-    print("leaves:", leaves)
+    logger.debug("%s %s", "junctions:", junctions)
+    logger.debug("%s %s", "leaves:", leaves)
 
     return vertices, junctions, leaves, uni_mst, gridHash
 
@@ -418,7 +421,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
             internalSegments.append(path)
 
         else:
-            print(len(path), path[0], path[-1], juncIDs, leafIDs)
+            logger.debug("%s %s %s %s %s", len(path), path[0], path[-1], juncIDs, leafIDs)
             raise
 
     # remove duplicate internal path segments
@@ -591,9 +594,9 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
 
     # should never reach, defective data or algorithm
 
-    print("nextPath:", nextPath)
-    print("juncIDs:", juncIDs)
-    print("leafIDs:", leafIDs)
+    logger.debug("%s %s", "nextPath:", nextPath)
+    logger.debug("%s %s", "juncIDs:", juncIDs)
+    logger.debug("%s %s", "leafIDs:", leafIDs)
     raise
     return nextPath
 
@@ -613,7 +616,15 @@ def computeShootSkeleton(
     plotIter=False,
 ):
 
-    print("computeShootSkeleton(", pathID, globalJunctionPose, hypothesisID, topCount, ")")
+    logger.debug(
+        "%s %s %s %s %s %s",
+        "computeShootSkeleton(",
+        pathID,
+        globalJunctionPose,
+        hypothesisID,
+        topCount,
+        ")",
+    )
 
     # establish recomputability for debugging
     random.seed(0)
@@ -651,7 +662,7 @@ def computeShootSkeleton(
         # print out a hash value for this unique hull for debugging
         m = hashlib.md5()
         m.update(repr(hull1).encode())
-        print(nodeID, "hull1 =", int(m.hexdigest(), 16))
+        logger.debug("%s %s %s", nodeID, "hull1 =", int(m.hexdigest(), 16))
 
         # convert hull points to global coordinates and save
         poseOrigin = Pose(estPose1)
@@ -676,7 +687,7 @@ def computeShootSkeleton(
         gJunc = gridHash[junc]
         allRealJunctions.append(gJunc)
 
-    print("all real junctions:", allRealJunctions)
+    logger.debug("%s %s", "all real junctions:", allRealJunctions)
 
     allJunctions = []
     if globalJunctionPose is not None:
@@ -710,7 +721,7 @@ def computeShootSkeleton(
 			2: closest distance
 			3: direction vector """
         theoryJunc = (minKey, minCand, minJuncDist, theoryVec)
-        print("theoryJunc:", theoryJunc)
+        logger.debug("%s %s", "theoryJunc:", theoryJunc)
 
         # create a series of edges that extends off of closest point mimicking the
         # theoretical branch
@@ -725,7 +736,7 @@ def computeShootSkeleton(
             theoryLeaf.append(newPoint)
             leafMag += 0.02
 
-        print("theoryLeaf:", theoryLeaf)
+        logger.debug("%s %s", "theoryLeaf:", theoryLeaf)
 
         """  Find the junctions and add them to allJunctions:
 
@@ -751,7 +762,7 @@ def computeShootSkeleton(
         # 	print "adding theoretical junction:", theoryJunc
         # 	allJunctions.append(theoryJunc)
 
-    print("allJunctions:", allJunctions)
+    logger.debug("%s %s", "allJunctions:", allJunctions)
 
     # FIND ALL THE PATHS BETWEEN LEAVES
     nodePaths = {}
@@ -777,7 +788,8 @@ def computeShootSkeleton(
         computePathSegments(junctions, leaves, uni_mst, gridHash, vertices)
     )
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s",
         "computePathSegments:",
         len(smoothLeafSegments),
         len(smoothInternalSegments),
@@ -828,11 +840,11 @@ def computeShootSkeleton(
     if globalJunctionPose is not None:
         # every path from a leaf to the theoretical junction point
         theoryPaths = []
-        print("theoryPaths:")
+        logger.debug("theoryPaths:")
         for leaf1 in leaves:
             nPath = deepcopy(nodePaths[leaf1][theoryJunc[0]])
             theoryPaths.append((len(nPath), nPath))
-            print(leaf1, theoryJunc, len(nPath))
+            logger.debug("%s %s %s", leaf1, theoryJunc, len(nPath))
 
         # sort by longest path first
         theoryPaths.sort(reverse=True)
@@ -847,10 +859,12 @@ def computeShootSkeleton(
 
             theoryPaths[k] = realPath + theoryLeaf
 
-            print("theoryPath(", k, ")", len(realPath), realPath[-1], theoryLeaf)
+            logger.debug(
+                "%s %s %s %s %s %s", "theoryPath(", k, ")", len(realPath), realPath[-1], theoryLeaf
+            )
 
             theoryPath = theoryPaths[k]
-            print("theoryPath:", len(theoryPath))
+            logger.debug("%s %s", "theoryPath:", len(theoryPath))
 
             leafPath = deepcopy(theoryPath)
 
@@ -897,22 +911,22 @@ def computeShootSkeleton(
 
         # leafToLeafPaths.append(leafToLeafPathTuples[k][1])
 
-    print("juncIndices:", juncIndices)
+    logger.debug("%s %s", "juncIndices:", juncIndices)
 
     # extend these leaf2leaf paths to the boundary of the hull
     juncAngSet = []
     juncLongIndices = []
-    print(len(leafToLeafPaths), "long paths")
+    logger.debug("%s %s", len(leafToLeafPaths), "long paths")
     for leafIndex in range(len(leafToLeafPaths)):
         leaf2LeafPath = leafToLeafPaths[leafIndex]
-        print("leaf2LeafPath:", len(leaf2LeafPath))
+        logger.debug("%s %s", "leaf2LeafPath:", len(leaf2LeafPath))
         # print leaf2LeafPath
 
         leafPath = extendToHull(leaf2LeafPath, vertices)
         medialLongPaths.append(leafPath)
 
-        print("globalJunctionPose:", globalJunctionPose)
-        print("juncIndices:", juncIndices[leafIndex])
+        logger.debug("%s %s", "globalJunctionPose:", globalJunctionPose)
+        logger.debug("%s %s", "juncIndices:", juncIndices[leafIndex])
 
         # recompute the junction indices based on the concatenated edges
         jReals = juncReals[leafIndex]
@@ -928,7 +942,7 @@ def computeShootSkeleton(
             else:
                 jIndices.append(index)
 
-        print("jIndices:", jIndices)
+        logger.debug("%s %s", "jIndices:", jIndices)
 
         juncLongIndices.append(jIndices)
 
@@ -942,8 +956,8 @@ def computeShootSkeleton(
                     indic = list(range(3))
                     indic.reverse()
 
-                    print("len(mLongPath):", len(mLongPath))
-                    print("juncInd:", juncInd)
+                    logger.debug("%s %s", "len(mLongPath):", len(mLongPath))
+                    logger.debug("%s %s", "juncInd:", juncInd)
 
                     highIndex = juncInd + 4
                     highMod = highIndex
@@ -955,8 +969,8 @@ def computeShootSkeleton(
                     if lowIndex - 4 < 0:
                         lowMod = 4
 
-                    print("highIndex, highMod:", highIndex, highMod)
-                    print("lowIndex, lowMod:", lowIndex, lowMod)
+                    logger.debug("%s %s %s", "highIndex, highMod:", highIndex, highMod)
+                    logger.debug("%s %s %s", "lowIndex, lowMod:", lowIndex, lowMod)
 
                     for i in indic:
                         p1 = mLongPath[i + highMod]
@@ -979,8 +993,8 @@ def computeShootSkeleton(
                     backVec[0] /= backMag
                     backVec[1] /= backMag
 
-                    print("frontVec:", frontVec)
-                    print("backVec:", backVec)
+                    logger.debug("%s %s", "frontVec:", frontVec)
+                    logger.debug("%s %s", "backVec:", backVec)
 
                     foreAng = acos(frontVec[0])
                     if frontVec[1] < 0.0:
@@ -990,8 +1004,8 @@ def computeShootSkeleton(
                     if backVec[1] < 0.0:
                         backAng = -backAng
 
-                    print("foreAng:", foreAng)
-                    print("backAng:", backAng)
+                    logger.debug("%s %s", "foreAng:", foreAng)
+                    logger.debug("%s %s", "backAng:", backAng)
 
                     frontError = normalizeAngle(globalJunctionPose[2] - foreAng)
                     backError = normalizeAngle(globalJunctionPose[2] - backAng)
@@ -1049,7 +1063,7 @@ def computeShootSkeleton(
     # juncGridArmPoints = []
     # juncGridDesc = {}
     for k in range(len(juncLongIndices)):
-        print("junc indexes:", juncLongIndices[k], juncIndices[k])
+        logger.debug("%s %s %s", "junc indexes:", juncLongIndices[k], juncIndices[k])
 
         juncInds = juncLongIndices[k]
         juncPnts = []
@@ -1180,7 +1194,9 @@ def computeShootSkeleton(
             pylab.axis("equal")
             pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
             pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
-            print("saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
+            logger.debug(
+                "%s", "saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount)
+            )
 
         # 1) plot the pose of local splines and postures
         # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
@@ -1230,7 +1246,7 @@ def computeShootSkeleton(
 
         # nodeSet = self.getNodes(pathID)
 
-        print("drawing pathID", pathID, "for nodes:", nodeSet)
+        logger.debug("%s %s %s %s", "drawing pathID", pathID, "for nodes:", nodeSet)
         for nodeID in nodeSet:
             xP = []
             yP = []
@@ -1296,7 +1312,7 @@ def computeShootSkeleton(
 
         # self.plotEnv()
 
-        print("pathAndHull:", topCount)
+        logger.debug("%s %s", "pathAndHull:", topCount)
 
         if run_output.plots:
             pylab.axis("equal")
@@ -1308,7 +1324,7 @@ def computeShootSkeleton(
 
         # self.topCount += 1
 
-    print("juncAngSet:", juncAngSet)
+    logger.debug("%s %s", "juncAngSet:", juncAngSet)
 
     # Select the leaf-to-leaf path that will be our defacto shoot
 
@@ -1323,7 +1339,7 @@ def computeShootSkeleton(
 
     pathCands.sort(reverse=True)
 
-    print("pathCands:", pathCands)
+    logger.debug("%s %s", "pathCands:", pathCands)
 
     # TODO: find longest path going to right, longest path going to left through the junction
 
@@ -1337,7 +1353,7 @@ def computeShootSkeleton(
             k = cand[1]
             # print "medialLongPaths[k]:", medialLongPaths[k]
             p_1, i_1, minDist = icp_geometry.findClosestPointInA(medialLongPaths[k], tipPoint_L)
-            print("tipPoint_L:", tipPoint_L, p_1, minDist)
+            logger.debug("%s %s %s %s", "tipPoint_L:", tipPoint_L, p_1, minDist)
 
             if minDist < minTipDist:
                 minTipDist = minDist
@@ -1440,7 +1456,7 @@ def computeShootSkeleton(
 			print "not returning bestFit"
 	"""
 
-    print("returning longest fit")
+    logger.debug("returning longest fit")
 
     maxIndex = 0
     maxLen = 0

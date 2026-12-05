@@ -1,3 +1,4 @@
+import logging
 from copy import copy, deepcopy
 from math import fabs, pi, sqrt
 
@@ -11,6 +12,8 @@ from darkmapper.control.behaviors.global_curve_slide import GlobalCurveSlide
 from darkmapper.control.behaviors.hold_transition import HoldTransition
 from darkmapper.control.behaviors.voronoi_fit import VoronoiFit
 
+logger = logging.getLogger(__name__)
+
 """
 1.  Check condition in FrontAnchorFit when curve goes beyond joint 0
 2.  If joint 0 passed and anchor is loose, start over with higher splice joint
@@ -23,7 +26,7 @@ class PathStep(Behavior):
     def __init__(self, robotParam, probeState, contacts, mapGraph, inversion=1):
         Behavior.__init__(self, robotParam)
 
-        print("creating PathStep")
+        logger.debug("creating PathStep")
 
         self.numJoints = self.robotParam["numJoints"]
         self.numSegs = self.robotParam["numSegs"]
@@ -114,7 +117,7 @@ class PathStep(Behavior):
         return self.mask
 
     def setPath(self, path):
-        print("setting path: ", path)
+        logger.debug("%s %s", "setting path: ", path)
 
         self.path = deepcopy(path)
         # self.computeCurve()
@@ -122,13 +125,13 @@ class PathStep(Behavior):
         self.pathCurve1 = VoronoiFit(deepcopy(self.path))
         self.pathCurve2 = VoronoiFit(deepcopy(self.path))
 
-        print("creating GlobalCurveFit")
+        logger.debug("creating GlobalCurveFit")
         # self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts,
         # self.pathCurve1, localNode = self.mapGraph.currNode)
         self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts, self.pathCurve1)
         # self.globalCurveFit.setTimerAliasing(10)
 
-        print("creating GlobalCurveSlide")
+        logger.debug("creating GlobalCurveSlide")
         # self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts,
         # self.pathCurve2, localNode = self.mapGraph.currNode)
         self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts, self.pathCurve2)
@@ -136,7 +139,7 @@ class PathStep(Behavior):
         # self.setDirection(not self.globalCurveFit.getPathDirection())
         result = self.globalCurveSlide.getPathDirection()
 
-        print("received", result, "from globalCurveSlide")
+        logger.debug("%s %s %s", "received", result, "from globalCurveSlide")
 
         self.setDirection(result)
 
@@ -150,7 +153,7 @@ class PathStep(Behavior):
 
         self.direction = isForward
 
-        print("setting PathStep direction =", self.direction)
+        logger.debug("%s %s", "setting PathStep direction =", self.direction)
 
         self.mask = [0.0 for i in range(0, 40)]
         self.count = 0
@@ -633,7 +636,7 @@ class PathStep(Behavior):
 
     def doExtendFront(self):
 
-        print("Extend Front")
+        logger.debug("Extend Front")
 
         if self.globalCurveSlide.step(self.probeState):
             self.frontExtendDone = True
@@ -973,7 +976,7 @@ class PathStep(Behavior):
             # print "errorPoses1:", self.errorPoses1
             # print "errorPoses2:", self.errorPoses2
             # print "errorPoses3:", self.errorPoses3
-            print("anchor errors =", err1, err2, err3)
+            logger.debug("%s %s %s %s", "anchor errors =", err1, err2, err3)
 
             # if err1 > 0.1 or err2 > 0.1:
             if False:
@@ -1227,15 +1230,15 @@ class PathStep(Behavior):
 
                 if len(peakJoints) == 0 and self.currPeak != 0:
                     isDone = True
-                    print("terminating caseA")
+                    logger.debug("terminating caseA")
 
                 elif self.direction and 38 in peakJoints and currAmp > 0.5:
                     isDone = True
-                    print("terminating caseB")
+                    logger.debug("terminating caseB")
 
                 elif not self.direction and 0 in peakJoints and currAmp > 0.5:
                     isDone = True
-                    print("terminating caseC")
+                    logger.debug("terminating caseC")
 
             if isDone:
                 joints = probeState["joints"]
@@ -1253,13 +1256,13 @@ class PathStep(Behavior):
             else:
                 if self.frontAnchoringState:
                     if self.frontExtending:
-                        print("Front Extend Step")
+                        logger.debug("Front Extend Step")
                         self.doExtendFront()
                         if self.frontExtendDone:
                             self.frontExtending = False
 
                     else:
-                        print("Front Anchor Step")
+                        logger.debug("Front Anchor Step")
                         self.doFrontAnchor()
 
                         if self.frontAnchoringDone:
@@ -1288,7 +1291,7 @@ class PathStep(Behavior):
                 else:
                     peakJoints = self.concertinaFit.getPeakJoints(self.currPeak)
 
-                    print("Concertina Step")
+                    logger.debug("Concertina Step")
                     self.doBackConcertina()
 
                 self.refDone = False
@@ -1302,7 +1305,7 @@ class PathStep(Behavior):
         self.computeMaskAndOutput()
 
         if self.frontCurve.isOutOfSegments(self.frontAnchorFit.lastPosition):
-            print("NOTE: ran out of segments on splice joint", self.spliceJoint)
+            logger.debug("%s %s", "NOTE: ran out of segments on splice joint", self.spliceJoint)
 
             # if we've exhausted too many joints, lets just quit with what we have
             if self.direction and self.spliceJoint >= 15:

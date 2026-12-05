@@ -1,4 +1,5 @@
 import json
+import logging
 import random
 from copy import copy, deepcopy
 from math import sqrt
@@ -15,6 +16,8 @@ from darkmapper.perception.io import to_plain
 from .functions import logFunction
 from .legacy_pose import Pose
 from .skeleton_paths import computeGlobalControlPoses
+
+logger = logging.getLogger(__name__)
 
 # from shoots import *
 
@@ -243,7 +246,7 @@ class MapState:
 
     def setNodePose(self, nodeID, newPose):
 
-        print("setNodePose(", nodeID, ",", newPose, ")")
+        logger.debug("%s %s %s %s %s", "setNodePose(", nodeID, ",", newPose, ")")
 
         oldGPACPose = self.getNodePose(nodeID)
 
@@ -289,12 +292,12 @@ class MapState:
     @logFunction
     def updatePoseData(self, poseData):
         self.poseData = deepcopy(poseData)
-        print("updated poseData:", poseData.numNodes, self.poseData.numNodes)
+        logger.debug("%s %s %s", "updated poseData:", poseData.numNodes, self.poseData.numNodes)
 
     @logFunction
     def copy(self, hypothesisID):
 
-        print("creating hypothesis", hypothesisID)
+        logger.debug("%s %s", "creating hypothesis", hypothesisID)
 
         # newObj = deepcopy(self)
         # newObj.hypothesisID = hypothesisID
@@ -429,7 +432,7 @@ class MapState:
             currFrame = Pose(shootControlPose)
             tipPoint_G = currFrame.convertLocalToGlobal(tipPoint_L)
 
-            print("tipPoint_G =", self.hypothesisID, tipPoint_G)
+            logger.debug("%s %s %s", "tipPoint_G =", self.hypothesisID, tipPoint_G)
 
             # self.pathClasses[pathID]["globalJunctionPose"] = globalJuncPose
 
@@ -530,10 +533,10 @@ class MapState:
 
     def getAllSplices2(self, plotIter=False):
         if not self.isChanged:
-            print("returning without computing, not isChanged")
+            logger.debug("returning without computing, not isChanged")
             return self.allSplices2
         else:
-            print("recomputing allSplices")
+            logger.debug("recomputing allSplices")
             _paths.generatePaths(self)
             return self.allSplices2
 
@@ -576,7 +579,7 @@ class MapState:
 
             self.pathTermsData[termID]["isVisited"] = True
 
-        print("pathTermVisited(", termID, self.pathTermsVisited)
+        logger.debug("%s %s %s", "pathTermVisited(", termID, self.pathTermsVisited)
 
     @logFunction
     def getPathTermsVisited(self):

@@ -1,7 +1,10 @@
+import logging
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
 
 from darkmapper.control.behaviors.behavior import Behavior
+
+logger = logging.getLogger(__name__)
 
 globalNodeCount = 0
 
@@ -42,13 +45,13 @@ class GlobalCurveFit(Behavior):
         self.curve = curve
         self.computePathDirection()
 
-        print("globalCurveFit Behavior direction =", self.direction)
+        logger.debug("%s %s", "globalCurveFit Behavior direction =", self.direction)
 
     def setBoundaries(self, startNode, endNode):
         self.startNode = startNode
         self.endNode = endNode
 
-        print("setting boundaries:", self.startNode, self.endNode)
+        logger.debug("%s %s %s", "setting boundaries:", self.startNode, self.endNode)
 
     # perform a continuous transition to a continuous fit
     def step(self, probeState):
@@ -84,7 +87,9 @@ class GlobalCurveFit(Behavior):
             or self.endNode < 0
             or self.endNode >= (self.numJoints)
         ):
-            print("Nodes out of bounds for fitBody:", self.startNode, self.endNode)
+            logger.debug(
+                "%s %s %s", "Nodes out of bounds for fitBody:", self.startNode, self.endNode
+            )
             raise
 
         # self.direction = False
@@ -331,7 +336,7 @@ class GlobalCurveFit(Behavior):
         return False
 
     def getPathDirection(self):
-        print("returning GlobalCurveFit direction:", self.direction)
+        logger.debug("%s %s", "returning GlobalCurveFit direction:", self.direction)
         return self.direction
 
     def computePathDirection(self):

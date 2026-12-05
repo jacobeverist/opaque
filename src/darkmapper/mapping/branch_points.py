@@ -1,5 +1,6 @@
 """Branch point search on path skeletons: where a child path departs from its parent, and trimming of the branch at that point (moved from branches)."""
 
+import logging
 import math
 from copy import copy, deepcopy
 from math import acos, pi, sqrt
@@ -35,6 +36,8 @@ from .skeleton_paths import (
 )
 from .splices import orientPath
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 pathPlotCount = 0
 
@@ -209,7 +212,15 @@ def getInitSkeletonBranchPoint(
 
             contigFrac = float(maxContig) / float(len(orientedMedial_G))
 
-            print("contigFrac:", maxContig, shootID, spliceIndex, len(orientedMedial_G), contigFrac)
+            logger.debug(
+                "%s %s %s %s %s %s",
+                "contigFrac:",
+                maxContig,
+                shootID,
+                spliceIndex,
+                len(orientedMedial_G),
+                contigFrac,
+            )
 
             if contigFrac > maxContigFrac:
                 maxContigFrac = contigFrac
@@ -316,7 +327,8 @@ def getInitSkeletonBranchPoint(
     # placeholder values, not true branch point
     # branchParentID = controlParentID
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s",
         "initSkeletonBranchPoint:",
         maxSkeletonID,
         maxSpliceID,
@@ -404,7 +416,7 @@ def getSkeletonBranchPoint(
             newSeg.append(currFrame.convertLocalOffsetToGlobal(p))
         currSegs_G.append(newSeg)
 
-    print(currShootID, "ancestorIDs:", ancestorIDs)
+    logger.debug("%s %s %s", currShootID, "ancestorIDs:", ancestorIDs)
 
     ancestorPointSoup_G = []
     allPointSoup_G = []
@@ -469,7 +481,8 @@ def getSkeletonBranchPoint(
                 numNodes=nodeID,
                 pathID=arcDist,
             )
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s %s",
                 "simpleSoup returned",
                 k,
                 branchPose_G,
@@ -501,7 +514,7 @@ def getSkeletonBranchPoint(
                         numNodes=nodeID,
                         pathID=arcDist,
                     )
-                    print("returned", k, frontNoDiverge, backNoDiverge)
+                    logger.debug("%s %s %s %s", "returned", k, frontNoDiverge, backNoDiverge)
                     minIsNoDiverge = frontNoDiverge and backNoDiverge
                 except Exception:
                     minIsNoDiverge = True
@@ -509,7 +522,8 @@ def getSkeletonBranchPoint(
         except Exception:
             branchPose_G = None
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s",
         "skeletonBranchPoint:",
         minBranchPose,
         minIsNoDiverge,
@@ -544,17 +558,17 @@ def getBranchPoint(
 
     global pathPlotCount
 
-    print("getBranchPoint():")
+    logger.debug("getBranchPoint():")
 
-    print("lengths of parent and child paths:", len(path1), len(path2))
+    logger.debug("%s %s %s", "lengths of parent and child paths:", len(path1), len(path2))
 
     # return exception if we receive an invalid path
     if len(path1) == 0:
-        print("path1 has zero length")
+        logger.debug("path1 has zero length")
         raise
 
     if len(path2) == 0:
-        print("path2 has zero length")
+        logger.debug("path2 has zero length")
         raise
 
     # make sure the overlap of both shoots are oriented the same way
@@ -583,7 +597,7 @@ def getBranchPoint(
 
     # get the closest point to the current junction pose and each points' distance to it
     juncDists, minDist2, juncI = getPointDistances(pathPoints2, globalJunctionPose)
-    print("minDist2, juncI:", minDist2, juncI)
+    logger.debug("%s %s %s", "minDist2, juncI:", minDist2, juncI)
     juncI_rvrs = len(pathPoints2) - juncI - 1
     # juncDists_rvrs, minDist2, juncI_rvrs = getPointDistances(pathPoints2_rvrs, globalJunctionPose)
 
@@ -606,8 +620,8 @@ def getBranchPoint(
             backInd = k
             backFound = True
 
-    print("frontFound, backFound:", frontFound, backFound)
-    print("frontInd, backInd:", frontInd, backInd)
+    logger.debug("%s %s %s", "frontFound, backFound:", frontFound, backFound)
+    logger.debug("%s %s %s", "frontInd, backInd:", frontInd, backInd)
 
     # compute the divergence point of the child shoot from the parent in the front
     frontDepI, newFrontDepI, forePathIndex, maxFront, frontDiffAngles = computeDivergencePoint(
@@ -650,8 +664,8 @@ def getBranchPoint(
     p0 = pathSec2[0]
     juncDist2 = sqrt((globalJunctionPose[0] - p0[0]) ** 2 + (globalJunctionPose[1] - p0[1]) ** 2)
 
-    print("pathSec1 hypothesis discrepancy distance:", juncDist1)
-    print("pathSec2 hypothesis discrepancy distance:", juncDist2)
+    logger.debug("%s %s", "pathSec1 hypothesis discrepancy distance:", juncDist1)
+    logger.debug("%s %s", "pathSec2 hypothesis discrepancy distance:", juncDist2)
 
     """
 	cases
@@ -772,7 +786,7 @@ def getBranchPoint(
             nodeID=nodeID,
             plotIter=True,
         )
-        print("foreIntI, backIntI:", foreIntI, backIntI)
+        logger.debug("%s %s %s", "foreIntI, backIntI:", foreIntI, backIntI)
 
         """ junction distances are equal if both of the indices selected juncI as the departure point on path2'
 			occurs if path2 does not come close enough to path1 to get under distance 0.1
@@ -793,7 +807,7 @@ def getBranchPoint(
         pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
         angDerivs1[backPathIndex]
 
-        print("juncDist1, juncDist2 =", juncDist1, juncDist2)
+        logger.debug("%s %s %s", "juncDist1, juncDist2 =", juncDist1, juncDist2)
         if juncDist1 == juncDist2:
             juncDist2 = sqrt(
                 (globalJunctionPose[0] - p0[0]) ** 2 + (globalJunctionPose[1] - p0[1]) ** 2
@@ -808,7 +822,7 @@ def getBranchPoint(
                 + (pathPoints1[backIntI][1] - globalJunctionPose[1]) ** 2
             )
 
-            print("foreDist, backDist =", foreDist, backDist)
+            logger.debug("%s %s %s", "foreDist, backDist =", foreDist, backDist)
 
             if foreDist < backDist:
                 globJuncPose = [pathPoints1[foreIntI][0], pathPoints1[foreIntI][1], juncForeAng]
@@ -829,10 +843,10 @@ def getBranchPoint(
             controlPoint = pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
             angDeriv = angDerivs1[backPathIndex]
 
-        print("globJuncPose =", globJuncPose)
+        logger.debug("%s %s", "globJuncPose =", globJuncPose)
 
     except Exception:
-        print("getTangentIntersections() failed!")
+        logger.debug("getTangentIntersections() failed!")
         foreDist = sqrt(
             (pathPoints1[forePathIndex][0] - globalJunctionPose[0]) ** 2
             + (pathPoints1[forePathIndex][1] - globalJunctionPose[1]) ** 2
@@ -946,7 +960,7 @@ def getBranchPoint(
             yP.append(p[1])
         pylab.plot(xP, yP, color="k")
 
-        print("trimDeparture:", pathPlotCount)
+        logger.debug("%s %s", "trimDeparture:", pathPlotCount)
         printStack()
 
         if run_output.plots:
@@ -989,8 +1003,8 @@ def trimBranch(
     oldBranchPose_G = currFrame.convertLocalOffsetToGlobal(oldBranchPose_L)
     oldTipPoint_G = currFrame.convertLocalToGlobal(oldTipPoint_L)
 
-    print("oldBranchPose_L, oldTipPoint_L =", oldBranchPose_L, oldTipPoint_L)
-    print("oldBranchPose_G, oldTipPoint_G =", oldBranchPose_G, oldTipPoint_G)
+    logger.debug("%s %s %s", "oldBranchPose_L, oldTipPoint_L =", oldBranchPose_L, oldTipPoint_L)
+    logger.debug("%s %s %s", "oldBranchPose_G, oldTipPoint_G =", oldBranchPose_G, oldTipPoint_G)
 
     try:
         branchPose_G, isNoDiverge, tipDist, branchTipPoint_G = getSkeletonBranchPoint(
@@ -1062,7 +1076,8 @@ def trimBranch(
     newTipPoint_L = localFrame.convertGlobalToLocal(newTipPoint_P)
     newTipPoint_G = currFrame.convertLocalToGlobal(newTipPoint_L)
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
         "trimBranch:",
         hypothesisID,
         nodeID,
@@ -1137,9 +1152,10 @@ def trimBranch(
             "trimDeparture_%04u_%04u_%1.1f_%d.png" % (hypothesisID, nodeID, arcDist, pathPlotCount)
         )
 
-        print(
+        logger.debug(
+            "%s",
             "saving trimDeparture_%04u_%04u_%1.1f_%d.png"
-            % (hypothesisID, nodeID, arcDist, pathPlotCount)
+            % (hypothesisID, nodeID, arcDist, pathPlotCount),
         )
 
         pathPlotCount += 1
@@ -1168,7 +1184,7 @@ def trimBranch(
 
     localJuncPose = localFrame.convertGlobalPoseToLocal(branchPose_P)
 
-    print("localJuncPose = branchPose_L", localJuncPose, branchPose_L)
+    logger.debug("%s %s %s", "localJuncPose = branchPose_L", localJuncPose, branchPose_L)
 
     # return localNewPath3, localJuncPose, localParticlePath2
     return localNewPath3, newTipPoint_L, branchPose_L, localParticlePath2, isNoDiverge

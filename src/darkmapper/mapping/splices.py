@@ -1,3 +1,4 @@
+import logging
 from copy import copy, deepcopy
 from math import acos, cos, fabs, pi, sin, sqrt
 
@@ -15,6 +16,8 @@ from .icp_compat import matchErrors, matchPairs
 from .icp_geometry import findClosestPointWithAngle
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 def getMultiDeparturePoint(
@@ -172,9 +175,9 @@ def getMultiDeparturePoint(
     # invert one angle so opposite tips have opposite angles
     angle1 = normalizeAngle(angle1 + pi)
 
-    print("ang1:", angle1, angs1)
-    print("ang2:", angle2, angs2)
-    print("diff:", diffAngle(angle1, angle2))
+    logger.debug("%s %s %s", "ang1:", angle1, angs1)
+    logger.debug("%s %s %s", "ang2:", angle2, angs2)
+    logger.debug("%s %s", "diff:", diffAngle(angle1, angle2))
 
     distSum = 0.0
     contigCount = 0
@@ -384,7 +387,7 @@ def getMultiDeparturePoint(
 
     angDiff2 = abs(diffAngle(initPose2[2], estPose2[2]))
 
-    print("returning:", angDiff2, contigFrac, overlapSum)
+    logger.debug("%s %s %s %s", "returning:", angDiff2, contigFrac, overlapSum)
 
     # sum of closest points on front and back
     # select the one with minimal cost
@@ -521,7 +524,8 @@ def getMultiDeparturePoint(
                 % (nodeID, hypID, pathPlotCount, spliceIndex, particleIndex)
             )
 
-    print(
+    logger.debug(
+        "%s",
         "multi_departure %d: %1.2f %1.2f %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d] [%d,%d], [%d,%d]"
         % (
             nodeID,
@@ -541,7 +545,7 @@ def getMultiDeparturePoint(
             isInterior2,
             frontDepI,
             backDepI,
-        )
+        ),
     )
 
     # if the medial axis does not overlap the path contiguously enough, mark a high discrepancy
@@ -630,7 +634,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum2 += ang2
 
     # select global path orientation based on which has the smallest angle between tangent vectors
-    print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    logger.debug("%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         # for k in range(len(pathPointsReverse)):
         # 	pAngle = pathPointsReverse[k][2]
@@ -722,7 +726,7 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum2 += ang2
 
     # select global path orientation based on which has the smallest angle between tangent vectors
-    print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    logger.debug("%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         # for k in range(len(pathPointsReverse)):
         # 	pAngle = pathPointsReverse[k][2]
@@ -1020,7 +1024,8 @@ def globalOverlapICP_GPU2(
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
             isTerminate = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s",
                 "terminating globalOverlap_GPU2:",
                 lastCost,
                 newCost,

@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import cos, fabs, pi, sin, sqrt
 
@@ -9,6 +10,8 @@ from darkmapper.control.behaviors.front_anchor_fit import FrontAnchorFit
 from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
 from darkmapper.control.behaviors.hold_transition import HoldTransition
 from darkmapper.mapping.functions import closestSegPoint
+
+logger = logging.getLogger(__name__)
 
 """
 TODO
@@ -454,7 +457,7 @@ class AdaptiveStep(Behavior):
             self.frontExtendDone = True
             self.frontExtending = False
 
-        print("doExtendFront")
+        logger.debug("doExtendFront")
 
     def doFrontAnchor(self):
 
@@ -801,7 +804,7 @@ class AdaptiveStep(Behavior):
 
                 if self.lastAttempt:
                     self.frontAnchoringDone = True
-                    print("ERROR: Quit with error on jerk joints in Front Anchoring")
+                    logger.debug("ERROR: Quit with error on jerk joints in Front Anchoring")
 
                 else:
                     if self.direction:
@@ -1061,15 +1064,15 @@ class AdaptiveStep(Behavior):
 
                 if len(peakJoints) == 0 and self.currPeak != 0:
                     isDone = True
-                    print("terminating caseA")
+                    logger.debug("terminating caseA")
 
                 elif self.direction and 38 in peakJoints and currAmp > 0.5:
                     isDone = True
-                    print("terminating caseB")
+                    logger.debug("terminating caseB")
 
                 elif not self.direction and 0 in peakJoints and currAmp > 0.5:
                     isDone = True
-                    print("terminating caseC")
+                    logger.debug("terminating caseC")
 
             if isDone:
                 # prevent the back anchor from slithering around or buckling
@@ -1152,8 +1155,8 @@ class AdaptiveStep(Behavior):
                 self.frontAnchoringDone = False
                 self.frontAnchoringState = False
 
-                print("ERROR: Quit with outOfSegments error on Front Anchoring")
-                print("received frontAnchoringDone =", self.frontAnchoringDone)
+                logger.debug("ERROR: Quit with outOfSegments error on Front Anchoring")
+                logger.debug("%s %s", "received frontAnchoringDone =", self.frontAnchoringDone)
 
             else:
                 if self.direction:

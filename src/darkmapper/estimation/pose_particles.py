@@ -2,6 +2,7 @@
 the maximum-likelihood particle and its plot (moved from MapState methods; each takes the
 MapState as ``mapState``)."""
 
+import logging
 import random
 import time
 from copy import copy, deepcopy
@@ -23,6 +24,8 @@ from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -85,7 +88,7 @@ def initializePoseParticles(mapState):
 @logFunction
 def updateMaxParticle(mapState, maxIndex):
 
-    print("updateMaxParticle(", maxIndex, ")")
+    logger.debug("%s %s %s", "updateMaxParticle(", maxIndex, ")")
 
     particleDist2 = mapState.poseParticles["snapshots2"][0]
     maxParticle = particleDist2[maxIndex]
@@ -123,7 +126,8 @@ def updateMaxParticle(mapState, maxIndex):
             controlPose_P = mapState.branchControlPoses[pathID][arcDist]
 
             origControlPose = copy(mapState.pathClasses[pathID]["controlPose"])
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "changing path",
                 pathID,
                 "control position from",
@@ -137,7 +141,9 @@ def updateMaxParticle(mapState, maxIndex):
             branchPose_L = branchResult["branchPoses_L"][pathID]
             tipPoint_L = branchResult["tipPoints_L"][pathID]
 
-            print("updating local tip point", mapState.hypothesisID, pathID, tipPoint_L)
+            logger.debug(
+                "%s %s %s %s", "updating local tip point", mapState.hypothesisID, pathID, tipPoint_L
+            )
 
             # FIXME:  was recycling the angle, but now we are regenerating it
             mapState.setLocalJunctionPose(pathID, branchPose_L)
@@ -152,7 +158,12 @@ def updateMaxParticle(mapState, maxIndex):
     for pathID in allPathIDs:
         allNodes = mapState.pathClasses[pathID]["nodeSet"]
 
-        print("local to global controlPose:", controlPoses[pathID], globalControlPoses[pathID])
+        logger.debug(
+            "%s %s %s",
+            "local to global controlPose:",
+            controlPoses[pathID],
+            globalControlPoses[pathID],
+        )
 
         for nodeID in allNodes:
             shootControlPose_G = globalControlPoses[pathID]
@@ -245,7 +256,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
             ]
         )
 
-    print(len(batchJobs), "total displacement jobs")
+    logger.debug("%s %s", len(batchJobs), "total displacement jobs")
     results = batchDisplaceJobs(batchJobs)
 
     for result in results:
@@ -289,7 +300,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
                 )
                 currLandmarks.append(landmarkPoint0_G)
 
-                print("landmark0:", landmarkPoint0_G)
+                logger.debug("%s %s", "landmark0:", landmarkPoint0_G)
 
             if landmarkPoint1_N is not None:
                 landmarkPoint1_G = (
@@ -299,13 +310,13 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
                 )
                 currLandmarks.append(landmarkPoint1_G)
 
-                print("landmark1:", landmarkPoint1_G)
+                logger.debug("%s %s", "landmark1:", landmarkPoint1_G)
 
             currSum = computeConsistency(currLandmarks)
 
             part.landmarkSum = currSum
 
-            print("poseSum:", partIndex, currSum)
+            logger.debug("%s %s %s", "poseSum:", partIndex, currSum)
 
             if currSum < minSum:
                 minSum = currSum
@@ -338,7 +349,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
             maxPart = partIndex
 
     # print "setting max particle:", minPartIndex
-    print("setting max particle:", maxPart, maxProb)
+    logger.debug("%s %s %s", "setting max particle:", maxPart, maxProb)
 
     # mapState.currMaxIndex = minPartIndex
     mapState.currMaxIndex = maxPart
@@ -548,9 +559,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             part.branchArcDists = newBranchArcDists
             part.branchControls = newBranchControls
 
-    print("jointComboControl:", len(jointComboControlSets))
+    logger.debug("%s %s", "jointComboControl:", len(jointComboControlSets))
     jointComboControlSets = list(set(jointComboControlSets))
-    print("jointComboControl:", len(jointComboControlSets))
+    logger.debug("%s %s", "jointComboControl:", len(jointComboControlSets))
 
     time1 = time.time()
 
@@ -559,7 +570,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
     mapState.batchPrecomputeBranches(jointComboControlSets)
 
     time2 = time.time()
-    print("TIME computeJointBranch", mapState.hypothesisID, "=", time2 - time1)
+    logger.debug(
+        "%s %s %s %s", "TIME computeJointBranch", mapState.hypothesisID, "=", time2 - time1
+    )
 
     parentPathIDs = mapState.getParentHash()
     localizeJobs = []
@@ -572,12 +585,12 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
     # landmark0_L = None
     # landmark1_L = None
 
-    print("mapState.nodeLandmarks =", mapState.nodeLandmarks)
+    logger.debug("%s %s", "mapState.nodeLandmarks =", mapState.nodeLandmarks)
 
     for pathID in pathIDs:
         nodeSet = mapState.getNodes(pathID)
         for nodeID in nodeSet:
-            print("pathID,nodeID", pathID, nodeID)
+            logger.debug("%s %s %s", "pathID,nodeID", pathID, nodeID)
 
             mapState.nodeLandmarks[pathID][nodeID]
 
@@ -612,7 +625,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         normMatchCount = branchResult["normMatchCount"]
         normLandmark = branchResult["normLandmark"]
 
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s",
             "maxTuple:",
             maxTuple,
             normLandmark,
@@ -738,7 +752,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         # TODO: consider single path longestPaths , including root
         # minimum 5 tuples
         for arcTuple in arcIndexes:
-            print("arcIndex:", arcTuple)
+            logger.debug("%s %s", "arcIndex:", arcTuple)
             branchResult = mapState.jointBranchEvaluations[arcTuple]
             totalMatchCount = branchResult["totalMatchCount"]
             normMatchCount = branchResult["normMatchCount"]
@@ -769,7 +783,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             # 		if dist < LANDMARK_THRESH:
             # 			distSum += dist
 
-            print(len(splices_G), "splices")
+            logger.debug("%s %s", len(splices_G), "splices")
             splices_G = branchResult["splices_G"]
             for splice in splices_G:
                 # thisSplicedPaths.append((arcTuple,
@@ -883,7 +897,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
 
         allSplicedPaths += thisSplicedPaths
 
-    print(len(localizeJobs), "total localize jobs")
+    logger.debug("%s %s", len(localizeJobs), "total localize jobs")
 
     time1 = time.time()
 
@@ -891,8 +905,10 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
 
     time2 = time.time()
 
-    print("TIME batchLocalizeParticle", mapState.hypothesisID, "=", time2 - time1)
-    print(len(results[0]), "result arguments")
+    logger.debug(
+        "%s %s %s %s", "TIME batchLocalizeParticle", mapState.hypothesisID, "=", time2 - time1
+    )
+    logger.debug("%s %s", len(results[0]), "result arguments")
 
     maxLandmarkSum = 0.0
     for index in range(len(results)):
@@ -901,7 +917,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         if poseLandmarkSum > maxLandmarkSum:
             maxLandmarkSum = poseLandmarkSum
 
-    print("maxLandmarkSum =", maxLandmarkSum)
+    logger.debug("%s %s", "maxLandmarkSum =", maxLandmarkSum)
 
     isAllReject = True
     rejectDivergence = True
@@ -954,22 +970,22 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             if rejectDivergence and (
                 isInterior1_0 or isInterior2_0 or isInterior1_1 or isInterior2_1
             ):
-                print("reject because divergence")
+                logger.debug("reject because divergence")
                 isReject = True
 
             # only a single extension is permitted, but not two
             if isExist1_0 and isExist2_0 or isExist1_1 and isExist2_1:
-                print("reject because double extension")
+                logger.debug("reject because double extension")
                 isReject = True
 
             # horrifically low contiguity is rejected out of hand
             if contigFrac_0 <= 0.5 or contigFrac_1 <= 0.5:
-                print("reject because low contiguity")
+                logger.debug("reject because low contiguity")
                 isReject = True
 
             # contiguity between current and previous pose
             if overlapSum is not None and overlapSum > 1e10:  # Py2: None > x was False
-                print("reject because no overlap")
+                logger.debug("reject because no overlap")
                 isReject = True
 
             # ANG_THRESH = 2.0*pi/3.0
@@ -982,7 +998,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
                 fabs(diffAngle(initPose0[2], newPose0[2])) > ANG_THRESH
                 or fabs(diffAngle(initPose1[2], newPose1[2])) > ANG_THRESH
             ):
-                print("reject because change in pose angle is too different")
+                logger.debug("reject because change in pose angle is too different")
                 isReject = True
             else:
                 pass
@@ -1042,7 +1058,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
 
                 results[index] = tupleCopy
 
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
                 "%d %d %d %d %d isReject branchProb poseProb_B poseProb %d %1.2f %1.2f %1.2f"
                 % (
                     nodeID0,
@@ -1100,7 +1117,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
     # sort by pose particle index followed by utility value
     sortedResults = sorted(results, key=itemgetter(0, 45), reverse=True)
 
-    print("particle sort")
+    logger.debug("particle sort")
     thisParticleID = -1
     filteredParticles = []
     probResults = {}
@@ -1119,15 +1136,15 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
 
     filteredParticles.reverse()
 
-    print("localize results:")
+    logger.debug("localize results:")
     for key, values in probResults.items():
-        print(key, values)
+        logger.debug("%s %s", key, values)
 
-    print("len(filteredParticles) =", len(filteredParticles))
+    logger.debug("%s %s", "len(filteredParticles) =", len(filteredParticles))
 
     newParticleDist2 = []
 
-    print("particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
+    logger.debug("%s %s %s %s", "particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
     for particleIndex in range(len(filteredParticles)):
         # if duplicateMatches[particleIndex] == particleIndex:
 
@@ -1166,7 +1183,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         else:
             newProb = 0.0
 
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s",
             "%d %d %d %d %d normMatchCount, utilVal, newProb"
             % (nodeID0, mapState.hypothesisID, particleID, particleIndex, spliceIndex),
             normMatchCount,
@@ -1176,7 +1194,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             overlapSum_0,
         )
 
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s %s %s",
             "localize angle diff:",
             particleID,
             initPose0[2],
@@ -1250,7 +1269,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             probParticles.append(float(1) / float(numParticles))
             mapState.isNoLocalize = True
 
-    print("probParticles:", mapState.isNoLocalize, probParticles)
+    logger.debug("%s %s %s", "probParticles:", mapState.isNoLocalize, probParticles)
 
     # now resample
     resampledParticles2 = []
@@ -1268,12 +1287,13 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         elif probParticles[k] == maxVal:
             numMax += 1
 
-    print("maxIndex, numMax, maxVal:", maxIndex, numMax, maxVal)
+    logger.debug("%s %s %s %s", "maxIndex, numMax, maxVal:", maxIndex, numMax, maxVal)
 
     # if more than one max, than we don't change the node pose, we accept the localize
     # on the canonical pose
     if numMax >= 1:
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s",
             "setting max likelihood poses",
             maxIndex,
             nodeID0,
@@ -1303,12 +1323,12 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         mapState.generatePaths()
 
     else:
-        print("no maximum particle!", probParticles)
+        logger.debug("%s %s", "no maximum particle!", probParticles)
         raise
 
     # FIXME:  do we really do nothing here when we tie for maximum?
 
-    print("particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
+    logger.debug("%s %s %s %s", "particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
     for _i in range(numParticles):
         sampVal = random.random()
 
@@ -1328,10 +1348,10 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             printStr += " " + repr(mapState.pathClasses[key]["globalJunctionPose"])
 
         # print "resampling particle", k, probParticles[k], printStr
-        print("resampling particle", k, probParticles[k])
-        print(oldPart2.prevPose0, oldPart2.prevPose1)
-        print(oldPart2.dispPose0, oldPart2.dispPose1)
-        print(oldPart2.pose0, oldPart2.pose1)
+        logger.debug("%s %s %s", "resampling particle", k, probParticles[k])
+        logger.debug("%s %s", oldPart2.prevPose0, oldPart2.prevPose1)
+        logger.debug("%s %s", oldPart2.dispPose0, oldPart2.dispPose1)
+        logger.debug("%s %s", oldPart2.pose0, oldPart2.pose1)
 
         resampledParticles2.append(oldPart2.copy())
 
@@ -1371,7 +1391,7 @@ def drawPoseParticles(mapState):
     # print "particles:", particleDist2
 
     pylab.ioff()
-    print(pylab.isinteractive())
+    logger.debug("%s", pylab.isinteractive())
     pylab.clf()
     # pylab.axis("equal")
 
@@ -1630,6 +1650,8 @@ def drawPoseParticles(mapState):
         pylab.savefig(
             "moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount)
         )
-    print("moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount))
+    logger.debug(
+        "%s", "moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount)
+    )
 
     mapState.posePlotCount += 1

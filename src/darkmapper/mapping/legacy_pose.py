@@ -1,9 +1,12 @@
+import logging
 from copy import copy
 from math import acos, asin, cos, fabs, sin, sqrt
 
 from numpy import array, dot, transpose
 
 from .functions import normalizeAngle
+
+logger = logging.getLogger(__name__)
 
 
 class Pose:
@@ -33,7 +36,9 @@ class Pose:
             else:
                 self.vecAng = 0.0
         except Exception:
-            print("Pose angle fail, dist =", self.dist, "estPose =", self.estPose)
+            logger.debug(
+                "%s %s %s %s", "Pose angle fail, dist =", self.dist, "estPose =", self.estPose
+            )
             self.vecAng = 0.0
 
         # print "vecAng:", repr(self.vecAng)

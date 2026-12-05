@@ -1,3 +1,4 @@
+import logging
 from math import fabs
 from operator import itemgetter
 
@@ -7,6 +8,8 @@ from .functions import diffAngle, logFunction
 from .legacy_pose import Pose
 from .splices import getMultiDeparturePoint, orientPathLean
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -23,7 +26,7 @@ def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
     isFirst = False
     for pID, mapHyp in hypSet.items():
         if len(mapHyp.paths[0]) == 0:
-            print("this is first nodes, just add them already!")
+            logger.debug("this is first nodes, just add them already!")
             isFirst = True
 
     if isFirst:
@@ -104,7 +107,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
         # GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE
 
         memberShootIDs1 = mapHyp.memberShootIDs1
-        print("memberShootIDs1:", memberShootIDs1)
+        logger.debug("%s %s", "memberShootIDs1:", memberShootIDs1)
 
         isNewID = False
         for shootID in memberShootIDs1:
@@ -157,7 +160,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
                 mapHyp.addNode(nodeID1, shootID)
 
         memberShootIDs2 = mapHyp.memberShootIDs2
-        print("memberShootIDs2:", memberShootIDs2)
+        logger.debug("%s %s", "memberShootIDs2:", memberShootIDs2)
 
         isNewID = False
         for shootID in memberShootIDs2:
@@ -446,20 +449,20 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         depAngles2 = [depAngle1, depAngle2]
         contig2 = (contigFrac, overlapSum)
 
-        print("F node departures", nodeID1, ":", departures1)
-        print("F node departures", nodeID2, ":", departures2)
-        print("F node  interiors", nodeID1, ":", interiors1)
-        print("F node  interiors", nodeID2, ":", interiors2)
-        print("F node contiguity", nodeID1, ":", contig1)
-        print("F node contiguity", nodeID2, ":", contig2)
-        print("F node depPoints", nodeID1, ":", depPoints1)
-        print("F node depPoints", nodeID2, ":", depPoints2)
-        print("F node distances", nodeID1, ":", distances1)
-        print("F node distances", nodeID2, ":", distances2)
-        print("F node depAngles", nodeID1, ":", depAngles1)
-        print("F node depAngles", nodeID2, ":", depAngles2)
-        print("F node contig", nodeID1, ":", contig1)
-        print("F node contig", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "F node departures", nodeID1, ":", departures1)
+        logger.debug("%s %s %s %s", "F node departures", nodeID2, ":", departures2)
+        logger.debug("%s %s %s %s", "F node  interiors", nodeID1, ":", interiors1)
+        logger.debug("%s %s %s %s", "F node  interiors", nodeID2, ":", interiors2)
+        logger.debug("%s %s %s %s", "F node contiguity", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "F node contiguity", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "F node depPoints", nodeID1, ":", depPoints1)
+        logger.debug("%s %s %s %s", "F node depPoints", nodeID2, ":", depPoints2)
+        logger.debug("%s %s %s %s", "F node distances", nodeID1, ":", distances1)
+        logger.debug("%s %s %s %s", "F node distances", nodeID2, ":", distances2)
+        logger.debug("%s %s %s %s", "F node depAngles", nodeID1, ":", depAngles1)
+        logger.debug("%s %s %s %s", "F node depAngles", nodeID2, ":", depAngles2)
+        logger.debug("%s %s %s %s", "F node contig", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "F node contig", nodeID2, ":", contig2)
 
         # new junction finding logic
         # if terminal departures for each medial axis are None or exterior, than we stay
@@ -493,7 +496,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         elif not isFront1 and isFront2:
             dirFlag = 1
         else:
-            print(isFront1, isFront2)
+            logger.debug("%s %s", isFront1, isFront2)
             raise
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
@@ -518,7 +521,8 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         if hasLandmark1 or hasLandmark2:
             hasSpatialFeature = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -528,7 +532,8 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
         else:
             hasSpatialFeature = False
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -728,20 +733,20 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         depAngles2 = [depAngle1, depAngle2]
         contig2 = (contigFrac, overlapSum)
 
-        print("B node departures", nodeID1, ":", departures1)
-        print("B node departures", nodeID2, ":", departures2)
-        print("B node  interiors", nodeID1, ":", interiors1)
-        print("B node  interiors", nodeID2, ":", interiors2)
-        print("B node contiguity", nodeID1, ":", contig1)
-        print("B node contiguity", nodeID2, ":", contig2)
-        print("B node depPoints", nodeID1, ":", depPoints1)
-        print("B node depPoints", nodeID2, ":", depPoints2)
-        print("B node distances", nodeID1, ":", distances1)
-        print("B node distances", nodeID2, ":", distances2)
-        print("B node depAngles", nodeID1, ":", depAngles1)
-        print("B node depAngles", nodeID2, ":", depAngles2)
-        print("B node contig", nodeID1, ":", contig1)
-        print("B node contig", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "B node departures", nodeID1, ":", departures1)
+        logger.debug("%s %s %s %s", "B node departures", nodeID2, ":", departures2)
+        logger.debug("%s %s %s %s", "B node  interiors", nodeID1, ":", interiors1)
+        logger.debug("%s %s %s %s", "B node  interiors", nodeID2, ":", interiors2)
+        logger.debug("%s %s %s %s", "B node contiguity", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "B node contiguity", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "B node depPoints", nodeID1, ":", depPoints1)
+        logger.debug("%s %s %s %s", "B node depPoints", nodeID2, ":", depPoints2)
+        logger.debug("%s %s %s %s", "B node distances", nodeID1, ":", distances1)
+        logger.debug("%s %s %s %s", "B node distances", nodeID2, ":", distances2)
+        logger.debug("%s %s %s %s", "B node depAngles", nodeID1, ":", depAngles1)
+        logger.debug("%s %s %s %s", "B node depAngles", nodeID2, ":", depAngles2)
+        logger.debug("%s %s %s %s", "B node contig", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "B node contig", nodeID2, ":", contig2)
 
         backExist1 = departures1[1]
         backInterior1 = interiors1[1]
@@ -766,7 +771,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         elif not isFront1 and isFront2:
             dirFlag = 0
         else:
-            print(isFront1, isFront2)
+            logger.debug("%s %s", isFront1, isFront2)
             raise
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
@@ -791,7 +796,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         if hasLandmark1 or hasLandmark2:
             hasSpatialFeature = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -801,7 +807,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
         else:
             hasSpatialFeature = False
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,

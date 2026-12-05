@@ -8,6 +8,7 @@ directory (``runs/<timestamp>/`` by default) together with the config used.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 import time
@@ -73,6 +74,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--record-every", type=int, default=4, help="video frame stride")
     p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
     p.add_argument("--plots", action="store_true", help="write debug plots and map snapshots")
+    p.add_argument(
+        "-v", "--verbose", action="store_true", help="print the mapping and control trace"
+    )
     return parser
 
 
@@ -107,6 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     os.chdir(out)  # the mapper writes plots and state files into the cwd
     Path("config.toml").write_text(cfg_mod.to_toml(cfg))
+    # before the process pool starts: its workers take the level from the environment
+    run_output.setup_logging(logging.DEBUG if args.verbose else logging.INFO, "run.log")
     print("run directory:", Path.cwd())
 
     probe, navigator, walls = build(cfg)

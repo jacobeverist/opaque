@@ -1,5 +1,6 @@
 # from RefNode import RefNode
 import cProfile
+import logging
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
 
@@ -9,6 +10,8 @@ from darkmapper import output as run_output
 from darkmapper.perception.stability import JointStability
 
 from .ref_node import RefErrors, RefNode
+
+logger = logging.getLogger(__name__)
 
 
 class AverageContacts:
@@ -113,7 +116,7 @@ class AverageContacts:
         return stable
 
     def setCautious(self, isCautious=False):
-        print("setCautious:", isCautious)
+        logger.debug("%s %s", "setCautious:", isCautious)
         if isCautious:
             self.varThresh = 0.001
             self.jointVar = JointStability(self.numJoints, self.varThresh)
@@ -343,7 +346,7 @@ class AverageContacts:
 
         # this is the first node, so reference from 0,0
         elif self.numRef == 0:
-            print("ERROR: getAveragePose() with no references!")
+            logger.debug("ERROR: getAveragePose() with no references!")
             pose = self.probe.getJointWRTJointPose(self.insertionPose, 19, targetJoint)
 
         else:
@@ -693,11 +696,11 @@ class AverageContacts:
         elif self.numRef == 0:
             if forcePose != []:
                 origin = forcePose
-                print("createNewNode() taking forced pose of", forcePose)
+                logger.debug("%s %s", "createNewNode() taking forced pose of", forcePose)
             else:
                 # initialize the first reference node with its position in global coordinates
                 origin = self.probe.getJointWRTJointPose(self.insertionPose, 19, newJointID)
-                print("initial pose at joint", newJointID)
+                logger.debug("%s %s", "initial pose at joint", newJointID)
 
             # initialize the first reference node with its position in global coordinates
             # origin[0] += 2.0
@@ -720,15 +723,15 @@ class AverageContacts:
             refP = originNode.getRefPoseP()
 
             initPose = [refX, refZ, refP]
-            print("initPose =", initPose)
+            logger.debug("%s %s", "initPose =", initPose)
 
             jointID = originNode.getJointID()
 
-            print("jointID =", jointID, "newJointID =", newJointID)
+            logger.debug("%s %s %s %s", "jointID =", jointID, "newJointID =", newJointID)
 
             pose = self.probe.getJointWRTJointPose(initPose, jointID, newJointID)
 
-            print("finalPose =", pose)
+            logger.debug("%s %s", "finalPose =", pose)
             # print initPose,pose
 
         else:

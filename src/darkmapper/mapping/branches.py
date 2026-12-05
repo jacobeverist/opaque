@@ -1,5 +1,6 @@
 """Branch point search, joint branch computation, branch trimming and common origins (from shoots.py)."""
 
+import logging
 import math
 import sys
 from copy import deepcopy
@@ -24,6 +25,8 @@ from .skeleton_paths import (
     spliceSkeletons,
 )
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 globalPlotCount = 0
 
@@ -52,7 +55,7 @@ def computeJointBranch(
     hypothesisID=0,
 ):
 
-    print("computeJointBranch()", numNodes)
+    logger.debug("%s %s", "computeJointBranch()", numNodes)
     sys.stdout.flush()
 
     newBranchPoses_L = {0: None}
@@ -346,7 +349,7 @@ def computeJointBranch(
 
         if run_output.plots:
             pylab.savefig(nameStr)
-            print("saving", nameStr)
+            logger.debug("%s %s", "saving", nameStr)
 
     return branchResult
 
@@ -423,7 +426,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
                             if dist2 < minDist2:
                                 minDist2 = dist2
 
-            print(pathID1, minDist2, "terms:", term1_G)
+            logger.debug("%s %s %s %s", pathID1, minDist2, "terms:", term1_G)
             if minDist2 > DIST_THRESH:
                 allTerms_L[pathID1].append(term1)
                 allTerms_G[pathID1].append(term1_G)
@@ -444,7 +447,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
 
     finalResults = []
 
-    print("termCombos:", termCombos)
+    logger.debug("%s %s", "termCombos:", termCombos)
 
     for termPath in termCombos:
         memberShootIDs = {}
@@ -452,7 +455,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
         startPose = termPath[0]
         endPose = termPath[1]
 
-        print("startPose, endPose:", startPose, endPose)
+        logger.debug("%s %s %s", "startPose, endPose:", startPose, endPose)
 
         minStartDist = 1e100
         minStartNode = None
@@ -498,7 +501,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
         startNode = minStartNode
         endNode = minEndNode
 
-        print("nodes path from", startNode, "to", endNode)
+        logger.debug("%s %s %s %s", "nodes path from", startNode, "to", endNode)
         shortestSpliceTree, shortestSpliceDist = spliceSkeleton.shortest_path(endNode)
         currNode = shortestSpliceTree[startNode]
 

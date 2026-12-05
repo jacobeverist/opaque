@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import fabs, pi, sin, sqrt
 
@@ -5,6 +6,8 @@ import pylab
 from numpy import arange
 
 from darkmapper import output as run_output
+
+logger = logging.getLogger(__name__)
 
 
 class AdaptiveAnchorCurve:
@@ -182,7 +185,7 @@ class AdaptiveAnchorCurve:
             curvePoint2 = p2
 
         else:
-            print("points not in expected configuration")
+            logger.debug("points not in expected configuration")
             raise
 
         min = 0.0

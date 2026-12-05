@@ -1,3 +1,4 @@
+import logging
 import sys
 import traceback
 from copy import copy, deepcopy
@@ -8,6 +9,8 @@ from PIL import Image
 
 from darkmapper.geometry.polygons import alpha_shape
 from darkmapper.geometry.skeleton import skeleton_image
+
+logger = logging.getLogger(__name__)
 
 
 def logFunction(func):
@@ -343,7 +346,7 @@ def closestSegPoint(seg, tPoint):
 
     except Exception:
         # find the point on a segment that is closest to "tPoint"
-        print("failed finding closest point of seg", seg, "to tPoint", tPoint)
+        logger.debug("%s %s %s %s", "failed finding closest point of seg", seg, "to tPoint", tPoint)
 
         raise
 
@@ -369,4 +372,4 @@ def printStack():
     for line in flist:
         printStr += line
 
-    print(printStr)
+    logger.debug("%s", printStr)

@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import sqrt
 from typing import Any
@@ -5,6 +6,8 @@ from typing import Any
 from darkmapper.control.behaviors.behavior import Behavior
 from darkmapper.control.behaviors.hold_position import HoldPosition
 from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
+
+logger = logging.getLogger(__name__)
 
 """
 FrontExtend behavior
@@ -144,7 +147,13 @@ class FrontExtend(Behavior):
                         break
 
             if avgDist < 0.001:
-                print("detected obstruction!", avgDist, "with topJoint =", self.topJoint)
+                logger.debug(
+                    "%s %s %s %s",
+                    "detected obstruction!",
+                    avgDist,
+                    "with topJoint =",
+                    self.topJoint,
+                )
                 isDone = True
 
             if isDone:

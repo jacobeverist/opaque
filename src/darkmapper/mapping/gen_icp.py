@@ -38,6 +38,7 @@ http://jacobeverist.com/gen_icp
 
 """
 
+import logging
 import math
 from copy import copy
 
@@ -66,6 +67,8 @@ from .icp_geometry import (
 )
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 numIterations = 0
 globalPlotCount = 0
@@ -441,7 +444,9 @@ def overlapICP(
         currU = newU
 
         if inPlace:
-            print("currU =", currU, "currAng =", currAng, "newCost =", newCost)
+            logger.debug(
+                "%s %s %s %s %s %s", "currU =", currU, "currAng =", currAng, "newCost =", newCost
+            )
 
         # compute offset from newU and newAng
 
@@ -757,7 +762,9 @@ def overlapICP_GPU2(
         currU = newU
 
         if inPlace:
-            print("currU =", currU, "currAng =", currAng, "newCost =", newCost)
+            logger.debug(
+                "%s %s %s %s %s %s", "currU =", currU, "currAng =", currAng, "newCost =", newCost
+            )
 
         # compute offset from newU and newAng
 
@@ -1003,7 +1010,8 @@ def globalOverlapICP_GPU2(
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
             isTerminate = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s",
                 "terminating globalOverlap_GPU2:",
                 lastCost,
                 newCost,
@@ -1117,7 +1125,17 @@ def globalPathToNodeOverlapICP2(
     if uLow <= 0.0:
         uLow = 0.0
 
-    print("u1,u2,u3,uHigh,uLow,currU,currAng:", u1, u2, u3, uHigh, uLow, currU, currAng)
+    logger.debug(
+        "%s %s %s %s %s %s %s %s",
+        "u1,u2,u3,uHigh,uLow,currU,currAng:",
+        u1,
+        u2,
+        u3,
+        uHigh,
+        uLow,
+        currU,
+        currAng,
+    )
 
     uSet = [i * 0.01 for i in range(100)]
     poses_1 = globalSpline.getUVecSet(uSet)
@@ -1255,7 +1273,7 @@ def globalPathToNodeOverlapICP2(
         # if plotIter and pose2[0] > 1.8:
         # 	print poses_2
 
-        print("newCost =", newCost)
+        logger.debug("%s %s", "newCost =", newCost)
 
         newU = newParam[0]
         newAng = newParam[1]
@@ -1284,7 +1302,8 @@ def globalPathToNodeOverlapICP2(
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
             isTerminate = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s",
                 "terminating globalOverlap_GPU2:",
                 lastCost,
                 newCost,
@@ -1525,11 +1544,11 @@ def globalPathToNodeOverlapICP2(
         )
         trueCost3 = shapeCostC(resultOffset, match_pairs)
 
-        print("currPose:", currPose)
-        print("resultOffset:", resultOffset)
-        print("trueCost:", trueCost)
-        print("trueCost2:", trueCost2)
-        print("trueCost3:", trueCost3)
+        logger.debug("%s %s", "currPose:", currPose)
+        logger.debug("%s %s", "resultOffset:", resultOffset)
+        logger.debug("%s %s", "trueCost:", trueCost)
+        logger.debug("%s %s", "trueCost2:", trueCost2)
+        logger.debug("%s %s", "trueCost3:", trueCost3)
 
         figPlot, (ax1, ax2) = plt.subplots(2, sharex=True, sharey=True)
 

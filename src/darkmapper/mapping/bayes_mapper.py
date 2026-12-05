@@ -1,4 +1,5 @@
 import json
+import logging
 import random
 import time
 from copy import copy
@@ -24,6 +25,8 @@ from .map_process import addToPaths2
 from .map_state import MapState
 from .pose_data import PoseData
 from .skeleton_paths import computeGlobalControlPoses
+
+logger = logging.getLogger(__name__)
 
 
 class BayesMapper:
@@ -124,10 +127,10 @@ class BayesMapper:
         nodeID = self.poseData.numNodes
         # self.nodeHash[nodeID] = self.currNode
 
-        print("incrementing numNodes")
-        print(self.poseData.numNodes)
+        logger.debug("incrementing numNodes")
+        logger.debug("%s", self.poseData.numNodes)
         self.poseData.numNodes += 1
-        print(self.poseData.numNodes)
+        logger.debug("%s", self.poseData.numNodes)
 
         hull1, medial1 = computeHullAxis(nodeID, newNode, tailCutOff=False)
         # hull1, medial1 = computeHullAxis(nodeID, newNode, tailCutOff = True)
@@ -150,7 +153,7 @@ class BayesMapper:
         # for each current map hypothesis, integrate the new node
         currHyps = self.mapHyps
         for _mid, mapHyp in currHyps.items():
-            print("loading", nodeID, "hyp", mapHyp.hypothesisID)
+            logger.debug("%s %s %s %s", "loading", nodeID, "hyp", mapHyp.hypothesisID)
 
             mapHyp.gndPoses[nodeID] = newNode.getGndGlobalGPACPose()
             mapHyp.gndRawPoses[nodeID] = newNode.getGndPose()
@@ -172,7 +175,8 @@ class BayesMapper:
                         controlPoseDist = particle.junctionData[pathID]["controlPoseDist"]
                         particle.junctionData[pathID]["branchPoseDist"]
 
-                        print(
+                        logger.debug(
+                            "%s %s %s %s %s",
                             "hypID,pathID,particleIndex:",
                             mapHyp.hypothesisID,
                             pathID,
@@ -187,7 +191,7 @@ class BayesMapper:
         # DIRECTION OF TRAVEL FROM PREVIOUS POSE PAIR
         self.poseData.travelDirs[nodeID]
 
-        print("integrating node", nodeID)
+        logger.info("integrating node %s", nodeID)
 
         if nodeID > 0:
             # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
@@ -199,12 +203,14 @@ class BayesMapper:
 
                         drawPoseParticles(currHyp)
                         time2 = time.time()
-                        print("TIME displace", currHyp.hypothesisID, "=", time2 - time1)
+                        logger.debug(
+                            "%s %s %s %s", "TIME displace", currHyp.hypothesisID, "=", time2 - time1
+                        )
 
         nodeID1 = self.poseData.numNodes - 2
         nodeID2 = self.poseData.numNodes - 1
 
-        print("nodeID1, nodeID2 =", nodeID1, nodeID2)
+        logger.debug("%s %s %s", "nodeID1, nodeID2 =", nodeID1, nodeID2)
 
         # CHECK FOR A BRANCHING EVENT
 
@@ -220,7 +226,7 @@ class BayesMapper:
             for pID, currHyp in hypSet.items():
                 drawPoseParticles(currHyp)
             time2 = time.time()
-            print("TIME addToPaths =", time2 - time1)
+            logger.debug("%s %s", "TIME addToPaths =", time2 - time1)
 
             for pID, mapHyp in hypSet.items():
                 time1 = time.time()
@@ -229,7 +235,7 @@ class BayesMapper:
 
                 time2 = time.time()
 
-                print("TIME localize", pID, "=", time2 - time1)
+                logger.debug("%s %s %s %s", "TIME localize", pID, "=", time2 - time1)
 
             for pID, currHyp in hypSet.items():
                 # merge a shoot if it does not diverge
@@ -241,13 +247,15 @@ class BayesMapper:
 
                 else:
                     isSubsumed = False
-                    print(pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+                    logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
                     for val in list(currHyp.branchDivergeCount.values()):
                         if val >= 2:
                             isSubsumed = True
 
                     while isSubsumed:
-                        print(pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+                        logger.debug(
+                            "%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount
+                        )
 
                         list(currHyp.branchDivergeCount.keys())
 
@@ -271,7 +279,8 @@ class BayesMapper:
 
         # remove defective maps
         for pID, currHyp in hypSet.items():
-            print(
+            logger.debug(
+                "%s %s %s %s %s",
                 pID,
                 "mapOverlapSum =",
                 currHyp.mapOverlapSum,
@@ -566,7 +575,7 @@ class BayesMapper:
 
             nodeSet = mapHyp.getNodes(k)
 
-            print("drawing pathID", k, "for nodes:", nodeSet)
+            logger.debug("%s %s %s %s", "drawing pathID", k, "for nodes:", nodeSet)
             """
 			for nodeID in nodeSet:
 				xP = []
@@ -651,7 +660,7 @@ class BayesMapper:
         self.plotEnv(ax3)
         self.plotEnv(ax4)
 
-        print("quadPath:", self.pathDrawCount)
+        logger.debug("%s %s", "quadPath:", self.pathDrawCount)
         printStack()
 
         # pylab.xlim(-10, 12)

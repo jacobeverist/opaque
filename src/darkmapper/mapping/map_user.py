@@ -1,3 +1,4 @@
+import logging
 import pickle as pickle
 from copy import deepcopy
 from math import cos, fabs, sin, sqrt
@@ -16,6 +17,8 @@ from .legacy_pose import Pose
 from .local_node import LocalNode, computeHullAxis
 from .spline_fit import SplineFit
 from .stable_pose import StablePose
+
+logger = logging.getLogger(__name__)
 
 # from math import *
 
@@ -67,7 +70,7 @@ class MapUser:
         segWidth = self.probe.segWidth
         segLength = self.probe.segLength
 
-        print("segWidth, segLength:", segWidth, segLength)
+        logger.debug("%s %s %s", "segWidth, segLength:", segWidth, segLength)
 
         walls = self.probe.getWalls()
 
@@ -88,7 +91,7 @@ class MapUser:
             # totalAngle = pose[2] - pi
             totalAngle = pose[2]
 
-            print("pose", i, pose)
+            logger.debug("%s %s %s", "pose", i, pose)
 
             p1 = [
                 xTotal + 0.5 * segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
@@ -456,7 +459,7 @@ class MapUser:
 
         self.currNode.synch()
 
-        print("LocalNode Synched")
+        logger.debug("LocalNode Synched")
 
         self.isDirty = False
 
@@ -582,19 +585,19 @@ class MapUser:
 
         if activeHypID is not None:
             # return active
-            print("return active:", nodeID)
+            logger.debug("%s %s", "return active:", nodeID)
             estPose1 = mapHyps[activeHypID].getNodeRawPose(nodeID)
 
             return estPose1
 
         else:
             # return first
-            print("return first:", nodeID)
+            logger.debug("%s %s", "return first:", nodeID)
             for _hypID, mapHyp in mapHyps.items():
                 if len(mapHyp.nodePoses) > self.numNodes:
                     return mapHyp.getNodeRawPose(nodeID)
 
-        print("return currNode.getEstPose():", nodeID)
+        logger.debug("%s %s", "return currNode.getEstPose():", nodeID)
         return self.currNode.getEstPose()
 
     def isDestReached(self, dest, wayPath, foreAvg=0.0, backAvg=0.0):
@@ -669,7 +672,16 @@ class MapUser:
             # objective achieved!
             destReached = True
 
-        print("isDestReached:", destReached, frontMag, backMag, foreAvg, backAvg, goalDist)
+        logger.debug(
+            "%s %s %s %s %s %s %s",
+            "isDestReached:",
+            destReached,
+            frontMag,
+            backMag,
+            foreAvg,
+            backAvg,
+            goalDist,
+        )
 
         # if destReached:
         # 	goalDist = 0.0
@@ -739,21 +751,21 @@ class MapUser:
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
 
-            print("selectNextDestination for hyp", hypID)
-            print("terms:", terms)
-            print("termsVisited:", termsVisited)
+            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
+            logger.debug("%s %s", "terms:", terms)
+            logger.debug("%s %s", "termsVisited:", termsVisited)
 
             for key, val in terms.items():
                 allTerms[key] = val
                 allTermsVisited[key] = termsVisited[key]
                 termToHypID[key] = hypID
 
-        print("allTerms:", allTerms)
-        print("allTermsVisited:", allTermsVisited)
+        logger.debug("%s %s", "allTerms:", allTerms)
+        logger.debug("%s %s", "allTermsVisited:", allTermsVisited)
 
         for k, term in allTerms.items():
             if not allTermsVisited[k]:
-                print("selecting term", k, "for hyp ID", termToHypID[k])
+                logger.debug("%s %s %s %s", "selecting term", k, "for hyp ID", termToHypID[k])
 
                 self.mapAlgorithm.activeHypID = termToHypID[k]
                 return term, k
@@ -792,9 +804,9 @@ class MapUser:
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
 
-            print("selectNextDestination for hyp", hypID)
-            print("terms:", terms)
-            print("termsVisited:", termsVisited)
+            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
+            logger.debug("%s %s", "terms:", terms)
+            logger.debug("%s %s", "termsVisited:", termsVisited)
 
             for key, val in terms.items():
                 allTerms[key] = val

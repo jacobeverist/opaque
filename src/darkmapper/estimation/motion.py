@@ -1,6 +1,7 @@
 """Motion model: the pose of a new node pair from the previous pair (a step or a pose change
 in place) and the medial-axis overlap constraints behind it (moved from map_process.py)."""
 
+import logging
 from copy import deepcopy
 from math import sqrt
 
@@ -11,6 +12,8 @@ from darkmapper.mapping.functions import diffAngle, logFunction
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
 from darkmapper.mapping.stable_curve import StableCurve
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -72,7 +75,7 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
         # estPose1 = mapHyp.nodePoses[nodeID1]
         resultSum3 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset3, supportLine)
 
-    print("INPLACE sums:", resultSum1, resultSum3)
+    logger.debug("%s %s %s", "INPLACE sums:", resultSum1, resultSum3)
 
     # poseOrigin = Pose(mapHyp.nodePoses[nodeID1])
     poseOrigin = Pose(estPose1)
@@ -493,7 +496,9 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 # select global path orientation based on which has the smallest
                 # angle between tangent vectors
-                print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+                logger.debug(
+                    "%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
+                )
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
                     medial2Reverse.reverse()
@@ -529,7 +534,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                     moveDist = -0.3
                     u2 = medialSpline2.getUOfDist(originU2, moveDist, distIter=0.001)
 
-                print("computed u2 =", u2, "from originU2 =", originU2)
+                logger.debug("%s %s %s %s", "computed u2 =", u2, "from originU2 =", originU2)
 
                 u1 = originU1
                 angGuess = 0.0
@@ -550,7 +555,9 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 transform = matrix([[result[0]], [result[1]], [result[2]]])
 
-                print("making overlap constraint:", result[0], result[1], result[2])
+                logger.debug(
+                    "%s %s %s %s", "making overlap constraint:", result[0], result[1], result[2]
+                )
 
                 angDiff = abs(diffAngle(diffOffset[2], transform[2, 0]))
                 # totalGuesses.append((angDiff, result[2], result[3], result[4]))
@@ -669,7 +676,9 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 # select global path orientation based on which has the smallest
                 # angle between tangent vectors
-                print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+                logger.debug(
+                    "%s %s %s %s %s", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
+                )
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
                     medial2Reverse.reverse()
@@ -687,7 +696,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                     originU1 = 0.6
                     originU2 = 0.4
                     u2 = originU2
-                    print("computed u2 =", u2, "from originU2 =", originU2)
+                    logger.debug("%s %s %s %s", "computed u2 =", u2, "from originU2 =", originU2)
 
                 else:
                     poseOrigin = Pose(estPose1)
@@ -726,7 +735,9 @@ def makeMultiJunctionMedialOverlapConstraint(
 
                 transform = matrix([[result[0]], [result[1]], [result[2]]])
 
-                print("making overlap constraint:", result[0], result[1], result[2])
+                logger.debug(
+                    "%s %s %s %s", "making overlap constraint:", result[0], result[1], result[2]
+                )
 
                 angDiff = abs(diffAngle(diffOffset[2], transform[2, 0]))
 
@@ -792,10 +803,10 @@ def makeMultiJunctionMedialOverlapConstraint(
 
     results.sort(reverse=True)
 
-    print("Multi-Junction Overlap of", nodeID1, "and", nodeID2)
+    logger.debug("%s %s %s %s", "Multi-Junction Overlap of", nodeID1, "and", nodeID2)
     selectedIndex = 0
     for k in range(len(results)):
-        print(results[k])
+        logger.debug("%s", results[k])
 
     for k in range(len(results)):
         if results[k][8][1] < 10 and results[k][8][2] == 0:
@@ -852,7 +863,7 @@ def makeMedialOverlapConstraint(
         originU2 = 0.5
 
         u2 = originU2
-        print("computed u2 =", u2, "from originU2 =", originU2)
+        logger.debug("%s %s %s %s", "computed u2 =", u2, "from originU2 =", originU2)
 
     elif isMove:
         if isForward:
@@ -888,7 +899,7 @@ def makeMedialOverlapConstraint(
                 u2 = medialSpline2.getUOfDist(originU2, -distEst, distIter=0.001)
 
             # u2 = 0.4
-        print("computed u2 =", u2, "from originU2 =", originU2)
+        logger.debug("%s %s %s %s", "computed u2 =", u2, "from originU2 =", originU2)
 
     else:
         poseOrigin = Pose(estPose1)
@@ -931,6 +942,6 @@ def makeMedialOverlapConstraint(
 
     transform = matrix([[result[0]], [result[1]], [result[2]]])
 
-    print("making overlap constraint:", result[0], result[1], result[2])
+    logger.debug("%s %s %s %s", "making overlap constraint:", result[0], result[1], result[2])
 
     return transform, hist

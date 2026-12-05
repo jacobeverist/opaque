@@ -1,3 +1,4 @@
+import logging
 import random
 from copy import copy
 from math import ceil, cos, floor, sin, sqrt
@@ -12,6 +13,8 @@ from darkmapper import output as run_output
 
 from .functions import diffAngle
 
+logger = logging.getLogger(__name__)
+
 
 class SplineFit:
     def __init__(self, points, smooth=0.1, kp=5):
@@ -21,11 +24,11 @@ class SplineFit:
         random.seed(0)
 
         if len(points) <= 1:
-            print("ERROR, not enough points", points)
+            logger.debug("%s %s", "ERROR, not enough points", points)
             raise
 
         if len(points) <= 5:
-            print("SplineFit received points:", points)
+            logger.debug("%s %s", "SplineFit received points:", points)
 
             max_spacing = 0.08
 
@@ -70,7 +73,7 @@ class SplineFit:
                 newPath3 = newP
 
             points = newPath3
-            print("SplineFit recomputed points:", points)
+            logger.debug("%s %s", "SplineFit recomputed points:", points)
 
         self.pointSet = points
         self.smoothNess = smooth
@@ -103,8 +106,8 @@ class SplineFit:
         try:
             self.tck, self.u = scipy.interpolate.splprep(intArray, s=self.smoothNess, k=self.kp)
         except Exception:
-            print("points:", points)
-            print("intArray:", intArray)
+            logger.debug("%s %s", "points:", points)
+            logger.debug("%s %s", "intArray:", intArray)
             raise
 
         # precomputed points
@@ -266,8 +269,18 @@ class SplineFit:
 
                 count += 1
                 if count > 30:
-                    print("Fail getUofDist:")
-                    print(startU, dist, highU, lowU, midU, midDist, magDist, termDist)
+                    logger.debug("Fail getUofDist:")
+                    logger.debug(
+                        "%s %s %s %s %s %s %s %s",
+                        startU,
+                        dist,
+                        highU,
+                        lowU,
+                        midU,
+                        midDist,
+                        magDist,
+                        termDist,
+                    )
                     # raise
 
                     # brute force search
@@ -275,7 +288,7 @@ class SplineFit:
                     bestIndex = int(startU * 1000.0)
                     initDist = self.distPoints[bestIndex]
 
-                    print("bestIndex, initDist =", bestIndex, initDist)
+                    logger.debug("%s %s %s", "bestIndex, initDist =", bestIndex, initDist)
 
                     if dist >= 0:
                         setIndices = list(range(bestIndex, 1000))
@@ -298,8 +311,13 @@ class SplineFit:
                                 bestIndex = k
 
                     uVal = bestIndex * 0.001
-                    print(
-                        "currDist, bestIndex, bestDiff, uVal =", currDist, bestIndex, bestDiff, uVal
+                    logger.debug(
+                        "%s %s %s %s %s",
+                        "currDist, bestIndex, bestDiff, uVal =",
+                        currDist,
+                        bestIndex,
+                        bestDiff,
+                        uVal,
                     )
 
                     return uVal
@@ -515,7 +533,7 @@ class SplineFit:
         # print "getUVector(", u1, ")"
 
         if u1 < 0.0 or u1 > 1.0:
-            print("ERROR: u =", u1)
+            logger.debug("%s %s", "ERROR: u =", u1)
             raise
 
         iterVal = 1.0 - iter
@@ -712,7 +730,7 @@ class SplineFit:
 
     def getU(self, u):
         if u < 0.0 or u > 1.0:
-            print("ERROR: u =", u)
+            logger.debug("%s %s", "ERROR: u =", u)
             raise
 
         unew = [u]
@@ -727,7 +745,7 @@ class SplineFit:
     def getUSet(self, u_set):
         for u in u_set:
             if u < 0.0 or u > 1.0:
-                print("ERROR: u =", u)
+                logger.debug("%s %s", "ERROR: u =", u)
                 raise
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
@@ -742,7 +760,7 @@ class SplineFit:
 
         for u in u_set:
             if u < 0.0 or u > 1.0:
-                print("ERROR: u =", u)
+                logger.debug("%s %s", "ERROR: u =", u)
                 raise
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)

@@ -1,5 +1,6 @@
 """Departure and divergence points between a path and a node's medial axis (from shoots.py)."""
 
+import logging
 import math
 from copy import copy, deepcopy
 from math import acos, cos, fabs, pi, sin, sqrt
@@ -20,6 +21,8 @@ from .functions import (
 )
 from .splices import orientPath
 from .spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -66,8 +69,8 @@ def getTangentIntersections(
     if backDepI >= len(path2):
         backDepI = len(path2) - 1
 
-    print("frontBoundI, frontDepI:", frontBoundI, frontDepI)
-    print("backBoundI, backDepI:", backBoundI, backDepI)
+    logger.debug("%s %s %s", "frontBoundI, frontDepI:", frontBoundI, frontDepI)
+    logger.debug("%s %s %s", "backBoundI, backDepI:", backBoundI, backDepI)
 
     for i in range(frontBoundI, frontDepI + 1):
         p = path2[i]
@@ -110,7 +113,7 @@ def getTangentIntersections(
         # generate tangent segment
         angle2 = p[2]
 
-        print(i, ":", angle2, p[:2])
+        logger.debug("%s %s %s %s", i, ":", angle2, p[:2])
 
         pA = [p[0] + 3 * cos(angle2), p[1] + 3 * sin(angle2)]
         pB = [p[0] - 3 * cos(angle2), p[1] - 3 * sin(angle2)]
@@ -262,8 +265,8 @@ def getTangentIntersections(
 
     backDists = newBackDists
 
-    print("foreDists:", foreDists)
-    print("backDists:", backDists)
+    logger.debug("%s %s", "foreDists:", foreDists)
+    logger.debug("%s %s", "backDists:", backDists)
     # print "interPoints:", interPoints
 
     foreAvg = [0.0, 0.0, 0.0]
@@ -448,7 +451,7 @@ def getTangentIntersections(
             yP.append(p[1])
         pylab.plot(xP, yP, color=(1.0, 0.5, 0.5), zorder=500)
 
-        print("intersectDeparture:", plotCount)
+        logger.debug("%s %s", "intersectDeparture:", plotCount)
         printStack()
 
         if run_output.plots:
@@ -479,7 +482,7 @@ def getOverlapDeparture(
 ):
     # Assumption:  one section of the medial axis is closely aligned with the path
 
-    print("getOverlapDeparture():")
+    logger.debug("getOverlapDeparture():")
 
     isExist1 = False
     isInterior1 = False
@@ -490,7 +493,7 @@ def getOverlapDeparture(
 
     # return exception if we receive an invalid path
     if len(path1) == 0:
-        print("path1 has zero length")
+        logger.debug("path1 has zero length")
         raise
 
     # make sure the overlap of both paths are oriented the same way
@@ -524,7 +527,7 @@ def getOverlapDeparture(
     # match distances of the tip points of child path
     maxFront = distances[0]
     maxBack = distances[-1]
-    print("match distances of tip points:", maxFront, maxBack)
+    logger.debug("%s %s %s", "match distances of tip points:", maxFront, maxBack)
 
     # walk back from tip point until we have a non-monotic increase in match distance
     # this becomes our departure point
@@ -559,8 +562,12 @@ def getOverlapDeparture(
     # departure index of child path and match distance
     backPoint = [backDepI, distances[backDepI]]
 
-    print("lengths of parent and child paths:", len(pathPoints1), len(pathPoints2))
-    print("non monotonic departures:", maxFront, maxBack, frontPoint, backPoint)
+    logger.debug(
+        "%s %s %s", "lengths of parent and child paths:", len(pathPoints1), len(pathPoints2)
+    )
+    logger.debug(
+        "%s %s %s %s %s", "non monotonic departures:", maxFront, maxBack, frontPoint, backPoint
+    )
 
     # reset to the tip match distance
     maxFront = distances[0]
@@ -609,8 +616,8 @@ def getOverlapDeparture(
         else:
             isInterior2 = True
 
-    print("isExist1 =", isExist1, "isInterior1 =", isInterior1)
-    print("isExist2 =", isExist2, "isInterior2 =", isInterior2)
+    logger.debug("%s %s %s %s", "isExist1 =", isExist1, "isInterior1 =", isInterior1)
+    logger.debug("%s %s %s %s", "isExist2 =", isExist2, "isInterior2 =", isInterior2)
 
     # sum of closest points on front and back
     # select the one with minimal cost
@@ -631,13 +638,15 @@ def getOverlapDeparture(
     # path section for our back departure hypothesis
     pathSec2 = pathPoints2[backDepI:]
 
-    print(
+    logger.debug(
+        "%s %s %s %s",
         "pathSec1 hypothesis angle and overlap sum and match count:",
         angleSum1,
         overlapSum1,
         matchCount1,
     )
-    print(
+    logger.debug(
+        "%s %s %s %s",
         "pathSec2 hypothesis angle and overlap sum and match count:",
         angleSum2,
         overlapSum2,
@@ -685,7 +694,8 @@ def getOverlapDeparture(
     # secP2 = pathPoints2[frontDepI]
     # secP1 = pathPoints2[backDepI]
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s",
         "hypothesis discrepancy distance:",
         juncDist1,
         juncDist2,
@@ -758,7 +768,7 @@ def getOverlapDeparture(
             )
             pylab.savefig("trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
-            print("saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
+            logger.debug("%s", "saving trimDeparture_%04u_%04u.png" % (hypothesisID, pathPlotCount))
 
         pathPlotCount += 1
 
@@ -786,7 +796,7 @@ def getOverlapDeparture(
         secP2 = pathPoints2[len(distances) - 1]
 
     if len(secP1) == 0:
-        print("no departures found")
+        logger.debug("no departures found")
         raise
 
     return secP1, secP2
@@ -805,7 +815,7 @@ def getSoupDivergence(
 ):
     # return exception if we receive an invalid path
     if len(path2) == 0:
-        print("path2 has zero length")
+        logger.debug("path2 has zero length")
         raise
 
     pointSoupTree = cKDTree(array(pointSoup))
@@ -926,7 +936,8 @@ def getSoupDivergence(
     angDiff1 = fabs(diffAngle(globalJunctionPose[2], frontPose[2]))
     angDiff2 = fabs(diffAngle(globalJunctionPose[2], backPose[2]))
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s %s",
         "getSoupDivergence:",
         juncDist1,
         angDiff1,
@@ -975,7 +986,7 @@ def getSoupDivergence(
 
         if run_output.plots:
             pylab.savefig(nameStr)
-            print("saving", nameStr)
+            logger.debug("%s %s", "saving", nameStr)
 
     return frontNoDiverge, backNoDiverge
 
@@ -994,7 +1005,7 @@ def getSimpleSoupDeparture(
 ):
     # return exception if we receive an invalid path
     if len(path2) == 0:
-        print("path2 has zero length")
+        logger.debug("path2 has zero length")
         raise
 
     pointSoupTree = cKDTree(array(pointSoup))
@@ -1126,7 +1137,8 @@ def getSimpleSoupDeparture(
     angDiff1 = fabs(diffAngle(globalJunctionPose[2], frontPose[2]))
     angDiff2 = fabs(diffAngle(globalJunctionPose[2], backPose[2]))
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
         "getSimpleSoupDeparture:",
         juncDist1,
         angDiff1,
@@ -1180,7 +1192,7 @@ def getSimpleSoupDeparture(
 
         if run_output.plots:
             pylab.savefig(nameStr)
-            print("saving", nameStr)
+            logger.debug("%s %s", "saving", nameStr)
 
     if tipPoint_G is not None:
         if tipDist1 < tipDist2:
@@ -1300,7 +1312,7 @@ def computeDivergencePoint(juncI, frontInd, distances, indices, pathPoints1, pat
     """
     maxFront = distances[frontInd]
     # maxBack = distances[backInd]
-    print("match distances of tip points:", maxFront)  # , maxBack
+    logger.debug("%s %s", "match distances of tip points:", maxFront)  # , maxBack
 
     # walk back from first point until we have a non-monotic increase in match distance
     # this becomes our departure point

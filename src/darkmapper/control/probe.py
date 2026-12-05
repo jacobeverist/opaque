@@ -1,12 +1,15 @@
 # import ogre.renderer.OGRE as ogre
 # import ogre.physics.OgreOde as OgreOde
 # from Servo import Servo
+import logging
 from copy import copy
 from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any
 
 from darkmapper.control.snake_probe import MuJoCoSnakeProbe
 from darkmapper.geometry.chain import ChainFrames
+
+logger = logging.getLogger(__name__)
 
 STD_WEIGHT = 1.11
 
@@ -17,8 +20,8 @@ class MuJoCoProbe:
         # joint frames of the current posture, computed on the first getJointPose of a frame
         self.chainFrames = None
 
-        print("initial quaternion:", angQuat)
-        print("initial starting position:", pos)
+        logger.debug("%s %s", "initial quaternion:", angQuat)
+        logger.debug("%s %s", "initial starting position:", pos)
 
         # angQuat and pos use the frame of the former Bullet probe: Y up, map (x, y) on (x, z)
         self.sim_snake = MuJoCoSnakeProbe(
@@ -87,10 +90,10 @@ class MuJoCoProbe:
     def setWalls(self, walls):
         self.walls = walls
 
-        print("creating walls:")
-        print(walls)
+        logger.debug("creating walls:")
+        logger.debug("%s", walls)
         for pnts in walls:
-            print("wall: ", pnts)
+            logger.debug("%s %s", "wall: ", pnts)
             self.sim_snake.addWall(pnts)
             # self.sim_snake.createWall(pnts)
 
@@ -383,9 +386,11 @@ class MuJoCoProbe:
             or originJoint < 0
             or targetJoint < -1
         ):
-            print("ERROR: getJointWRTJointPose joint out of range!")
-            print("Received joint", originJoint, "and", targetJoint, "with pose")
-            print(originPose[0], originPose[1], originPose[2])
+            logger.debug("ERROR: getJointWRTJointPose joint out of range!")
+            logger.debug(
+                "%s %s %s %s %s", "Received joint", originJoint, "and", targetJoint, "with pose"
+            )
+            logger.debug("%s %s %s", originPose[0], originPose[1], originPose[2])
             raise
 
         # joints = self.getProbeState()

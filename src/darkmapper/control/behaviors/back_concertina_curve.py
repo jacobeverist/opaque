@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import fabs, pi, sin, sqrt
 
@@ -5,6 +6,8 @@ import pylab
 from numpy import arange
 
 from darkmapper import output as run_output
+
+logger = logging.getLogger(__name__)
 
 """
 Class for dynamic adaptation anchoring to unknown wall contours with varying widths.
@@ -312,7 +315,7 @@ class BackConcertinaCurve:
             curvePoint2 = p3
 
         else:
-            print("points not in expected configuration")
+            logger.debug("points not in expected configuration")
             raise
 
         # Hypothesis 3: closest point on the leading edge
@@ -329,7 +332,7 @@ class BackConcertinaCurve:
             curvePoint3 = pA
 
         else:
-            print("points not in expected configuration")
+            logger.debug("points not in expected configuration")
             raise
 
         min = 0.0

@@ -1,5 +1,6 @@
 """Branch and junction computation for a map hypothesis (moved from MapState; each function takes the MapState as ``mapState``)."""
 
+import logging
 from copy import deepcopy
 from math import fabs, pi, sqrt
 
@@ -15,6 +16,8 @@ from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.paths import addPath
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses, getSkeletonPath
 from darkmapper.mapping.spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 @logFunction
@@ -170,7 +173,7 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
         # junctionPoses, mapState.localLandmarks, parentPathIDs, thisArcDists,
         # len(mapState.nodePoses)-1, mapState.hypothesisID ))
 
-    print(len(jointBranchJobs), "total branch jobs")
+    logger.debug("%s %s", len(jointBranchJobs), "total branch jobs")
     jointResults = batchJointBranch(jointBranchJobs)
 
     """
@@ -374,13 +377,24 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
 @logFunction
 def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
 
-    print("checkUniqueBranch(", parentPathID, ",", nodeID1, ",", depAngle, ",", depPoint, ")")
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s",
+        "checkUniqueBranch(",
+        parentPathID,
+        ",",
+        nodeID1,
+        ",",
+        depAngle,
+        ",",
+        depPoint,
+        ")",
+    )
 
     # foreTerm1 = frontInterior1 and frontExist1
     # foreTerm2 = frontInterior2 and frontExist2
 
     if depPoint == 0:
-        print("REJECT, no departure point!", nodeID1, depPoint)
+        logger.debug("%s %s %s", "REJECT, no departure point!", nodeID1, depPoint)
         return False, -1
 
     # check cartesian distance to similar junction points from parent path
@@ -412,7 +426,7 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
                 neighborCount += 1
 
     if neighborCount >= 2:
-        print("REJECT, too many neighbors", nodeID1, neighborCount, depPoint)
+        logger.debug("%s %s %s %s", "REJECT, too many neighbors", nodeID1, neighborCount, depPoint)
         return False, parentPathID
 
     # check over all spatial landmarks to determine if we are close to a junction
@@ -439,7 +453,8 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
 
     # if minLandDist >= 0.5:
     if minLandDist >= 1.0:
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s",
             "REJECT, proposed branch point is not close enough to a spatial landmark",
             nodeID1,
             minLandDist,
@@ -495,7 +510,8 @@ def determineBranchPair2(
     dirFlag specifies which node we want to check branches on.	We do not want to branch with the anchored end of a probe sweep
     """
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
         mapState.hypothesisID,
         "determineBranchPair(",
         nodeID1,
@@ -563,7 +579,7 @@ def determineBranchPair2(
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
 
-                print("foreA")
+                logger.debug("foreA")
 
             if isUnique1 and not isUnique2:
                 if dirFlag == 0:
@@ -625,7 +641,7 @@ def determineBranchPair2(
 
                     pathBranchIDs[1] = newPathID2
 
-                print("foreB")
+                logger.debug("foreB")
 
             if isUnique1 and not isUnique2:
                 if dirFlag == 0:
@@ -674,7 +690,7 @@ def determineBranchPair2(
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
 
-                print("foreC")
+                logger.debug("foreC")
 
             else:
                 if dirFlag == 0:
@@ -691,7 +707,7 @@ def determineBranchPair2(
 
                     pathBranchIDs[0] = newPathID
 
-                print("foreD")
+                logger.debug("foreD")
 
     elif foreTerm2 and not foreTerm1:
         if isUnique2:
@@ -706,7 +722,7 @@ def determineBranchPair2(
                 newPathID = addPath(
                     mapState, branchNodeID, poseOrigin.convertGlobalPoseToLocal(junctionAug)
                 )
-                print("foreE")
+                logger.debug("foreE")
 
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
@@ -726,7 +742,7 @@ def determineBranchPair2(
 
                     pathBranchIDs[1] = newPathID
 
-                print("foreF")
+                logger.debug("foreF")
 
     # return isBranch, pathBranchIDs, isNew, mapState.shootIDs
 

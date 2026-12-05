@@ -1,3 +1,4 @@
+import logging
 import os
 import random
 import sys
@@ -14,6 +15,8 @@ from darkmapper.mapping.origins import selectLocalCommonOrigin
 from darkmapper.mapping.pool import map_jobs
 from darkmapper.mapping.splices import getCurveOverlap, getMultiDeparturePoint, orientPath
 from darkmapper.mapping.spline_fit import SplineFit
+
+logger = logging.getLogger(__name__)
 
 
 def _displace_job(job):
@@ -71,7 +74,7 @@ def displaceParticle(
 ):
 
     # print "movePath(", nodeID, ",", direction, ",", distEst, ")"
-    print("displaceParticle()")
+    logger.debug("displaceParticle()")
     sys.stdout.flush()
 
     estPose0 = prevPose0
@@ -126,7 +129,7 @@ def displaceParticle(
             # distEst = moveChance * 2.0
             # distEst = 2.0*moveChance - 0.4
 
-            print("displacing", moveChance, distEst)
+            logger.debug("%s %s %s", "displacing", moveChance, distEst)
 
             # the guess process gives a meaningful guess for these node's poses
             # before this, it is meaningless
@@ -142,10 +145,18 @@ def displaceParticle(
                 poseData, nodeID - 1, nodeID, currPose2, estPose3, [], direction
             )
 
-            print("displace old to new poses:", estPose0, estPose2, estPose3, currPose2, currPose3)
+            logger.debug(
+                "%s %s %s %s %s %s",
+                "displace old to new poses:",
+                estPose0,
+                estPose2,
+                estPose3,
+                currPose2,
+                currPose3,
+            )
 
         else:
-            print("movePath:  DO NOTHING")
+            logger.debug("movePath:  DO NOTHING")
 
         # return currPose2, currPose3
 
@@ -277,19 +288,25 @@ def displaceParticle(
                                 minPoseSum = poseSum
                                 minLandmark = p1
 
-                        print(
-                            "landmarks:", globalLandmarkPoint, p1, poseSum, minPoseSum, minLandmark
+                        logger.debug(
+                            "%s %s %s %s %s %s",
+                            "landmarks:",
+                            globalLandmarkPoint,
+                            p1,
+                            poseSum,
+                            minPoseSum,
+                            minLandmark,
                         )
 
                     # if minPathID != None:
                     if minLandmark is not None:
-                        print("nodePose0 =", nodePose0)
-                        print("global landmark =", globalLandmarkPoint)
-                        print("localJunctionPoint =", localJunctionPoint)
+                        logger.debug("%s %s", "nodePose0 =", nodePose0)
+                        logger.debug("%s %s", "global landmark =", globalLandmarkPoint)
+                        logger.debug("%s %s", "localJunctionPoint =", localJunctionPoint)
                         # print "junction pose =", junctionPose0
-                        print("minLandmark =", minLandmark)
+                        logger.debug("%s %s", "minLandmark =", minLandmark)
                         # print "nodeID, pathID =", nodeID, minPathID
-                        print("nodeI =", nodeID)
+                        logger.debug("%s %s", "nodeI =", nodeID)
 
                         # modJuncPose0 = [junctionPose0[0], junctionPose0[1], nodePose0[2]]
                         modJuncPose0 = [minLandmark[0], minLandmark[1], nodePose0[2]]
@@ -305,13 +322,14 @@ def displaceParticle(
                             newNodePoint0[0] - nodePose0[0],
                             newNodePoint0[1] - nodePose0[1],
                         ]
-                        print("poseOffset =", poseOffset)
+                        logger.debug("%s %s", "poseOffset =", poseOffset)
                         # poseOffset = poseOrigin0.convertGlobalToLocal(newNodePoint0)
                         # print "poseOffset =", poseOffset
 
-                        print("junctionNodePose0 =", junctionNodePose0)
+                        logger.debug("%s %s", "junctionNodePose0 =", junctionNodePose0)
 
-                        print(
+                        logger.debug(
+                            "%s %s %s %s %s %s %s %s",
                             "changing nodeID",
                             nodeID,
                             "from ",
@@ -339,7 +357,8 @@ def displaceParticle(
             tempPose3 = deepcopy(currPose3)
             tempPose3[0] = poseOffset2[0] + currPose3[0]
             tempPose3[1] = poseOffset2[1] + currPose3[1]
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s %s %s",
                 "changing nodeID3",
                 nodeID3,
                 "from ",
@@ -356,7 +375,8 @@ def displaceParticle(
             tempPose2 = deepcopy(currPose2)
             tempPose2[0] = poseOffset3[0] + currPose2[0]
             tempPose2[1] = poseOffset3[1] + currPose2[1]
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s %s %s",
                 "changing nodeID2",
                 nodeID2,
                 "from ",
@@ -372,7 +392,7 @@ def displaceParticle(
         currPose2 = currPoses[nodeID2]
         currPose3 = currPoses[nodeID3]
 
-        print("final poses:", currPose2, currPose3)
+        logger.debug("%s %s %s", "final poses:", currPose2, currPose3)
         currProb2 = 0.0
         currProb3 = 0.0
 
@@ -389,8 +409,8 @@ def displaceParticle(
             # initPose3 = initPose1
 
             # print "junctions:", junctions
-            print("initPose2:", initPose2)
-            print("initPose3:", initPose3)
+            logger.debug("%s %s", "initPose2:", initPose2)
+            logger.debug("%s %s", "initPose3:", initPose3)
 
             # splicePaths = []
 
@@ -418,13 +438,13 @@ def displaceParticle(
                 orientedSplicePath = orientPath(path, globalMedial0)
                 currPathSpline = SplineFit(orientedSplicePath, smooth=0.1)
 
-                print("pose0,pose1:", pose0, pose1)
+                logger.debug("%s %s %s", "pose0,pose1:", pose0, pose1)
 
                 minDist0, u0, p0 = currPathSpline.findClosestPoint(pose0[0:2])
                 minDist1, u1, p1 = currPathSpline.findClosestPoint(pose1[0:2])
 
-                print("u0,u1:", u0, u1)
-                print("len(distPoints):", len(currPathSpline.distPoints))
+                logger.debug("%s %s %s", "u0,u1:", u0, u1)
+                logger.debug("%s %s", "len(distPoints):", len(currPathSpline.distPoints))
 
                 currPathSpline.distPoints[int(u0 * 1000)]
                 currPathSpline.distPoints[int(u1 * 1000)]
@@ -436,7 +456,7 @@ def displaceParticle(
                 pose2 = currPose2
                 pose3 = currPose3
 
-                print("pose2,pose3:", pose2, pose3)
+                logger.debug("%s %s %s", "pose2,pose3:", pose2, pose3)
 
                 # 4) set as pose of new node
                 # mapHyp.nodePoses[nodeID-1] = pose2
@@ -449,8 +469,12 @@ def displaceParticle(
                 u2 = uPath2
                 u3 = uPath3
 
-                print("input: uMedialOrigin2, u2, pose2:", uMedialOrigin2, u2, pose2)
-                print("input: uMedialOrigin3, u3, pose3:", uMedialOrigin3, u3, pose3)
+                logger.debug(
+                    "%s %s %s %s", "input: uMedialOrigin2, u2, pose2:", uMedialOrigin2, u2, pose2
+                )
+                logger.debug(
+                    "%s %s %s %s", "input: uMedialOrigin3, u3, pose3:", uMedialOrigin3, u3, pose3
+                )
 
                 resultPose2, lastCost2, matchCount2, currAng2, currU2 = (
                     gen_icp.globalPathToNodeOverlapICP2(
@@ -475,7 +499,7 @@ def displaceParticle(
                     )
                 )
 
-                print("resultPoses:", resultPose2, resultPose3)
+                logger.debug("%s %s %s", "resultPoses:", resultPose2, resultPose3)
 
                 multiDepCount = 0
 
@@ -534,9 +558,9 @@ def displaceParticle(
                 else:
                     newProb3 = (pi - angDiff3) * contigFrac_3
 
-                print("angDiff:", angDiff2, angDiff3)
-                print("overlapSum:", overlapSum2, overlapSum3)
-                print("newProb:", newProb2, newProb3)
+                logger.debug("%s %s %s", "angDiff:", angDiff2, angDiff3)
+                logger.debug("%s %s %s", "overlapSum:", overlapSum2, overlapSum3)
+                logger.debug("%s %s %s", "newProb:", newProb2, newProb3)
 
                 # NOTE:  added minimum threshold to angle difference
                 # NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate
@@ -564,12 +588,12 @@ def displaceParticle(
             resultMoves3 = sorted(resultMoves3, key=itemgetter(18))
             resultMoves3 = sorted(resultMoves3, key=itemgetter(16), reverse=True)
 
-            print("resultMoves2:")
+            logger.debug("resultMoves2:")
             for res in resultMoves2:
-                print(res)
-            print("resultMoves3:")
+                logger.debug("%s", res)
+            logger.debug("resultMoves3:")
             for res in resultMoves3:
-                print(res)
+                logger.debug("%s", res)
 
             currSplice2 = []
             currSplice3 = []
@@ -582,7 +606,7 @@ def displaceParticle(
                 currProb2 = resultMoves2[0][20]
 
             else:
-                print("node", nodeID - 1, "not movePathed because no valid pose")
+                logger.debug("%s %s %s", "node", nodeID - 1, "not movePathed because no valid pose")
                 currProb2 = 0.0
 
             if len(resultMoves3) > 0:
@@ -591,7 +615,7 @@ def displaceParticle(
                 currProb3 = resultMoves3[0][20]
 
             else:
-                print("node", nodeID, "not movePathed because no valid pose")
+                logger.debug("%s %s %s", "node", nodeID, "not movePathed because no valid pose")
                 currProb3 = 0.0
 
             if len(currSplice2) == 0 and len(currSplice3) > 0:
@@ -609,8 +633,8 @@ def displaceParticle(
 
             # move the pose particles along their paths
 
-            print("fitted poses:", currPose2, currPose3)
-            print("currProbs:", currProb2, currProb3)
+            logger.debug("%s %s %s", "fitted poses:", currPose2, currPose3)
+            logger.debug("%s %s %s", "currProbs:", currProb2, currProb3)
 
         return currPose2, currPose3, currProb2, currProb3
 
@@ -714,7 +738,7 @@ def multiParticleFitSplice(
     branchProbVal=1.0,
 ):
 
-    print("multiParticleFitSplice()")
+    logger.debug("multiParticleFitSplice()")
     sys.stdout.flush()
 
     u1 = initGuess0[0]
@@ -787,7 +811,7 @@ def multiParticleFitSplice(
     currPoseOrigin = Pose(resultPose0)
     prevPoseOrigin = Pose(prevPose0)
 
-    print("curr/prev pose:", resultPose0, prevPose0)
+    logger.debug("%s %s %s", "curr/prev pose:", resultPose0, prevPose0)
 
     currGlobalMedial0 = []
     for p in medialAxis0:
@@ -838,7 +862,8 @@ def multiParticleFitSplice(
         landmark1_G = (frame1.convertLocalToGlobal(landmark1_N[0]), landmark1_N[1], landmark1_N[2])
         thresh1 = landmark1_G[1]
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s",
         hypID,
         nodeID0,
         particleIndex,

@@ -1,3 +1,4 @@
+import logging
 import random
 import sys
 import time
@@ -21,6 +22,8 @@ from darkmapper.estimation.contacts import AverageContacts
 
 # from maps.MapGraph import MapGraph
 from darkmapper.mapping.map_user import MapUser
+
+logger = logging.getLogger(__name__)
 
 random.seed(0)
 
@@ -233,7 +236,7 @@ class TestNavigation(SnakeControl):
 
         # create the first behavior
         if self.localState == 0:
-            print("START:  doHoldPosition()")
+            logger.debug("START:  doHoldPosition()")
 
             self.behavior = HoldPosition(self.robotParam)
             self.behavior.reset(probeState)
@@ -255,7 +258,7 @@ class TestNavigation(SnakeControl):
 
                 self.isAnchored = True
 
-                print("FINISH:  doHoldPosition()")
+                logger.debug("FINISH:  doHoldPosition()")
                 return True
 
         return False
@@ -266,7 +269,7 @@ class TestNavigation(SnakeControl):
 
         # create the first behavior
         if self.localState == 0:
-            print("START:  doInitAnchor()")
+            logger.debug("START:  doInitAnchor()")
 
             self.behavior = AnchorTransition(self.robotParam, self.inversion)
 
@@ -285,7 +288,7 @@ class TestNavigation(SnakeControl):
 
                 self.isAnchored = True
 
-                print("FINISH:  doInitAnchor()")
+                logger.debug("FINISH:  doInitAnchor()")
                 return True
 
         return False
@@ -296,7 +299,7 @@ class TestNavigation(SnakeControl):
 
         # create the first behavior
         if self.localState == 0:
-            print("START:  doFrontExtend()")
+            logger.debug("START:  doFrontExtend()")
 
             self.lastPose1 = self.contacts.getAveragePose(0)
             self.lastPose2 = self.contacts.getAveragePose(39)
@@ -333,7 +336,7 @@ class TestNavigation(SnakeControl):
                 self.behavior = 0
                 self.holdP = 0
 
-                print("FINISH:  doFrontExtend()")
+                logger.debug("FINISH:  doFrontExtend()")
                 return True
 
         return False
@@ -343,7 +346,7 @@ class TestNavigation(SnakeControl):
         probeState = self.probe.getProbeState()
 
         if self.localState == 0:
-            print("START:  doAdaptiveStep()")
+            logger.debug("START:  doAdaptiveStep()")
 
             self.behavior = AdaptiveStep(
                 self.robotParam,
@@ -381,7 +384,7 @@ class TestNavigation(SnakeControl):
                 self.behavior = 0
                 self.localState = 0
 
-                print("FINISH:  doAdaptiveStep()")
+                logger.debug("FINISH:  doAdaptiveStep()")
                 return True
 
         return False
@@ -391,7 +394,7 @@ class TestNavigation(SnakeControl):
         probeState = self.probe.getProbeState()
 
         if self.localState == 0:
-            print("START:  doPokeWalls()")
+            logger.debug("START:  doPokeWalls()")
 
             self.behavior = PokeWalls(
                 self.robotParam, self.contacts, direction, self.mapGraph.obstCallBack
@@ -434,7 +437,7 @@ class TestNavigation(SnakeControl):
                 self.behavior = 0
                 self.localState = 0
 
-                print("FINISH:  doPokeWalls()")
+                logger.debug("FINISH:  doPokeWalls()")
                 return True
 
         return False
@@ -445,7 +448,7 @@ class TestNavigation(SnakeControl):
 
         # create the first behavior
         if self.localState == 0:
-            print("START:  doReturnToRest()")
+            logger.debug("START:  doReturnToRest()")
 
             self.behavior = HoldTransition(self.robotParam)
             self.behavior.reset(self.restState)
@@ -466,7 +469,7 @@ class TestNavigation(SnakeControl):
                 self.localState = 0
                 self.behavior = 0
 
-                print("FINISH:  doReturnToRest()")
+                logger.debug("FINISH:  doReturnToRest()")
                 return True
 
         return False
@@ -477,7 +480,7 @@ class TestNavigation(SnakeControl):
 
         # create the first behavior
         if self.localState == 0:
-            print("START:  doPathStep()", direction)
+            logger.debug("%s %s", "START:  doPathStep()", direction)
 
             # instantiate the behavior
             self.behavior = PathStep(
@@ -524,7 +527,7 @@ class TestNavigation(SnakeControl):
                 self.localState = 0
                 self.behavior = 0
 
-                print("FINISH:  doPathStep()")
+                logger.debug("FINISH:  doPathStep()")
                 return True
 
         return False
@@ -562,8 +565,12 @@ class TestNavigation(SnakeControl):
         if self.contacts.isStable():
             # re-anchor on the estimator's own pose of joint 19 (relative to the insertion pose)
             self.contacts.resetPose(self.contacts.getAveragePose(19))
-            print("startup pose estimate of joint 19:", self.contacts.getAveragePose(19))
-            print("startup pose actual (evaluation only):", self.probe.getActualJointPose(19))
+            logger.debug(
+                "%s %s", "startup pose estimate of joint 19:", self.contacts.getAveragePose(19)
+            )
+            logger.debug(
+                "%s %s", "startup pose actual (evaluation only):", self.probe.getActualJointPose(19)
+            )
             self.globalState = NavState.START_MAPPER
             self.lastPose1 = self.contacts.getAveragePose(0)
             self.lastPose2 = self.contacts.getAveragePose(39)
@@ -714,7 +721,7 @@ class TestNavigation(SnakeControl):
 
         self.currPose1 = self.contacts.getAverageSegPose(0)
 
-        print("Start Time:", time.perf_counter())
+        logger.debug("%s %s", "Start Time:", time.perf_counter())
         self.mapGraph.drawNavigation([], [])
 
     def _global_front_extend(self, probeState):
@@ -736,7 +743,7 @@ class TestNavigation(SnakeControl):
                 (self.currPose[0] - self.lastPose1[0]) ** 2
                 + (self.currPose[1] - self.lastPose1[1]) ** 2
             )
-            print("deltaDist =", deltaDist)
+            logger.debug("%s %s", "deltaDist =", deltaDist)
 
             # print "Stop Time:", time.perf_counter()
 
@@ -808,7 +815,7 @@ class TestNavigation(SnakeControl):
         isDone = self.doReturnToRest()
 
         if isDone:
-            print("Stop Time:", time.perf_counter())
+            logger.debug("%s %s", "Stop Time:", time.perf_counter())
 
             self.isCapture = False
 
@@ -817,7 +824,7 @@ class TestNavigation(SnakeControl):
 
             # check for collisions so we know when to stop
             frontSum = 0.0
-            print(self.mapGraph.numNodes)
+            logger.debug("%s", self.mapGraph.numNodes)
 
             frontProbeError = self.mapGraph.foreNode.frontProbeError
             for n in frontProbeError:
@@ -830,9 +837,9 @@ class TestNavigation(SnakeControl):
                 backSum += n
             backAvg = backSum / len(backProbeError)
 
-            print("frameStarted: foreAvg =", foreAvg)
-            print("frameStarted: backAvg =", backAvg)
-            print("travelDir =", self.travelDir)
+            logger.debug("%s %s", "frameStarted: foreAvg =", foreAvg)
+            logger.debug("%s %s", "frameStarted: backAvg =", backAvg)
+            logger.debug("%s %s", "travelDir =", self.travelDir)
 
             # print "foreAvg =", foreAvg
             # if self.mapGraph.numNodes >=6:
@@ -874,7 +881,8 @@ class TestNavigation(SnakeControl):
                     self.globalState = NavState.FRONT_EXTEND
                     self.collisionCount = 0
 
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s %s %s",
                 "collisionCount =",
                 self.collisionCount,
                 self.isCollided,
@@ -977,8 +985,8 @@ class TestNavigation(SnakeControl):
                             self.wayPaths = [goalPath2]
                     """
 
-        print("self.wayPoints =", self.wayPoints)
-        print("self.wayPaths =", self.wayPaths)
+        logger.debug("%s %s", "self.wayPoints =", self.wayPoints)
+        logger.debug("%s %s", "self.wayPaths =", self.wayPaths)
 
         self.mapGraph.drawNavigation(self.wayPaths[0], self.wayPoints[0])
 
@@ -1012,7 +1020,7 @@ class TestNavigation(SnakeControl):
                 (self.currPose[0] - self.lastPose1[0]) ** 2
                 + (self.currPose[1] - self.lastPose1[1]) ** 2
             )
-            print("deltaDist =", deltaDist)
+            logger.debug("%s %s", "deltaDist =", deltaDist)
             faceDir = True
             self.mapGraph.newNode(faceDir, self.travelDir)
             self.mapGraph.forceUpdate(faceDir)
@@ -1032,7 +1040,7 @@ class TestNavigation(SnakeControl):
         pass
 
     def _path_start(self, probeState, wayPoints, wayPaths):
-        print("START:  doPathFollow()")
+        logger.debug("START:  doPathFollow()")
         self.targetReached = False
 
         self.localDirection = True
@@ -1040,9 +1048,9 @@ class TestNavigation(SnakeControl):
         self.localWayPoints = deepcopy(wayPoints)
         self.localWayPaths = deepcopy(wayPaths)
 
-        print(len(self.localWayPoints), "wayPoints")
+        logger.debug("%s %s", len(self.localWayPoints), "wayPoints")
         for i in range(len(self.localWayPoints)):
-            print(self.localWayPoints[i])
+            logger.debug("%s", self.localWayPoints[i])
 
         self.drawThings.drawPath(self.localWayPaths[0])
         self.drawThings.drawPoints(self.localWayPoints)
@@ -1082,7 +1090,8 @@ class TestNavigation(SnakeControl):
         self.frontDivDist = self.mapGraph.getDistanceToPath(self.currPose1, self.localWayPaths[0])
         self.backDivDist = self.mapGraph.getDistanceToPath(self.currPose2, self.localWayPaths[0])
 
-        print(
+        logger.debug(
+            "%s %s %s %s %s",
             "path divergence distance:",
             self.frontDivDist,
             self.backDivDist,
@@ -1142,7 +1151,8 @@ class TestNavigation(SnakeControl):
                 # self.lastFrontDivDist = self.frontDivDist
                 # self.lastBackDivDist = self.backDivDist
 
-                print(
+                logger.debug(
+                    "%s %s %s %s %s",
                     "path divergence distance:",
                     self.frontDivDist,
                     self.backDivDist,
@@ -1152,7 +1162,7 @@ class TestNavigation(SnakeControl):
 
                 self.lastDist1 = goalDist
 
-                print("lastDist1: ", self.lastDist1)
+                logger.debug("%s %s", "lastDist1: ", self.lastDist1)
                 # print "lastDist2: ", self.lastDist2
 
             else:
@@ -1199,7 +1209,14 @@ class TestNavigation(SnakeControl):
             # check if we've crossed the destination
             if dist1 < 0.5 or dist2 < 0.5:
                 if not self.targetReached:
-                    print("target reached at wayPoint:", dest, "with dist1,dist2 =", dist1, dist2)
+                    logger.debug(
+                        "%s %s %s %s %s",
+                        "target reached at wayPoint:",
+                        dest,
+                        "with dist1,dist2 =",
+                        dist1,
+                        dist2,
+                    )
                 self.targetReached = True
 
         if isDone:
@@ -1220,7 +1237,7 @@ class TestNavigation(SnakeControl):
             deltaDist2 = self.mapGraph.getPathLength(
                 backPathPoint, lastBackPathPoint, self.localWayPaths[0]
             )
-            print("deltaDist1,deltaDist2 =", deltaDist1, deltaDist2)
+            logger.debug("%s %s %s", "deltaDist1,deltaDist2 =", deltaDist1, deltaDist2)
 
             self.localPathState = PathState.POKE_FORWARD
 
@@ -1253,7 +1270,8 @@ class TestNavigation(SnakeControl):
             # self.backDivDist = sqrt((self.currPose2[0]-backPathPoint[0])**2
             # + (self.currPose2[1]-backPathPoint[1])**2)
 
-            print(
+            logger.debug(
+                "%s %s %s %s %s",
                 "path divergence distance:",
                 self.frontDivDist,
                 self.backDivDist,
@@ -1290,7 +1308,7 @@ class TestNavigation(SnakeControl):
                 # totalDist1 = self.mapGraph.getPathLength(frontPathPoint, dest, path)
                 # totalDist2 = self.mapGraph.getPathLength(backPathPoint, dest, path)
 
-                print("distance from", dest, "=", goalDist)
+                logger.debug("%s %s %s %s", "distance from", dest, "=", goalDist)
                 # print "distance from", dest, "to", backPathPoint, "=", totalDist2
 
                 # better directional detection when more complicated maps
@@ -1300,8 +1318,8 @@ class TestNavigation(SnakeControl):
                 else:
                     self.distCount = 0
 
-                print("lastDist1 =", self.lastDist1, end=" ")
-                print("distCount =", self.distCount)
+                logger.debug("%s %s", "lastDist1 =", self.lastDist1)
+                logger.debug("%s %s", "distCount =", self.distCount)
                 self.lastDist1 = goalDist
                 # self.lastDist2 = totalDist2
 
@@ -1312,7 +1330,7 @@ class TestNavigation(SnakeControl):
                         self.localDirection = not self.localDirection
 
                 elif self.frontDivDist > 1.0 or self.backDivDist > 1.0:
-                    print("backtracking:", self.frontDivDist, self.backDivDist)
+                    logger.debug("%s %s %s", "backtracking:", self.frontDivDist, self.backDivDist)
                     self.isBacktrack = True
                     self.localDirection = not self.localDirection
 
@@ -1331,7 +1349,7 @@ class TestNavigation(SnakeControl):
                         # all points traveled, end behavior
                         self.localPathState = PathState.START
 
-                        print("FINISH:  doPathFollow()")
+                        logger.debug("FINISH:  doPathFollow()")
                         self.drawThings.drawPath([])
                         self.drawThings.drawPoints([])
 
@@ -1344,7 +1362,8 @@ class TestNavigation(SnakeControl):
                     # elif self.distCount >= 2:
                 # elif self.distCount >= 1:
                 elif False:
-                    print(
+                    logger.debug(
+                        "%s %s %s %s",
                         "changing direction from",
                         self.localDirection,
                         "to",
@@ -1436,8 +1455,8 @@ class TestNavigation(SnakeControl):
                 backSum += n
             backAvg = backSum / len(backProbeError)
 
-            print("PathFollow: foreAvg =", foreAvg)
-            print("PathFollow: backAvg =", backAvg)
+            logger.debug("%s %s", "PathFollow: foreAvg =", foreAvg)
+            logger.debug("%s %s", "PathFollow: backAvg =", backAvg)
 
             self.mapGraph.localizePose()
             self.contacts.resetPose(self.mapGraph.getMaxPose())
