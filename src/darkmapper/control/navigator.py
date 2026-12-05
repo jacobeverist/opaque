@@ -196,8 +196,10 @@ class TestNavigation(SnakeControl):
             self.contacts.step(probeState)
 
             if self.contacts.isStable():
-                self.contacts.resetPose(self.probe.getActualJointPose(19))
-                print("CHECK FOO", self.contacts.getAveragePose(19))
+                # re-anchor on the estimator's own pose of joint 19 (relative to the insertion pose)
+                self.contacts.resetPose(self.contacts.getAveragePose(19))
+                print("startup pose estimate of joint 19:", self.contacts.getAveragePose(19))
+                print("startup pose actual (evaluation only):", self.probe.getActualJointPose(19))
                 self.globalState = 3
                 self.lastPose1 = self.contacts.getAveragePose(0)
                 self.lastPose2 = self.contacts.getAveragePose(39)

@@ -200,6 +200,9 @@ def main() -> None:
         node_poses = hyp.nodePoses
         state[h + "node_ids"] = np.array(sorted(node_poses))
         state[h + "node_poses"] = np.array([node_poses[n] for n in sorted(node_poses)], float)
+        # evaluation channel: actual GPAC poses of the nodes, never used by the estimator
+        gnd = hyp.gndPoses
+        state[h + "gnd_poses"] = np.array([gnd[n] for n in sorted(node_poses)], float)
         particles = hyp.poseParticles["snapshots2"][0]
         state[h + "num_particles"] = np.asarray(len(particles))
         state[h + "particle_pose0"] = _arr([p.pose0 for p in particles], 3)
