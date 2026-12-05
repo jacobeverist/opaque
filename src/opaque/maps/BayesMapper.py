@@ -18,7 +18,6 @@ import cProfile
 from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath
 import pylab
 import matplotlib.pyplot as plt
-import graph
 
 from .MapState import MapState
 

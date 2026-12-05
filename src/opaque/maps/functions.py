@@ -1,6 +1,9 @@
 from math import *
 from copy import *
-from func import IsContained
+import numpy
+from PIL import Image
+from darkmapper.geometry.polygons import alpha_shape, in_convex_quad
+from darkmapper.geometry.skeleton import skeleton_image
 from numpy import matrix
 import sys
 import traceback
@@ -405,3 +408,41 @@ def doTransform(T1, T2, E1, E2):
 	
 	return newT, newE
 
+
+
+def fillQuadPixels(img, polygon, numPixel, pixelSize, divPix, value=255, where=None):
+	""" set pixels of an 'L' image whose cell centers (Map.gridToReal) lie inside the convex quad
+	polygon; replaces a per-pixel loop over the bounding box calling the Cython IsContained.
+	where: optional image of the same size; only pixels where it equals value are set """
+	xs = [p[0] for p in polygon[:4]]
+	ys = [p[1] for p in polygon[:4]]
+	lowX = int(floor(min(xs)*divPix)) + numPixel//2 + 1
+	highX = int(floor(max(xs)*divPix)) + numPixel//2 + 1
+	lowY = int(floor(min(ys)*divPix)) + numPixel//2 + 1
+	highY = int(floor(max(ys)*divPix)) + numPixel//2 + 1
+	if highX < lowX or highY < lowY:
+		return
+	gx = (numpy.arange(lowX, highX+1) - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0
+	gy = (numpy.arange(lowY, highY+1) - numPixel//2 - 1)*(pixelSize/2.0) + pixelSize/2.0
+	px, py = numpy.meshgrid(gx, gy)
+	mask = in_convex_quad(polygon[:4], numpy.stack([px, py], axis=-1))
+	box = (lowX, lowY, highX+1, highY+1)
+	if where is not None:
+		mask &= numpy.asarray(where.crop(box)) == value
+	if not mask.any():
+		return
+	region = numpy.array(img.crop(box))
+	region[mask] = value
+	img.paste(Image.fromarray(region, mode=img.mode), box[:2])
+
+
+def doAlpha(radius, points):
+	" legacy alphamod.doAlpha: alpha shape boundary as a closed list of [x, y] "
+	return alpha_shape(radius, points).tolist()
+
+
+def computeMedialAxis(index, sizeX, sizeY, thickSize, resultImg, numPoints, points):
+	" legacy medialaxis.computeMedialAxis: skeleton pixels 0, background 255, written into resultImg "
+	img = skeleton_image(sizeX, sizeY, thickSize, points[:numPoints])
+	resultImg.paste(Image.fromarray(numpy.ascontiguousarray(img.T)))
+	return resultImg

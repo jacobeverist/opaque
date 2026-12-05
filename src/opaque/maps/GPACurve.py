@@ -9,7 +9,7 @@ from time import time
 from numpy import linspace, concatenate
 
 from .Pose import Pose
-import pca_module
+from darkmapper.geometry.pca import principal_axes
 import scipy
 
 "Gross Posture Approximation Curve"
@@ -122,7 +122,7 @@ class GPACurve:
 	    " NOTE:  seems to create opposing colinear vectors if data is colinear, not orthogonal vectors "
 	
 	    try:
-	        scores, loadings, E = pca_module.nipals_mat(cov_a, 2, 0.000001, False)
+	        loadings = principal_axes(cov_a)
 	
 	    except:
 	        raise

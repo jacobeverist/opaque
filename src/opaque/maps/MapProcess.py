@@ -322,34 +322,9 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist 
 				" we store the untransformed point, but the transformed covariance of the A point "
 				match_pairs.append([points2_offset[i_2],points1[i],C2,C1])
 
-	vals = []
-	sum1 = 0.0
-	for pair in match_pairs:
-
-		a = pair[0]
-		b = pair[1]
-		Ca = pair[2]
-		Cb = pair[3]
-
-		ax = a[0]
-		ay = a[1]		
-		bx = b[0]
-		by = b[1]
-
-		c11 = Ca[0][0]
-		c12 = Ca[0][1]
-		c21 = Ca[1][0]
-		c22 = Ca[1][1]
-				
-		b11 = Cb[0][0]
-		b12 = Cb[0][1]
-		b21 = Cb[1][0]
-		b22 = Cb[1][1]	
-	
-		val = gen_icp.computeMatchErrorP([0.0,0.0,0.0], [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-					
-		vals.append(val)
-		sum1 += val
+	# match error of every pair in one call (was computeMatchErrorP per pair)
+	vals = gen_icp.matchErrors([0.0,0.0,0.0], match_pairs)
+	sum1 = sum(vals, 0.0)
 
 
 	matchCount = len(vals)
@@ -414,34 +389,9 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
 				" we store the untransformed point, but the transformed covariance of the A point "
 				support_pairs.append([points2[i],p_1,C2,C1])
 
-	vals = []
-	sum1 = 0.0
-	for pair in support_pairs:
-
-		a = pair[0]
-		b = pair[1]
-		Ca = pair[2]
-		Cb = pair[3]
-
-		ax = a[0]
-		ay = a[1]		
-		bx = b[0]
-		by = b[1]
-
-		c11 = Ca[0][0]
-		c12 = Ca[0][1]
-		c21 = Ca[1][0]
-		c22 = Ca[1][1]
-				
-		b11 = Cb[0][0]
-		b12 = Cb[0][1]
-		b21 = Cb[1][0]
-		b22 = Cb[1][1]	
-	
-		val = gen_icp.computeMatchErrorP(offset, [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-		
-		vals.append(val)
-		sum1 += val
+	# match error of every pair in one call (was computeMatchErrorP per pair)
+	vals = gen_icp.matchErrors(offset, support_pairs)
+	sum1 = sum(vals, 0.0)
 		
 	return sum1
 

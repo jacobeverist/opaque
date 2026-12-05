@@ -3,8 +3,7 @@ scipy
 matplotlib
 pillow
 scikit-image
-cython
-setuptools
+numba
 shapely
 mujoco
 imageio

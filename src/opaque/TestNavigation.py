@@ -145,10 +145,7 @@ class TestNavigation(SnakeControl):
                         
                         if self.globalTimer % inc == 0 or isForce:
                                 
-                                localPosture = []
-                                
-                                for j in range(self.probe.numSegs-1):
-                                        localPosture.append(self.probe.getJointPose([0.0,0.0,0.0], self.mapGraph.currNode.rootNode, j))
+                                localPosture = self.probe.getJointPoses([0.0,0.0,0.0], self.mapGraph.currNode.rootNode)
                                 
                                 posture_file = open("posture_snap_%03u_%06u.txt" % (self.mapGraph.numNodes-1, self.postureCounter), 'w')		
                                 posture_file.write(repr(localPosture))

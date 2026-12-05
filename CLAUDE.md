@@ -87,20 +87,15 @@ The mapping architecture uses a sophisticated probabilistic approach:
 - `CmdDrawThings.py`: Headless visualization (matplotlib plots of robot configurations)
 - `darkmapper.viz`: MuJoCo viewer and video recording of the physics state (`startSim.py --viewer`, `--record`)
 
-### C++/Cython Extensions
+### Physics and Geometry
 
 **Physics** (`src/darkmapper/sim/`): MuJoCo snake (`mujoco_snake.py`). Rigid joints follow joint equality constraints whose setpoint ramps at Bullet's servo velocity; compliant joints (limits 0.1 and 0.005) use force-limited velocity actuators. Tuned against `tests/fixtures/bullet_response.npz`, recorded from the removed Bullet wrapper.
 
-**Math Extensions** (`src/modules/`):
-- `transform.pyx`: Joint transformation computations
-- `stability.pyx`: Stability analysis
-- `reference.pyx`: Reference frame computations
-- `func.pyx`, `icp.pyx`: Various math utilities
-- Build with: `cd src/modules && python setup.py build_ext --inplace`
-
-**Geometric Libraries**:
-- `alphashape/`: Alpha shape computation; `alphamod.py` (scipy Delaunay) replaces the CGAL extension
-- `medialaxis/`: Medial axis extraction; `medialaxis.py` (numpy port of skeletonizeCV.cpp) replaces the OpenCV extension
+**Geometry** (`src/darkmapper/geometry/`, phase 5): replaces the Cython modules (`transform`, `stability`, `reference`, `func`, `icp`, `nelminICP`) and the vendored `graph`, `pca_module`, `alphamod` and `medialaxis`. No compiled extension remains.
+- `se2.py`, `chain.py` (joint chain poses, numba), `polygons.py` (`in_convex_quad`, `alpha_shape`), `skeleton.py` (medial axis thinning), `graph.py` (python-graph interface, heap MST and Dijkstra with python-graph's tie order), `pca.py` (NIPALS principal axes, same iteration as `nipals_mat`), `icp.py` (match pairs, match cost and Nelder-Mead ICP, numba).
+- `src/darkmapper/perception/stability.py`: joint stability windows (numba).
+- Legacy adapters: `opaque/maps/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `opaque/maps/functions.py` (`doAlpha`, `computeMedialAxis`, `fillQuadPixels`), `opaque/pose/RefNode.py`.
+- The Cython code existed because these functions were bottlenecks. Replacements were benchmarked against it on recorded inputs (`tools/bench_geometry.py`, needs a checkout from before phase 5 for the legacy column) and kept at or below its time per call. numba kernels use `cache=True`; the first call in a process loads the cache (about 0.1 s).
 
 ### Map File Format
 
@@ -116,24 +111,17 @@ The default test map is `src/testData/curveEnv/mapFile0004.txt`.
 
 ## Development Workflow
 
-### Building Extensions
+### Setup
 
 Tested on macOS (Apple Silicon) with Python 3.13:
 
 ```bash
-uv sync --python 3.13                    # darkmapper, mujoco, dev and legacy build tools
-
-cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace      # func, icp, reference, servo, stability, transform
-cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace        # nelminICP
+uv sync --python 3.13                    # darkmapper, mujoco, numba and dev tools
 ```
 
-Modules that are not built:
-- `alphashape` (CGAL) and `medialaxis` (OpenCV 1.x C API): replaced by pure-Python ports `alphashape/alphamod.py` and `medialaxis/medialaxis.py` with the same function signatures. The `.pyx`/C++ sources are kept for reference.
+Nothing is compiled. Removed or replaced dependencies:
+- CGAL, OpenCV, python-graph and pca_module: replaced by `darkmapper.geometry` (see Physics and Geometry).
 - `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`); `startSim.py` uses `CmdDrawThings`.
-
-Other dependency replacements:
-- `import graph` resolves to `src/modules/graph/`, python-graph 1.3.1 (originally vendored in `ciba/docker/python-graph-1.3.1.zip`, removed in the prune) ported to Python 3 (`has_key`, `iterkeys`, `keys()` returning lists).
-- `import pca_module` resolves to `src/modules/pca_module.py`, a numpy 2 port of `nipals_mat` that follows the original iteration so loading signs match.
 - `guppy` heap profiling was removed from `BayesMapper.py`.
 
 ### Python Environment
@@ -141,7 +129,7 @@ Other dependency replacements:
 Dependencies are in `pyproject.toml` (`uv sync`); the legacy code imports `darkmapper` and `mujoco` from the same environment. `requirements.txt` lists the same packages for pip.
 
 **Migration Status:**
-- `2to3` conversion of `src/` (2025). `src/modules/**/*.py` test scripts converted with lib2to3 from Python 3.12 (2026).
+- `2to3` conversion of `src/` (2025).
 - All 235 non-vendored `.py` files compile on Python 3.13.
 - `tests/smoke_test.py` passes. `startSim.py` runs through the first few poses; later stages have not been exercised and may hit further Python 2/3 differences.
 
@@ -158,13 +146,7 @@ Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for
 
 ### System Path Setup
 
-Both entry point scripts automatically configure Python paths:
-```python
-sys.path.insert(1, relPath + "/modules/")
-sys.path.insert(1, relPath + "/modules/nelmin")
-sys.path.insert(1, relPath + "/modules/medialaxis")
-sys.path.insert(1, relPath + "/modules/alphashape")
-```
+`startSim.py` and `tests/smoke_test.py` put `src/` on `sys.path`; `darkmapper` is installed in the venv.
 
 ### Multiprocessing Cleanup
 
