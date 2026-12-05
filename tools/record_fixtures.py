@@ -9,7 +9,7 @@ inside a temporary directory, then writes:
     tests/fixtures/icp.npz               inputs and outputs of gen_icp.overlapICP_GPU2 calls
     tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses
 
-Usage (legacy environment, legacy Cython modules built; about 20 s, 180 s cap):
+Usage (about 20 s, 180 s cap):
 
     .venv/bin/python tools/record_fixtures.py [--out DIR]
 
@@ -38,13 +38,6 @@ SAMPLE_EVERY = 30  # frames between posture samples
 
 def _setup_legacy_path() -> None:
     sys.path.insert(1, str(SRC))
-    for p in [
-        "modules",
-        "modules/nelmin",
-        "modules/medialaxis",
-        "modules/alphashape",
-    ]:
-        sys.path.insert(1, str(SRC / p))
 
 
 def _arr(x: Any, cols: int) -> np.ndarray:

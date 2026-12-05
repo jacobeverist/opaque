@@ -9,13 +9,13 @@ dependencies = [
     "scipy>=1.14",
     "shapely>=2.0",
     "scikit-image>=0.24",
-    "networkx>=3.3",
     "mujoco>=3.2",
     "rerun-sdk>=0.20",
     "matplotlib>=3.9",
     "pillow>=10.4",
     "imageio>=2.34",
     "imageio-ffmpeg>=0.5",
+    "numba>=0.61",
 ]
 
 [dependency-groups]
@@ -24,14 +24,9 @@ dev = [
     "ruff>=0.6",
     "pyright>=1.1.380",
 ]
-# needed to build and run the legacy code in src/opaque until it is removed
-legacy = [
-    "cython>=3.0",
-    "setuptools>=70",
-]
 
 [tool.uv]
-default-groups = ["dev", "legacy"]
+default-groups = ["dev"]
 
 [build-system]
 requires = ["hatchling"]

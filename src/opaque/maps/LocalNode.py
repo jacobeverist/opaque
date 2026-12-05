@@ -14,11 +14,10 @@ from .Pose import Pose
 from .GPACurve import GPACurve
 from .StableCurve import StableCurve
 #from gen_icp import computeMedialAxis, getLongestPath
-from medialaxis import computeMedialAxis
+from .functions import computeMedialAxis, doAlpha
 import matplotlib.pyplot as plt
 
-import graph
-import alphamod
+from darkmapper.geometry import graph
 
 import random
 from . import functions
@@ -306,13 +305,10 @@ class LocalNode:
 		#self.localPosture = []
 		
 		if len(self.localPosture) == 0:
-			for j in range(self.numSegs-1):
-				self.localPosture.append(self.probe.getJointPose([0.0,0.0,0.0], self.rootNode, j))
+			self.localPosture = self.probe.getJointPoses([0.0,0.0,0.0], self.rootNode)
 		else:
 			self.stabilizeRootPose()
-			correctedPosture = []
-			for j in range(self.numSegs-1):
-				correctedPosture.append(self.probe.getJointPose(self.rootPose, self.rootNode, j))
+			correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
 
 			self.localPosture = correctedPosture
 	
@@ -343,9 +339,7 @@ class LocalNode:
 		for i in range(len(originPosture)):
 			originBackPosture.append(originBackProfile.convertGlobalPoseToLocal(originPosture[i]))
 
-		newPosture = []
-		for j in range(self.numSegs-1):
-			newPosture.append(self.probe.getJointPose([0.0,0.0,0.0], self.rootNode, j))
+		newPosture = self.probe.getJointPoses([0.0,0.0,0.0], self.rootNode)
 
 
 		localPosture = newPosture
@@ -412,9 +406,7 @@ class LocalNode:
 			print("correctedGPACPose = ", correctedGPACPose)
 			print("localRootOffset3 = ", localRootOffset3)
 
-		self.correctedPosture = []
-		for j in range(self.numSegs-1):
-			self.correctedPosture.append(self.probe.getJointPose(self.rootPose, self.rootNode, j))
+		self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
 	
 		gndProf = Pose(self.gndPose)
 		currGndPose = self.probe.getActualJointPose(self.rootNode)
@@ -1060,9 +1052,7 @@ class LocalNode:
 		self.obstacleMap.updateContact(direction)
 
 	def updateCorrectPosture(self):
-		self.correctedPosture = []
-		for j in range(self.numSegs-1):
-			self.correctedPosture.append(self.probe.getJointPose(self.rootPose, self.rootNode, j))
+		self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
 		
 	def update(self):
 		
@@ -3216,7 +3206,7 @@ class LocalNode:
 					else:
 						isWritten = True
 	
-				vertices = alphamod.doAlpha(radius,perturbPoints)
+				vertices = doAlpha(radius,perturbPoints)
 				numVert = len(vertices)
 	
 				os.remove("doLocalAlphaInput_%08u.txt" % (alphaPlotCount))

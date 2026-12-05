@@ -45,7 +45,7 @@ import scipy.linalg
 import scipy.optimize
 import math
 import pylab
-import pca_module
+from darkmapper.geometry.pca import principal_axes
 from . import functions
 from .functions import logFunction
 from subprocess import *
@@ -64,9 +64,9 @@ from .SplineFit import SplineFit
 
 from PIL import Image
 
-from icp import shapeCostC
-from icp import computeMatchErrorP
-from icp import matchPairs
+from .icp_compat import shapeCostC
+from .icp_compat import computeMatchErrorP, matchErrors
+from .icp_compat import matchPairs
 
 import time
 
@@ -81,7 +81,7 @@ overlapIn = None
 overlapOut = None
 globalPool = None
 
-import nelminICP
+from . import icp_compat as nelminICP
 
 
 from scipy.spatial import cKDTree
@@ -455,7 +455,7 @@ def findLocalNormal(pnt,points):
 	# NOTE:  seems to create opposing colinear vectors if data is colinear, not orthogonal vectors
 
 	try:
-		scores, loadings, E = pca_module.nipals_mat(cov_a, 2, 0.000001, False)
+		loadings = principal_axes(cov_a)
 
 	except:
 		raise
@@ -615,34 +615,9 @@ def medialOverlapCostFunc(params, match_pairs, poses_1, poses_2, uHigh, uLow, u1
 
 	offset = computeOffset(point1, point2, ang1, ang2 + currAng)
 
-	vals = []
-	sum1 = 0.0
-	for pair in match_pairs:
-
-		a = pair[0]
-		b = pair[1]
-		Ca = pair[2]
-		Cb = pair[3]
-
-		ax = a[0]
-		ay = a[1]		 
-		bx = b[0]
-		by = b[1]
-
-		c11 = Ca[0][0]
-		c12 = Ca[0][1]
-		c21 = Ca[1][0]
-		c22 = Ca[1][1]
-				
-		b11 = Cb[0][0]
-		b12 = Cb[0][1]
-		b21 = Cb[1][0]
-		b22 = Cb[1][1]	  
-	
-		val = computeMatchErrorP(offset, [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-		
-		vals.append(val)
-		sum1 += val
+	# match error of every pair in one call (was computeMatchErrorP per pair)
+	vals = matchErrors(offset, match_pairs)
+	sum1 = sum(vals, 0.0)
 		
 	return sum1
 
@@ -2371,34 +2346,9 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter = False, n1 
 		except:
 			pass
 
-	vals = []
-	sum1 = 0.0
-	for pair in match_pairs:
-
-		a = pair[0]
-		b = pair[1]
-		Ca = pair[2]
-		Cb = pair[3]
-
-		ax = a[0]
-		ay = a[1]		 
-		bx = b[0]
-		by = b[1]
-
-		c11 = Ca[0][0]
-		c12 = Ca[0][1]
-		c21 = Ca[1][0]
-		c22 = Ca[1][1]
-				
-		b11 = Cb[0][0]
-		b12 = Cb[0][1]
-		b21 = Cb[1][0]
-		b22 = Cb[1][1]	  
-	
-		val = computeMatchErrorP([0.0,0.0,0.0], [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-		
-		vals.append(val)
-		sum1 += val
+	# match error of every pair in one call (was computeMatchErrorP per pair)
+	vals = matchErrors([0.0,0.0,0.0], match_pairs)
+	sum1 = sum(vals, 0.0)
 
 	newCost = sum1
 		

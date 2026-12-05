@@ -5,7 +5,7 @@
 #from Servo import Servo
 from math import *
 from copy import *
-from transform import Transform
+from darkmapper.geometry.chain import ChainFrames
 from .MuJoCoSnakeProbe import MuJoCoSnakeProbe
 
 
@@ -21,7 +21,8 @@ class MuJoCoProbe:
 	def __init__(self, angQuat, pos, numSegs, segLength, segHeight, segWidth, maxTorque, friction):
 		mode = -1
 
-		self.transform = Transform()
+		# joint frames of the current posture, computed on the first getJointPose of a frame
+		self.chainFrames = None
 		
 		print("initial quaternion:", angQuat)
 		print("initial starting position:", pos)
@@ -148,7 +149,7 @@ class MuJoCoProbe:
 			self.cmdJoints[i] = self.sim_snake.getServoCmd(i)
 			self.errors[i] = abs(self.cmdJoints[i] - self.joints[i])
 		
-		self.transform.setJoints(self.joints)
+		self.chainFrames = None
 
 	def translatePose(self, transDist):
 		pass
@@ -421,9 +422,15 @@ class MuJoCoProbe:
 
 	def getJointPose(self, originPose, originJoint, targetJoint):
 		
-		#result1 = self.transform.getCJointPose(originPose,originJoint, targetJoint)
-		result2 = self.transform.getJointFromJoint(originPose,originJoint, targetJoint)
-		return result2
+		if self.chainFrames is None:
+			self.chainFrames = ChainFrames(self.joints, self.segLength)
+		return self.chainFrames.joint_pose(originPose, originJoint, targetJoint)
+
+	def getJointPoses(self, originPose, originJoint):
+		" poses of joints 0..numSegs-2 given the pose of originJoint, as lists "
+		if self.chainFrames is None:
+			self.chainFrames = ChainFrames(self.joints, self.segLength)
+		return self.chainFrames.joint_poses(originPose, originJoint)[1:self.numSegs].tolist()
 
 
 	" DEPRECATED "
