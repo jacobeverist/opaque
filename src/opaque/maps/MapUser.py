@@ -355,112 +355,6 @@ class MapUser:
 		#return self.mapAlgorithm.localNodes
 
 
-	def restorePickle(self, dirName, nodeID):
-		PIXELSIZE = 0.05
-		print(self)
-
-		#with open('map_%04u.obj' % nodeID, 'rb') as inputVal:
-		with open(dirName + '/' + 'map_%04u.obj' % nodeID, 'rb') as inputVal:
-		
-			print(pickle)
-			print(inputVal)
-			print(self)
-			print(self.mapAlgorithm)
-			self.mapAlgorithm = pickle.load(inputVal)
-			print(self.mapAlgorithm)
-			self.mapAlgorithm.saveState()
-
-			for val in list(self.mapAlgorithm.mapHyps.values()):
-				self.mapAlgorithm.drawPathAndHull2(val)
-
-			#self.mapAlgorithm.loadSeries("../results/result_2013_08_24_cross", 238)
-
-			"""
-			print "loading node", 12		
-			currNode = LocalNode(self.probe, self.contacts, 12, 19, PIXELSIZE)
-			currNode.readFromFile2("../results/result_2013_08_24_cross", 12)
-			self.localNodes.append(currNode)
-			self.mapAlgorithm.loadNewNode(currNode)
-			self.mapAlgorithm.saveState()
-		
-			print "loading node", 13		
-			currNode = LocalNode(self.probe, self.contacts, 13, 19, PIXELSIZE)
-			currNode.readFromFile2("../results/result_2013_08_24_cross", 13)
-			self.localNodes.append(currNode)
-			self.mapAlgorithm.loadNewNode(currNode)
-			self.mapAlgorithm.saveState()
-			"""
-		
-
-
-	def restoreSeries(self, dirName, num_poses):
-
-		self.mapAlgorithm.restoreState(dirName, num_poses)
-
-		for i in range(0, num_poses):
-
-			print("loading node", i)			
-			self.currNode = LocalNode(self.probe, self.contacts, i, 19, self.pixelSize)
-			self.currNode.readFromFile2(dirName, i)			
-			self.currNode.setGPACPose(self.mapAlgorithm.nodePoses[i])
-			self.mapAlgorithm.nodeHash[i] = self.currNode
-
-		
-		foreNode = LocalNode(self.probe, self.contacts, num_poses, 19, self.pixelSize)
-		foreNode.readFromFile2(dirName, num_poses)
-		backNode = LocalNode(self.probe, self.contacts, num_poses+1, 19, self.pixelSize)
-		backNode.readFromFile2(dirName, num_poses+1)
-		self.mapAlgorithm.insertPose(foreNode, backNode, initLocation = foreNode.getEstPose())
-		
-		self.isDirty = True
-		
-		self.synch()
-		
-	def loadSeries(self, dirName, num_poses):
-	
-		numNodes = 0
-		self.currNode = 0
-			
-		for i in range(0, num_poses):
-
-			print("loading node", i)		
-			currNode = LocalNode(self.probe, self.contacts, i, 19, self.pixelSize)
-			currNode.readFromFile(dirName, i)
-			self.mapAlgorithm.loadNewNode(currNode)
-			self.drawConstraints(i)
-
-		self.isDirty = True
-
-		self.synch()
-
-	def loadFile(self, dirName, num_poses):
-		
-		numNodes = 0
-		self.currNode = 0		
-		
-		nodeHash = {}
-		
-		for i in range(0,num_poses):
-			print("loading node", i)			
-			self.currNode = LocalNode(self.probe, self.contacts, i, 19, self.pixelSize)
-			self.currNode.readFromFile(dirName, i)
-			nodeHash[i] = self.currNode
-
-			numNodes += 1
-
-		" add the nodes to the graph "
-		self.mapAlgorithm.loadNodes(nodeHash)
-		
-		" add the constraint edges to the graph "
-		self.mapAlgorithm.loadConstraints(dirName, num_poses-1)
-
-		self.isDirty = True
-
-		#self.drawConstraints()
-
-		" save the maps "		
-		#self.synch()
-
 	def newInPlaceNode(self, faceDir, travelDir):
 		
 		#if self.numNodes > 0:
@@ -934,10 +828,6 @@ class MapUser:
 				
 		return wayPoints, wayPaths
 								
-	def getNodeOccMap(self, nodeNum):
-		localNode = self.nodeHash[nodeNum]
-		return localNode.getOccMap()
-
 	def getNodePose(self, nodeNum):
 		localNode = self.nodeHash[nodeNum]
 		return localNode.getEstPose()

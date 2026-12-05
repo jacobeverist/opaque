@@ -78,6 +78,17 @@ class Pose:
         x, y = self.global_to_local([pose[0], pose[1]])
         return [float(x), float(y), legacy_normalize(pose[2] - self.est_pose[2])]
 
+    def global_poses_to_local(self, poses: Sequence[Sequence[float]]) -> list[list[float]]:
+        """``global_pose_to_local`` of each pose, converting the positions in one batch."""
+        if len(poses) == 0:
+            return []
+        p = np.asarray(poses, dtype=float)
+        xy = self.global_to_local(p[:, :2]).tolist()
+        a0 = self.est_pose[2]
+        return [
+            [x, y, legacy_normalize(a - a0)] for (x, y), a in zip(xy, p[:, 2].tolist(), strict=True)
+        ]
+
     def local_offset_to_global(self, offset: Sequence[float]) -> list[float]:
         x, y = self.local_to_global([offset[0], offset[1]])
         return [float(x), float(y), legacy_normalize(self.est_pose[2] + offset[2])]

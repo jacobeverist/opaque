@@ -155,9 +155,9 @@ def main() -> None:
         nodes[k + "gnd_pose"] = np.asarray(node.getGndPose(), float)
         nodes[k + "num_leafs"] = np.asarray(node.getNumLeafs())
         nodes[k + "is_featureless"] = np.asarray(bool(node.getIsFeatureless()))
-        nodes[k + "occ_map"] = np.asarray(node.getOccMap().getMap(), dtype=np.uint8)
-        nodes[k + "sweep_map"] = np.asarray(node.sweepMap.getMap(), dtype=np.uint8)
-        nodes[k + "obstacle_map"] = np.asarray(node.getObstacleMap().getMap(), dtype=np.uint8)
+        nodes[k + "occ_map"] = np.asarray(node.maps.occ, dtype=np.uint8)
+        nodes[k + "sweep_map"] = np.asarray(node.maps.sweep, dtype=np.uint8)
+        nodes[k + "obstacle_map"] = np.asarray(node.maps.obstacle, dtype=np.uint8)
         for j, feat in enumerate(pose_data.spatialFeatures[node.nodeID]):
             # feature points are None when no bloom/arch/inflection was detected
             for name in (
@@ -209,62 +209,54 @@ def main() -> None:
 
 
 def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
-    """Record, per node object, the ordered map events: occupancy updates, contacts, synchs,
-    plots. Keyed by object: a node can be replaced by a new one with the same ID."""
+    """Record, per node, the ordered map events: occupancy updates, contacts, synchs, plots.
+    Keyed by the node's maps object: a node can be replaced by a new one with the same ID."""
+    from darkmapper.perception.local_maps import LocalMaps
     from opaque.maps.LocalNode import LocalNode
-    from opaque.maps.LocalObstacleMap import LocalObstacleMap
-    from opaque.maps.LocalOccMap import LocalOccMap
 
     events: dict[int, list[tuple[str, Any]]] = {}
 
-    def servos(probe: Any) -> list[float]:
-        return [float(probe.getServo(j)) for j in range(probe.numSegs - 1)]
+    orig_update = LocalNode.update
 
-    orig_occ = LocalOccMap.update
-
-    def occ_update(self: Any) -> None:
-        # the sweep map is updated right after the occupancy map with the same inputs
-        if self.direction is None:
-            node = self.localNode
-            data = {
-                "servos": servos(self.probe),
-                "root_pose": list(map(float, node.rootPose)),
-                "root_node": int(self.rootNode),
-                # LocalNode.stabilizeRootPose reads this posture just before the update
-                "posture": self.probe.getJointPoses([0.0, 0.0, 0.0], int(self.rootNode)),
-            }
-            events.setdefault(id(node), []).append(("occ", data))
-        orig_occ(self)
-
-    orig_contact = LocalObstacleMap.updateContact
-
-    def contact(self: Any, isFront: bool) -> None:
-        node = self.localNode
+    def update(self: Any) -> None:
+        # stabilizeRootPose, run inside update, reads this posture
+        posture = self.probe.getJointPoses([0.0, 0.0, 0.0], int(self.rootNode))
+        orig_update(self)
         data = {
-            "servos": servos(self.probe),
-            "root_node": int(node.getRootNode()),
-            "is_front": bool(isFront),
+            "servos": [float(v) for v in self._servos()],
+            "root_pose": list(map(float, self.rootPose)),
+            "root_node": int(self.rootNode),
+            "posture": posture,
         }
-        events.setdefault(id(node), []).append(("contact", data))
-        orig_contact(self, isFront)
+        events.setdefault(id(self.maps), []).append(("occ", data))
 
-    orig_synch = LocalNode.synch
+    orig_contact = LocalNode.obstCallBack
+
+    def contact(self: Any, direction: bool) -> None:
+        data = {
+            "servos": [float(v) for v in self._servos()],
+            "root_node": int(self.rootNode),
+            "is_front": bool(direction),
+        }
+        events.setdefault(id(self.maps), []).append(("contact", data))
+        orig_contact(self, direction)
+
+    orig_synch = LocalMaps.synch
 
     def synch(self: Any) -> None:
         events.setdefault(id(self), []).append(("synch", None))
         orig_synch(self)
 
-    orig_plot = LocalObstacleMap.plotPolygons
+    orig_plot = LocalMaps.plot_obstacles
 
     def plot(self: Any) -> None:
-        # pending contact polygons are drawn where the boundary map is set at this moment
-        events.setdefault(id(self.localNode), []).append(("plot", None))
+        events.setdefault(id(self), []).append(("plot", None))
         orig_plot(self)
 
-    LocalObstacleMap.plotPolygons = plot  # type: ignore[method-assign]
-    LocalOccMap.update = occ_update  # type: ignore[method-assign]
-    LocalObstacleMap.updateContact = contact  # type: ignore[method-assign]
-    LocalNode.synch = synch  # type: ignore[method-assign]
+    LocalNode.update = update  # type: ignore[method-assign]
+    LocalNode.obstCallBack = contact  # type: ignore[method-assign]
+    LocalMaps.synch = synch  # type: ignore[method-assign]
+    LocalMaps.plot_obstacles = plot  # type: ignore[method-assign]
     return events
 
 
@@ -277,10 +269,10 @@ def _write_perception(out: Path, map_user: Any, inputs: dict[int, list[tuple[str
         if node.isDirty():
             node.synch()
         # the saved maps include polygons plotted by saveMap after the last synch
-        node.obstacleMap.plotPolygons()
+        node.maps.plot_obstacles()
         hull_gpac, medial_gpac = computeHullAxis(node.nodeID, node, tailCutOff=False)
         rec = {
-            "events": inputs.get(id(node), []),
+            "events": inputs.get(id(node.maps), []),
             "params": {
                 "pixel_size": node.pixelSize,
                 "map_size": node.mapSize,
@@ -294,12 +286,11 @@ def _write_perception(out: Path, map_user: Any, inputs: dict[int, list[tuple[str
                 "stabilize_pose": bool(node.stabilizePose),
                 "root_node": int(node.rootNode),
             },
-            "occ_map": np.asarray(node.occMap.getMap(), np.uint8),
-            "sweep_map": np.asarray(node.sweepMap.getMap(), np.uint8),
-            "boundary_map": np.asarray(node.boundaryMap.mapImage, np.uint8),
-            "obstacle_map": np.asarray(node.obstacleMap.getMap(), np.uint8),
+            "occ_map": np.asarray(node.maps.occ, np.uint8),
+            "sweep_map": np.asarray(node.maps.sweep, np.uint8),
+            "boundary_map": np.asarray(node.maps.boundary, np.uint8),
+            "obstacle_map": np.asarray(node.maps.obstacle, np.uint8),
             "a_vert": copy.deepcopy(node.a_vert),
-            "b_vert": copy.deepcopy(node.b_vert),
             "c_vert": copy.deepcopy(node.c_vert),
             "local_posture": copy.deepcopy(node.localPosture),
             "corrected_posture": copy.deepcopy(node.correctedPosture),

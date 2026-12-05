@@ -63,8 +63,7 @@ def gpac_pose(
 
 def to_gpac(posture: Sequence[Sequence[float]], gpac: Sequence[float]) -> Posture:
     """Posture poses in the GPAC frame ``gpac``."""
-    frame = Pose(gpac)
-    return [frame.global_pose_to_local(p) for p in posture]
+    return Pose(gpac).global_poses_to_local(posture)
 
 
 def stabilized_root_pose(
@@ -83,15 +82,18 @@ def stabilized_root_pose(
     o_fore, o_back = (Pose(p) for p in StableCurve(origin).poses())
     c_fore, c_back = (Pose(p) for p in StableCurve(current).poses())
 
-    def cost(a: Pose, b: Pose, joints: range) -> float:
+    o_xy = np.asarray(origin, dtype=float)[:, :2]
+    c_xy = np.asarray(current, dtype=float)[:, :2]
+
+    def cost(a: Pose, b: Pose, lo: int, hi: int) -> float:
+        d = b.global_to_local(c_xy[lo:hi]) - a.global_to_local(o_xy[lo:hi])
         total = 0.0
-        for j in joints:
-            p1 = a.global_pose_to_local(origin[j])
-            p2 = b.global_pose_to_local(current[j])
-            total += math.sqrt((p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2)
+        # summed left to right, as the legacy loop did
+        for v in np.sqrt(d[:, 0] ** 2 + d[:, 1] ** 2).tolist():
+            total += v
         return total
 
-    use_back = cost(o_fore, c_fore, range(0, 20)) > cost(o_back, c_back, range(20, 39))
+    use_back = cost(o_fore, c_fore, 0, 20) > cost(o_back, c_back, 20, 39)
     corrected = Pose((c_back if use_back else c_fore).local_offset_to_global([0.0, 0.0, 0.0]))
     offset = corrected.global_pose_to_local([0.0, 0.0, 0.0])
     return (o_back if use_back else o_fore).local_offset_to_global(offset)

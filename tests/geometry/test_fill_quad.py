@@ -1,15 +1,12 @@
-"""fillQuadPixels against the legacy per-pixel loop (Map.gridToReal + IsContained)."""
+"""fill_quad against the legacy per-pixel loop (Map.gridToReal + IsContained)."""
 
-import sys
 from math import floor
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from opaque.maps.functions import fillQuadPixels  # noqa: E402
+from darkmapper.perception.local_maps import Grid, fill_quad
 
 NUM_PIXEL, PIXEL_SIZE = 401, 0.05
 DIV_PIX = 2.0 / PIXEL_SIZE  # LocalOccMap: floor(x * divPix) for cells of pixelSize / 2
@@ -41,14 +38,17 @@ def test_fill_matches_legacy_loop(parity: dict[str, Any]) -> None:
     assert len(quads) > 5
     bound = Image.new("L", (NUM_PIXEL, NUM_PIXEL), 0)
     bound.paste(255, (150, 150, 260, 230))  # partial boundary mask for the `where` case
+    grid = Grid(PIXEL_SIZE, 10.0)
+    assert grid.num_pixel == NUM_PIXEL and grid.div_pix == DIV_PIX
     for where in (None, bound):
-        new = Image.new("L", (NUM_PIXEL, NUM_PIXEL), 127)
-        old = new.copy()
+        new = grid.blank(127)
+        old = Image.new("L", (NUM_PIXEL, NUM_PIXEL), 127)
         old_px = old.load()
         where_px = where.load() if where is not None else None
+        where_arr = np.asarray(where) if where is not None else None
         for q in quads:
-            fillQuadPixels(new, list(q), NUM_PIXEL, PIXEL_SIZE, DIV_PIX, where=where)
+            fill_quad(new, list(q), grid, where=where_arr)
             legacy_fill(list(q), old_px, where_px)
-        a, b = np.asarray(new), np.asarray(old)
+        a, b = new, np.asarray(old)
         assert (b == 255).sum() > 100
         np.testing.assert_array_equal(a, b)
