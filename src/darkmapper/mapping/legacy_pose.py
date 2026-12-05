@@ -7,9 +7,11 @@ from .functions import normalizeAngle
 
 
 class Pose:
-    def __init__(self, pose=[0.0, 0.0, 0.0]):
+    def __init__(self, pose=None):
 
         # print "pose:", repr(pose)
+        if pose is None:
+            pose = [0.0, 0.0, 0.0]
         self.setEstPose(pose)
 
     def setEstPose(self, newPose):
@@ -17,7 +19,7 @@ class Pose:
         self.estPose = copy(newPose)
         self.dist = sqrt(self.estPose[0] * self.estPose[0] + self.estPose[1] * self.estPose[1])
 
-        " avoid numerical errors "
+        # avoid numerical errors
         if fabs(self.estPose[0]) > self.dist:
             self.dist = fabs(self.estPose[0])
         elif fabs(self.estPose[1]) > self.dist:
@@ -30,7 +32,7 @@ class Pose:
                     self.vecAng = -self.vecAng
             else:
                 self.vecAng = 0.0
-        except:
+        except Exception:
             print("Pose angle fail, dist =", self.dist, "estPose =", self.estPose)
             self.vecAng = 0.0
 
@@ -90,15 +92,15 @@ class Pose:
         return globalEst
 
     def convertGlobalPoseToLocal(self, pose):
-        "transform pnt to local coordinates"
+        # transform pnt to local coordinates
         globalVec = array([[pose[0]], [pose[1]]])
 
-        " perform translation correction "
+        # perform translation correction
         tempVec = dot(self.backR, globalVec)
         tempVec[0, 0] -= self.dist
         transVec = dot(self.foreR, tempVec)
 
-        " now, apply rotation correction with respect to origin "
+        # now, apply rotation correction with respect to origin
         localVec = dot(self.R, transVec)
 
         localPose = [localVec[0, 0], localVec[1, 0], normalizeAngle(pose[2] - self.estPose[2])]
@@ -116,15 +118,15 @@ class Pose:
         return newPoint
 
     def convertGlobalToLocal(self, pnt):
-        "transform pnt to local coordinates"
+        # transform pnt to local coordinates
         globalVec = array([[pnt[0]], [pnt[1]]])
 
-        " perform translation correction "
+        # perform translation correction
         tempVec = dot(self.backR, globalVec)
         tempVec[0, 0] -= self.dist
         transVec = dot(self.foreR, tempVec)
 
-        " now, apply rotation correction with respect to origin "
+        # now, apply rotation correction with respect to origin
         localVec = dot(self.R, transVec)
 
         newPoint = [localVec[0, 0], localVec[1, 0]]

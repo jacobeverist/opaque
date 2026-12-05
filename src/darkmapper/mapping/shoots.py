@@ -53,7 +53,7 @@ def extendBackToHull(path, hull):
     indic = list(range(3))
     indic.reverse()
 
-    """ use the last few edges of the leaf to average the leaf direction """
+    # use the last few edges of the leaf to average the leaf direction
     for i in indic:
         if i + 2 < len(currPath):
             p1 = currPath[-i - 3]
@@ -67,11 +67,11 @@ def extendBackToHull(path, hull):
     backVec[0] /= backMag
     backVec[1] /= backMag
 
-    """ create an edge with the computed direction extending over the hull boundary """
+    # create an edge with the computed direction extending over the hull boundary
     newP2 = (currPath[-1][0] + backVec[0] * 2, currPath[-1][1] + backVec[1] * 2)
     edge2 = [currPath[-1], newP2]
 
-    """ find the intersection points with the hull """
+    # find the intersection points with the hull
     interPoints = []
     for k in range(len(hull) - 1):
         hullEdge = [hull[k], hull[k + 1]]
@@ -80,7 +80,7 @@ def extendBackToHull(path, hull):
             interPoints.append(point2)
             break
 
-    """ add an extended edge to the termination point at the hull boundary if it intersects """
+    # add an extended edge to the termination point at the hull boundary if it intersects
     if isIntersect2:
         currPath.append(point2)
 
@@ -123,7 +123,7 @@ def extendToHull(path, hull):
     edge1 = [newP1, currPath[0]]
     edge2 = [currPath[-1], newP2]
 
-    """ find the intersection points with the hull """
+    # find the intersection points with the hull
     interPoints = []
     for k in range(len(hull) - 1):
         hullEdge = [hull[k], hull[k + 1]]
@@ -141,7 +141,7 @@ def extendToHull(path, hull):
 
     print(isIntersect1, isIntersect2, interPoints)
 
-    """ replace the extended edges with a termination point at the hull edge """
+    # replace the extended edges with a termination point at the hull edge
     if isIntersect1:
         currPath.insert(0, point1)
     if isIntersect2:
@@ -155,10 +155,10 @@ def computeSkeletonFromImage(medialPointSoup):
     global alphaPlotCount
     global medialCount
 
-    """ radius constant for alpha shape algorithm """
+    # radius constant for alpha shape algorithm
     ALPHA_RADIUS = 0.2
 
-    """ attempt to compute the alpha hull multiple times until it is successful """
+    # attempt to compute the alpha hull multiple times until it is successful
     isDone = False
     while not isDone:
         """ add a little bit of noise to each of the points to avoid degenerate
@@ -171,7 +171,7 @@ def computeSkeletonFromImage(medialPointSoup):
             while not isReturned:
                 try:
                     p2[0] += random.gauss(0.0, 0.000001)
-                except:
+                except Exception:
                     pass
                 else:
                     isReturned = True
@@ -180,7 +180,7 @@ def computeSkeletonFromImage(medialPointSoup):
             while not isReturned:
                 try:
                     p2[1] += random.gauss(0.0, 0.000001)
-                except:
+                except Exception:
                     pass
                 else:
                     isReturned = True
@@ -188,52 +188,52 @@ def computeSkeletonFromImage(medialPointSoup):
             perturbPoints.append(p2)
 
         try:
-            """ the data to be input in text form """
+            # the data to be input in text form
             saveFile = ""
             saveFile += "ALPHA_RADIUS = " + repr(ALPHA_RADIUS) + "\n"
             saveFile += "perturbPoints = " + repr(perturbPoints) + "\n"
 
-            """ save the input data for debug purposes in case we crash """
+            # save the input data for debug purposes in case we crash
             isWritten = False
             while not isWritten:
                 try:
                     f = open("doAlphaInput_%08u.txt" % (alphaPlotCount), "w")
                     f.write(saveFile)
                     f.close()
-                except:
+                except Exception:
                     pass
                 else:
                     isWritten = True
 
-            """ call CGAL alpha shape 2D function with noise-added points """
+            # call CGAL alpha shape 2D function with noise-added points
             vertices = doAlpha(ALPHA_RADIUS, perturbPoints)
 
-            """ delete the temporary file since we were successful """
+            # delete the temporary file since we were successful
             os.remove("doAlphaInput_%08u.txt" % (alphaPlotCount))
             alphaPlotCount += 1
 
-            """ if the hull doesn't have enough vertices, then we throw an exception, retry again """
+            # if the hull doesn't have enough vertices, then we throw an exception, retry again
             numVert = len(vertices)
             if numVert <= 2:
                 print("Failed, hull had only", numVert, "vertices")
                 raise
 
-            """ success!  Now exit the infinite loop """
+            # success!  Now exit the infinite loop
             isDone = True
 
-        except:
+        except Exception:
             print("hull has holes!	retrying...")
 
-    """ cut out the repeat vertex """
+    # cut out the repeat vertex
     vertices = vertices[:-1]
 
-    """ make the edges of the hull uniform with maximum length """
+    # make the edges of the hull uniform with maximum length
     vertices = makePolygonUniform(vertices)
 
-    """ add in the repeat vertex again """
+    # add in the repeat vertex again
     vertices.append(vertices[0])
 
-    """ find the bounding box of the points """
+    # find the bounding box of the points
     minX = 1e100
     maxX = -1e100
     minY = 1e100
@@ -248,7 +248,7 @@ def computeSkeletonFromImage(medialPointSoup):
         if p[1] < minY:
             minY = p[1]
 
-    """ SPECIFY SIZE OF GRID AND CONVERSION PARAMETERS from the bounding box """
+    # SPECIFY SIZE OF GRID AND CONVERSION PARAMETERS from the bounding box
     PIXELSIZE = 0.05
     mapSize = 2 * max(max(maxX, math.fabs(minX)), max(maxY, math.fabs(minY))) + 1
     pixelSize = PIXELSIZE
@@ -268,13 +268,13 @@ def computeSkeletonFromImage(medialPointSoup):
         point = (pX, pY)
         return point
 
-    """ CONVERT HULL TO GRID COORDINATES """
+    # CONVERT HULL TO GRID COORDINATES
     gridHull = []
     for i in range(len(vertices)):
         p = vertices[i]
         gridHull.append(realToGrid(p))
 
-    """ BOUNDING BOX OF GRID HULL """
+    # BOUNDING BOX OF GRID HULL
     minX = 1e100
     maxX = -1e100
     minY = 1e100
@@ -289,14 +289,14 @@ def computeSkeletonFromImage(medialPointSoup):
         if p[1] < minY:
             minY = p[1]
 
-    """ COMPUTE MEDIAL AXIS OF HULL, the shoot skeleton """
+    # COMPUTE MEDIAL AXIS OF HULL, the shoot skeleton
     resultImg = Image.new("L", (numPixel, numPixel))
     resultImg = computeMedialAxis(
         medialCount, numPixel, numPixel, 5, resultImg, len(gridHull[:-2]), gridHull[:-2]
     )
     medialCount += 1
 
-    """ EXTRACT POINTS FROM GRID TO LIST """
+    # EXTRACT POINTS FROM GRID TO LIST
     imgA = resultImg.load()
     points = []
     for i in range(1, numPixel - 1):
@@ -304,12 +304,12 @@ def computeSkeletonFromImage(medialPointSoup):
             if imgA[i, j] == 0:
                 points.append((i, j))
 
-    """ CREATE GRAPH NODES FOR EACH POINT """
+    # CREATE GRAPH NODES FOR EACH POINT
     medialGraph = graph.graph()
     for p in points:
         medialGraph.add_node(p, [])
 
-    """ ADD EDGES BETWEEN NEIGHBORS """
+    # ADD EDGES BETWEEN NEIGHBORS
     for i in range(2, numPixel - 2):
         for j in range(2, numPixel - 2):
             if imgA[i, j] == 0:
@@ -318,34 +318,34 @@ def computeSkeletonFromImage(medialPointSoup):
                         if imgA[k, l] == 0 and not (k == i and l == j):
                             medialGraph.add_edge((i, j), (k, l))
 
-    """ COMPUTE MINIMUM SPANNING TREE """
+    # COMPUTE MINIMUM SPANNING TREE
     mst = medialGraph.minimal_spanning_tree()
 
-    """ INITIALIZE DATA DICTS FOR UNIDIRECTIONAL MST """
+    # INITIALIZE DATA DICTS FOR UNIDIRECTIONAL MST
     uni_mst = {}
     for k, v in list(mst.items()):
         uni_mst[k] = []
 
-    """ ADD EDGES TO DICT TREE REPRESENTATION """
+    # ADD EDGES TO DICT TREE REPRESENTATION
     for k, v in list(mst.items()):
-        if v != None:
+        if v is not None:
             uni_mst[k].append(v)
             uni_mst[v].append(k)
 
-    """ LOCATE ALL LEAVES """
+    # LOCATE ALL LEAVES
     leaves = []
     for k, v in list(uni_mst.items()):
         if len(v) == 1:
             leaves.append(k)
 
-    """ DELETE ALL NODES THAT ARE LEAVES, TO REMOVE SINGLE NODE BRANCHES """
+    # DELETE ALL NODES THAT ARE LEAVES, TO REMOVE SINGLE NODE BRANCHES
     for leaf in leaves:
         medialGraph.del_node(leaf)
 
-    """ RECOMPUTE MST """
+    # RECOMPUTE MST
     mst = medialGraph.minimal_spanning_tree()
 
-    """ AGAIN, CREATE OUR DATA STRUCTURES AND IDENTIFY LEAVES """
+    # AGAIN, CREATE OUR DATA STRUCTURES AND IDENTIFY LEAVES
     uni_mst = {}
     isVisited = {}
     nodeSum = {}
@@ -355,16 +355,16 @@ def computeSkeletonFromImage(medialPointSoup):
         nodeSum[k] = 0
 
     for k, v in list(mst.items()):
-        if v != None:
+        if v is not None:
             uni_mst[k].append(v)
             uni_mst[v].append(k)
 
-    """ create dictionary hash of converting grid indexes to real points """
+    # create dictionary hash of converting grid indexes to real points
     gridHash = {}
     for k, v in list(mst.items()):
         gridHash[k] = gridToReal(k)
 
-    """ RECORD THE LEAVES AND JUNCTIONS """
+    # RECORD THE LEAVES AND JUNCTIONS
     leaves = []
     junctions = []
     for k, v in list(uni_mst.items()):
@@ -390,7 +390,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
     if len(juncIDs) > 0:
         for i in range(len(juncIDs)):
             isVisited = {}
-            for k, v in list(tree.items()):
+            for k, _v in list(tree.items()):
                 isVisited[k] = 0
 
             jID = juncIDs[i]
@@ -404,7 +404,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
                     retPaths.append(resultPath)
     else:
         isVisited = {}
-        for k, v in list(tree.items()):
+        for k, _v in list(tree.items()):
             isVisited[k] = 0
 
         lID = leafIDs[0]
@@ -418,7 +418,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
                 retPaths.append(resultPath)
 
     for path in retPaths:
-        """ save leaf segments leaf node at end of the list """
+        # save leaf segments leaf node at end of the list
         if path[0] in leafIDs:
             path.reverse()
             leafSegments.append(path)
@@ -426,7 +426,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
         elif path[-1] in leafIDs:
             leafSegments.append(path)
 
-            """ save internal segment since both terminals are junction nodes """
+            # save internal segment since both terminals are junction nodes
         elif path[0] in juncIDs and path[-1] in juncIDs:
             internalSegments.append(path)
 
@@ -434,7 +434,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
             print(len(path), path[0], path[-1], juncIDs, leafIDs)
             raise
 
-    " remove duplicate internal path segments "
+    # remove duplicate internal path segments
     savedSegments = []
     for j in range(len(internalSegments)):
         thisSegment = internalSegments[j]
@@ -457,7 +457,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
     internalSegments = savedSegments
 
-    """ convert grid segments to real segments """
+    # convert grid segments to real segments
     realLeafSegments = []
     realInternalSegments = []
     for seg in leafSegments:
@@ -477,17 +477,17 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
     # for jID in juncIDs:
     # 	realJuncIDs.append(gridHash[jID])
 
-    """ EXTEND LEAF SEGMENTS TO BOUNDARY OF HULL """
+    # EXTEND LEAF SEGMENTS TO BOUNDARY OF HULL
     longLeafSegments = []
 
-    " terminal point of leaf, unextended "
+    # terminal point of leaf, unextended
     longLeafTerms = []
 
     if len(realLeafSegments) > 1:
         for seg in realLeafSegments:
             realSeg = extendBackToHull(seg, vertices)
 
-            """ the extended version of the leaf segment """
+            # the extended version of the leaf segment
             longLeafSegments.append(realSeg)
             longLeafTerms.append(realSeg[-1])
 
@@ -503,10 +503,10 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
         realSeg2.reverse()
 
-        """ the extended version of the leaf segment """
+        # the extended version of the leaf segment
         longLeafSegments.append(realSeg2)
 
-    """ create smoothed versions of the segments with spline curves """
+    # create smoothed versions of the segments with spline curves
     smoothLeafSegments = []
     smoothInternalSegments = []
     smoothLeafTerms = []
@@ -534,7 +534,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
     allRealSegments = longLeafSegments + realInternalSegments
 
-    smoothPathSegs = smoothLeafSegments + smoothInternalSegments
+    smoothLeafSegments + smoothInternalSegments
 
     skeletonGraph = graph.graph()
 
@@ -544,7 +544,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
         for k in range(0, len(seg)):
             skeletonGraph.add_node(tuple(seg[k]))
 
-    """ now add edges weighted with cartesian distance """
+    # now add edges weighted with cartesian distance
     for seg in allRealSegments:
         for k in range(0, len(seg) - 1):
             p1 = tuple(seg[k])
@@ -558,9 +558,9 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 	origControlOrigin = Pose(controlPose)
 
 	localSkeletonGraph = graph.graph()
-	
+
 	for edge in skeletonGraph.edges():
-	
+
 		nodePoint1 = edge[0]
 		nodePoint2 = edge[1]
 
@@ -594,7 +594,7 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
     nextPath = copy(currPath) + [node]
 
     for childNode in tree[node]:
-        " if we're not going backwards "
+        # if we're not going backwards
         if not isVisited[childNode]:
             return getSegPaths(childNode, juncIDs, leafIDs, nextPath, tree, isVisited)
 
@@ -603,7 +603,7 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
     # 	thesePaths = getSegPaths(childNode, juncIDs, leafIDs, nextPath, tree, isVisited)
     # 	allPaths += thesePaths
 
-    " should never reach, defective data or algorithm"
+    # should never reach, defective data or algorithm
 
     print("nextPath:", nextPath)
     print("juncIDs:", juncIDs)
@@ -660,45 +660,45 @@ def computeShootSkeleton(
 
     print("computeShootSkeleton(", pathID, globalJunctionPose, hypothesisID, topCount, ")")
 
-    """ establish recomputability for debugging """
+    # establish recomputability for debugging
     random.seed(0)
 
-    """ flush the print buffer for debugging """
+    # flush the print buffer for debugging
     sys.stdout.flush()
 
-    """ delete the previous computed shoot skeleton """
+    # delete the previous computed shoot skeleton
     theoryMedialLongPaths = []
-    """ Select the leaf-to-leaf path that will be our defacto shoot """
+    # Select the leaf-to-leaf path that will be our defacto shoot
     medialLongPaths = []
     leaf2LeafPathJunctions = {}
 
-    """ get the junction point of this shoot if it is not the root """
+    # get the junction point of this shoot if it is not the root
     # branchNodeID = self.pathClasses[pathID]["branchNodeID"]
     # globalJunctionPose = None
 
     # if branchNodeID != None:
     # 	globalJunctionPose = self.getGlobalJunctionPose(pathID)
 
-    """ if there is no data, return an empty skeleton """
+    # if there is no data, return an empty skeleton
     # nodeSet = self.getNodes(pathID)
     if nodeSet == []:
         return [], [], {}, [], []
 
-    """ collect the local hulls of each the spatial images attached to this shoot """
+    # collect the local hulls of each the spatial images attached to this shoot
     medialPointSoup = []
     for nodeID in nodeSet:
-        """ global GPAC pose and alpha hull of the local spatial image """
+        # global GPAC pose and alpha hull of the local spatial image
         # estPose1 = self.getNodePose(nodeID)
         # return copy(self.nodePoses[nodeID])
         estPose1 = copy(nodePoses[nodeID])
         hull1 = poseData.aHulls[nodeID]
 
-        """ print out a hash value for this unique hull for debugging """
+        # print out a hash value for this unique hull for debugging
         m = hashlib.md5()
         m.update(repr(hull1).encode())
         print(nodeID, "hull1 =", int(m.hexdigest(), 16))
 
-        """ convert hull points to global coordinates and save """
+        # convert hull points to global coordinates and save
         poseOrigin = Pose(estPose1)
         for k in range(len(hull1)):
             p = hull1[k]
@@ -713,7 +713,7 @@ def computeShootSkeleton(
 
             medialPointSoup.append(p1)
 
-    """ compute the alpha shape and then the medial axis skeleton from the result """
+    # compute the alpha shape and then the medial axis skeleton from the result
     vertices, junctions, leaves, uni_mst, gridHash = computeSkeletonFromImage(medialPointSoup)
 
     allRealJunctions = []
@@ -724,13 +724,14 @@ def computeShootSkeleton(
     print("all real junctions:", allRealJunctions)
 
     allJunctions = []
-    if globalJunctionPose != None:
+    if globalJunctionPose is not None:
         """ If this is a branching shoot, then we want to find the point on the skeleton
 			that is closest to the originally located junction point.
-			This is so that we can add an edge that roughly corresponds to point 
+			This is so that we can add an edge that roughly corresponds to point
 			and orientation if one does not already exist """
 
-        """ go through all grid points in the unidirectional MST and find the closest point in real coordinates """
+        # go through all grid points in the unidirectional MST and find the closest point
+        # in real coordinates
         minKey = None
         minCand = None
         minJuncDist = 1e100
@@ -745,7 +746,7 @@ def computeShootSkeleton(
                 minJuncDist = juncDist
                 minCand = gCand
 
-        """ compute the direction vector based on globalJunctionPose angle """
+        # compute the direction vector based on globalJunctionPose angle
         theoryVec = [cos(globalJunctionPose[2]), sin(globalJunctionPose[2])]
 
         """ junction description:
@@ -756,7 +757,8 @@ def computeShootSkeleton(
         theoryJunc = (minKey, minCand, minJuncDist, theoryVec)
         print("theoryJunc:", theoryJunc)
 
-        """ create a series of edges that extends off of closest point mimicking the theoretical branch """
+        # create a series of edges that extends off of closest point mimicking the
+        # theoretical branch
         theoryJuncPoint = theoryJunc[1]
         theoryLeaf = []
         leafMag = 0.02
@@ -773,7 +775,7 @@ def computeShootSkeleton(
         """  Find the junctions and add them to allJunctions:
 
 			If there is a node of degree > 2, use these nodes as the junction points.
-			If there is no nodes of degree > 2, find the closest node to the theoretical junction point and use this as the junction index 
+			If there is no nodes of degree > 2, find the closest node to the theoretical junction point and use this as the junction index
 		"""
         if len(junctions) > 0:
             for junc in junctions:
@@ -796,10 +798,10 @@ def computeShootSkeleton(
 
     print("allJunctions:", allJunctions)
 
-    " FIND ALL THE PATHS BETWEEN LEAVES "
+    # FIND ALL THE PATHS BETWEEN LEAVES
     nodePaths = {}
     for leaf in leaves:
-        " INITIALIZE DATA DICTS FOR VISITED, PATH SO FAR, AND NODE HOP COUNT"
+        # INITIALIZE DATA DICTS FOR VISITED, PATH SO FAR, AND NODE HOP COUNT
         isVisited = {}
         nodeSum = {}
         nodePath = {}
@@ -808,10 +810,10 @@ def computeShootSkeleton(
             nodeSum[k] = 0
             nodePath[k] = []
 
-        " PERFORM DFS FOR THIS LEAF "
+        # PERFORM DFS FOR THIS LEAF
         getLongestPath(leaf, 0, [], uni_mst, isVisited, nodePath, nodeSum)
 
-        " SAVE THE RESULTING PATH DATA STRUCTURE "
+        # SAVE THE RESULTING PATH DATA STRUCTURE
         nodePaths[leaf] = nodePath
 
     """ get the shoot skeleton as sets of order points representing curve segments
@@ -844,32 +846,32 @@ def computeShootSkeleton(
 	6) return set of points based on return condition
 	"""
 
-    """ FOR EVERY PAIR OF LEAVES, SAVE ITS PATH IF ITS LONG ENOUGH """
+    # FOR EVERY PAIR OF LEAVES, SAVE ITS PATH IF ITS LONG ENOUGH
     leafToLeafPathTuples = []
     MAX_LEN = 2
 
     for leaf1 in leaves:
         for leaf2 in leaves:
             if leaf1 < leaf2:
-                """ make sure selected route is greater than 2 points """
+                # make sure selected route is greater than 2 points
                 if len(nodePaths[leaf1][leaf2]) > MAX_LEN:
                     nPath = deepcopy(nodePaths[leaf1][leaf2])
 
-                    """ find which junctions are on this path, if any """
+                    # find which junctions are on this path, if any
                     juncIndices = []
                     for junc in allJunctions:
                         try:
                             index = nPath.index(junc[0])
-                        except:
+                        except Exception:
                             juncIndices.append(None)
                         else:
                             juncIndices.append(index)
 
-                    """ save the path length, the path, and the junction indexes """
+                    # save the path length, the path, and the junction indexes
                     leafToLeafPathTuples.append((len(nPath), nPath, juncIndices))
 
-    if globalJunctionPose != None:
-        """ every path from a leaf to the theoretical junction point """
+    if globalJunctionPose is not None:
+        # every path from a leaf to the theoretical junction point
         theoryPaths = []
         print("theoryPaths:")
         for leaf1 in leaves:
@@ -877,10 +879,10 @@ def computeShootSkeleton(
             theoryPaths.append((len(nPath), nPath))
             print(leaf1, theoryJunc, len(nPath))
 
-        """ sort by longest path first """
+        # sort by longest path first
         theoryPaths.sort(reverse=True)
 
-        """ extend these theoretical leaves to the boundary of the hull """
+        # extend these theoretical leaves to the boundary of the hull
         for k in range(len(theoryPaths)):
             path = theoryPaths[k][1]
             realPath = []
@@ -900,10 +902,10 @@ def computeShootSkeleton(
             resultPath = extendToHull(theoryPath, vertices)
             theoryMedialLongPaths.append(resultPath)
 
-    """ SORT FROM THE LONGEST TO SHORTEST """
+    # SORT FROM THE LONGEST TO SHORTEST
     leafToLeafPathTuples.sort(reverse=True)
 
-    """ Separate the tuple information into individual lists """
+    # Separate the tuple information into individual lists
     juncGrids = []
     juncReals = []
     juncIndices = []
@@ -913,10 +915,10 @@ def computeShootSkeleton(
     for k in range(len(leafToLeafPathTuples)):
         juncInds = leafToLeafPathTuples[k][2]
 
-        """ separate list of junc indices for each leaf2leaf path """
+        # separate list of junc indices for each leaf2leaf path
         juncIndices.append(juncInds)
 
-        """ only the list of paths itself in real coordinates """
+        # only the list of paths itself in real coordinates
         gridPath = leafToLeafPathTuples[k][1]
         realPath = []
         for p in gridPath:
@@ -925,24 +927,24 @@ def computeShootSkeleton(
 
         leafToLeafGridPaths.append(deepcopy(gridPath))
 
-        """ only the grid and real values of each junction point """
+        # only the grid and real values of each junction point
         jGrids = []
         jReals = []
         for index in juncInds:
-            if index != None:
+            if index is not None:
                 jGrids.append(copy(gridPath[index]))
                 jReals.append(copy(leafToLeafPaths[k][index]))
         juncGrids.append(jGrids)
         juncReals.append(jReals)
 
-        """ only the list of path lengths """
+        # only the list of path lengths
         leaf2LeafPathLengths.append(leafToLeafPathTuples[k][0])
 
         # leafToLeafPaths.append(leafToLeafPathTuples[k][1])
 
     print("juncIndices:", juncIndices)
 
-    """ extend these leaf2leaf paths to the boundary of the hull """
+    # extend these leaf2leaf paths to the boundary of the hull
     juncAngSet = []
     juncLongIndices = []
     print(len(leafToLeafPaths), "long paths")
@@ -957,16 +959,16 @@ def computeShootSkeleton(
         print("globalJunctionPose:", globalJunctionPose)
         print("juncIndices:", juncIndices[leafIndex])
 
-        """ recompute the junction indices based on the concatenated edges """
+        # recompute the junction indices based on the concatenated edges
         jReals = juncReals[leafIndex]
         mLongPath = medialLongPaths[leafIndex]
         jIndices = []
 
-        """ junction indices in real path """
+        # junction indices in real path
         for jPoint in jReals:
             try:
                 index = mLongPath.index(jPoint)
-            except:
+            except Exception:
                 jIndices.append(None)
             else:
                 jIndices.append(index)
@@ -975,11 +977,11 @@ def computeShootSkeleton(
 
         juncLongIndices.append(jIndices)
 
-        """ compute difference of junction index point angle with declared junction angle """
+        # compute difference of junction index point angle with declared junction angle
         juncAngs = []
-        if globalJunctionPose != None:
+        if globalJunctionPose is not None:
             for juncInd in jIndices:
-                if juncInd != None:
+                if juncInd is not None:
                     frontVec = [0.0, 0.0]
                     backVec = [0.0, 0.0]
                     indic = list(range(3))
@@ -1043,12 +1045,12 @@ def computeShootSkeleton(
                     juncAngs.append(None)
         juncAngSet.append(juncAngs)
 
-    """ distance of points to declared junction """
+    # distance of points to declared junction
     juncDists = []
     for junc in allJunctions:
         juncDists.append(junc[2])
 
-    """ record all the data into data structure for leaf-to-leaf paths """
+    # record all the data into data structure for leaf-to-leaf paths
     leaf2LeafPathJunctions["juncIndices"] = juncIndices
     leaf2LeafPathJunctions["juncAngSet"] = juncAngSet
     leaf2LeafPathJunctions["juncDists"] = juncDists
@@ -1084,7 +1086,7 @@ def computeShootSkeleton(
 		localPathSegs = smoothLeafSegments + smoothInternalSegments
 	"""
 
-    """ get the neighbor points along the path at the junction so we can describe the occupancy state """
+    # get the neighbor points along the path at the junction so we can describe the occupancy state
     juncPoints = []
     juncArmPoints = []
     juncDesc = {}
@@ -1113,7 +1115,7 @@ def computeShootSkeleton(
             try:
                 juncDesc[jPnt].append(jaPnt1)
                 juncDesc[jPnt].append(jaPnt2)
-            except:
+            except Exception:
                 juncDesc[jPnt] = []
                 juncDesc[jPnt].append(jaPnt1)
                 juncDesc[jPnt].append(jaPnt2)
@@ -1148,7 +1150,7 @@ def computeShootSkeleton(
         # juncGridPoints.append(juncGridPnts)
         # juncGridArmPoints.append(juncGridArmPnts)
 
-    """ remove duplicates """
+    # remove duplicates
     for k, v in juncDesc.items():
         v1 = set(v)
         juncDesc[k] = list(v1)
@@ -1157,7 +1159,7 @@ def computeShootSkeleton(
     # 	v1 = set(v)
     # 	juncGridDesc[k] = list(v1)
 
-    """ update to data structure """
+    # update to data structure
     leaf2LeafPathJunctions["juncPoints"] = juncPoints
     leaf2LeafPathJunctions["juncArmPoints"] = juncArmPoints
     leaf2LeafPathJunctions["juncDesc"] = juncDesc
@@ -1175,7 +1177,7 @@ def computeShootSkeleton(
 
             pylab.plot(xP, yP)
 
-        if globalJunctionPose != None:
+        if globalJunctionPose is not None:
             for path in theoryMedialLongPaths:
                 xP = []
                 yP = []
@@ -1186,7 +1188,7 @@ def computeShootSkeleton(
                 pylab.plot(xP, yP, color="k")
 
         # globalJunctionPose = self.getGlobalJunctionPose(pathID)
-        if globalJunctionPose != None:
+        if globalJunctionPose is not None:
             pylab.scatter(
                 [
                     globalJunctionPose[0],
@@ -1210,24 +1212,24 @@ def computeShootSkeleton(
 
         bufStr1 = ""
         for dist in juncDists:
-            if dist != None:
-                bufStr1 += "%1.2f " % dist
+            if dist is not None:
+                bufStr1 += f"{dist:1.2f} "
 
         bufStr2 = ""
         for juncAngs in juncAngSet:
             for angs in juncAngs:
-                if angs != None:
-                    bufStr2 += "%1.2f %1.2f " % (angs[0], angs[1])
+                if angs is not None:
+                    bufStr2 += f"{angs[0]:1.2f} {angs[1]:1.2f} "
 
         pylab.axis("equal")
         pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
         pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
         print("saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
 
-        " 1) plot the pose of local splines and postures "
-        " 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree "
-        " 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis "
-        " 4) plot the trimmed path "
+        # 1) plot the pose of local splines and postures
+        # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
+        # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
+        # 4) plot the trimmed path
 
         # fig = plt.figure()
         # fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
@@ -1260,7 +1262,7 @@ def computeShootSkeleton(
 
             pylab.plot(xP, yP, color=color, linewidth=4)
 
-        if globalJunctionPose != None:
+        if globalJunctionPose is not None:
             for path in theoryMedialLongPaths:
                 xP = []
                 yP = []
@@ -1287,7 +1289,7 @@ def computeShootSkeleton(
                 # hull1 = computeBareHull(self.nodeHash[nodeID], sweep = False)
                 hull1 = poseData.aHulls[nodeID]
 
-            " set the origin of pose 1 "
+            # set the origin of pose 1
             poseOrigin = Pose(estPose1)
 
             points = []
@@ -1317,14 +1319,14 @@ def computeShootSkeleton(
 
         xP = []
         yP = []
-        for point_L, pThresh, pName in localLandmarks:
+        for point_L, _pThresh, _pName in localLandmarks:
             xP.append(point_L[0])
             yP.append(point_L[1])
 
         pylab.scatter(xP, yP, zorder=9, color="k")
 
         # globalJunctionPose = self.getGlobalJunctionPose(pathID)
-        if globalJunctionPose != None:
+        if globalJunctionPose is not None:
             pylab.scatter(
                 [
                     globalJunctionPose[0],
@@ -1342,20 +1344,22 @@ def computeShootSkeleton(
 
         pylab.axis("equal")
         pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
-        # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID, mapHyp.hypothesisID, mapHyp.utility))
+        # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
+        # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
+        # mapHyp.hypothesisID, mapHyp.utility))
         pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
 
         # self.topCount += 1
 
     print("juncAngSet:", juncAngSet)
 
-    """ Select the leaf-to-leaf path that will be our defacto shoot """
+    # Select the leaf-to-leaf path that will be our defacto shoot
 
-    " searches for the branch from the parent junction "
-    " selects splice of topology that has aligning junction "
-    " does not select for distance or best medial axis representation of path "
+    # searches for the branch from the parent junction
+    # selects splice of topology that has aligning junction
+    # does not select for distance or best medial axis representation of path
 
-    " sort by longest first "
+    # sort by longest first
     pathCands = []
     for k in range(len(leafToLeafPaths)):
         pathCands.append((len(leafToLeafPaths[k]), k))
@@ -1364,11 +1368,11 @@ def computeShootSkeleton(
 
     print("pathCands:", pathCands)
 
-    " TODO: find longest path going to right, longest path going to left through the junction "
+    # TODO: find longest path going to right, longest path going to left through the junction
 
-    " FIXME:  Verify that leaf path exists for the junction point "
+    # FIXME:  Verify that leaf path exists for the junction point
 
-    if globalJunctionPose != None:
+    if globalJunctionPose is not None:
         branchArm = None
         bestFit = -1
         minTipDist = 1e100
@@ -1407,7 +1411,7 @@ def computeShootSkeleton(
 
         return leaf2LeafPathJunctions, medialLongPaths[bestFit], vertices
 
-    " select longest path that has the best angle fit "
+    # select longest path that has the best angle fit
     """
 	branchArm = None
 	if globalJunctionPose != None:
@@ -1418,7 +1422,7 @@ def computeShootSkeleton(
 			k = cand[1]
 			juncAngs = juncAngSet[k]
 			jlIndices = juncLongIndices[k]
-			
+
 			#for angs in juncAngs:
 			for l in range(len(juncAngs)):
 
@@ -1430,7 +1434,7 @@ def computeShootSkeleton(
 					angDiff2 = angs[1]
 
 					p_1, i_1, minDist = gen_icp.findClosestPointInA(medialLongPaths[k], tipPoint_L)
-					
+
 					print "minDiff:", minDiff, angDiff1, angDiff2, minDist
 
 
@@ -1454,7 +1458,7 @@ def computeShootSkeleton(
 
 
 		if bestFit != -1:
-			
+
 			if fabs(minDiff) < 1.047:
 
 				print "returning bestFit:", bestFit, minDiff
@@ -1474,7 +1478,7 @@ def computeShootSkeleton(
 			#	leaf2LeafPathJunctions["longPaths"] = medialLongPaths
 			#	leaf2LeafPathJunctions["theoryPaths"] = theoryMedialLongPaths
 			#	return leaf2LeafPathJunctions, theoryMedialLongPaths[0], vertices
-		
+
 		else:
 			print "not returning bestFit"
 	"""
@@ -1490,7 +1494,7 @@ def computeShootSkeleton(
 
     leaf2LeafPathJunctions["bestFit"] = maxIndex
 
-    " FIXME: change from selecting any old junction point since "
+    # FIXME: change from selecting any old junction point since
     # jIndex = juncLongIndices[maxIndex][0]
     leaf2LeafPathJunctions["branchArm"] = medialLongPaths[maxIndex][1]
 
@@ -1530,7 +1534,7 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
 
         origControlOrigin = Pose(controlPose)
 
-        if parentPathID != None:
+        if parentPathID is not None:
             globalJuncPose = origControlOrigin.convertLocalOffsetToGlobal(juncPose)
         else:
             globalJuncPose = None
@@ -1552,7 +1556,7 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                 + (globalNodePoint1[1] - globalNodePoint2[1]) ** 2
             )
 
-            if parentPathID != None:
+            if parentPathID is not None:
                 dist1 = sqrt(
                     (globalNodePoint1[0] - globalJuncPose[0]) ** 2
                     + (globalNodePoint1[1] - globalJuncPose[1]) ** 2
@@ -1584,8 +1588,8 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
             )
             globalSkeletonGraph.add_edge(globalNodePoint1, globalNodePoint2, wt=dist)
 
-        if parentPathID != None:
-            """ add junction node and edge """
+        if parentPathID is not None:
+            # add junction node and edge
             juncNode = (globalJuncPose[0], globalJuncPose[1])
 
             junctionNodes[pathID] = juncNode
@@ -1620,17 +1624,18 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
             edgeAttr1 = skel.get_node_attributes(globalNodePoint1)
             edgeAttr2 = skel.get_node_attributes(globalNodePoint2)
 
-            # dist = sqrt((globalNodePoint1[0]-globalNodePoint2[0])**2 + (globalNodePoint1[1]-globalNodePoint2[1])**2)
+            # dist = sqrt((globalNodePoint1[0]-globalNodePoint2[0])**2 +
+            # (globalNodePoint1[1]-globalNodePoint2[1])**2)
             spliceSkeleton.add_node(globalNodePoint1, attrs=edgeAttr1)
             spliceSkeleton.add_node(globalNodePoint2, attrs=edgeAttr2)
             spliceSkeleton.add_edge(globalNodePoint1, globalNodePoint2, wt=weight)
 
-    """ connect the children to their parents via the junction node """
+    # connect the children to their parents via the junction node
     for pathID in pathIDs:
         juncNode = junctionNodes[pathID]
         parentPathID = parentPathIDs[pathID]
 
-        if parentPathID != None and juncNode != None:
+        if parentPathID is not None and juncNode is not None:
             parentSkel = globalSkeletons[parentPathID]
 
             minParentNode = None
@@ -1700,23 +1705,6 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
 
 
 @logFunction
-def getClosestPairs(pathPoints2, pathPoints1):
-    """for each point on the child path, find its closest pair on the parent path"""
-    distances = []
-    indices = []
-
-    for i in range(0, len(pathPoints2)):
-        p_2 = pathPoints2[i]
-        p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
-
-        """ keep the distance information """
-        distances.append(minDist)
-        """ and the associated index of the point on the parent path """
-        indices.append(i_1)
-
-    return distances, indices
-
-
 def __num_processors():
 
     return processing.cpu_count()
@@ -1751,10 +1739,11 @@ def __remote_multiBranch(rank, qin, qout):
             nc, args = qin.get()
 
             foo = None
-            badVal = foo[0]
+            foo[0]
             # process data
             for job in args:
-                # branchJobs.append((pathID, parentID, origGlobJuncPose, childPath, parentPath, trimmedParent, smoothPathSegs, arcDist))
+                # branchJobs.append((pathID, parentID, origGlobJuncPose,
+                # childPath, parentPath, trimmedParent, smoothPathSegs, arcDist))
 
                 pathID = job[0]
                 parentID = job[1]
@@ -1786,7 +1775,7 @@ def __remote_multiBranch(rank, qin, qout):
 
             # write to output queue
             qout.put((nc, results))
-    except:
+    except Exception:
         print("Worker process failed. Exiting")
         qout.put((None, None))
         raise
@@ -1858,7 +1847,7 @@ def batchJointBranch(branchJobs):
     isFail = False
     while len(knn) < nc:
         thisKnn = qout_branch.get()
-        if thisKnn[0] != None:
+        if thisKnn[0] is not None:
             knn += [thisKnn]
         else:
             isFail = True
@@ -1973,7 +1962,7 @@ def __remote_multiJointBranch(rank, qin, qout):
             # write to output queue
             qout.put((nc, results))
 
-    except:
+    except Exception:
         print("Worker process failed. Exiting")
 
         traceback.print_exc()
@@ -2000,7 +1989,7 @@ def getTangentIntersections(
     nodeID=0,
     plotIter=False,
 ):
-    """for tangent on path2, find the intersection point on path1"""
+    # for tangent on path2, find the intersection point on path1
 
     interPoints = []
     indices1 = []
@@ -2035,7 +2024,7 @@ def getTangentIntersections(
     for i in range(frontBoundI, frontDepI + 1):
         p = path2[i]
 
-        """ generate tangent segment """
+        # generate tangent segment
         angle2 = p[2]
 
         pA = [p[0] + 3 * cos(angle2), p[1] + 3 * sin(angle2)]
@@ -2044,7 +2033,7 @@ def getTangentIntersections(
         edge2 = deepcopy([pA, pB])
         foreEdges.append(edge2)
 
-        """ find the intersection with path1 """
+        # find the intersection with path1
 
         for k in range(len(path1) - 1):
             pathEdge = [path1[k], path1[k + 1]]
@@ -2060,7 +2049,7 @@ def getTangentIntersections(
                 if vec[1] < 0.0:
                     tanAng = -tanAng
 
-                """ save point and index on path1 """
+                # save point and index on path1
                 interPoints.append(point1 + [tanAng])
                 indices1.append(k)
 
@@ -2070,7 +2059,7 @@ def getTangentIntersections(
     for i in range(backDepI, backBoundI + 1):
         p = path2[i]
 
-        """ generate tangent segment """
+        # generate tangent segment
         angle2 = p[2]
 
         print(i, ":", angle2, p[:2])
@@ -2082,7 +2071,7 @@ def getTangentIntersections(
         # print "back edge:", p, edge2
         backEdges.append(edge2)
 
-        """ find the intersection with path1 """
+        # find the intersection with path1
 
         for k in range(len(path1) - 1):
             pathEdge = [path1[k], path1[k + 1]]
@@ -2098,7 +2087,7 @@ def getTangentIntersections(
                 if vec[1] < 0.0:
                     tanAng = -tanAng
 
-                """ save point and index on path1 """
+                # save point and index on path1
                 interPoints.append(point1 + [tanAng])
                 indices1.append(k)
 
@@ -2342,7 +2331,7 @@ def getTangentIntersections(
         pylab.plot(xP, yP, color=(0.5, 0.5, 1.0), zorder=500)
 
         if True:
-            """ draw the tangents """
+            # draw the tangents
             for edge in foreEdges:
                 xP = [edge[0][0], edge[1][0]]
                 yP = [edge[0][1], edge[1][1]]
@@ -2433,44 +2422,42 @@ def getTangentIntersections(
         return i_f, i_b, juncForeAng, juncBackAng
 
 
-" get the trimmed version of child and parent paths that are overlapping in some fashion "
+# get the trimmed version of child and parent paths that are overlapping in some fashion
 
 
 @logFunction
 def getOverlapDeparture(
     globalJunctionPose, parentPathID, childPathID, path1, path2, plotIter=False
 ):
-    "Assumption:  one section of the medial axis is closely aligned with the path"
+    # Assumption:  one section of the medial axis is closely aligned with the path
 
     print("getOverlapDeparture():")
 
     isExist1 = False
     isInterior1 = False
-    departurePoint1 = 0
     isExist2 = False
     isInterior2 = False
-    departurePoint2 = 0
 
-    " orienting the medial axis of the branch node correctly "
+    # orienting the medial axis of the branch node correctly
 
-    " return exception if we receive an invalid path "
+    # return exception if we receive an invalid path
     if len(path1) == 0:
         print("path1 has zero length")
         raise
 
-    " make sure the overlap of both paths are oriented the same way "
+    # make sure the overlap of both paths are oriented the same way
     path1Spline = SplineFit(path1, smooth=0.1)
     path2Spline = SplineFit(path2, smooth=0.1)
 
     path2Reverse = deepcopy(path2)
     path2Reverse.reverse()
-    path2SplineReverse = SplineFit(path2Reverse, smooth=0.1)
+    SplineFit(path2Reverse, smooth=0.1)
 
     orientedPath2 = orientPath(path2, path1, dist_thresh=0.1)
 
     path2Spline = SplineFit(orientedPath2, smooth=0.1)
 
-    " for each point on the child path, find its closest pair on the parent path "
+    # for each point on the child path, find its closest pair on the parent path
 
     pathPoints1 = path1Spline.getUniformSamples()
     pathPoints2 = path2Spline.getUniformSamples()
@@ -2481,57 +2468,57 @@ def getOverlapDeparture(
         p_2 = pathPoints2[i]
         p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
 
-        " keep the distance information "
+        # keep the distance information
         distances.append(minDist)
-        " and the associated index of the point on the parent path "
+        # and the associated index of the point on the parent path
         indices.append(i_1)
 
-    " match distances of the tip points of child path "
+    # match distances of the tip points of child path
     maxFront = distances[0]
     maxBack = distances[-1]
     print("match distances of tip points:", maxFront, maxBack)
 
-    " walk back from tip point until we have a non-monotic increase in match distance "
-    " this becomes our departure point "
+    # walk back from tip point until we have a non-monotic increase in match distance
+    # this becomes our departure point
 
-    "TODO:	why is there a 3-offset in this comparison? "
+    # TODO:	why is there a 3-offset in this comparison?
     currI = 1
     try:
         while distances[currI + 3] < maxFront:
             maxFront = distances[currI]
             currI += 1
-    except:
+    except Exception:
         pass
 
-    " departure index on child path "
+    # departure index on child path
     frontDepI = currI
 
-    " departure index of child path and match distance "
+    # departure index of child path and match distance
     frontPoint = [frontDepI, distances[frontDepI]]
 
-    " FIXME:  index out of bounds case "
+    # FIXME:  index out of bounds case
     currI = 2
     try:
         while distances[-currI - 3] < maxBack:
             maxBack = distances[-currI]
             currI += 1
-    except:
+    except Exception:
         pass
 
-    " departure index on child path "
+    # departure index on child path
     backDepI = len(distances) - currI
 
-    " departure index of child path and match distance "
+    # departure index of child path and match distance
     backPoint = [backDepI, distances[backDepI]]
 
     print("lengths of parent and child paths:", len(pathPoints1), len(pathPoints2))
     print("non monotonic departures:", maxFront, maxBack, frontPoint, backPoint)
 
-    "reset to the tip match distance "
+    # reset to the tip match distance
     maxFront = distances[0]
     maxBack = distances[-1]
 
-    " count the number of times a matched point on the parent path is used "
+    # count the number of times a matched point on the parent path is used
     foo = indices[0 : frontDepI + 1]
     d1 = {}
     for i in set(foo):
@@ -2542,21 +2529,22 @@ def getOverlapDeparture(
     for i in set(foo):
         d2[i] = foo.count(i)
 
-    " select the match point that is used the most on the parent path "
+    # select the match point that is used the most on the parent path
     max1 = max(d1, key=d1.get)
     max2 = max(d2, key=d2.get)
 
-    " NOTE:  This guarantees detection of a departure.	We've assumed that there exists a"
-    " departure between these two paths "
+    # NOTE:  This guarantees detection of a departure.	We've assumed that there exists a
+    # departure between these two paths
 
-    " compute two candidate departure points "
+    # compute two candidate departure points
 
-    " NOTE:  departure point on parent path is not used here "
+    # NOTE:  departure point on parent path is not used here
     if True:
         # departurePoint1 = pathPoints1[max1]
         isExist1 = True
 
-        " if the highest match point is either of the tips of the parent path, then this is an external departure "
+        # if the highest match point is either of the tips of the parent path, then this
+        # is an external departure
         if max1 == 0 or max1 == len(pathPoints1) - 1:
             isInterior1 = False
         else:
@@ -2566,7 +2554,8 @@ def getOverlapDeparture(
         # departurePoint2 = pathPoints1[max2]
         isExist2 = True
 
-        " if the highest match point is either of the tips of the parent path, then this is an external departure "
+        # if the highest match point is either of the tips of the parent path, then this
+        # is an external departure
         if max2 == 0 or max2 == len(pathPoints1) - 1:
             isInterior2 = False
         else:
@@ -2575,15 +2564,15 @@ def getOverlapDeparture(
     print("isExist1 =", isExist1, "isInterior1 =", isInterior1)
     print("isExist2 =", isExist2, "isInterior2 =", isInterior2)
 
-    " sum of closest points on front and back "
-    " select the one with minimal cost "
+    # sum of closest points on front and back
+    # select the one with minimal cost
 
-    " now we compare our candidates to the known direction and location of the branching point "
+    # now we compare our candidates to the known direction and location of the branching point
     angleSum1 = 0.0
     overlapSum1 = 0.0
     matchCount1 = 0
 
-    " path section for our front departure hypothesis "
+    # path section for our front departure hypothesis
     pathSec1 = pathPoints2[: frontDepI + 1]
     pathSec1.reverse()
 
@@ -2591,7 +2580,7 @@ def getOverlapDeparture(
     overlapSum2 = 0.0
     matchCount2 = 0
 
-    " path section for our back departure hypothesis "
+    # path section for our back departure hypothesis
     pathSec2 = pathPoints2[backDepI:]
 
     print(
@@ -2607,16 +2596,16 @@ def getOverlapDeparture(
         matchCount2,
     )
 
-    " distance of departure point from known junction point "
+    # distance of departure point from known junction point
     p0 = pathSec1[0]
     juncDist1 = sqrt((globalJunctionPose[0] - p0[0]) ** 2 + (globalJunctionPose[1] - p0[1]) ** 2)
 
     p0 = pathSec2[0]
     juncDist2 = sqrt((globalJunctionPose[0] - p0[0]) ** 2 + (globalJunctionPose[1] - p0[1]) ** 2)
 
-    " juncAngle "
-    ang1 = pathSec1[0][2]
-    ang2 = pathSec2[0][2]
+    # juncAngle
+    pathSec1[0][2]
+    pathSec2[0][2]
 
     frontVec = [
         pathPoints2[frontDepI][0] - pathPoints2[frontDepI + 1][0],
@@ -2678,12 +2667,12 @@ def getOverlapDeparture(
             P3 = pathPoints2[backDepI]
             P4 = pathPoints2[-1]
 
-            " 0, frontDepI "
+            # 0, frontDepI
             xP = [P1[0], P2[0]]
             yP = [P1[1], P2[1]]
             pylab.scatter(xP, yP, color="b")
 
-            " backDepI, -1 "
+            # backDepI, -1
             xP = [P3[0], P4[0]]
             yP = [P3[1], P4[1]]
             pylab.scatter(xP, yP, color="g")
@@ -2731,18 +2720,19 @@ def getOverlapDeparture(
 	cases
 	1) near-zero length of path section, never departs, not the path, high juncDist
 	2) near-zero length, no match count, low juncDist, correct path
-	3) high path length, high match count, low juncDist, incorrect path 
+	3) high path length, high match count, low juncDist, incorrect path
 	4) no match count, high junc dist, incorrect
 	5) no match count, low junc dist, correct
 	"""
 
     if juncDist1 < juncDist2:
-        " FIXME: if [0,frontDepI] has high overlap compared to total length, then we reject it "
+        # FIXME: if [0,frontDepI] has high overlap compared to total length, then we reject it
 
         secP1 = pathPoints2[0]
         secP2 = pathPoints2[frontDepI]
     else:
-        " FIXME: if [backDepI,len(distances)-1] has high overlap compared to total length, then we reject it "
+        # FIXME: if [backDepI,len(distances)-1] has high overlap compared to total length,
+        # then we reject it
         secP1 = pathPoints2[backDepI]
         secP2 = pathPoints2[len(distances) - 1]
 
@@ -2764,14 +2754,14 @@ def getSoupDivergence(
     pathID=0,
     plotIter=False,
 ):
-    "return exception if we receive an invalid path"
+    # return exception if we receive an invalid path
     if len(path2) == 0:
         print("path2 has zero length")
         raise
 
     pointSoupTree = cKDTree(array(pointSoup))
 
-    " for each point on the child path, find its closest pair on the parent path "
+    # for each point on the child path, find its closest pair on the parent path
     path2Spline = SplineFit(path2, smooth=0.1)
     pathPoints2 = path2Spline.getUniformSamples()
 
@@ -2783,20 +2773,20 @@ def getSoupDivergence(
         minDist, i_1 = pointSoupTree.query(array(queryPoint))
         # p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
 
-        " keep the distance information "
+        # keep the distance information
         distances.append(minDist)
-        " and the associated index of the point on the parent path "
+        # and the associated index of the point on the parent path
         indices.append(i_1)
 
     DIST_THRESH = 0.3
 
-    """ find the point that first crosses distance threshold """
+    # find the point that first crosses distance threshold
     currI = 0
     try:
         while distances[currI] > DIST_THRESH:
             currI += 1
-    except:
-        """ index out of bounds, back track """
+    except Exception:
+        # index out of bounds, back track
         currI -= 1
 
     frontPoint = pointSoup[indices[currI]]
@@ -2807,8 +2797,8 @@ def getSoupDivergence(
     try:
         while currI >= 0 and distances[currI] > DIST_THRESH:
             currI -= 1
-    except:
-        """ index out of bounds, back track """
+    except Exception:
+        # index out of bounds, back track
         currI += 1
 
     if currI < 0:
@@ -2926,7 +2916,8 @@ def getSoupDivergence(
         pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
 
         pylab.axis("equal")
-        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes, newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
+        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes,
+        # newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
         pylab.title(
             "hyp %d nodeID %d %d %d %1.2f %1.2f"
             % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge, frontDist, backDist)
@@ -2951,14 +2942,14 @@ def getSimpleSoupDeparture(
     pathID=0,
     plotIter=False,
 ):
-    "return exception if we receive an invalid path"
+    # return exception if we receive an invalid path
     if len(path2) == 0:
         print("path2 has zero length")
         raise
 
     pointSoupTree = cKDTree(array(pointSoup))
 
-    " for each point on the child path, find its closest pair on the parent path "
+    # for each point on the child path, find its closest pair on the parent path
     path2Spline = SplineFit(path2, smooth=0.1)
     pathPoints2 = path2Spline.getUniformSamples()
 
@@ -2970,20 +2961,20 @@ def getSimpleSoupDeparture(
         minDist, i_1 = pointSoupTree.query(array(queryPoint))
         # p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
 
-        " keep the distance information "
+        # keep the distance information
         distances.append(minDist)
-        " and the associated index of the point on the parent path "
+        # and the associated index of the point on the parent path
         indices.append(i_1)
 
     DIST_THRESH = 0.1
 
-    """ find the point that first crosses distance threshold """
+    # find the point that first crosses distance threshold
     currI = 0
     try:
         while distances[currI] > DIST_THRESH:
             currI += 1
-    except:
-        """ index out of bounds, back track """
+    except Exception:
+        # index out of bounds, back track
         currI -= 1
 
     frontPoint = pointSoup[indices[currI]]
@@ -2993,8 +2984,8 @@ def getSimpleSoupDeparture(
     try:
         while currI >= 0 and distances[currI] > DIST_THRESH:
             currI -= 1
-    except:
-        """ index out of bounds, back track """
+    except Exception:
+        # index out of bounds, back track
         currI += 1
 
     if currI < 0:
@@ -3010,7 +3001,7 @@ def getSimpleSoupDeparture(
         (globalJunctionPose[0] - backPoint[0]) ** 2 + (globalJunctionPose[1] - backPoint[1]) ** 2
     )
 
-    if tipPoint_G != None:
+    if tipPoint_G is not None:
         # p_1, i_1, tipDist1 = gen_icp.findClosestPointInA(pathPoints2[0:frontIndex+1], tipPoint_G)
         tipDist1 = sqrt(
             (pathPoints2[0][0] - tipPoint_G[0]) ** 2 + (pathPoints2[0][1] - tipPoint_G[1]) ** 2
@@ -3130,7 +3121,8 @@ def getSimpleSoupDeparture(
         pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
 
         pylab.axis("equal")
-        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes, newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
+        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes,
+        # newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
         pylab.title(
             "hyp %d nodeID %d %d %d" % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge)
         )
@@ -3139,7 +3131,7 @@ def getSimpleSoupDeparture(
         pylab.savefig(nameStr)
         print("saving", nameStr)
 
-    if tipPoint_G != None:
+    if tipPoint_G is not None:
         if tipDist1 < tipDist2:
             return frontPose, frontNoDiverge, tipDist1, pathPoints2[0]
 
@@ -3158,7 +3150,7 @@ def getSimpleSoupDeparture(
     if angDiff2 < angThresh:
         return backPose, backNoDiverge, None, pathPoints2[-1]
 
-    """ no suitable answer, exception """
+    # no suitable answer, exception
     raise
 
     # DEAD CODE
@@ -3168,24 +3160,24 @@ def getSimpleSoupDeparture(
         return backPose, backNoDiverge
 
     if juncDist1 < juncDist2:
-        if frontPose != None:
+        if frontPose is not None:
             return frontPose
-        elif backPose != None:
+        elif backPose is not None:
             return backPose
 
     else:
-        if backPose != None:
+        if backPose is not None:
             return backPose
-        elif frontPose != None:
+        elif frontPose is not None:
             return frontPose
 
-    """ no suitable answer, exception """
+    # no suitable answer, exception
     raise
 
 
 @logFunction
 def getAngleDerivatives(pathPoints1):
-    """compute the angle derivative at each point of the curves"""
+    # compute the angle derivative at each point of the curves
 
     angDerivs1 = []
     for k in range(len(pathPoints1)):
@@ -3209,7 +3201,7 @@ def getAngleDerivatives(pathPoints1):
 
 @logFunction
 def getClosestPairs(pathPoints2, pathPoints1):
-    """for each point on the child path, find its closest pair on the parent path"""
+    # for each point on the child path, find its closest pair on the parent path
     distances = []
     indices = []
 
@@ -3217,9 +3209,9 @@ def getClosestPairs(pathPoints2, pathPoints1):
         p_2 = pathPoints2[i]
         p_1, i_1, minDist = gen_icp.findClosestPointInA(pathPoints1, p_2)
 
-        """ keep the distance information """
+        # keep the distance information
         distances.append(minDist)
-        """ and the associated index of the point on the parent path """
+        # and the associated index of the point on the parent path
         indices.append(i_1)
 
     return distances, indices
@@ -3259,31 +3251,32 @@ def computeDivergencePoint(juncI, frontInd, distances, indices, pathPoints1, pat
     # maxBack = distances[backInd]
     print("match distances of tip points:", maxFront)  # , maxBack
 
-    """ walk back from first point until we have a non-monotic increase in match distance """
-    """ this becomes our departure point """
+    # walk back from first point until we have a non-monotic increase in match distance
+    # this becomes our departure point
 
     INDEX_DELTA = 3
-    """ FIXME:  index out of bounds case, occurs when the number of shoot points is smaller than various deltas """
+    # FIXME:  index out of bounds case, occurs when the number of shoot points is smaller than
+    # various deltas
 
-    """ the 3-offset is so that the any small blips do not affect the distance increase threshold """
+    # the 3-offset is so that the any small blips do not affect the distance increase threshold
     currI = frontInd + 1
     try:
         while distances[currI + INDEX_DELTA] < maxFront or distances[currI + INDEX_DELTA] > 0.1:
             maxFront = distances[currI]
             currI += 1
-    except:
+    except Exception:
         pass
 
-    """ departure index on child shoot """
+    # departure index on child shoot
     frontDepI = currI
 
     if frontDepI + 3 >= len(pathPoints2) - 1:
         frontDepI = juncI
 
-    """ departure index of child path and match distance """
-    frontPoint = [frontDepI, distances[frontDepI]]
+    # departure index of child path and match distance
+    [frontDepI, distances[frontDepI]]
 
-    """ starting from the frontDepI, reverse direction and step until the distance is greater than 0.1 """
+    # starting from the frontDepI, reverse direction and step until the distance is greater than 0.1
     frontAngleRefI = frontDepI
     while distances[frontAngleRefI] < 0.1:
         frontAngleRefI -= 1
@@ -3292,12 +3285,12 @@ def computeDivergencePoint(juncI, frontInd, distances, indices, pathPoints1, pat
             frontAngleRefI = 0
             break
 
-    """ corresponding point on the parent shoot, the angle on parent becomes our reference angle """
+    # corresponding point on the parent shoot, the angle on parent becomes our reference angle
     forePathIndex = indices[frontAngleRefI]
     forePathAngle = pathPoints1[forePathIndex][2]
     forePathAngle = normalizeAngle(forePathAngle)
 
-    """ 40 steps away from initial departure point on child shoot, 
+    """ 40 steps away from initial departure point on child shoot,
 		step back towards the parent until the angle difference is
 		< pi/3
 	"""
@@ -3311,7 +3304,7 @@ def computeDivergencePoint(juncI, frontInd, distances, indices, pathPoints1, pat
         else:
             break
 
-    """ compute the angle difference from the parent shoot reference angle """
+    # compute the angle difference from the parent shoot reference angle
     frontDiffAngles = []
     for k in range(len(pathPoints2)):
         if k == newFrontDepI:
@@ -3325,7 +3318,8 @@ def computeDivergencePoint(juncI, frontInd, distances, indices, pathPoints1, pat
     # print "frontAngleRefI, backAngleRefI:", frontAngleRefI, backAngleRefI
     # print "forePathAngle, backPathAngle:", forePathAngle, backPathAngle
     # print "newFrontDepI, newBackDepI:", newFrontDepI, newBackDepI
-    # print "foreDiff, backDiff:", diffAngle(normalizeAngle(pathPoints2[newFrontDepI][2]+pi), forePathAngle), diffAngle(normalizeAngle(pathPoints2[newBackDepI][2]), backPathAngle)
+    # print "foreDiff, backDiff:", diffAngle(normalizeAngle(pathPoints2[newFrontDepI][2]+pi),
+    # forePathAngle), diffAngle(normalizeAngle(pathPoints2[newBackDepI][2]), backPathAngle)
     # print "frontDiffAngles:", frontDiffAngles
     # print "backDiffAngles:", backDiffAngles
     # print "non monotonic departures:", maxFront, maxBack, frontPoint, backPoint
@@ -3343,7 +3337,7 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
     max_spacing = 0.08
     newPath3 = []
 
-    """ make sure path is greater than 5 points """
+    # make sure path is greater than 5 points
     while len(newPath3) <= minPoints:
         max_spacing /= 2
         print("max_spacing =", max_spacing)
@@ -3360,7 +3354,7 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
             vec[1] /= dist
 
             if dist > max_spacing:
-                """ cut into pieces max_spacing length or less """
+                # cut into pieces max_spacing length or less
                 numCount = int(floor(dist / max_spacing))
 
                 for j in range(1, numCount + 1):
@@ -3419,7 +3413,7 @@ def getInitSkeletonBranchPoint(
     for shootID in allPathIDs:
         shootTerms_L = localTerms[shootID]
         localSegs_L = localPathSegsByID[shootID]
-        localPath_L = SplineFit(localPaths[shootID]).getUniformSamples()
+        SplineFit(localPaths[shootID]).getUniformSamples()
         controlPose_G = globalControlPoses[shootID]
 
         localSegs_G = []
@@ -3452,14 +3446,11 @@ def getInitSkeletonBranchPoint(
     for pathID in pathIDs:
         skel = localSkeletons[pathID]
         controlPose = globalControlPoses[pathID]
-        parentPathID = parentShootIDs[pathID]
+        parentShootIDs[pathID]
 
         origControlOrigin = Pose(controlPose)
 
         globalSkeletonGraph = graph.graph()
-
-        minChildNode = None
-        minChildDist = 1e100
 
         for edge in skel.edges():
             nodePoint1 = edge[0]
@@ -3519,7 +3510,7 @@ def getInitSkeletonBranchPoint(
         for spliceIndex in range(len(shootSplices_G)):
             term1, term2, splicePoints = shootSplices_G[spliceIndex]
 
-            """ make sure the overlap of both shoots are oriented the same way """
+            # make sure the overlap of both shoots are oriented the same way
             orientedMedial_G = orientPath(globalMedial_G, splicePoints)
 
             kdInput = []
@@ -3588,14 +3579,14 @@ def getInitSkeletonBranchPoint(
 			seg = shootSegs_G[segIndex]
 
 			orientedMedial_G = orientPath(globalMedial_G, seg)
-	
+
 			kdInput = []
 			for j in range(0,len(seg)):
 				p_1 = seg[j]
 				kdInput.append(p_1[0:2])
 
 			kdTree = cKDTree(array(kdInput))
-			
+
 			contigCount = 0
 			maxContig = 0
 			for i in range(0,len(orientedMedial_G)):
@@ -3620,7 +3611,7 @@ def getInitSkeletonBranchPoint(
 			if contigFrac > maxContigFrac:
 				maxContigFrac = contigFrac
 				maxContigIndex = segIndex
-			
+
 		if maxContigFrac > maxSkeletonContigFrac:
 			maxSkeletonID = shootID
 			maxSkeletonSegID = maxContigIndex
@@ -3631,16 +3622,16 @@ def getInitSkeletonBranchPoint(
 
 	"""
 
-    """ compute the control point """
+    # compute the control point
     # commonU1, commonU2, commonP1, commonP2 = selectCommonOrigin(controlSeg, orientedMedial_G)
     commonU1, commonU2, commonP1, commonP2 = selectCommonOrigin(controlSplice, orientedMedial_G)
 
-    """ get branch point from all skeletons """
+    # get branch point from all skeletons
     branchPose_G, isDiverge, noTipDist, tipPoint_G = getSimpleSoupDeparture(
         None, globalJunctionPose, allPointSoup_G, globalMedial_G, angThresh=2 * pi
     )
 
-    """ convert control pose from global to parent frame """
+    # convert control pose from global to parent frame
     controlPose_G = commonP1
     controlPose_G[2] = 0.0
     controlParentID = maxSkeletonID
@@ -3651,7 +3642,7 @@ def getInitSkeletonBranchPoint(
     # currFrame = Pose(controlPose_G)
     # branchPose_C = currFrame.convertGlobalPoseToLocal(branchPose_G)
 
-    """ placeholder values, not true branch point """
+    # placeholder values, not true branch point
     # branchParentID = controlParentID
 
     print(
@@ -3746,7 +3737,7 @@ def getSkeletonBranchPoint(
     2)  branch point is the part of current skeleton that diverges from all non-descendent skeletons
     """
 
-    """ bookkeeping, find all descendants of current shoot """
+    # bookkeeping, find all descendants of current shoot
     isDescendant = {}
     isAncestor = {}
 
@@ -3755,11 +3746,10 @@ def getSkeletonBranchPoint(
         isAncestor[key] = False
 
     parentID = parentShootIDs[currShootID]
-    while parentID != None:
+    while parentID is not None:
         isAncestor[parentID] = True
         parentID = parentShootIDs[parentID]
 
-    currID = currShootID
     currDescen = [currShootID]
     while True:
         for val in currDescen:
@@ -3776,21 +3766,21 @@ def getSkeletonBranchPoint(
 
         currDescen = list(set(currDescen + newDescen))
 
-    """ we are potentially branching or controlling from any of the non-descendant skeletons """
+    # we are potentially branching or controlling from any of the non-descendant skeletons
     nonDescentIDs = []
     for shootID, isDescen in isDescendant.items():
         if not isDescen:
             nonDescentIDs.append(shootID)
 
     ancestorIDs = []
-    for shootID, isAncestor in isAncestor.items():
-        if isAncestor:
+    for shootID, ancestor in isAncestor.items():
+        if ancestor:
             ancestorIDs.append(shootID)
 
     currSegs_L = localPathSegsByID[currShootID]
     currControlPose_G = globalControlPoses[currShootID]
 
-    """ convert to global frame """
+    # convert to global frame
     currSegs_G = []
     currFrame = Pose(currControlPose_G)
     for seg in currSegs_L:
@@ -3803,7 +3793,6 @@ def getSkeletonBranchPoint(
 
     ancestorPointSoup_G = []
     allPointSoup_G = []
-    CONTIG_DIST = 0.2
 
     pathSegsByID_G = {}
     # for shootID in nonDescentIDs:
@@ -3853,7 +3842,7 @@ def getSkeletonBranchPoint(
         seg_G = currSegs_G[k]
 
         try:
-            """ get branch point from all skeletons """
+            # get branch point from all skeletons
             branchPose_G, isNoDiverge, tipDist, newTipPoint_G = getSimpleSoupDeparture(
                 tipPoint_G,
                 globalJunctionPose,
@@ -3875,7 +3864,8 @@ def getSkeletonBranchPoint(
                 newTipPoint_G,
             )
 
-            # dist = sqrt((branchPose_G[0]-globalJunctionPose[0])**2 + (branchPose_G[1]-globalJunctionPose[1])**2)
+            # dist = sqrt((branchPose_G[0]-globalJunctionPose[0])**2 +
+            # (branchPose_G[1]-globalJunctionPose[1])**2)
             dist = tipDist
 
             if dist < minDist:
@@ -3884,7 +3874,7 @@ def getSkeletonBranchPoint(
                 minIsNoDiverge = isNoDiverge
                 minTipPoint_G = newTipPoint_G
 
-                """ clarify that we are diverging from non-descendants """
+                # clarify that we are diverging from non-descendants
                 try:
                     frontNoDiverge, backNoDiverge = getSoupDivergence(
                         branchPose_G,
@@ -3898,10 +3888,10 @@ def getSkeletonBranchPoint(
                     )
                     print("returned", k, frontNoDiverge, backNoDiverge)
                     minIsNoDiverge = frontNoDiverge and backNoDiverge
-                except:
+                except Exception:
                     minIsNoDiverge = True
 
-        except:
+        except Exception:
             branchPose_G = None
 
     print(
@@ -3914,7 +3904,7 @@ def getSkeletonBranchPoint(
         minTipPoint_G,
     )
 
-    if minBranchPose == None:
+    if minBranchPose is None:
         raise
 
     return minBranchPose, minIsNoDiverge, minDist, minTipPoint_G
@@ -3932,9 +3922,10 @@ def getBranchPoint(
     nodeID=0,
     arcDist=0.0,
 ):
-    """get the trimmed version of child and parent paths that are overlapping in some fashion"""
+    # get the trimmed version of child and parent paths that are overlapping in some fashion
 
-    """Assumption:  one section of the child shoot is overlapped and closely aligned with the parent shoot """
+    # Assumption:  one section of the child shoot is overlapped and closely aligned with the
+    # parent shoot
 
     global pathPlotCount
 
@@ -3942,7 +3933,7 @@ def getBranchPoint(
 
     print("lengths of parent and child paths:", len(path1), len(path2))
 
-    """ return exception if we receive an invalid path """
+    # return exception if we receive an invalid path
     if len(path1) == 0:
         print("path1 has zero length")
         raise
@@ -3951,37 +3942,37 @@ def getBranchPoint(
         print("path2 has zero length")
         raise
 
-    """ make sure the overlap of both shoots are oriented the same way """
+    # make sure the overlap of both shoots are oriented the same way
     orientedPath2 = orientPath(path2, path1)
 
-    """ compute the control point """
+    # compute the control point
     commonU1, commonU2, commonP1, commonP2 = selectCommonOrigin(path1, orientedPath2)
 
-    """ compute spline for each set of points """
+    # compute spline for each set of points
     path1Spline = SplineFit(path1, smooth=0.1)
     path2Spline = SplineFit(orientedPath2, smooth=0.1)
 
-    """ get uniform selection of points along curve segments with the tangent angle interpolated """
+    # get uniform selection of points along curve segments with the tangent angle interpolated
     pathPoints1 = path1Spline.getUniformSamples(interpAngle=True)
     pathPoints2 = path2Spline.getUniformSamples(interpAngle=True)
 
-    """ compute the angle derivative at each point of the curves """
+    # compute the angle derivative at each point of the curves
     angDerivs1 = getAngleDerivatives(pathPoints1)
-    angDerivs2 = getAngleDerivatives(pathPoints2)
+    getAngleDerivatives(pathPoints2)
 
-    """ for each point on the child path, find its closest pair on the parent path """
+    # for each point on the child path, find its closest pair on the parent path
     distances, indices = getClosestPairs(pathPoints2, pathPoints1)
 
     pathPoints2_rvrs = deepcopy(pathPoints2)
     pathPoints2_rvrs.reverse()
 
-    """ get the closest point to the current junction pose and each points' distance to it """
+    # get the closest point to the current junction pose and each points' distance to it
     juncDists, minDist2, juncI = getPointDistances(pathPoints2, globalJunctionPose)
     print("minDist2, juncI:", minDist2, juncI)
     juncI_rvrs = len(pathPoints2) - juncI - 1
     # juncDists_rvrs, minDist2, juncI_rvrs = getPointDistances(pathPoints2_rvrs, globalJunctionPose)
 
-    """ find the first point on the child shoot that is within radius 1.0 of junction point """
+    # find the first point on the child shoot that is within radius 1.0 of junction point
     frontInd = 0
     backInd = len(pathPoints2) - 1
 
@@ -4003,12 +3994,12 @@ def getBranchPoint(
     print("frontFound, backFound:", frontFound, backFound)
     print("frontInd, backInd:", frontInd, backInd)
 
-    """ compute the divergence point of the child shoot from the parent in the front """
+    # compute the divergence point of the child shoot from the parent in the front
     frontDepI, newFrontDepI, forePathIndex, maxFront, frontDiffAngles = computeDivergencePoint(
         juncI, frontInd, distances, indices, pathPoints1, pathPoints2
     )
 
-    """ reverse the direction of all of the input datas and compute the divergence point from the rear """
+    # reverse the direction of all of the input datas and compute the divergence point from the rear
     distances_rvrs = copy(distances)
     distances_rvrs.reverse()
     indices_rvrs = copy(indices)
@@ -4018,26 +4009,26 @@ def getBranchPoint(
         juncI_rvrs, backInd, distances_rvrs, indices_rvrs, pathPoints1, pathPoints2_rvrs
     )
 
-    """ unreverse output data """
+    # unreverse output data
     backDepI = len(pathPoints2) - backDepI - 1
     newBackDepI = len(pathPoints2) - newBackDepI - 1
     backDiffAngles.reverse()
 
-    """ reset to the tip match distance """
-    maxFront = distances[frontInd]
-    maxBack = distances[backInd]
+    # reset to the tip match distance
+    distances[frontInd]
+    distances[backInd]
 
-    """ sum of closest points on front and back """
-    """ select the one with minimal cost """
+    # sum of closest points on front and back
+    # select the one with minimal cost
 
-    """ path section for our front departure hypothesis """
+    # path section for our front departure hypothesis
     pathSec1 = pathPoints2[: frontDepI + 1]
     pathSec1.reverse()
 
-    """ path section for our back departure hypothesis """
+    # path section for our back departure hypothesis
     pathSec2 = pathPoints2[backDepI:]
 
-    """ distance of departure point from known junction point """
+    # distance of departure point from known junction point
     p0 = pathSec1[0]
     juncDist1 = sqrt((globalJunctionPose[0] - p0[0]) ** 2 + (globalJunctionPose[1] - p0[1]) ** 2)
 
@@ -4047,42 +4038,40 @@ def getBranchPoint(
     print("pathSec1 hypothesis discrepancy distance:", juncDist1)
     print("pathSec2 hypothesis discrepancy distance:", juncDist2)
 
-    secP1 = []
-    secP2 = []
-
     """
 	cases
 	1) near-zero length of path section, never departs, not the path, high juncDist
 	2) near-zero length, no match count, low juncDist, correct path
-	3) high path length, high match count, low juncDist, incorrect path 
+	3) high path length, high match count, low juncDist, incorrect path
 	4) no match count, high junc dist, incorrect
 	5) no match count, low junc dist, correct
 	"""
 
-    """ FIXME:  Assumes that we are only diverging in one direction, selects only one point """
-    """ retrieve terminator points of the diverging section of the child shoot """
+    # FIXME:  Assumes that we are only diverging in one direction, selects only one point
+    # retrieve terminator points of the diverging section of the child shoot
     if juncDist1 <= juncDist2:
-        """ FIXME: if [0,frontDepI] has high overlap compared to total length, then we reject it """
-        secP1 = pathPoints2[0]
-        secP2 = pathPoints2[frontDepI]
+        # FIXME: if [0,frontDepI] has high overlap compared to total length, then we reject it
+        pathPoints2[0]
+        pathPoints2[frontDepI]
 
         newPath2 = pathPoints2[:newFrontDepI]
         newPath2.reverse()
 
     else:
-        """ FIXME: if [backDepI,len(distances)-1] has high overlap compared to total length, then we reject it """
-        secP1 = pathPoints2[backDepI]
-        secP2 = pathPoints2[len(distances) - 1]
+        # FIXME: if [backDepI,len(distances)-1] has high overlap compared to total length,
+        # then we reject it
+        pathPoints2[backDepI]
+        pathPoints2[len(distances) - 1]
 
         newPath2 = pathPoints2[newBackDepI:]
 
-    """ convert path so that the points are uniformly distributed """
-    """ make sure path is greater than 5 points """
+    # convert path so that the points are uniformly distributed
+    # make sure path is greater than 5 points
     newPath3 = ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5)
 
     leafPath = deepcopy(newPath3)
 
-    """ compute direction from which the curve diverges from parent shoot """
+    # compute direction from which the curve diverges from parent shoot
     frontVec = [0.0, 0.0]
     indic = list(range(3))
     indic.reverse()
@@ -4099,14 +4088,14 @@ def getBranchPoint(
     frontVec[0] /= frontMag
     frontVec[1] /= frontMag
 
-    """ extend edge back towards the parent shoot such that it most likely overlaps """
+    # extend edge back towards the parent shoot such that it most likely overlaps
     newP1 = (leafPath[0][0] + frontVec[0] * 2, leafPath[0][1] + frontVec[1] * 2)
 
     leafPath.insert(0, newP1)
 
     medial2 = deepcopy(leafPath)
 
-    """ take the short length segment that we hope overlaps the parent shoot """
+    # take the short length segment that we hope overlaps the parent shoot
     edge1 = medial2[0:2]
 
     """ make a smaller version of these edges, supposedly so that we are not
@@ -4116,7 +4105,7 @@ def getBranchPoint(
 
     # edge1 = [newP1, edge1[1]]
 
-    """ find the intersection points with the parent shoot """
+    # find the intersection points with the parent shoot
     interPoints = []
     for k in range(len(path1) - 1):
         shootEdge = [path1[k], path1[k + 1]]
@@ -4125,10 +4114,10 @@ def getBranchPoint(
             interPoints.append(point1)
             break
 
-    """ replace the extended edges with a termination point on the parent shoot """
+    # replace the extended edges with a termination point on the parent shoot
     medial2 = medial2[1:]
 
-    """ take the closest intersection point """
+    # take the closest intersection point
     if isIntersect1:
         termPoint = newPath3[0]
         minDist = 1e100
@@ -4145,13 +4134,13 @@ def getBranchPoint(
         intPoint = interPoints[minIndex]
         medial2.insert(0, intPoint)
 
-    """ angle inverted, starting from parent shoot, out in direction of divergence """
+    # angle inverted, starting from parent shoot, out in direction of divergence
     juncAng = acos(-frontVec[0])
     if -frontVec[1] < 0.0:
         juncAng = -juncAng
 
-    """ get divergence point by using tangent intersection method """
-    """ This method instead of angle/dist threshold approaches """
+    # get divergence point by using tangent intersection method
+    # This method instead of angle/dist threshold approaches
 
     try:
         foreIntI, backIntI, juncForeAng, juncBackAng = getTangentIntersections(
@@ -4173,21 +4162,21 @@ def getBranchPoint(
         """ junction distances are equal if both of the indices selected juncI as the departure point on path2'
 			occurs if path2 does not come close enough to path1 to get under distance 0.1
 		"""
-        foreGlobJuncPose = [
+        [
             pathPoints1[foreIntI][0],
             pathPoints1[foreIntI][1],
             globalJunctionPose[2],
         ]
-        foreControlPoint = pathPoints1[forePathIndex][0], pathPoints1[forePathIndex][1]
-        foreAngDeriv = angDerivs1[forePathIndex]
+        pathPoints1[forePathIndex][0], pathPoints1[forePathIndex][1]
+        angDerivs1[forePathIndex]
 
-        backGlobJuncPose = [
+        [
             pathPoints1[backIntI][0],
             pathPoints1[backIntI][1],
             globalJunctionPose[2],
         ]
-        backControlPoint = pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
-        backAngDeriv = angDerivs1[backPathIndex]
+        pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
+        angDerivs1[backPathIndex]
 
         print("juncDist1, juncDist2 =", juncDist1, juncDist2)
         if juncDist1 == juncDist2:
@@ -4227,7 +4216,7 @@ def getBranchPoint(
 
         print("globJuncPose =", globJuncPose)
 
-    except:
+    except Exception:
         print("getTangentIntersections() failed!")
         foreDist = sqrt(
             (pathPoints1[forePathIndex][0] - globalJunctionPose[0]) ** 2
@@ -4238,21 +4227,21 @@ def getBranchPoint(
             + (pathPoints1[backPathIndex][1] - globalJunctionPose[1]) ** 2
         )
 
-        foreGlobJuncPose = [
+        [
             pathPoints1[forePathIndex][0],
             pathPoints1[forePathIndex][1],
             globalJunctionPose[2],
         ]
-        foreControlPoint = pathPoints1[forePathIndex][0], pathPoints1[forePathIndex][1]
-        foreAngDeriv = angDerivs1[forePathIndex]
+        pathPoints1[forePathIndex][0], pathPoints1[forePathIndex][1]
+        angDerivs1[forePathIndex]
 
-        backGlobJuncPose = [
+        [
             pathPoints1[backPathIndex][0],
             pathPoints1[backPathIndex][1],
             globalJunctionPose[2],
         ]
-        backControlPoint = pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
-        backAngDeriv = angDerivs1[backPathIndex]
+        pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
+        angDerivs1[backPathIndex]
 
         if foreDist < backDist:
             globJuncPose = [
@@ -4274,7 +4263,7 @@ def getBranchPoint(
         # globJuncPose = [medial2[0][0], medial2[0][1], juncAng]
         # controlPoint = pathPoints1[backPathIndex][0], pathPoints1[backPathIndex][1]
 
-    """ last junction point is the intersection point """
+    # last junction point is the intersection point
 
     if plotIter:
         pylab.clf()
@@ -4292,17 +4281,17 @@ def getBranchPoint(
             P3 = pathPoints2[backDepI]
             P4 = pathPoints2[backInd]
 
-            " 0, frontDepI "
+            # 0, frontDepI
             xP = [P1[0], P2[0]]
             yP = [P1[1], P2[1]]
             pylab.scatter(xP, yP, color="b")
 
-            " backDepI, -1 "
+            # backDepI, -1
             xP = [P3[0], P4[0]]
             yP = [P3[1], P4[1]]
             pylab.scatter(xP, yP, color="g")
 
-            " angle references "
+            # angle references
             PF = pathPoints1[forePathIndex]
             xP = [
                 PF[0],
@@ -4345,7 +4334,7 @@ def getBranchPoint(
         print("trimDeparture:", pathPlotCount)
         printStack()
 
-        pylab.title("%1.2f %1.2f %1.2f %1.2f" % (juncDist1, juncDist2, juncAng, angDeriv))
+        pylab.title(f"{juncDist1:1.2f} {juncDist2:1.2f} {juncAng:1.2f} {angDeriv:1.2f}")
         # pylab.savefig("trimDeparture2_%04u_%04u_%04u.png" % (hypothesisID, nodeID, pathPlotCount))
         pylab.savefig(
             "trimDeparture2_%04u_%04u_%1.1f_%04u.png"
@@ -4378,21 +4367,17 @@ def computeJointBranch(
 
     newBranchPoses_L = {0: None}
     newBranchPoses_G = {0: None}
-    newTipPoints_L = {0: None}
-    newTipPoints_G = {0: None}
     trimmedPaths = {}
-    branchTermPaths = {}
     longestPaths = {0: localPaths[0]}
     arcDist = 0.0
-    newArcDist = 0.0
 
-    """ operate only the non-root skeletons """
+    # operate only the non-root skeletons
     allPathIDs = deepcopy(list(parentPathIDs.keys()))
     branchPathIDs = deepcopy(list(parentPathIDs.keys()))
     branchPathIDs.remove(0)
     branchPathIDs.sort()
 
-    """ result object """
+    # result object
     branchResult = {}
     branchResult["branchPathIDs"] = branchPathIDs
     branchResult["arcDists"] = arcDists
@@ -4415,7 +4400,7 @@ def computeJointBranch(
 
         controlPose_P = controlPoses[pathID]
 
-        """ place the segments back into parent frame with control point from arc distance """
+        # place the segments back into parent frame with control point from arc distance
         localPathSegs = localPathSegsByID[pathID]
         childFrame = Pose(controlPose_P)
         childPathSegs_P = []
@@ -4430,12 +4415,12 @@ def computeJointBranch(
         # FIXME:  add in parent skeleton, all other non-descendant skeletons
         parentPathSegs = localPathSegsByID[parentID]
 
-        """ evaluate overlap of parent and child skeleton """
+        # evaluate overlap of parent and child skeleton
         lastCost1, matchCount1 = skeletonOverlapCost(
             childPathSegs_P, parentPathSegs, plotIter=False, n1=0, n2=0, arcDist=0.0
         )
 
-        """ get the trimmed child shoot at the new designated branch point from parent """
+        # get the trimmed child shoot at the new designated branch point from parent
         trimPath_L, tipPoint_L, branchPose_L, longPath_L, isNoDiverge = trimBranch(
             pathID,
             parentID,
@@ -4465,7 +4450,7 @@ def computeJointBranch(
         trimmedPaths[pathID] = trimPath_L
         longestPaths[pathID] = longPath_L
 
-        """ store the computed branch point and evaluation results """
+        # store the computed branch point and evaluation results
         # if isNoDiverge:
         # 	branchResult["matchCounts"][pathID] = 0
         # else:
@@ -4475,7 +4460,7 @@ def computeJointBranch(
         branchResult["branchPoses_L"][pathID] = branchPose_L
         branchResult["tipPoints_L"][pathID] = tipPoint_L
 
-    """ find the splice through skeleton """
+    # find the splice through skeleton
     spliceSkeleton_G = spliceSkeletons(
         localSkeletons, controlPoses_G, newBranchPoses_L, parentPathIDs
     )
@@ -4484,10 +4469,10 @@ def computeJointBranch(
         controlPoses_G, localTerms, localPathSegsByID, spliceSkeleton_G
     )
 
-    """ store the splices """
+    # store the splices
     branchResult["splices_G"] = deepcopy(splicedPaths_G)
 
-    """ sum the match counts and cost across branches """
+    # sum the match counts and cost across branches
     totalMatchCount = 0
     totalCost = 0.0
     for pathID in branchPathIDs:
@@ -4525,7 +4510,6 @@ def computeJointBranch(
     # LANDMARK_THRESH = 3.0
     # LANDMARK_THRESH = 4.5
     LANDMARK_THRESH = 7.0
-    CLOSE_THRESH = 0.3
 
     distSum = 0.0
     for i in range(len(landmarks_G)):
@@ -4536,9 +4520,8 @@ def computeJointBranch(
             thresh2 = landmarks_G[j][1]
             dist = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
-            maxThresh = thresh1
             if thresh2 > thresh1:
-                maxThresh = thresh2
+                pass
 
             if dist < LANDMARK_THRESH:
                 # distSum += sqrt(dist*dist/(maxThresh*maxThresh))
@@ -4550,7 +4533,7 @@ def computeJointBranch(
                 # else:
                 # 	distSum += dist*dist
 
-    """ add the distance from branch points if they exist """
+    # add the distance from branch points if they exist
     """
 	for pathID in branchPathIDs:
 		p1 = newBranchPoses_G[pathID]
@@ -4562,7 +4545,7 @@ def computeJointBranch(
 			maxThresh = thresh2
 
 			if dist < LANDMARK_THRESH:
-				
+
 				distSum += sqrt(dist*dist/(maxThresh*maxThresh))
 	"""
 
@@ -4713,11 +4696,10 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
 
             globalSegments[pathID].append(globalSeg)
 
-    """ of all the terms, find the ones that are not subsumed by other shoots """
+    # of all the terms, find the ones that are not subsumed by other shoots
 
     branchDivergeCount = {}
 
-    subsumedTerms_L = {}
     allTerms_L = {}
     allTerms_G = {}
     currKeys = list(globalSegments.keys())
@@ -4725,7 +4707,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
     for currK1 in range(len(currKeys)):
         pathID1 = currKeys[currK1]
         branchDivergeCount[pathID1] = 0
-        segs1 = globalSegments[pathID1]
+        globalSegments[pathID1]
 
         terms_L = localTerms[pathID1]
 
@@ -4738,7 +4720,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
             term1_G = shootFrame.convertLocalToGlobal(term1)
 
             minDist2 = 1e100
-            minP2 = None
 
             for currK2 in range(len(currKeys)):
                 if currK2 != currK1:
@@ -4751,7 +4732,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
 
                             if dist2 < minDist2:
                                 minDist2 = dist2
-                                minP2 = p
 
             print(pathID1, minDist2, "terms:", term1_G)
             if minDist2 > DIST_THRESH:
@@ -4778,7 +4758,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
 
     for termPath in termCombos:
         memberShootIDs = {}
-        joinPairs = []
 
         startPose = termPath[0]
         endPose = termPath[1]
@@ -4882,28 +4861,28 @@ def computeBranch(
     hypothesisID=0,
 ):
 
-    origControlPose = controlPoses[pathID]
+    controlPoses[pathID]
     oldLocalJuncPose_C = junctionPoses[pathID]
 
-    if parentID != None:
+    if parentID is not None:
         parentPath_P = localPaths[parentID]
 
-        """ parent path information """
+        # parent path information
         pathSpline_P = SplineFit(parentPath_P)
 
-        """ f(arcDist) = position on the spline curve of the parent path """
-        """ NOTE:  angle is the tangent angle, not branch angle """
-        """ LOCATION OF MODIFIED CONTROL POINT ON PARENT """
+        # f(arcDist) = position on the spline curve of the parent path
+        # NOTE:  angle is the tangent angle, not branch angle
+        # LOCATION OF MODIFIED CONTROL POINT ON PARENT
         newArcDist = arcDist
         newControlPose_P = pathSpline_P.getPointOfDist(newArcDist)
         modControlPose_P = copy(newControlPose_P)
         modControlPose_P[2] = 0.0
 
-        """ old junction point in parent frame """
+        # old junction point in parent frame
         offsetOrigin1 = Pose(modControlPose_P)
-        modJuncPose_P = offsetOrigin1.convertLocalOffsetToGlobal(oldLocalJuncPose_C)
+        offsetOrigin1.convertLocalOffsetToGlobal(oldLocalJuncPose_C)
 
-        """ place the segments back into parent frame with control point from arc distance """
+        # place the segments back into parent frame with control point from arc distance
 
         localPathSegs = localPathSegsByID[pathID]
         offsetOrigin1 = Pose(modControlPose_P)
@@ -4918,7 +4897,7 @@ def computeBranch(
 
         # FIXME:  add in parent skeleton, all other non-descendant skeletons
 
-        """ evaluate overlap of parent and child skeleton """
+        # evaluate overlap of parent and child skeleton
         lastCost1, matchCount1 = gen_icp.branchEstimateCost2(
             modControlPose_P,
             placedPathSegs,
@@ -4937,7 +4916,7 @@ def computeBranch(
         controlPoses[pathID] = modControlPose_P
         controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-        """ get the trimmed child shoot at the new designated branch point from parent """
+        # get the trimmed child shoot at the new designated branch point from parent
         newPath3, newTipPoint_L, localJuncPose_C, particlePath, isNoDiverge = trimBranch(
             pathID,
             parentID,
@@ -4970,13 +4949,13 @@ def computeBranch(
 
         parentFrame = Pose(controlPoses_G[parentID])
 
-        """ the terminals of the parent shoot """
+        # the terminals of the parent shoot
         parentTerm1 = parentPath_P[0]
         parentTerm2 = parentPath_P[-1]
 
-        """ following terminal comparisons are in local coordinates """
+        # following terminal comparisons are in local coordinates
 
-        """ the terminals of the child shoot """
+        # the terminals of the child shoot
         dist1 = sqrt(
             (localJuncPose_C[0] - newPath3[0][0]) ** 2 + (localJuncPose_C[1] - newPath3[0][1]) ** 2
         )
@@ -5002,7 +4981,7 @@ def computeBranch(
         else:
             childTerm2 = particlePath[0]
 
-        """ two different splices between child and parent terminals """
+        # two different splices between child and parent terminals
         globalChildTerm1 = offsetOrigin1.convertLocalToGlobal(childTerm)
         globalChildTerm2 = offsetOrigin1.convertLocalToGlobal(childTerm2)
         globalParentTerm1 = parentFrame.convertLocalToGlobal(parentTerm1)
@@ -5015,7 +4994,7 @@ def computeBranch(
 
         splicedPaths = []
         for termPath in termPaths_G:
-            """ use splice skeleton to find shortest path """
+            # use splice skeleton to find shortest path
             startPose = termPath[0]
             endPose = termPath[-1]
 
@@ -5080,12 +5059,13 @@ def computeBranch(
 
             splicedPaths.append(splicePoints1)
 
-        """ cache the generated result and package it for later retrieval """
+        # cache the generated result and package it for later retrieval
         newSplices = deepcopy(splicedPaths)
         # initProb = 0.0
         # initProb = matchCount1*(1000.0-lastCost1)
         initProb = matchCount1
-        # part2 = (parentID, modJuncPose, modControlPose, newArcDist, pathID, matchCount1, lastCost1, distDisc, angDisc, initProb, newSplices, juncDiscAngle, juncDiscDist)
+        # part2 = (parentID, modJuncPose, modControlPose, newArcDist, pathID, matchCount1,
+        # lastCost1, distDisc, angDisc, initProb, newSplices, juncDiscAngle, juncDiscDist)
 
         part2 = {}
         part2["parentID"] = parentID
@@ -5196,8 +5176,8 @@ def computeBranch(
 		7 = angle discrepancy difference of new pose from old pose
 		8 = initial probability value of this branch position, initialized to 0.0 in this function
 		9 = set of splices including the branch at this position
-		10 = angle discrepancy 
-		11 = dist discrepancy 
+		10 = angle discrepancy
+		11 = dist discrepancy
 		"""
 
         return part2
@@ -5225,7 +5205,7 @@ def trimBranch(
     localFrame = Pose(controlPose_P)
     # localFrame = Pose(controlPoses_G[pathID])
 
-    """ get branch point landmark """
+    # get branch point landmark
     currFrame = Pose(controlPoses_G[pathID])
     oldBranchPose_G = currFrame.convertLocalOffsetToGlobal(oldBranchPose_L)
     oldTipPoint_G = currFrame.convertLocalToGlobal(oldTipPoint_L)
@@ -5247,7 +5227,7 @@ def trimBranch(
             nodeID=nodeID,
             arcDist=arcDist,
         )
-    except:
+    except Exception:
         branchPose_G, isNoDiverge, tipDist, branchTipPoint_G = getSkeletonBranchPoint(
             oldTipPoint_G,
             oldBranchPose_G,
@@ -5269,9 +5249,7 @@ def trimBranch(
     branchTipPoint_L = currFrame.convertGlobalToLocal(branchTipPoint_G)
     branchTipPoint_P = localFrame.convertLocalToGlobal(branchTipPoint_L)
 
-    """ get trimmed path """
-
-    partPathSegs = []
+    # get trimmed path
 
     # path1 = parentPath
     # path2 = childPath
@@ -5325,11 +5303,10 @@ def trimBranch(
         p_2,
     )
 
-    """ convert path so that the points are uniformly distributed """
+    # convert path so that the points are uniformly distributed
     newPath3 = ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5)
 
     if plotIter:
-        numNodes = 0
         # pathPlotCount = 0
 
         pylab.clf()
@@ -5388,13 +5365,15 @@ def trimBranch(
 
         pathPlotCount += 1
 
-    """ convert back to local coordinate system for each shoot """
+    # convert back to local coordinate system for each shoot
 
     # branchTipPoint_L = currFrame.convertGlobalToLocal(branchTipPoint_G)
     # branchTipPoint_P = localFrame.convertLocalToGlobal(branchTipPoint_L)
     oldBranchPose_G = currFrame.convertLocalOffsetToGlobal(oldBranchPose_L)
 
-    # print "trimBranch:", hypothesisID, nodeID, pathID, arcDist, tipDist, oldTipPoint_G, branchTipPoint_G, newTipPoint_G, branchTipPoint_P, newTipPoint_P, branchIndex, tipIndex, len(particlePath2), p_1, p_2
+    # print "trimBranch:", hypothesisID, nodeID, pathID, arcDist, tipDist, oldTipPoint_G,
+    # branchTipPoint_G, newTipPoint_G, branchTipPoint_P, newTipPoint_P, branchIndex, tipIndex,
+    # len(particlePath2), p_1, p_2
 
     # print "oldTipPoint, newTipPoint:", oldTipPoint_G, newTipPoint_G, hypothesisID, nodeID, arcDist
 
@@ -5458,15 +5437,13 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
 
         return errVal
 
-    costThresh = 0.004
     minMatchDist = 0.1
     minMatchDist2 = 0.1
-    lastCost = 1e100
     matchAngTol = math.pi / 4.0
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
 
     parentVecSoup = []
     parentCovSoup = []
@@ -5482,7 +5459,7 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
         childCovSoup += deepcopy(covPoints)
         childVecSoup += deepcopy(skelSeg)
 
-    " find the matching pairs "
+    # find the matching pairs
     match_pairs = []
     for i in range(len(parentVecSoup)):
         p_1 = parentVecSoup[i]
@@ -5491,15 +5468,15 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
             p_2, i_2, minDist = gen_icp.findClosestPointWithAngle(childVecSoup, p_1, matchAngTol)
 
             if minDist <= minMatchDist:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C1 = parentCovSoup[i][2]
                 C2 = childCovSoup[i_2][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([parentVecSoup[i], childVecSoup[i_2], C1, C2])
 
-        except:
+        except Exception:
             pass
 
     for i in range(len(childVecSoup)):
@@ -5509,14 +5486,14 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
             p_2, i_2, minDist = gen_icp.findClosestPointWithAngle(parentVecSoup, p_1, matchAngTol)
 
             if minDist <= minMatchDist2:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C1 = parentCovSoup[i_2][2]
                 C2 = childCovSoup[i][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([parentVecSoup[i_2], childVecSoup[i], C1, C2])
-        except:
+        except Exception:
             pass
 
     # match error of every pair in one call (was computeMatchErrorP per pair)
@@ -5525,7 +5502,7 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
 
     newCost = sum1
 
-    " draw final position "
+    # draw final position
     if plotIter:
         pylab.clf()
         pylab.axes()
@@ -5567,7 +5544,7 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
         pylab.savefig("cost_plot_%1.2f_%04u.png" % (arcDist, globalPlotCount))
         pylab.clf()
 
-        " save inputs "
+        # save inputs
         globalPlotCount += 1
 
     return newCost, len(match_pairs)
@@ -5575,8 +5552,9 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
 
 @logFunction
 def selectCommonOrigin(globalPath1, globalPath2):
-    """FIXME:  change function so that it always returns a common pair, biasing towards it's current location"""
-    """ alternately, make a new function that gives the option to enforce locality to common pair """
+    # FIXME:  change function so that it always returns a common pair, biasing towards it's
+    # current location
+    # alternately, make a new function that gives the option to enforce locality to common pair
 
     globalSpline1 = SplineFit(globalPath1, smooth=0.1)
     globalSpline2 = SplineFit(globalPath2, smooth=0.1)
@@ -5584,16 +5562,15 @@ def selectCommonOrigin(globalPath1, globalPath2):
     globalSamples1 = globalSpline1.getUniformSamples(spacing=0.04)
     globalSamples2 = globalSpline2.getUniformSamples(spacing=0.04)
 
-    """ compute the local variance of the angle """
+    # compute the local variance of the angle
     globalVar1 = computePathAngleVariance(globalSamples1)
     globalVar2 = computePathAngleVariance(globalSamples2)
 
-    """ now lets find closest points and save their local variances """
+    # now lets find closest points and save their local variances
     closestPairs = []
     allPairs = []
-    TERM_DIST = 20
 
-    """ stay 1/20th away from terminators of both shoot curves """
+    # stay 1/20th away from terminators of both shoot curves
     pathRail1 = int(len(globalSamples1) / 20.0)
     pathRail2 = int(len(globalSamples2) / 20.0)
 
@@ -5649,16 +5626,16 @@ def selectCommonOrigin(globalPath1, globalPath2):
                 )
             )
 
-    " remove duplicates "
+    # remove duplicates
     allPairs = list(set(allPairs))
 
-    """ sorty by match distance """
+    # sorty by match distance
     allPairs = sorted(allPairs, key=itemgetter(2))
 
     maxDistThresh = allPairs[-1][2]
     minDistThresh = 0.1
 
-    """ ensure that the while loop is executed at least once """
+    # ensure that the while loop is executed at least once
     if minDistThresh > maxDistThresh:
         maxDistThresh = minDistThresh
 
@@ -5679,7 +5656,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
             if pair[2] < minDistThresh:
                 closestPairs.append(pair)
 
-        " sort by lowest angular variance"
+        # sort by lowest angular variance
         closestPairs = sorted(closestPairs, key=itemgetter(5, 6))
 
         print(len(closestPairs), "closest pairs for dist", minDistThresh)
@@ -5697,7 +5674,6 @@ def selectCommonOrigin(globalPath1, globalPath2):
 
     u2 = originU2
     u1 = originU1
-    angGuess = 0.0
 
     return u1, u2, cPoint1, cPoint2
 
@@ -5707,8 +5683,9 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
 
     poseOrigin = Pose(estPose1)
 
-    " FIXME:  change function so that it always returns a common pair, biasing towards it's current location "
-    " alternately, make a new function that gives the option to enforce locality to common pair "
+    # FIXME:  change function so that it always returns a common pair, biasing towards it's
+    # current location
+    # alternately, make a new function that gives the option to enforce locality to common pair
 
     # globalMedial = []
     # for p in medial1:
@@ -5727,14 +5704,13 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
         result = poseOrigin.convertLocalOffsetToGlobal(p)
         globalMedialSamples.append(result)
 
-    " compute the local variance of the angle "
+    # compute the local variance of the angle
     globalVar = computePathAngleVariance(globalSamples)
     medialVar = computePathAngleVariance(globalMedialSamples)
 
-    " now lets find closest points and save their local variances "
+    # now lets find closest points and save their local variances
     closestPairs = []
     allPairs = []
-    TERM_DIST = 20
 
     pathRail = int(len(globalSamples) / 20.0)
     medialRail = int(len(globalMedialSamples) / 20.0)
@@ -5769,7 +5745,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
             )
 
         # if minDist < 0.1:
-        # 	closestPairs.append((i,minJ,minDist,globalVar[i][0],medialVar[minJ][0],globalVar[i][1],medialVar[minJ][1]))
+        # closestPairs.append((i,minJ,minDist,globalVar[i][0],medialVar[minJ][0],globalVar[i][1],medialVar[minJ][1]))
 
     for j in range(medialRail, len(globalMedialSamples) - medialRail):
         pM = globalMedialSamples[j]
@@ -5800,9 +5776,9 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
             )
 
         # if minDist < 0.1:
-        # 	closestPairs.append((minI,j,minDist,globalVar[minI][0],medialVar[j][0],globalVar[minI][1],medialVar[j][1]))
+        # closestPairs.append((minI,j,minDist,globalVar[minI][0],medialVar[j][0],globalVar[minI][1],medialVar[j][1]))
 
-    " remove duplicates "
+    # remove duplicates
     allPairs = list(set(allPairs))
 
     allPairs = sorted(allPairs, key=itemgetter(2))
@@ -5810,7 +5786,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     maxDistThresh = allPairs[-1][2]
     minDistThresh = 0.1
 
-    """ ensure that the while loop is executed at least once """
+    # ensure that the while loop is executed at least once
     if minDistThresh > maxDistThresh:
         maxDistThresh = minDistThresh
 
@@ -5828,7 +5804,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
             if pair[2] < minDistThresh:
                 closestPairs.append(pair)
 
-        " sort by lowest angular variance"
+        # sort by lowest angular variance
         closestPairs = sorted(closestPairs, key=itemgetter(5, 6))
 
         print(len(closestPairs), "closest pairs for dist", minDistThresh)
@@ -5843,7 +5819,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
 
     u2 = originU2
     u1 = originU1
-    angGuess = 0.0
 
     return u1, u2
 
@@ -5851,7 +5826,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
 def computePathAngleVariance(pathSamples):
     pathVar = []
 
-    " compute the local variance of the angle "
+    # compute the local variance of the angle
     VAR_WIDTH = 40
     for i in range(len(pathSamples)):
         lowK = i - VAR_WIDTH // 2

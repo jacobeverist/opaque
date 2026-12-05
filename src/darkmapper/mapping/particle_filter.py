@@ -93,7 +93,8 @@ def batchDisplaceParticles(displaceJobs):
             processing.Process(
                 target=__remote_displaceParticle,
                 # pool_dispPosePart = [processing.Process(target=__remote_prof_displaceParticle,
-                # args=(rank, qin_dispPosePart, qout_dispPosePart, splices, medial, initPose, pathIDs, nodeID))
+                # args=(rank, qin_dispPosePart, qout_dispPosePart, splices,
+                # medial, initPose, pathIDs, nodeID))
                 args=(rank, qin_dispPosePart, qout_dispPosePart),
             )
             # args=(rank, qin_dispPosePart, qout_dispPosePart))
@@ -123,7 +124,7 @@ def batchDisplaceParticles(displaceJobs):
     isFail = False
     while len(knn) < nc:
         thisKnn = qout_dispPosePart.get()
-        if thisKnn[0] != None:
+        if thisKnn[0] is not None:
             knn += [thisKnn]
         else:
             isFail = True
@@ -183,7 +184,8 @@ def __remote_displaceParticle(rank, qin, qout):
             # badVal = foo[0]
 
             for job in args:
-                # [particleIndex, nodeID3, prevPose0, prevPose1, initPose2, initPose3, supportLine, pathSplices2, pathSplices3]
+                # [particleIndex, nodeID3, prevPose0, prevPose1, initPose2,
+                # initPose3, supportLine, pathSplices2, pathSplices3]
                 poseData = job[0]
                 partObj = job[1]
                 particleIndex = job[2]
@@ -224,7 +226,7 @@ def __remote_displaceParticle(rank, qin, qout):
             # write to output queue
             qout.put((nc, results))
 
-    except:
+    except Exception:
         print("Worker process failed. Exiting")
         # printStack()
         traceback.print_exc()
@@ -259,7 +261,6 @@ def displaceParticle(
     sys.stdout.flush()
 
     estPose0 = prevPose0
-    estPose1 = prevPose1
     estPose2 = initPose2
     estPose3 = initPose3
 
@@ -270,7 +271,7 @@ def displaceParticle(
     nodeID = nodeID3
 
     medial0 = poseData.medialAxes[nodeID0]
-    medial1 = poseData.medialAxes[nodeID1]
+    poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
     medial3 = poseData.medialAxes[nodeID3]
 
@@ -296,7 +297,7 @@ def displaceParticle(
             seed = os.environ.get("DARKMAPPER_SEED")
             random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
             moveChance = random.random()
-            moveDist = random.random()
+            random.random()
 
             if moveChance >= 0.1:
                 # distEst = 0.5 + (0.5-moveDist)/2.0
@@ -313,15 +314,16 @@ def displaceParticle(
 
             print("displacing", moveChance, distEst)
 
-            " the guess process gives a meaningful guess for these node's poses "
-            " before this, it is meaningless "
+            # the guess process gives a meaningful guess for these node's poses
+            # before this, it is meaningless
             currPose2 = getStepGuess(
                 poseData, nodeID - 3, nodeID - 1, estPose0, estPose2, direction, distEst=distEst
             )
 
             # supportLine = mapHyp.paths[0]
 
-            # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2, estPose3, supportLine, direction)
+            # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2,
+            # estPose3, supportLine, direction)
             currPose3 = getInPlaceGuess(
                 poseData, nodeID - 1, nodeID, currPose2, estPose3, [], direction
             )
@@ -333,10 +335,10 @@ def displaceParticle(
 
         # return currPose2, currPose3
 
-        """ if the node has a spatial feature, localize it to the closest landmark """
+        # if the node has a spatial feature, localize it to the closest landmark
 
-        """ if the node has a landmark feature, then we try to localize on the junction point """
-        """ FIXME: only use the first long path, we don't try and figure out the longest yet """
+        # if the node has a landmark feature, then we try to localize on the junction point
+        # FIXME: only use the first long path, we don't try and figure out the longest yet
         currPoses = {nodeID2: currPose2, nodeID3: currPose3}
         poseOffsets = {nodeID2: [0.0, 0.0, 0.0], nodeID3: [0.0, 0.0, 0.0]}
         isPoseChanged = {nodeID2: False, nodeID3: False}
@@ -347,23 +349,26 @@ def displaceParticle(
 				self.junctionData[pathID] = {
 											"parentID" : parentID,
 											"branchNodeID" : branchNodeID,
-											"localJunctionPose" : localJunctionPose, 
+											"localJunctionPose" : localJunctionPose,
 											"globalJunctionPose" : globalJunctionPose,
 											"probDist" : [ 1.0 / float(numBranches) for k in range(numBranches) ],
 											"branchPoseDist" : [deepcopy(globalJunctionPose) for k in range(numBranches)],
 											"controlPoseDist" : [deepcopy(controlPose) for k in range(numBranches)],
 											"arcDists" : [deepcopy(arcDists)],
 											"maxLikelihoodBranch" : 0
-											}		
+											}
 				"""
 
-                sF0 = poseData.spatialFeatures[nodeID][0]
+                poseData.spatialFeatures[nodeID][0]
 
-                if len(partObj.junctionData) > 0 and landmarks_N[nodeID] != None:
-                    # if len(partObj.junctionData) > 0 and (sF0["bloomPoint"] != None or sF0["archPoint"] != None ):
-                    # if len(partObj.junctionData) > 0 and (sF0["bloomPoint"] != None or sF0["archPoint"] != None or sF0["inflectionPoint"] != None):
+                if len(partObj.junctionData) > 0 and landmarks_N[nodeID] is not None:
+                    # if len(partObj.junctionData) > 0 and (sF0["bloomPoint"]
+                    # != None or sF0["archPoint"] != None ):
+                    # if len(partObj.junctionData) > 0 and (sF0["bloomPoint"]
+                    # != None or sF0["archPoint"] != None or
+                    # sF0["inflectionPoint"] != None):
 
-                    """ FIXME: assume one landmark feature """
+                    # FIXME: assume one landmark feature
 
                     # if sF0["bloomPoint"] != None:
                     # 	print "DO bloom localize to landmark feature", nodeID
@@ -377,7 +382,7 @@ def displaceParticle(
                     # 	print "DO inflection localize to landmark feature", nodeID
                     # 	localJunctionPoint = sF0["inflectionPoint"]
 
-                    """ starting pose of nodeID """
+                    # starting pose of nodeID
                     nodePose0 = currPoses[nodeID]
                     poseOrigin0 = Pose(nodePose0)
                     # globalLandmarkPoint = poseOrigin0.convertLocalToGlobal(localJunctionPoint)
@@ -385,7 +390,8 @@ def displaceParticle(
                     localJunctionPoint = landmarks_N[nodeID][0]
                     globalLandmarkPoint = poseOrigin0.convertLocalToGlobal(landmarks_N[nodeID][0])
 
-                    # self.pathClasses[0] = {"parentID" : None, "branchNodeID" : None, "localJunctionPose" : None,
+                    # self.pathClasses[0] = {"parentID" : None, "branchNodeID"
+                    # : None, "localJunctionPose" : None,
                     # "sameProb" : {}, "nodeSet" : [], "globalJunctionPose" : None}
 
                     # LANDMARK_THRESH = 3.0
@@ -409,8 +415,6 @@ def displaceParticle(
 								minPathID = pathID
 								junctionPose0 = currJuncPose
 					"""
-
-                    CLOSE_THRESH = 0.3
 
                     minPoseSum = 1e100
                     minLandmark = None
@@ -441,9 +445,8 @@ def displaceParticle(
                                 p2 = landmarks_G[j][0]
                                 thresh2 = landmarks_G[j][1]
 
-                                maxThresh = thresh1
                                 if thresh2 > thresh1:
-                                    maxThresh = thresh2
+                                    pass
 
                                 dist1 = sqrt((p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2)
                                 if dist1 < LANDMARK_THRESH:
@@ -466,7 +469,7 @@ def displaceParticle(
                         )
 
                     # if minPathID != None:
-                    if minLandmark != None:
+                    if minLandmark is not None:
                         print("nodePose0 =", nodePose0)
                         print("global landmark =", globalLandmarkPoint)
                         print("localJunctionPoint =", localJunctionPoint)
@@ -482,7 +485,7 @@ def displaceParticle(
                         invPoint0 = [-localJunctionPoint[0], -localJunctionPoint[1]]
                         newNodePoint0 = juncOrigin0.convertLocalToGlobal(invPoint0)
 
-                        """ set pose of node0 to compute offset, but keep same angle """
+                        # set pose of node0 to compute offset, but keep same angle
                         junctionNodePose0 = [newNodePoint0[0], newNodePoint0[1], nodePose0[2]]
 
                         poseOffset = [
@@ -552,7 +555,7 @@ def displaceParticle(
             )
             currPoses[nodeID2] = tempPose2
 
-        """ if the node has been localized to a landmark, we need the updated version """
+        # if the node has been localized to a landmark, we need the updated version
         currPose2 = currPoses[nodeID2]
         currPose3 = currPoses[nodeID3]
 
@@ -560,12 +563,12 @@ def displaceParticle(
         currProb2 = 0.0
         currProb3 = 0.0
 
-        " now we fit the guessed pose to a splice of the paths "
-        " this constrains it to the previously explored environment "
-        " all possible splices are used, and they are filtered to determine the best result "
+        # now we fit the guessed pose to a splice of the paths
+        # this constrains it to the previously explored environment
+        # all possible splices are used, and they are filtered to determine the best result
 
         if poseData.numNodes >= 4 and nodeID % 2 == 1:
-            " 1) get spliced path that the previous node is on "
+            # 1) get spliced path that the previous node is on
             # medial2 = medialAxis0
             # medial3 = medialAxis1
 
@@ -585,13 +588,13 @@ def displaceParticle(
             for spliceIndex in range(len(splicePaths)):
                 path = splicePaths[spliceIndex]
 
-                " 2) get pose of previous node, get point on path curve "
+                # 2) get pose of previous node, get point on path curve
                 # pose0 = mapHyp.nodePoses[nodeID-3]
                 # pose1 = mapHyp.nodePoses[nodeID-2]
                 pose0 = prevPose0
                 pose1 = prevPose1
 
-                " FIXME:  make sure path is oriented correctly wrt node medial axis "
+                # FIXME:  make sure path is oriented correctly wrt node medial axis
                 # medial0 = prevMedialAxis0
 
                 poseOrigin0 = Pose(pose0)
@@ -610,10 +613,10 @@ def displaceParticle(
                 print("u0,u1:", u0, u1)
                 print("len(distPoints):", len(currPathSpline.distPoints))
 
-                arcDist0 = currPathSpline.distPoints[int(u0 * 1000)]
-                arcDist1 = currPathSpline.distPoints[int(u1 * 1000)]
+                currPathSpline.distPoints[int(u0 * 1000)]
+                currPathSpline.distPoints[int(u1 * 1000)]
 
-                " 3) step distance along the path in direction of travel "
+                # 3) step distance along the path in direction of travel
 
                 # pose2 = initPose2
                 # pose3 = initPose3
@@ -622,7 +625,7 @@ def displaceParticle(
 
                 print("pose2,pose3:", pose2, pose3)
 
-                " 4) set as pose of new node "
+                # 4) set as pose of new node
                 # mapHyp.nodePoses[nodeID-1] = pose2
                 # mapHyp.nodePoses[nodeID] = pose3
 
@@ -694,9 +697,11 @@ def displaceParticle(
                 multiDepCount += 1
 
                 # results1.append(result+(k,))
-                " (departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2 )"
+                # (departurePoint1, angle1, isInterior1, isExist1, dist1,
+                # maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2,
+                # maxBack, contigFrac, overlapSum, angDiff2 )
 
-                " (resultPose2,lastCost2,matchCount2,fabs(currAng2)) "
+                # (resultPose2,lastCost2,matchCount2,fabs(currAng2))
 
                 contigFrac_2 = result2[12]
                 contigFrac_3 = result3[12]
@@ -720,24 +725,26 @@ def displaceParticle(
                 print("overlapSum:", overlapSum2, overlapSum3)
                 print("newProb:", newProb2, newProb3)
 
-                " NOTE:  added minimum threshold to angle difference "
-                " NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate "
+                # NOTE:  added minimum threshold to angle difference
+                # NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate
                 if angDiff2 < 0.5:
-                    # resultMoves2.append((resultPose2,lastCost2,matchCount2,fabs(currAng2)) + result2)
+                    # resultMoves2.append((resultPose2,lastCost2,matchCount2,fabs(currAng2))
+                    # + result2)
                     resultMoves2.append(
                         (resultPose2, lastCost2, matchCount2, fabs(0.0))
                         + result2
                         + (orientedSplicePath, newProb2)
                     )
                 if angDiff3 < 0.5:
-                    # resultMoves3.append((resultPose3,lastCost3,matchCount3,fabs(currAng3)) + result3)
+                    # resultMoves3.append((resultPose3,lastCost3,matchCount3,fabs(currAng3))
+                    # + result3)
                     resultMoves3.append(
                         (resultPose3, lastCost3, matchCount3, fabs(0.0))
                         + result3
                         + (orientedSplicePath, newProb3)
                     )
 
-            """ sort by angDiff follwed by contigFrac """
+            # sort by angDiff follwed by contigFrac
             resultMoves2 = sorted(resultMoves2, key=itemgetter(18))
             resultMoves2 = sorted(resultMoves2, key=itemgetter(16), reverse=True)
 
@@ -754,8 +761,8 @@ def displaceParticle(
             currSplice2 = []
             currSplice3 = []
 
-            " select the best pose for each node "
-            " record the splice used for the fit "
+            # select the best pose for each node
+            # record the splice used for the fit
             if len(resultMoves2) > 0:
                 currPose2 = resultMoves2[0][0]
                 currSplice2 = resultMoves2[0][19]
@@ -780,14 +787,14 @@ def displaceParticle(
             if len(currSplice3) == 0 and len(currSplice2) > 0:
                 currSplice3 = currSplice2
 
-            " default to the 1st splice, no particular meaning "
-            " FIXME: default to previous pose's splice configuration "
+            # default to the 1st splice, no particular meaning
+            # FIXME: default to previous pose's splice configuration
             if len(currSplice2) == 0:
                 currSplice2 = splicePaths[0]
             if len(currSplice3) == 0:
                 currSplice3 = splicePaths[0]
 
-            " move the pose particles along their paths "
+            # move the pose particles along their paths
 
             print("fitted poses:", currPose2, currPose3)
             print("currProbs:", currProb2, currProb3)
@@ -820,7 +827,11 @@ def __remote_multiParticle(rank, qin, qout):
             # badVal = foo[0]
 
             for job in args:
-                # localizeJobs.append([pathU0, oldMedialU0, 0.0, pathU1, oldMedialU1, 0.0, spliceIndex, deepcopy(orientedPath0), deepcopy(medial0), deepcopy(medial1), deepcopy(hypPose0), deepcopy(hypPose1), [], nodeID0, particleIndex, updateCount, self.hypothesisID])
+                # localizeJobs.append([pathU0, oldMedialU0, 0.0, pathU1,
+                # oldMedialU1, 0.0, spliceIndex, deepcopy(orientedPath0),
+                # deepcopy(medial0), deepcopy(medial1), deepcopy(hypPose0),
+                # deepcopy(hypPose1), [], nodeID0, particleIndex, updateCount,
+                # self.hypothesisID])
 
                 branchIndex = job[6]
                 spliceIndex = job[7]
@@ -904,7 +915,7 @@ def __remote_multiParticle(rank, qin, qout):
 
             # write to output queue
             qout.put((nc, results))
-    except:
+    except Exception:
         print("Worker process failed. Exiting")
         traceback.print_exc()
         print("Exception:", sys.exc_info()[0])
@@ -951,7 +962,8 @@ def batchLocalizeParticle(localizeJobs):
             processing.Process(
                 target=__remote_multiParticle,
                 # pool_posePart = [processing.Process(target=__remote_prof_multiParticle,
-                # args=(rank, qin_posePart, qout_posePart, splices, medial, initPose, pathIDs, nodeID))
+                # args=(rank, qin_posePart, qout_posePart, splices, medial,
+                # initPose, pathIDs, nodeID))
                 args=(rank, qin_posePart, qout_posePart),
             )
             for rank in range(nproc)
@@ -980,7 +992,7 @@ def batchLocalizeParticle(localizeJobs):
     isFail = False
     while len(knn) < nc:
         thisKnn = qout_posePart.get()
-        if thisKnn[0] != None:
+        if thisKnn[0] is not None:
             knn += [thisKnn]
         else:
             isFail = True
@@ -1097,7 +1109,8 @@ def multiParticleFitSplice(
         spliceIndex=spliceIndex,
         plotIter=False,
     )
-    # resultArgs = ([0.0, 0.0],  0.0, False, False, 0.0, 0.0, [0.0, 0.0], 0.0, False, False, 0.0, 0.0, 1.0, 0.0, 0.0)
+    # resultArgs = ([0.0, 0.0],  0.0, False, False, 0.0, 0.0, [0.0, 0.0], 0.0, False, False,
+    # 0.0, 0.0, 1.0, 0.0, 0.0)
 
     isExist1_0 = resultArgs0[3]
     isExist2_0 = resultArgs0[9]
@@ -1116,19 +1129,21 @@ def multiParticleFitSplice(
     for p in medialAxis0:
         currGlobalMedial0.append(currPoseOrigin.convertLocalOffsetToGlobal(p))
 
-    if prevMedialAxis0 != None:
+    if prevMedialAxis0 is not None:
         prevGlobalMedial0 = []
         for p in prevMedialAxis0:
             prevGlobalMedial0.append(prevPoseOrigin.convertLocalOffsetToGlobal(p))
 
-        # currSum = getCurveOverlap(currGlobalMedial0, prevGlobalMedial0, plotIter = True, overlapPlotCount = pathPlotCount*20+particleIndex)
+        # currSum = getCurveOverlap(currGlobalMedial0, prevGlobalMedial0, plotIter = True,
+        # overlapPlotCount = pathPlotCount*20+particleIndex)
         currSum = getCurveOverlap(
             currGlobalMedial0, prevGlobalMedial0, plotIter=True, overlapPlotCount=nodeID0
         )
     else:
         currSum = None
 
-    " departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2 "
+    # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2,
+    # angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2
     icpDist0 = sqrt((resultPose0[0] - initPose0[0]) ** 2 + (resultPose0[1] - initPose0[1]) ** 2)
     icpDist1 = sqrt((resultPose1[0] - initPose1[0]) ** 2 + (resultPose1[1] - initPose1[1]) ** 2)
 
@@ -1146,18 +1161,17 @@ def multiParticleFitSplice(
     # LANDMARK_THRESH = 3.0
     LANDMARK_THRESH = 7.0
     # LANDMARK_THRESH = 4.5
-    CLOSE_THRESH = 0.3
     poseSum = 0.0
     landmark0_G = None
     landmark1_G = None
     thresh0 = None
     thresh1 = None
 
-    if landmark0_N != None:
+    if landmark0_N is not None:
         landmark0_G = (frame0.convertLocalToGlobal(landmark0_N[0]), landmark0_N[1], landmark0_N[2])
         thresh0 = landmark0_G[1]
 
-    if landmark1_N != None:
+    if landmark1_N is not None:
         landmark1_G = (frame1.convertLocalToGlobal(landmark1_N[0]), landmark1_N[1], landmark1_N[2])
         thresh1 = landmark1_G[1]
 
@@ -1176,10 +1190,9 @@ def multiParticleFitSplice(
         p1 = landmarks_G[i][0]
         threshG = landmarks_G[i][1]
 
-        if landmark0_G != None:
-            maxThresh = thresh0
+        if landmark0_G is not None:
             if threshG > thresh0:
-                maxThresh = threshG
+                pass
 
             dist0 = sqrt((p1[0] - landmark0_G[0][0]) ** 2 + (p1[1] - landmark0_G[0][1]) ** 2)
             if dist0 < LANDMARK_THRESH:
@@ -1191,10 +1204,9 @@ def multiParticleFitSplice(
                 # else:
                 # 	poseSum += dist0*dist0
 
-        if landmark1_G != None:
-            maxThresh = thresh1
+        if landmark1_G is not None:
             if threshG > thresh1:
-                maxThresh = threshG
+                pass
 
             dist1 = sqrt((p1[0] - landmark1_G[0][0]) ** 2 + (p1[1] - landmark1_G[0][1]) ** 2)
             if dist1 < LANDMARK_THRESH:
@@ -1209,7 +1221,8 @@ def multiParticleFitSplice(
 
     # utilVal0 = utilVal0 * (1.0-branchProbVal)
 
-    # return (particleIndex, icpDist0, resultPose0, lastCost0, matchCount0, currAng0, currU0) + resultArgs0 + (isExist1_0 or isExist2_0,)
+    # return (particleIndex, icpDist0, resultPose0, lastCost0, matchCount0, currAng0, currU0)
+    # + resultArgs0 + (isExist1_0 or isExist2_0,)
     return (
         (particleIndex, icpDist0, resultPose0, lastCost0, matchCount0, currAng0, currU0)
         + resultArgs0
@@ -1223,8 +1236,8 @@ def multiParticleFitSplice(
 
 class Particle:
     def __init__(self, pose0, pose1, pathID, hypDist, weightVal, mapStateID):
-        "converted to arc distance on-the-fly as needed"
-        " remains invariant to regenerating paths "
+        # converted to arc distance on-the-fly as needed
+        # remains invariant to regenerating paths
         # self.pose0 = (0.0,0.0,0.0)
         # self.pose1 = (0.0,0.0,0.0)
         self.pose0 = deepcopy(pose0)
@@ -1236,16 +1249,16 @@ class Particle:
         self.dispPose0 = deepcopy(pose0)
         self.dispPose1 = deepcopy(pose1)
 
-        " classification or correspondence as member of path "
+        # classification or correspondence as member of path
         self.memberPaths = []
         self.memberPaths.append(pathID)
 
-        " junction description data "
+        # junction description data
         self.junctionData = {}
 
-        " a currently undiagnosed necessary evil. "
-        " do I make splice a correspondence problem as well? "
-        " pose0 and pose1 splices may be different "
+        # a currently undiagnosed necessary evil.
+        # do I make splice a correspondence problem as well?
+        # pose0 and pose1 splices may be different
         self.spliceName = ("t0", "t1")
         # self.spliceName = spliceName
         self.spliceCurve = None
@@ -1268,7 +1281,7 @@ class Particle:
         self.addNode(0, 0, pose0)
         self.addNode(1, 0, pose1)
 
-        " temporary values, computed on-the-fly for each evaluation "
+        # temporary values, computed on-the-fly for each evaluation
 
         self.displaceProb0 = 0.0
         self.displaceProb1 = 0.0

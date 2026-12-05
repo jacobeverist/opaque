@@ -11,7 +11,7 @@ from darkmapper.geometry.pca import principal_axes
 
 from .legacy_pose import Pose
 
-"Gross Posture Approximation Curve"
+# Gross Posture Approximation Curve
 
 
 class StableCurve:
@@ -42,16 +42,16 @@ class StableCurve:
         # unzip the points
         intArray = [[], []]
 
-        " perturb the points to prevent degeneracies "
+        # perturb the points to prevent degeneracies
         for p in newP:
             try:
                 intArray[0].append(p[0] + gauss(0.0, 0.0001))
-            except:
+            except Exception:
                 intArray[0].append(p[0])
 
             try:
                 intArray[1].append(p[1] + gauss(0.0, 0.0001))
-            except:
+            except Exception:
                 intArray[1].append(p[1])
 
         foreArray = [[], []]
@@ -66,9 +66,15 @@ class StableCurve:
         # print "foreArray:", foreArray
         # print "backArray:", backArray
 
-        " horizontalizePosture() leaves x decreasing; scipy >= 0.15 requires increasing x, so sort "
-        foreArray = [list(a) for a in zip(*sorted(zip(foreArray[0], foreArray[1])))]
-        backArray = [list(a) for a in zip(*sorted(zip(backArray[0], backArray[1])))]
+        # horizontalizePosture() leaves x decreasing; scipy >= 0.15 requires increasing x, so sort
+        foreArray = [
+            list(a)
+            for a in zip(*sorted(zip(foreArray[0], foreArray[1], strict=False)), strict=False)
+        ]
+        backArray = [
+            list(a)
+            for a in zip(*sorted(zip(backArray[0], backArray[1], strict=False)), strict=False)
+        ]
 
         self.foreSpline = scipy.interpolate.UnivariateSpline(foreArray[0], foreArray[1], s=2.5)
         # print "foreSpline =", self.foreSpline
@@ -116,12 +122,13 @@ class StableCurve:
 
         loadings = []
 
-        " NOTE:  seems to create opposing colinear vectors if data is colinear, not orthogonal vectors "
+        # NOTE:  seems to create opposing colinear vectors if data is colinear, not
+        # orthogonal vectors
 
         try:
             loadings = principal_axes(cov_a)
 
-        except:
+        except Exception:
             raise
 
         if len(loadings) < 2:
@@ -142,11 +149,12 @@ class StableCurve:
             rotatedPosture.append(self.rotateProfile.convertGlobalPoseToLocal(posture[i]))
             # print "CHECK BOO"
 
-        " enforce condition that 0'th node has greater X than -1'th node so we do not have 180 degree errors "
+        # enforce condition that 0'th node has greater X than -1'th node so we do not have
+        # 180 degree errors
         if rotatedPosture[0][0] < rotatedPosture[-1][0]:
             # print "ROTATING StableCurve by 180 degrees"
 
-            " rotate by 180 degrees "
+            # rotate by 180 degrees
             highVarVec = [-highVarVec[0], -highVarVec[1]]
             lowVarVec = [-lowVarVec[0], -lowVarVec[1]]
 
@@ -163,7 +171,7 @@ class StableCurve:
 
         # print "posture:", posture
         # print "rotatedPosture:", rotatedPosture
-        "return the first vector returned from PCA because this has the highest variance"
+        # return the first vector returned from PCA because this has the highest variance
         return rotatedPosture, angle
 
     def getUniformSamples(self):

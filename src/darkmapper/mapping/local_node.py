@@ -17,7 +17,7 @@ from darkmapper.perception.skeleton import compute_skeleton, is_featureless
 
 
 def computeHullAxis(nodeID, node2, tailCutOff=False):
-    """Hull and medial axis of a node in its GPAC frame."""
+    # Hull and medial axis of a node in its GPAC frame.
     node2.getBestMedialAxis()
     if tailCutOff:
         medial2 = node2.medialTailCuts[0]
@@ -96,7 +96,7 @@ class LocalNode:
         self._reset()
 
     def _reset(self):
-        """Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before."""
+        # Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before.
         self.hullAComputed = False
         self.hullCComputed = False
         self.medialAComputed = False
@@ -160,7 +160,7 @@ class LocalNode:
         return to_gpac(self.correctedPosture, self.localGPACPose)
 
     def getJointPose(self, jointI):
-        """Pose of joint ``jointI`` relative to the root joint, from the current servo angles."""
+        # Pose of joint ``jointI`` relative to the root joint, from the current servo angles.
         x = z = angle = 0.0
         seg = self.probe.segLength
         if jointI > self.rootNode:
@@ -216,7 +216,7 @@ class LocalNode:
         self.dirty = False
 
     def saveMap(self):
-        """Write the node state and maps (``node%04u.json``, ``node%04u_<map>.png``)."""
+        # Write the node state and maps (``node%04u.json``, ``node%04u_<map>.png``).
         if self.isDirty():
             self.synch()
         self.maps.plot_obstacles()
@@ -259,7 +259,7 @@ class LocalNode:
         return self.c_vert if static else self.a_vert
 
     def getBareHull(self):
-        """Hull in the GPAC frame, every fourth vertex, not closed (``computeBareHull``)."""
+        # Hull in the GPAC frame, every fourth vertex, not closed (``computeBareHull``).
         if self.isBowtie:
             self.computeStaticAlphaBoundary()
         else:

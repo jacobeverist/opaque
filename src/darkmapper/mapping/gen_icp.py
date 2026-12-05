@@ -48,6 +48,7 @@ import scipy.linalg
 import scipy.optimize
 
 from . import functions
+from . import icp_compat as nelminICP
 from .functions import logFunction
 from .icp_compat import matchErrors, matchPairs, shapeCostC
 from .legacy_pose import Pose
@@ -57,32 +58,29 @@ numIterations = 0
 globalPlotCount = 0
 
 
-from . import icp_compat as nelminICP
-
-
 def computeOffset(point1, point2, ang1, ang2):
-    "corner points and orientations"
+    # corner points and orientations
     overlapPoint1Pose = [point1[0], point1[1], ang1]
     overlapPoint2Pose = [point2[0], point2[1], ang2]
 
-    " convert the desired intersection point on curve 1 into global coordinates "
+    # convert the desired intersection point on curve 1 into global coordinates
     poseProfile1 = Pose([0.0, 0.0, 0.0])
 
-    " now convert this point into a pose, and perform the inverse transform using corner2Pose "
+    # now convert this point into a pose, and perform the inverse transform using corner2Pose
     desGlobalPose2 = Pose(overlapPoint1Pose)
 
-    " perform inverse offset from the destination pose "
+    # perform inverse offset from the destination pose
     negCurve2Pose = desGlobalPose2.doInverse(overlapPoint2Pose)
 
-    " relative pose between pose 1 and pose 2 to make corners coincide and same angle "
+    # relative pose between pose 1 and pose 2 to make corners coincide and same angle
     resPose2 = desGlobalPose2.convertLocalOffsetToGlobal(negCurve2Pose)
     localOffset = poseProfile1.convertGlobalPoseToLocal(resPose2)
 
     return [localOffset[0], localOffset[1], localOffset[2]]
 
 
-" displace the point by the offset plus modify it's covariance "
-" displace the point by the offset plus modify it's covariance "
+# displace the point by the offset plus modify it's covariance
+# displace the point by the offset plus modify it's covariance
 
 
 def dispPoint(p, offset):
@@ -122,7 +120,7 @@ def dispPoint(p, offset):
     return p_off
 
 
-" displace the point by the offset only.  No covariance "
+# displace the point by the offset only.  No covariance
 
 
 def dispOffset(p, offset):
@@ -246,7 +244,7 @@ def findClosestPointInA(a_trans, b):
             minDist = dist
             min_i = i
 
-    if minPoint != None:
+    if minPoint is not None:
         return minPoint, min_i, minDist
     else:
         raise
@@ -276,7 +274,7 @@ def findClosestPointWithAngle(points1, pnt, angleThresh):
                 minDist = dist
                 minI = i
 
-    if minPoint != None:
+    if minPoint is not None:
         return minPoint, minI, minDist
     else:
         raise
@@ -305,7 +303,7 @@ def findClosestPointInB(b_data, a, offset):
             minPoint = copy(p)
             minDist = dist
 
-    if minPoint != None:
+    if minPoint is not None:
         return minPoint, minDist
     else:
         raise
@@ -327,7 +325,7 @@ def medialOverlapCostFunc(params, match_pairs, poses_1, poses_2, uHigh, uLow, u1
     if currU > uHigh:
         return 1e5 * (currU - uHigh + 0.05)
 
-    " compute the point and angles from the parameters "
+    # compute the point and angles from the parameters
     if u1 >= 1.0:
         pose1 = poses_1[-1]
     elif u1 < 0.0:
@@ -363,7 +361,7 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
     currU = params[0]
     currAng = params[1]
 
-    " compute the point and angles from the paramters "
+    # compute the point and angles from the paramters
     if u1 + 0.02 > 1.0:
         pose1 = medialSpline1.getUVecSet([0.98, 1.0])[0]
     elif u1 < 0.0:
@@ -386,12 +384,11 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
     offset = computeOffset(point1, point2, ang1, ang2 + currAng)
 
     vals = []
-    sum1 = 0.0
     for pair in match_pairs:
         a = pair[0]
         b = pair[1]
-        Ca = pair[2]
-        Cb = pair[3]
+        pair[2]
+        pair[3]
 
         ax = a[0]
         ay = a[1]
@@ -441,7 +438,7 @@ def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):
     return newPoints
 
 
-" check if a point is contained in a circle "
+# check if a point is contained in a circle
 
 
 def isInCircle(p, radius, center):
@@ -453,7 +450,7 @@ def isInCircle(p, radius, center):
     return False
 
 
-" check if a point is contained in the polygon, use radius and center to quicken check "
+# check if a point is contained in the polygon, use radius and center to quicken check
 
 
 def computeEnclosingCircle(a_data):
@@ -544,12 +541,12 @@ def overlapICP(
 
     startIteration = numIterations
 
-    " set the initial guess "
+    # set the initial guess
     poseOrigin = Pose(estPose1)
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
     points1 = addGPACVectorCovariance(
         medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
     )
@@ -557,8 +554,8 @@ def overlapICP(
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points2_offset = []
     for p in points2:
         result = dispPoint(p, offset)
@@ -575,22 +572,22 @@ def overlapICP(
         poly1.append([p[0], p[1]])
 
     while True:
-        " find the matching pairs "
+        # find the matching pairs
         match_pairs = []
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         points2_offset = []
         for p in points2:
             result = dispPoint(p, offset)
             # result = dispPointWithAngle(p, offset)
             points2_offset.append(result)
 
-        " transformed points without associated covariance "
+        # transformed points without associated covariance
         poly2 = []
         for p in points2_offset:
             poly2.append([p[0], p[1]])
 
-        " get the circles and radii "
+        # get the circles and radii
         radius2, center2 = computeEnclosingCircle(points2_offset)
         radius1, center1 = computeEnclosingCircle(points1)
 
@@ -598,38 +595,40 @@ def overlapICP(
             p_2 = poly2[i]
 
             if isInCircle(p_2, radius1, center1):
-                " for every transformed point of A, find it's closest neighbor in B "
+                # for every transformed point of A, find it's closest neighbor in B
                 # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
                 p_1, i_1, minDist = findClosestPointInA(points1, p_2)
 
                 if minDist <= minMatchDist:
-                    " add to the list of match pairs less than 1.0 distance apart "
-                    " keep A points and covariances untransformed "
+                    # add to the list of match pairs less than 1.0 distance apart
+                    # keep A points and covariances untransformed
                     C2 = points2[i][2]
                     C1 = p_1[2]
 
-                    " we store the untransformed point, but the transformed covariance of the A point "
+                    # we store the untransformed point, but the transformed
+                    # covariance of the A point
                     match_pairs.append([points2[i], p_1, C2, C1])
 
         for i in range(len(points1)):
             p_1 = poly1[i]
 
             if isInCircle(p_1, radius2, center2):
-                " for every point of B, find it's closest neighbor in transformed A "
+                # for every point of B, find it's closest neighbor in transformed A
                 p_2, i_2, minDist = findClosestPointInA(points2_offset, p_1)
 
                 if minDist <= minMatchDist:
-                    " add to the list of match pairs less than 1.0 distance apart "
-                    " keep A points and covariances untransformed "
+                    # add to the list of match pairs less than 1.0 distance apart
+                    # keep A points and covariances untransformed
                     C2 = points2[i_2][2]
 
                     C1 = points1[i][2]
 
-                    " we store the untransformed point, but the transformed covariance of the A point "
+                    # we store the untransformed point, but the transformed
+                    # covariance of the A point
                     match_pairs.append([points2[i_2], points1[i], C2, C1])
 
         if plotIter:
-            " set the origin of pose 1 "
+            # set the origin of pose 1
             poseOrigin = Pose(estPose1)
 
             pylab.clf()
@@ -714,14 +713,14 @@ def overlapICP(
             [newU, newAng], match_pairs, poses_1, poses_2, uHigh, uLow, u1
         )
 
-        " set the current parameters "
+        # set the current parameters
         currAng = functions.normalizeAngle(newAng)
         currU = newU
 
         if inPlace:
             print("currU =", currU, "currAng =", currAng, "newCost =", newCost)
 
-        " compute offset from newU and newAng"
+        # compute offset from newU and newAng
 
         if u1 + 0.02 > 1.0:
             pose1 = medialSpline1.getUVecSet([0.98, 1.0])[0]
@@ -747,16 +746,17 @@ def overlapICP(
         # save the current offset and cost
         offset = newOffset
 
-        # check for convergence condition, different between last and current cost is below threshold
+        # check for convergence condition, different between last and current cost is
+        # below threshold
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
             break
 
-        " update after check for termination condition "
+        # update after check for termination condition
         lastCost = newCost
 
         # optionally draw the position of the points in current transform
         if plotIter:
-            " set the origin of pose 1 "
+            # set the origin of pose 1
             poseOrigin = Pose(estPose1)
 
             pylab.clf()
@@ -830,7 +830,7 @@ def overlapICP(
 
         numIterations += 1
 
-        " reduce the minMatch distance for each step down to a floor value "
+        # reduce the minMatch distance for each step down to a floor value
 
     histogram = overlapHistogram([currU, currAng], match_pairs, medialSpline1, medialSpline2, u1)
 
@@ -902,12 +902,12 @@ def overlapICP_GPU2(
 
     startIteration = numIterations
 
-    " set the initial guess "
+    # set the initial guess
     poseOrigin = Pose(estPose1)
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
 
     points1 = addGPACVectorCovariance(
         medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
@@ -916,8 +916,8 @@ def overlapICP_GPU2(
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points2_offset = []
     for p in points2:
         result = dispPoint(p, offset)
@@ -934,21 +934,21 @@ def overlapICP_GPU2(
         poly1.append([p[0], p[1]])
 
     while True:
-        " find the matching pairs "
+        # find the matching pairs
         match_pairs = []
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         points2_offset = []
         for p in points2:
             result = dispPoint(p, offset)
             points2_offset.append(result)
 
-        " transformed points without associated covariance "
+        # transformed points without associated covariance
         poly2 = []
         for p in points2_offset:
             poly2.append([p[0], p[1]])
 
-        " get the circles and radii "
+        # get the circles and radii
         radius2, center2 = computeEnclosingCircle(points2_offset)
         radius1, center1 = computeEnclosingCircle(points1)
 
@@ -956,34 +956,36 @@ def overlapICP_GPU2(
             p_2 = poly2[i]
 
             if isInCircle(p_2, radius1, center1):
-                " for every transformed point of A, find it's closest neighbor in B "
+                # for every transformed point of A, find it's closest neighbor in B
                 # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
                 p_1, i_1, minDist = findClosestPointInA(points1, p_2)
 
                 if minDist <= minMatchDist:
-                    " add to the list of match pairs less than 1.0 distance apart "
-                    " keep A points and covariances untransformed "
+                    # add to the list of match pairs less than 1.0 distance apart
+                    # keep A points and covariances untransformed
                     C2 = points2[i][2]
                     C1 = p_1[2]
 
-                    " we store the untransformed point, but the transformed covariance of the A point "
+                    # we store the untransformed point, but the transformed
+                    # covariance of the A point
                     match_pairs.append([points2[i], p_1, C2, C1])
 
         for i in range(len(points1)):
             p_1 = poly1[i]
 
             if isInCircle(p_1, radius2, center2):
-                " for every point of B, find it's closest neighbor in transformed A "
+                # for every point of B, find it's closest neighbor in transformed A
                 p_2, i_2, minDist = findClosestPointInA(points2_offset, p_1)
 
                 if minDist <= minMatchDist:
-                    " add to the list of match pairs less than 1.0 distance apart "
-                    " keep A points and covariances untransformed "
+                    # add to the list of match pairs less than 1.0 distance apart
+                    # keep A points and covariances untransformed
                     C2 = points2[i_2][2]
 
                     C1 = points1[i][2]
 
-                    " we store the untransformed point, but the transformed covariance of the A point "
+                    # we store the untransformed point, but the transformed
+                    # covariance of the A point
                     match_pairs.append([points2[i_2], points1[i], C2, C1])
 
         flatMatchPairs = []
@@ -1021,14 +1023,14 @@ def overlapICP_GPU2(
         newU = newParam[0]
         newAng = newParam[1]
 
-        " set the current parameters "
+        # set the current parameters
         currAng = functions.normalizeAngle(newAng)
         currU = newU
 
         if inPlace:
             print("currU =", currU, "currAng =", currAng, "newCost =", newCost)
 
-        " compute offset from newU and newAng"
+        # compute offset from newU and newAng
 
         if u1 + 0.02 > 1.0:
             pose1 = medialSpline1.getUVecSet([0.98, 1.0])[0]
@@ -1054,17 +1056,18 @@ def overlapICP_GPU2(
         # save the current offset and cost
         offset = newOffset
 
-        # check for convergence condition, different between last and current cost is below threshold
+        # check for convergence condition, different between last and current cost is
+        # below threshold
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
             break
 
-        " update after check for termination condition "
+        # update after check for termination condition
         lastCost = newCost
 
         numIterations += 1
 
     if plotIter:
-        " set the origin of pose 1 "
+        # set the origin of pose 1
         poseOrigin = Pose(estPose1)
 
         fig1 = pylab.figure(1)
@@ -1178,18 +1181,18 @@ def globalOverlapICP_GPU2(
 
     startIteration = numIterations
 
-    " set the initial guess "
+    # set the initial guess
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
     globalPoints = addGPACVectorCovariance(
         globalSpline.getUniformSamples(), high_var=0.05, low_var=0.001
     )
     points = addGPACVectorCovariance(medialSpline.getUniformSamples(), high_var=0.05, low_var=0.001)
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points_offset = []
 
     globalPoly = []
@@ -1197,10 +1200,10 @@ def globalOverlapICP_GPU2(
         globalPoly.append([p[0], p[1]])
 
     while True:
-        " find the matching pairs "
+        # find the matching pairs
         match_pairs = []
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         points_offset = []
         for p in points:
             result = dispPoint(p, currPose)
@@ -1244,7 +1247,7 @@ def globalOverlapICP_GPU2(
         newU = newParam[0]
         newAng = newParam[1]
 
-        " set the current parameters "
+        # set the current parameters
         currAng = functions.normalizeAngle(newAng)
         currU = newU
 
@@ -1262,7 +1265,8 @@ def globalOverlapICP_GPU2(
 
         currPose = computeOffset(point1, point2, ang1, ang2 + currAng)
 
-        # check for convergence condition, different between last and current cost is below threshold
+        # check for convergence condition, different between last and current cost is
+        # below threshold
 
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
@@ -1275,7 +1279,7 @@ def globalOverlapICP_GPU2(
                 numIterations - startIteration,
             )
 
-        " update after check for termination condition "
+        # update after check for termination condition
         lastCost = newCost
 
         numIterations += 1
@@ -1283,10 +1287,10 @@ def globalOverlapICP_GPU2(
         if isTerminate:
             break
 
-        " draw final position "
+        # draw final position
         if plotIter:
-            " set the origin of pose 1 "
-            poseOrigin = Pose(currPose)
+            # set the origin of pose 1
+            Pose(currPose)
 
             pylab.clf()
             pylab.axes()
@@ -1352,9 +1356,11 @@ def globalPathToNodeOverlapICP2(
     n2=0,
     minMatchDist=1.0,
     arcLimit=0.5,
-    origPose=[0.0, 0.0, 0.0],
+    origPose=None,
 ):
 
+    if origPose is None:
+        origPose = [0.0, 0.0, 0.0]
     global numIterations
     global globalPlotCount
 
@@ -1371,7 +1377,7 @@ def globalPathToNodeOverlapICP2(
     uHigh = globalSpline.getUOfDist(u3, arcLimit, distIter=0.001)
     uLow = globalSpline.getUOfDist(u3, -arcLimit, distIter=0.001)
 
-    " keep the rails within the range of u parameterization "
+    # keep the rails within the range of u parameterization
     if uHigh >= 1.0:
         uHigh = 1.0
 
@@ -1397,8 +1403,6 @@ def globalPathToNodeOverlapICP2(
         pose2 = poses_2[0]
     else:
         pose2 = poses_2[int(u2 * 100)]
-
-    pose2_orig = pose2
 
     point1 = [pose1[0], pose1[1]]
     point2 = [pose2[0], pose2[1]]
@@ -1445,21 +1449,20 @@ def globalPathToNodeOverlapICP2(
 
     currPose = computeOffset(point2, point3, ang2, ang3 + currAng)
 
-    " transform the new pose "
+    # transform the new pose
 
     costThresh = 0.004
     lastCost = 1e100
 
     startIteration = numIterations
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
     points = addGPACVectorCovariance(medialSpline.getUniformSamples(), high_var=0.05, low_var=0.001)
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
-    points_offset = []
+    # transform pose 2 by initial offset guess
+    # transform the new pose
 
     globalPoly = []
     for p in globalPoints:
@@ -1470,10 +1473,10 @@ def globalPathToNodeOverlapICP2(
         medialPoly.append([p[0], p[1]])
 
     while True:
-        " find the matching pairs "
+        # find the matching pairs
         match_pairs = []
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         localPathPoints_offset = []
         for p in localPathPoints:
             result = dispPoint(p, currPose)
@@ -1524,7 +1527,7 @@ def globalPathToNodeOverlapICP2(
         newU = newParam[0]
         newAng = newParam[1]
 
-        " set the current parameters "
+        # set the current parameters
         currAng = functions.normalizeAngle(newAng)
         currU = newU
 
@@ -1542,7 +1545,8 @@ def globalPathToNodeOverlapICP2(
 
         currPose = computeOffset(point2, point3, ang2, ang3 + currAng)
 
-        " check for convergence condition, different between last and current cost is below threshold "
+        # check for convergence condition, different between last and current cost is
+        # below threshold
 
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
@@ -1555,7 +1559,7 @@ def globalPathToNodeOverlapICP2(
                 numIterations - startIteration,
             )
 
-        " update after check for termination condition "
+        # update after check for termination condition
         lastCost = newCost
 
         numIterations += 1
@@ -1641,14 +1645,14 @@ def globalPathToNodeOverlapICP2(
         if False:
             pylab.clf()
 
-            " transform the target Hull with the latest offset "
+            # transform the target Hull with the latest offset
             localPathPoints_offset = []
             for p in localPathPoints:
                 result = dispPoint(p, currPose)
                 localPathPoints_offset.append(result)
 
-            " set the origin of pose 1 "
-            poseOrigin = Pose(currPose)
+            # set the origin of pose 1
+            Pose(currPose)
 
             match_global = []
 
@@ -1719,8 +1723,8 @@ def globalPathToNodeOverlapICP2(
 
             pylab.clf()
 
-            " set the origin of pose 1 "
-            poseOrigin = Pose(currPose)
+            # set the origin of pose 1
+            Pose(currPose)
 
             match_global = []
 
@@ -1767,7 +1771,7 @@ def globalPathToNodeOverlapICP2(
 
         globalPlotCount += 1
 
-    " draw final position "
+    # draw final position
     if plotIter:
         trueCost = shapeCostC(currPose, match_pairs)
 
@@ -1797,14 +1801,14 @@ def globalPathToNodeOverlapICP2(
         # unPoseOffset = doPoseOffset.doInverse(currPose)
         # doUnPoseOffset = Pose(unPoseOffset)
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         localPathPoints_offset = []
         for p in localPathPoints:
             result = dispPoint(p, currPose)
             localPathPoints_offset.append(result)
 
-        " set the origin of pose 1 "
-        poseOrigin = Pose(currPose)
+        # set the origin of pose 1
+        Pose(currPose)
 
         match_global = []
 
@@ -1871,8 +1875,8 @@ def globalPathToNodeOverlapICP2(
         ax1.set_xlim(-4, 4)
         ax1.set_ylim(-3, 3)
 
-        " set the origin of pose 1 "
-        poseOrigin = Pose(currPose)
+        # set the origin of pose 1
+        Pose(currPose)
 
         match_global = []
 
@@ -1934,15 +1938,13 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
 
     globalSpline = SplineFit(globalPath, smooth=0.1)
 
-    costThresh = 0.004
     minMatchDist = 0.1
     minMatchDist2 = 0.1
-    lastCost = 1e100
     matchAngTol = math.pi / 4.0
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
     globalVecPoints = globalSpline.getUniformSamples()
     globalCovPoints = addGPACVectorCovariance(globalVecPoints, high_var=1.00, low_var=1.00)
 
@@ -1953,13 +1955,13 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
         pointCovSoup += deepcopy(points)
         pointVecSoup += deepcopy(path)
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
 
-    " find the matching pairs "
+    # find the matching pairs
     match_pairs = []
 
-    " get the circles and radii "
+    # get the circles and radii
     match_pairs = []
 
     for i in range(len(globalVecPoints)):
@@ -1969,15 +1971,15 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
             p_2, i_2, minDist = findClosestPointWithAngle(pointVecSoup, p_1, matchAngTol)
 
             if minDist <= minMatchDist:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C1 = globalCovPoints[i][2]
                 C2 = pointCovSoup[i_2][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([globalVecPoints[i], pointVecSoup[i_2], C1, C2])
 
-        except:
+        except Exception:
             pass
 
     for i in range(len(pointVecSoup)):
@@ -1987,14 +1989,14 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
             p_2, i_2, minDist = findClosestPointWithAngle(globalVecPoints, p_1, matchAngTol)
 
             if minDist <= minMatchDist2:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C1 = globalCovPoints[i_2][2]
                 C2 = pointCovSoup[i][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([globalVecPoints[i_2], pointVecSoup[i], C1, C2])
-        except:
+        except Exception:
             pass
 
     # match error of every pair in one call (was computeMatchErrorP per pair)
@@ -2003,7 +2005,7 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
 
     newCost = sum1
 
-    " draw final position "
+    # draw final position
     if plotIter:
         pylab.clf()
         pylab.axes()
@@ -2044,7 +2046,7 @@ def branchEstimateCost2(controlPose, pathSoup, globalPath, plotIter=False, n1=0,
         pylab.savefig("cost_plot_%1.2f_%04u.png" % (arcDist, globalPlotCount))
         pylab.clf()
 
-        " save inputs "
+        # save inputs
         globalPlotCount += 1
 
     return newCost, len(match_pairs)

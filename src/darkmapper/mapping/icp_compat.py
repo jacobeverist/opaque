@@ -13,7 +13,7 @@ _xy = itemgetter(0, 1)
 
 
 def _flat(values, count):
-    "first count values of a list of floats as an array (array.array converts faster than numpy)"
+    # first count values of a list of floats as an array (array.array converts faster than numpy)
     if len(values) != count:
         values = values[:count]
     return numpy.frombuffer(array("d", values))
@@ -24,7 +24,7 @@ def _poses(flat, numPoses):
 
 
 def _pairs(flat, numPairs):
-    "flat legacy list of 12 values per pair as the (12, N) field-major array the kernels take"
+    # flat legacy list of 12 values per pair as the (12, N) field-major array the kernels take
     return numpy.ascontiguousarray(_flat(flat, 12 * numPairs).reshape(numPairs, 12).T)
 
 
@@ -52,12 +52,13 @@ def matchPairs(points, points_offset, globalPoints, minMatchDist):
     )
     return [
         [points[k], globalPoints[i], points[k][2], globalPoints[i][2]]
-        for i, k in zip(gi.tolist(), ai.tolist())
+        for i, k in zip(gi.tolist(), ai.tolist(), strict=False)
     ]
 
 
 def pairArray(match_pairs):
-    "match pairs [a, b, Ca, Cb] (2x2 covariances as rows) as a (12, N) array of fields (ax, ay, Ca, bx, by, Cb)"
+    # match pairs [a, b, Ca, Cb] (2x2 covariances as rows) as a (12, N) array of fields (ax,
+    # ay, Ca, bx, by, Cb)
     out = []
     ext = out.extend
     for a, b, (c0, c1), (d0, d1) in match_pairs:
@@ -73,7 +74,7 @@ def pairArray(match_pairs):
 
 
 def matchErrors(offset, match_pairs):
-    "computeMatchErrorP for every pair, as a list"
+    # computeMatchErrorP for every pair, as a list
     if len(match_pairs) == 0:
         return []
     return icp.match_errors(

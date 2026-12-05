@@ -52,7 +52,7 @@ class BayesMapper:
 
         self.poseData.numNodes = 0
 
-        """ initialize to a single map hypothesis """
+        # initialize to a single map hypothesis
         self.particleIDs = 0
         self.mapHyps = {}
         self.mapHyps[self.particleIDs] = MapState(self.poseData, self.particleIDs, args=self.args)
@@ -113,7 +113,7 @@ class BayesMapper:
             color[1] = float(color[1]) / 256.0
             color[2] = float(color[2]) / 256.0
 
-        for i in range(1000):
+        for _i in range(1000):
             self.colors.append((random.random(), random.random(), random.random()))
 
         self.E_overlap = matrix([[0.1, 0.0, 0.0], [0.0, 0.01, 0.0], [0.0, 0.0, 0.02]])
@@ -151,12 +151,12 @@ class BayesMapper:
         self.poseData.travelDirs[nodeID] = newNode.travelDir
         self.poseData.spatialFeatures[nodeID] = newNode.spatialFeatures
 
-        for mid, mapHyp in self.mapHyps.items():
+        for _mid, mapHyp in self.mapHyps.items():
             mapHyp.updatePoseData(self.poseData)
 
-        """ for each current map hypothesis, integrate the new node """
+        # for each current map hypothesis, integrate the new node
         currHyps = self.mapHyps
-        for mid, mapHyp in currHyps.items():
+        for _mid, mapHyp in currHyps.items():
             print("loading", nodeID, "hyp", mapHyp.hypothesisID)
 
             mapHyp.gndPoses[nodeID] = newNode.getGndGlobalGPACPose()
@@ -164,7 +164,7 @@ class BayesMapper:
             # mapHyp.setNodePose(nodeID, newNode.getGlobalGPACPose())
             mapHyp.nodePoses[nodeID] = newNode.getGlobalGPACPose()
 
-            " FIXME:  raw pose does not get updated yet with GPAC pose "
+            # FIXME:  raw pose does not get updated yet with GPAC pose
 
             # print "rawPoses:", mapHyp.nodeRawPoses[nodeID], newNode.getEstPose()
 
@@ -177,7 +177,7 @@ class BayesMapper:
                         particle = mapHyp.poseParticles["snapshots2"][0][k]
 
                         controlPoseDist = particle.junctionData[pathID]["controlPoseDist"]
-                        branchPoseDist = particle.junctionData[pathID]["branchPoseDist"]
+                        particle.junctionData[pathID]["branchPoseDist"]
 
                         print(
                             "hypID,pathID,particleIndex:",
@@ -191,13 +191,13 @@ class BayesMapper:
 
     @logFunction
     def integrateNode(self, hypSet, nodeID):
-        "DIRECTION OF TRAVEL FROM PREVIOUS POSE PAIR"
-        direction = self.poseData.travelDirs[nodeID]
+        # DIRECTION OF TRAVEL FROM PREVIOUS POSE PAIR
+        self.poseData.travelDirs[nodeID]
 
         print("integrating node", nodeID)
 
         if nodeID > 0:
-            " ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE "
+            # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
             if self.poseData.numNodes >= 4:
                 if nodeID % 2 == 1:
                     for pID, currHyp in hypSet.items():
@@ -213,7 +213,7 @@ class BayesMapper:
 
         print("nodeID1, nodeID2 =", nodeID1, nodeID2)
 
-        " CHECK FOR A BRANCHING EVENT "
+        # CHECK FOR A BRANCHING EVENT
 
         if self.poseData.numNodes >= 2 and self.poseData.numNodes % 2 == 0:
             for pID, mapHyp in hypSet.items():
@@ -239,7 +239,7 @@ class BayesMapper:
                 print("TIME localize", pID, "=", time2 - time1)
 
             for pID, currHyp in hypSet.items():
-                """ merge a shoot if it does not diverge """
+                # merge a shoot if it does not diverge
                 if False:
                     if 1 in list(currHyp.pathClasses.keys()):
                         currHyp.mergePath(1)
@@ -256,7 +256,7 @@ class BayesMapper:
                     while isSubsumed:
                         print(pID, "branchDivergeCount:", currHyp.branchDivergeCount)
 
-                        pathIDs = list(currHyp.branchDivergeCount.keys())
+                        list(currHyp.branchDivergeCount.keys())
 
                         for pathID, divergeCount in currHyp.branchDivergeCount.items():
                             if divergeCount >= 2:
@@ -271,13 +271,12 @@ class BayesMapper:
                             if val >= 2:
                                 isSubsumed = True
 
-                """ evaluate the map integrity """
+                # evaluate the map integrity
                 currHyp.computeEval()
 
                 self.drawPathAndHull2(currHyp)
 
-        """ remove defective maps """
-        toDelete = []
+        # remove defective maps
         for pID, currHyp in hypSet.items():
             print(
                 pID,
@@ -328,7 +327,7 @@ class BayesMapper:
         f.write(saveFile)
         f.close()
 
-        " SAVE STATE "
+        # SAVE STATE
         for k in list(self.mapHyps.keys()):
             self.mapHyps[k].saveState(self.poseData.numNodes - 1)
 
@@ -385,8 +384,12 @@ class BayesMapper:
         print("received", len(splicedPaths1), "spliced paths from path IDs", orderedPathIDs1)
         print("received", len(splicedPaths2), "spliced paths from path IDs", orderedPathIDs2)
 
-        " departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2 |"
-        " departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2 "
+        # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront,
+        # departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac,
+        # overlapSum, angDiff2 |
+        # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront,
+        # departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac,
+        # overlapSum, angDiff2
 
         poseOrigin1 = Pose(estPose1)
         globalMedial1 = []
@@ -422,7 +425,7 @@ class BayesMapper:
         results2 = sorted(results2, key=itemgetter(14))
         results2 = sorted(results2, key=itemgetter(12), reverse=True)
 
-        """ NOTE:  We only discriminated based on node k but not node k+1 """
+        # NOTE:  We only discriminated based on node k but not node k+1
         kIndex = results1[0][15]
 
         return splicedPaths1[kIndex]
@@ -464,7 +467,7 @@ class BayesMapper:
 				p = copy(wall[i])
 				xP.append(p[0])
 				yP.append(p[1])
-	
+
 			pylab.plot(xP,yP, linewidth=2, color = 'g', zorder=0)
 		"""
 
@@ -492,10 +495,10 @@ class BayesMapper:
 
     @logFunction
     def drawPathAndHull2(self, mapHyp):
-        "1) plot the pose of local splines and postures"
-        " 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree "
-        " 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis "
-        " 4) plot the trimmed path "
+        # 1) plot the pose of local splines and postures
+        # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
+        # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
+        # 4) plot the trimmed path
 
         # fig = plt.figure()
         fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
@@ -530,7 +533,7 @@ class BayesMapper:
             hull = self.poseData.aHulls[i]
             currPose = mapHyp.getNodePose(i)
 
-            currProfile = Pose(currPose)
+            Pose(currPose)
             posture1 = self.poseData.correctedPostures[i]
 
             posture_trans = []
@@ -573,7 +576,7 @@ class BayesMapper:
         # pylab.xlim(-10,10)
         # pylab.ylim(-10,10)
 
-        " plot 3"
+        # plot 3
 
         pathIDs = mapHyp.getPathIDs()
 
@@ -606,18 +609,18 @@ class BayesMapper:
 		"""
 
         """
-		
+
 		xP = []
 		yP = []
 		for p in vertices:
 			xP.append(p[0])
 			yP.append(p[1])
 		pylab.plot(xP,yP, color='r')
-		
+
 		sizes = []
 		for path in longPaths:
 			sizes.append(len(path))
-		
+
 		bufStr1 = ""
 		for dist in juncDists:
 			if dist != None:
@@ -629,7 +632,7 @@ class BayesMapper:
 			for angs in juncAngs:
 				if angs != None:
 					bufStr2 += "%1.2f %1.2f " % (angs[0],angs[1])
-		
+
 		pylab.axis("equal")
 		pylab.title("Path %d %s %s %s" % (pathID, sizes,bufStr1,bufStr2))
 		pylab.savefig("medialOut2_%04u.png" % self.topCount)
@@ -637,10 +640,10 @@ class BayesMapper:
 		self.topCount += 1
 		"""
 
-        """ convert the controlPose to coordinates local to the parent frame """
+        # convert the controlPose to coordinates local to the parent frame
         parentPathIDs = mapHyp.getParentHash()
 
-        """ control state of maximum likelihood particle determine's location of shoot frame """
+        # control state of maximum likelihood particle determine's location of shoot frame
         controlPoses = mapHyp.getControlPoses()
         globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
@@ -648,7 +651,7 @@ class BayesMapper:
             """
 			xP = []
 			yP = []
-			
+
 			for p in mapHyp.paths[k]:
 				xP.append(p[0])
 				yP.append(p[1])
@@ -678,27 +681,27 @@ class BayesMapper:
 				yP = []
 
 				estPose1 = mapHyp.nodePoses[nodeID]
-		
-				if self.poseData.isBowties[nodeID]:			
+
+				if self.poseData.isBowties[nodeID]:
 					hull1 = self.poseData.aHulls[nodeID]
 					#medial1 = self.poseData.medialAxes[nodeID]
 					#hull1 = computeBareHull(self.nodeHash[nodeID], sweep = False, static = True)
 				else:
 					#hull1 = computeBareHull(self.nodeHash[nodeID], sweep = False)
 					hull1 = self.poseData.aHulls[nodeID]
-		
+
 				" set the origin of pose 1 "
 				poseOrigin = Pose(estPose1)
-		
+
 				points = []
 				for p in hull1:
 					p1 = poseOrigin.convertLocalToGlobal(p)
 					points.append(p1)
-				
+
 				for p in points:
 					xP.append(p[0])
 					yP.append(p[1])
-				
+
 				if nodeID == highestNodeID:
 					ax3.plot(xP,yP, color=(0,0,0))
 				elif nodeID == highestNodeID-1:
@@ -720,7 +723,7 @@ class BayesMapper:
 
         for k in pathIDs:
             globJuncPose = mapHyp.getGlobalJunctionPose(k)
-            if globJuncPose != None:
+            if globJuncPose is not None:
                 ax3.scatter(
                     [
                         globJuncPose[0],
@@ -761,15 +764,20 @@ class BayesMapper:
 
         # pylab.xlim(-10, 12)
         # pylab.ylim(-10, 10)
-        # ax3.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID, mapHyp.hypothesisID, mapHyp.utility))
-        # ax4.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID, mapHyp.hypothesisID, mapHyp.utility))
+        # ax3.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
+        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
+        # mapHyp.hypothesisID, mapHyp.utility))
+        # ax4.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
+        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
+        # mapHyp.hypothesisID, mapHyp.utility))
 
         ax1.set_title("Pose Robot Static Postures")
         ax2.set_title("Pose Alpha Shapes")
         ax3.set_title("Pose Union Medial Axes")
         ax4.set_title("Trimmed Paths")
 
-        # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()), highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
+        # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()),
+        # highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
         fig.suptitle(
             "paths: %s, nodeID: %d, hyp %d %3.2f"
             % (repr(mapHyp.getPathIDs()), highestNodeID, mapHyp.hypothesisID, mapHyp.mapOverlapSum),

@@ -27,7 +27,7 @@ def logFunction(func):
 
 
 def normalizeAngle(angle):
-    """ "this function converts the angle to its equivalent # in the range [-pi,pi]"""
+    # "this function converts the angle to its equivalent # in the range [-pi,pi]
 
     while angle > pi:
         angle = angle - 2 * pi
@@ -85,14 +85,14 @@ def findClosestPoint(a_trans, b):
             minDist = dist
             min_i = i
 
-    if minPoint != None:
+    if minPoint is not None:
         return minPoint, min_i, minDist
     else:
         raise
 
 
 def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
-    "make the points uniformly distributed"
+    # make the points uniformly distributed
 
     new_points = []
 
@@ -111,7 +111,7 @@ def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
         ang1 = p1[2]
 
         if dist > max_spacing:
-            " cut into pieces max_spacing length or less "
+            # cut into pieces max_spacing length or less
             numCount = int(floor(dist / max_spacing))
 
             angStep = diffAngle(ang0, ang1) / float(numCount + 1)
@@ -138,7 +138,7 @@ def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
 
 
 def makePointsUniform(points, max_spacing=0.04):
-    "make the points uniformly distributed"
+    # make the points uniformly distributed
 
     new_points = []
 
@@ -154,7 +154,7 @@ def makePointsUniform(points, max_spacing=0.04):
         new_points.append(copy(p0))
 
         if dist > max_spacing:
-            " cut into pieces max_spacing length or less "
+            # cut into pieces max_spacing length or less
             numCount = int(floor(dist / max_spacing))
 
             for j in range(1, numCount + 1):
@@ -165,7 +165,7 @@ def makePointsUniform(points, max_spacing=0.04):
 
 
 def makePolygonUniform(a_vert, max_spacing=0.04):
-    "make the vertices uniformly distributed"
+    # make the vertices uniformly distributed
 
     new_vert = []
 
@@ -185,7 +185,7 @@ def makePolygonUniform(a_vert, max_spacing=0.04):
             new_vert.append(copy(p0))
 
             if dist > max_spacing:
-                " cut into pieces max_spacing length or less "
+                # cut into pieces max_spacing length or less
                 numCount = int(floor(dist / max_spacing))
 
                 for j in range(1, numCount + 1):
@@ -378,7 +378,7 @@ def closestSegPoint(seg, tPoint):
         n1 = [vec1[0] / mag1, vec1[1] / mag1]
 
         mag2 = sqrt(vec2[0] ** 2 + vec2[1] ** 2)
-        n2 = [vec2[0] / mag2, vec2[1] / mag2]
+        [vec2[0] / mag2, vec2[1] / mag2]
 
         bVec = [a * n1[0], a * n1[1]]
 
@@ -388,7 +388,7 @@ def closestSegPoint(seg, tPoint):
 
         return b, resultP
 
-    except:
+    except Exception:
         # find the point on a segment that is closest to "tPoint"
         print("failed finding closest point of seg", seg, "to tPoint", tPoint)
 
@@ -437,12 +437,12 @@ def doTransform(T1, T2, E1, E2):
 
 
 def doAlpha(radius, points):
-    "legacy alphamod.doAlpha: alpha shape boundary as a closed list of [x, y]"
+    # legacy alphamod.doAlpha: alpha shape boundary as a closed list of [x, y]
     return alpha_shape(radius, points).tolist()
 
 
 def computeMedialAxis(index, sizeX, sizeY, thickSize, resultImg, numPoints, points):
-    "legacy medialaxis.computeMedialAxis: skeleton pixels 0, background 255, written into resultImg"
+    # legacy medialaxis.computeMedialAxis: skeleton pixels 0, background 255, written into resultImg
     img = skeleton_image(sizeX, sizeY, thickSize, points[:numPoints])
     resultImg.paste(Image.fromarray(numpy.ascontiguousarray(img.T)))
     return resultImg

@@ -10,7 +10,7 @@ from darkmapper.geometry.pca import principal_axes
 
 from .legacy_pose import Pose
 
-"Gross Posture Approximation Curve"
+# Gross Posture Approximation Curve
 
 
 class GPACurve:
@@ -38,19 +38,19 @@ class GPACurve:
         # unzip the points
         intArray = [[], []]
 
-        " perturb the points to prevent degeneracies "
+        # perturb the points to prevent degeneracies
         for p in newP:
             intArray[0].append(p[0])
             intArray[1].append(p[1])
             # intArray[0].append(p[0] + gauss(0.0,0.0001))
             # intArray[1].append(p[1] + gauss(0.0,0.0001))
 
-        " performing spline fit "
+        # performing spline fit
         self.tck, self.u = scipy.interpolate.splprep(intArray, s=self.smoothNess, k=self.kp)
 
         # print "spline points:", newP
 
-        " perturb the points to prevent degeneracies "
+        # perturb the points to prevent degeneracies
         # self.spline = scipy.interpolate.UnivariateSpline(intArray[0], intArray[1], s = 2.0)
 
         # print self.spline
@@ -114,19 +114,20 @@ class GPACurve:
 
         loadings = []
 
-        " NOTE:  seems to create opposing colinear vectors if data is colinear, not orthogonal vectors "
+        # NOTE:  seems to create opposing colinear vectors if data is colinear, not
+        # orthogonal vectors
 
         try:
             loadings = principal_axes(cov_a)
 
-        except:
+        except Exception:
             raise
 
         if len(loadings) < 2:
             raise
 
         highVarVec = loadings[0]
-        lowVarVec = loadings[1]
+        loadings[1]
 
         angle = acos(highVarVec[0])
         if asin(highVarVec[1]) < 0:
@@ -138,7 +139,7 @@ class GPACurve:
         for i in range(len(posture)):
             rotatedPosture.append(self.rotateProfile.convertGlobalPoseToLocal(posture[i]))
 
-        "return the first vector returned from PCA because this has the highest variance"
+        # return the first vector returned from PCA because this has the highest variance
 
         return rotatedPosture, angle
 
@@ -160,7 +161,7 @@ class GPACurve:
     def makePointsUniform(self, points, max_spacing=0.04):
         # def makePointsUniform(self, points, max_spacing = 0.05):
 
-        "make the points uniformly distributed"
+        # make the points uniformly distributed
 
         new_points = []
 
@@ -176,7 +177,7 @@ class GPACurve:
             new_points.append(copy(p0))
 
             if dist > max_spacing:
-                " cut into pieces max_spacing length or less "
+                # cut into pieces max_spacing length or less
                 numCount = int(floor(dist / max_spacing))
 
                 for j in range(1, numCount + 1):
@@ -388,7 +389,7 @@ class GPACurve:
 
         return totalDist
 
-    " this matching algorithm tries to put the splines directly on top of each other "
+    # this matching algorithm tries to put the splines directly on top of each other
 
     def matchSpline2(self, rearSpline, plot=False, index=0):
 
@@ -420,9 +421,9 @@ class GPACurve:
 
 			pylab.xlim(-6,10)
 			pylab.ylim(-4,10)
-		
+
 			pylab.title("Cost = %f" % cost)
-			pylab.savefig("test_%04u.png" % index)	
+			pylab.savefig("test_%04u.png" % index)
 		"""
 
         return cost
@@ -581,7 +582,7 @@ class GPACurve:
             for p in points:
                 rotPoints.append(self.rotateProfile.convertLocalToGlobal(p))
 
-            " unzip points "
+            # unzip points
             newPoints = [[], []]
             for p in rotPoints:
                 newPoints[0].append(p[0])

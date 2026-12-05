@@ -47,10 +47,10 @@ class MapUser:
 
         self.navPlotCount = 0
 
-        " whether or not the data needs to be synchronized "
+        # whether or not the data needs to be synchronized
         self.isDirty = False
 
-    def drawConstraints(self, id=[]):
+    def drawConstraints(self, id=None):
 
         pass
 
@@ -102,8 +102,10 @@ class MapUser:
             ]
             # p1 = [xTotal - 0.5*segWidth*sin(totalAngle), zTotal + 0.5*segWidth*cos(totalAngle)]
             # p2 = [xTotal + 0.5*segWidth*sin(totalAngle), zTotal - 0.5*segWidth*cos(totalAngle)]
-            # p3 = [xTotal - segLength*cos(totalAngle) + 0.5*segWidth*sin(totalAngle), zTotal - segLength*sin(totalAngle) - 0.5*segWidth*cos(totalAngle)]
-            # p4 = [xTotal - segLength*cos(totalAngle) - 0.5*segWidth*sin(totalAngle), zTotal - segLength*sin(totalAngle) + 0.5*segWidth*cos(totalAngle)]
+            # p3 = [xTotal - segLength*cos(totalAngle) + 0.5*segWidth*sin(totalAngle),
+            # zTotal - segLength*sin(totalAngle) - 0.5*segWidth*cos(totalAngle)]
+            # p4 = [xTotal - segLength*cos(totalAngle) - 0.5*segWidth*sin(totalAngle),
+            # zTotal - segLength*sin(totalAngle) + 0.5*segWidth*cos(totalAngle)]
 
             xP = []
             yP = []
@@ -129,7 +131,7 @@ class MapUser:
         rootPose = self.contacts.getAveragePose(19)
         mapHyps = self.mapAlgorithm.mapHyps
 
-        for hypID, mapHyp in mapHyps.items():
+        for _hypID, mapHyp in mapHyps.items():
             # if len(mapHyp.nodePoses) > 0:
             if True:
                 # rootPose = mapHyp.getNodeRawPose(len(mapHyp.nodePoses)-1)
@@ -266,7 +268,7 @@ class MapUser:
 			p4 = [xTotal - segLength*cos(totalAngle) - 0.5*segWidth*sin(totalAngle), zTotal - segLength*sin(totalAngle) + 0.5*segWidth*cos(totalAngle)]
 
 
-	
+
 			xP = []
 			yP = []
 			xP.append(p4[0])
@@ -313,7 +315,7 @@ class MapUser:
         activeHypID = self.mapAlgorithm.activeHypID
         mapHyps = self.mapAlgorithm.mapHyps
 
-        for hypID, mapHyp in mapHyps.items():
+        for _hypID, mapHyp in mapHyps.items():
             if len(mapHyp.nodePoses) > 0:
                 allSplices = mapHyp.getAllSplices2()
                 for sPath in allSplices:
@@ -326,7 +328,7 @@ class MapUser:
                         yP.append(p[1])
                     pylab.plot(xP, yP, color="g", linewidth=2, zorder=1)
 
-        if activeHypID != None:
+        if activeHypID is not None:
             pass
 
             # print "activeHypID:", activeHypID, mapHyps[activeHypID].pathClasses.keys()
@@ -436,7 +438,7 @@ class MapUser:
         # 	raise
 
     def pairDone(self):
-        "pair this last node, and the node before as a paired set for a local pose"
+        # pair this last node, and the node before as a paired set for a local pose
         # node1 = self.nodeHash[self.numNodes-1]
         # node2 = self.nodeHash[self.numNodes-2]
 
@@ -500,7 +502,6 @@ class MapUser:
 
         nodeID = self.currNode.nodeID
         direction = self.currNode.travelDir
-        distEst = 1.0
 
         mapHyp = self.getMaxHyp()
 
@@ -551,8 +552,8 @@ class MapUser:
                 poseData.travelDirs[backNodeID] = self.backNode.travelDir
                 poseData.spatialFeatures[backNodeID] = self.backNode.spatialFeatures
 
-                " the guess process gives a meaningful guess for these node's poses "
-                " before this, it is meaningless "
+                # the guess process gives a meaningful guess for these node's poses
+                # before this, it is meaningless
 
                 estPose2 = self.foreNode.getGlobalGPACPose()
                 estPose3 = self.backNode.getGlobalGPACPose()
@@ -578,7 +579,7 @@ class MapUser:
 
         self.stablePose.setDirection(isForward)
 
-        " if the configuration is a stable pose, the maximum displacement is not exceeded "
+        # if the configuration is a stable pose, the maximum displacement is not exceeded
         if self.stablePose.isStable():
             self.currNode.update()
         else:
@@ -595,12 +596,12 @@ class MapUser:
         activeHypID = self.mapAlgorithm.activeHypID
         mapHyps = self.mapAlgorithm.mapHyps
 
-        if activeHypID != None:
+        if activeHypID is not None:
             return mapHyps[activeHypID]
 
         else:
-            """ return first """
-            for hypID, mapHyp in mapHyps.items():
+            # return first
+            for _hypID, mapHyp in mapHyps.items():
                 return mapHyp
 
         raise
@@ -612,17 +613,17 @@ class MapUser:
         activeHypID = self.mapAlgorithm.activeHypID
         mapHyps = self.mapAlgorithm.mapHyps
 
-        if activeHypID != None:
-            """ return active """
+        if activeHypID is not None:
+            # return active
             print("return active:", nodeID)
             estPose1 = mapHyps[activeHypID].getNodeRawPose(nodeID)
 
             return estPose1
 
         else:
-            """ return first """
+            # return first
             print("return first:", nodeID)
-            for hypID, mapHyp in mapHyps.items():
+            for _hypID, mapHyp in mapHyps.items():
                 if len(mapHyp.nodePoses) > self.numNodes:
                     return mapHyp.getNodeRawPose(nodeID)
 
@@ -632,14 +633,14 @@ class MapUser:
     def isDestReached(self, dest, wayPath, foreAvg=0.0, backAvg=0.0):
         # dest = self.localWayPoints[0]
 
-        "- get splice of wayPath"
+        # - get splice of wayPath
 
-        " - get GPAC of pose "
+        # - get GPAC of pose
         nodeID = self.numNodes - 1
         # hull1, medial1 = computeHullAxis(nodeID, self.nodeHash[nodeID], tailCutOff = False)
 
         # hull2, medial2 = computeHullAxis(nodeID, node2, tailCutOff = False)
-        hull1 = self.mapAlgorithm.poseData.aHulls[nodeID]
+        self.mapAlgorithm.poseData.aHulls[nodeID]
         medial1 = self.mapAlgorithm.poseData.medialAxes[nodeID]
 
         # estPose1 = self.nodeHash[nodeID].getGlobalGPACPose()
@@ -658,7 +659,7 @@ class MapUser:
         globalMedialSpline = SplineFit(points1_offset, smooth=0.1)
         globalMedialPoints = globalMedialSpline.getUniformSamples()
 
-        " - get position of both tips "
+        # - get position of both tips
         frontTip = globalMedialPoints[0]
         backTip = globalMedialPoints[-1]
         frontTipPathPoint = self.getNearestPathPoint(frontTip)
@@ -690,15 +691,15 @@ class MapUser:
 
         destReached = False
         if frontDist >= destDist and destDist >= backDist:
-            " objective achieved!"
+            # objective achieved!
             destReached = True
 
         elif frontDist <= destDist and destDist <= backDist:
-            " objective achieved!"
+            # objective achieved!
             destReached = True
 
         elif goalDist < 0.5:
-            " objective achieved!"
+            # objective achieved!
             destReached = True
 
         print("isDestReached:", destReached, frontMag, backMag, foreAvg, backAvg, goalDist)
@@ -734,7 +735,7 @@ class MapUser:
                 minDist2 = dist
                 minI2 = i
 
-        " find distance between minI1 and minI2 "
+        # find distance between minI1 and minI2
         if minI1 < minI2:
             lowIndex = minI1
             highIndex = minI2 + 1
@@ -754,7 +755,7 @@ class MapUser:
         return totalDist + minDist1 + minDist2
 
     def pathTermVisited(self, termID):
-        for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
+        for _hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
             mapHyp.pathTermVisited(termID)
 
     def selectNextDestination(self):
@@ -766,7 +767,7 @@ class MapUser:
         allTermsVisited = {}
         termToHypID = {}
 
-        " get the termination point and orientation of each path "
+        # get the termination point and orientation of each path
         for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
@@ -790,7 +791,7 @@ class MapUser:
                 self.mapAlgorithm.activeHypID = termToHypID[k]
                 return term, k
 
-        " if all terms visited, reset and go to root "
+        # if all terms visited, reset and go to root
         for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
             mapHyp.resetTerms()
 
@@ -819,7 +820,7 @@ class MapUser:
         allTermsVisited = {}
         termToHypID = {}
 
-        " get the termination point and orientation of each path "
+        # get the termination point and orientation of each path
         for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
@@ -874,7 +875,7 @@ class MapUser:
         self.currNode.obstCallBack(direction)
 
     def saveLocalMap(self):
-        "save the local map"
+        # save the local map
         if self.foreNode != 0:
             self.foreNode.saveMap()
 
@@ -888,7 +889,8 @@ class MapUser:
     def getCurrentNode(self):
         return self.currNode
 
-    " FIXME:  Perhaps this should be moved to the PokeWalls behavior since this the only thing that requires it"
+    # FIXME:  Perhaps this should be moved to the PokeWalls behavior since this the only thing
+    # that requires it
 
     def keepStablePose(self):
         self.stablePose.update()

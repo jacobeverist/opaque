@@ -38,7 +38,7 @@ class StablePose:
 
         if self.maxWidth <= 6:
             """
-			
+
 			if self.count >= 210:
 				for i in range(len(self.valStabs)):
 					self.valStabs[i].initialize(self.probe.getServo(i))
@@ -88,7 +88,7 @@ class StablePose:
 
                     self.isStables[i] = False
 
-        " now find the largest number of consecutive stable joints "
+        # now find the largest number of consecutive stable joints
         self.lowIndex = 0
         self.highIndex = 0
         maxWidth = 0
@@ -117,18 +117,22 @@ class StablePose:
             else:
                 isContiguous = False
 
-        # self.sectFile.write(str(self.lowIndex) + " " + str(self.highIndex) + " " + str(maxWidth) + " " + repr(self.isStables))
+        # self.sectFile.write(str(self.lowIndex) + " " + str(self.highIndex) + " " +
+        # str(maxWidth) + " " + repr(self.isStables))
         # self.sectFile.write("\n")
 
-        # print maxWidth > 0, self.node.rootNode < self.lowIndex , self.node.rootNode > self.highIndex
+        # print maxWidth > 0, self.node.rootNode < self.lowIndex , self.node.rootNode >
+        # self.highIndex
 
         self.maxWidth = self.highIndex - self.lowIndex
 
-        " 1. check if root node is within contiguous stable region or not "
+        # 1. check if root node is within contiguous stable region or not
         if False:
-            # if maxWidth > 0 and (self.node.rootNode < self.lowIndex or self.node.rootNode > self.highIndex):
+            # if maxWidth > 0 and (self.node.rootNode < self.lowIndex or
+            # self.node.rootNode > self.highIndex):
 
-            " 2. if not, compute the root node's new position with respect to a node in stable region "
+            # 2. if not, compute the root node's new position with respect to a node
+            # in stable region
             diff = self.highIndex - self.lowIndex
             diff /= 2
 
@@ -165,12 +169,11 @@ class StablePose:
 			self.node.setEstPose(resultPose)
 		"""
 
-        " 3. compute all the node positions with respect to the root node "
+        # 3. compute all the node positions with respect to the root node
 
-        " compute reference poses "
+        # compute reference poses
         segLength = self.probe.segLength
-        segWidth = self.probe.segWidth
-        numJoints = self.probe.numSegs - 1
+        self.probe.numSegs - 1
 
         xTotal = self.refPoses[self.node.rootNode][0]
         zTotal = self.refPoses[self.node.rootNode][1]
@@ -224,10 +227,9 @@ class StablePose:
         # self.rootFile.write("\n" + str(node.nodeID) + "\n")
         # self.sectFile.write("\n" + str(node.nodeID) + "\n")
 
-        " compute reference poses "
+        # compute reference poses
         segLength = self.probe.segLength
-        segWidth = self.probe.segWidth
-        numJoints = self.probe.numSegs - 1
+        self.probe.numSegs - 1
 
         xTotal = 0.0
         zTotal = 0.0

@@ -31,7 +31,6 @@ def getMultiDeparturePoint(
 ):
 
     CONTIG_DIST = 0.2
-    ORI_DIST = 0.5
 
     isExist1 = False
     isInterior1 = False
@@ -65,7 +64,7 @@ def getMultiDeparturePoint(
 
     # estPose2 = node2.getGlobalGPACPose()
 
-    "Assumption:  one section of the medial axis is closely aligned with the path "
+    # Assumption:  one section of the medial axis is closely aligned with the path
     poseOrigin = Pose(estPose2)
 
     # medialSpline2 = SplineFit(medial2, smooth=0.1)
@@ -140,7 +139,7 @@ def getMultiDeparturePoint(
     # 		angleSum1 += ang1
     # 		angleSum2 += ang2
 
-    " select global path orientation based on which has the smallest angle between tangent vectors "
+    # select global path orientation based on which has the smallest angle between tangent vectors
     # print "getDeparturePoint:", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
     # if angleSum1 > angleSum2:
     # pathPoints = pathPointsReverse
@@ -148,7 +147,7 @@ def getMultiDeparturePoint(
 
     pathPoints = currPath
 
-    " tip angles "
+    # tip angles
     angSum1 = 0.0
     angSum2 = 0.0
     angs1 = []
@@ -167,7 +166,7 @@ def getMultiDeparturePoint(
     angle1 = angSum1 / 10.0 + phi1
     angle2 = angSum2 / 10.0 + phi2
 
-    " invert one angle so opposite tips have opposite angles "
+    # invert one angle so opposite tips have opposite angles
     angle1 = normalizeAngle(angle1 + pi)
 
     print("ang1:", angle1, angs1)
@@ -213,8 +212,9 @@ def getMultiDeparturePoint(
     DEP_DIST = 0.1
     DEP_ANG = pi / 6.0
 
-    " Compute the front and back departure points by finding the inflection point on the distance curve "
-    " these indices become frontDepI and backDepI respectively "
+    # Compute the front and back departure points by finding the inflection point on the
+    # distance curve
+    # these indices become frontDepI and backDepI respectively
     maxFront = distances[0]
     maxBack = distances[-1]
 
@@ -223,7 +223,7 @@ def getMultiDeparturePoint(
         while distances[currI + 3] < maxFront:
             maxFront = distances[currI]
             currI += 1
-    except:
+    except Exception:
         pass
 
     frontDepI = currI
@@ -243,8 +243,9 @@ def getMultiDeparturePoint(
 
     # foreDiffAngle = diffAngle(angle1, forePathAngle)
 
-    """ angle checking assumes that the tip angle and the parent ref angle are not oriented the same way """
-    """ such a circumstance arises from a branch event from a featureless node through an intersection """
+    # angle checking assumes that the tip angle and the parent ref angle are not oriented the
+    # same way
+    # such a circumstance arises from a branch event from a featureless node through an intersection
     newFrontDepI = 4
     while (
         fabs(diffAngle(normalizeAngle(points2_offset[newFrontDepI][2] + pi), forePathAngle))
@@ -256,15 +257,17 @@ def getMultiDeparturePoint(
         else:
             break
 
-    # print "front:", nodeID, frontDepI, distances[frontDepI], frontAngleRefI, forePathIndex, forePathAngle, angle1, foreDiffAngle, newFrontDepI, diffAngle(normalizeAngle(points2_offset[newFrontDepI][2]+pi), forePathAngle)
+    # print "front:", nodeID, frontDepI, distances[frontDepI], frontAngleRefI, forePathIndex,
+    # forePathAngle, angle1, foreDiffAngle, newFrontDepI,
+    # diffAngle(normalizeAngle(points2_offset[newFrontDepI][2]+pi), forePathAngle)
 
-    " FIXME:  index out of bounds case "
+    # FIXME:  index out of bounds case
     currI = 2
     try:
         while distances[-currI - 3] < maxBack:
             maxBack = distances[-currI]
             currI += 1
-    except:
+    except Exception:
         pass
 
     backDepI = len(distances) - currI
@@ -283,8 +286,9 @@ def getMultiDeparturePoint(
 
     # backDiffAngle = diffAngle(angle2, backPathAngle)
 
-    """ angle checking assumes that the tip angle and the parent ref angle are not oriented the same way """
-    """ such a circumstance arises from a branch event from a featureless node through an intersection """
+    # angle checking assumes that the tip angle and the parent ref angle are not oriented the
+    # same way
+    # such a circumstance arises from a branch event from a featureless node through an intersection
     newBackDepI = len(distances) - 5
     while (
         fabs(diffAngle(points2_offset[newBackDepI][2], backPathAngle)) > DEP_ANG
@@ -295,7 +299,9 @@ def getMultiDeparturePoint(
         else:
             break
 
-    # print "back:", nodeID, backDepI, distances[backDepI], backAngleRefI, backPathIndex, backPathAngle, angle2, backDiffAngle, newBackDepI, diffAngle(points2_offset[newBackDepI][2], backPathAngle)
+    # print "back:", nodeID, backDepI, distances[backDepI], backAngleRefI, backPathIndex,
+    # backPathAngle, angle2, backDiffAngle, newBackDepI,
+    # diffAngle(points2_offset[newBackDepI][2], backPathAngle)
 
     foreAngDiffs = []
     # for i in range(0,frontDepI+1):
@@ -309,12 +315,12 @@ def getMultiDeparturePoint(
     for i in range(0, len(points2_offset)):
         backAngDiffs.append(fabs(diffAngle(points2_offset[i][2], backPathAngle)))
 
-    "reset to the maximum distances "
+    # reset to the maximum distances
     maxFront = distances[0]
     maxBack = distances[-1]
 
-    " for all the points matched from the local curve to the path curve "
-    " count the number of times they are matched "
+    # for all the points matched from the local curve to the path curve
+    # count the number of times they are matched
     foo = indices[0 : frontDepI + 1]
     d1 = {}
     for i in set(foo):
@@ -325,7 +331,7 @@ def getMultiDeparturePoint(
     for i in set(foo):
         d2[i] = foo.count(i)
 
-    " find the point that has the most matches "
+    # find the point that has the most matches
     max1 = max(d1, key=d1.get)
     max2 = max(d2, key=d2.get)
 
@@ -336,14 +342,14 @@ def getMultiDeparturePoint(
 
     tipMatch1 = pathPoints[indices[0]]
 
-    " discrepancy distance between tip closest point and average departure point "
+    # discrepancy distance between tip closest point and average departure point
     dist1 = sqrt(
         (tipMatch1[0] - pathPoints[max1][0]) ** 2 + (tipMatch1[1] - pathPoints[max1][1]) ** 2
     )
 
     tipMatch2 = pathPoints[indices[-1]]
 
-    " discrepancy distance between tip closest point and average departure point "
+    # discrepancy distance between tip closest point and average departure point
     dist2 = sqrt(
         (tipMatch2[0] - pathPoints[max2][0]) ** 2 + (tipMatch2[1] - pathPoints[max2][1]) ** 2
     )
@@ -373,15 +379,14 @@ def getMultiDeparturePoint(
         else:
             isInterior2 = True
 
-    maxContig, overlapSum
     contigFrac = float(maxContig) / float(len(points2_offset))
 
     angDiff2 = abs(diffAngle(initPose2[2], estPose2[2]))
 
     print("returning:", angDiff2, contigFrac, overlapSum)
 
-    " sum of closest points on front and back "
-    " select the one with minimal cost "
+    # sum of closest points on front and back
+    # select the one with minimal cost
 
     if False:
         pylab.clf()
@@ -407,7 +412,8 @@ def getMultiDeparturePoint(
 
         pylab.xlim(0, 200)
         pylab.ylim(0, 2)
-        # pylab.title("%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%d,%d,%d,%d" % (frontSum,backSum,frontAvg,backAvg,frontI,backI,max1,max2,d1[max1],d2[max2]))
+        # pylab.title("%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%d,%d,%d,%d" %
+        # (frontSum,backSum,frontAvg,backAvg,frontI,backI,max1,max2,d1[max1],d2[max2]))
         pylab.title(
             "nodeID %d: %1.2f %1.2f %d %d %d %d %1.2f"
             % (nodeID, maxFront, maxBack, len(pathPoints), max1, max2, maxContig, overlapSum)
@@ -490,7 +496,9 @@ def getMultiDeparturePoint(
         # pylab.xlim(-5,10)
         # pylab.ylim(-8,8)
         # pylab.title("nodeID %d: %d %d" % (nodeID, isInterior, isExist))
-        # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d] [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2, angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
+        # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d]
+        # [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2,
+        # angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
         pylab.title(
             "%d %s: [%d,%d] [%d,%d] %1.2f %1.2f %1.2f %1.2f"
             % (
@@ -534,13 +542,14 @@ def getMultiDeparturePoint(
         )
     )
 
-    " if the medial axis does not overlap the path contiguously enough, mark a high discrepancy "
+    # if the medial axis does not overlap the path contiguously enough, mark a high discrepancy
     # if float(maxContig)/float(len(points2_offset)) < 0.4:
     # 	dist1 = 1e100
     # 	dist2 = 1e100
 
     # return departurePoint, isInterior, isExist
-    # return departurePoint1, angle1, isInterior1, isExist1, dist1, departurePoint2, angle2, isInterior2, isExist2, dist2
+    # return departurePoint1, angle1, isInterior1, isExist1, dist1, departurePoint2, angle2,
+    # isInterior2, isExist2, dist2
     return (
         departurePoint1,
         angle1,
@@ -618,7 +627,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum1 += ang1
             angleSum2 += ang2
 
-    " select global path orientation based on which has the smallest angle between tangent vectors "
+    # select global path orientation based on which has the smallest angle between tangent vectors
     print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         # for k in range(len(pathPointsReverse)):
@@ -633,7 +642,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
 
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
-    """orientation detection without SplineFit object"""
+    # orientation detection without SplineFit object
 
     globalPathReverse = deepcopy(globalPath)
     globalPathReverse.reverse()
@@ -652,7 +661,6 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     # pathPoints = globalSpline.getUniformSamples()
     # pathPointsReverse = globalSplineReverse.getUniformSamples()
 
-    overlapMatch = []
     angleSum1 = 0.0
     angleSum2 = 0.0
 
@@ -711,7 +719,7 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
             angleSum1 += ang1
             angleSum2 += ang2
 
-    " select global path orientation based on which has the smallest angle between tangent vectors "
+    # select global path orientation based on which has the smallest angle between tangent vectors
     print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
     if angleSum1 > angleSum2:
         # for k in range(len(pathPointsReverse)):
@@ -740,20 +748,20 @@ def globalOverlapICP_GPU2(
     # globalPlotCount = 0
 
     def computeOffset(point1, point2, ang1, ang2):
-        "corner points and orientations"
+        # corner points and orientations
         corner1Pose = [point1[0], point1[1], ang1]
         corner2Pose = [point2[0], point2[1], ang2]
 
-        " convert the desired intersection point on curve 1 into global coordinates "
+        # convert the desired intersection point on curve 1 into global coordinates
         poseProfile1 = Pose([0.0, 0.0, 0.0])
 
-        " now convert this point into a pose, and perform the inverse transform using corner2Pose "
+        # now convert this point into a pose, and perform the inverse transform using corner2Pose
         desGlobalPose2 = Pose(corner1Pose)
 
-        " perform inverse offset from the destination pose "
+        # perform inverse offset from the destination pose
         negCurve2Pose = desGlobalPose2.doInverse(corner2Pose)
 
-        " relative pose between pose 1 and pose 2 to make corners coincide and same angle "
+        # relative pose between pose 1 and pose 2 to make corners coincide and same angle
         resPose2 = desGlobalPose2.convertLocalOffsetToGlobal(negCurve2Pose)
         localOffset = poseProfile1.convertGlobalPoseToLocal(resPose2)
 
@@ -799,8 +807,8 @@ def globalOverlapICP_GPU2(
 
     currPose = computeOffset(point1, point2, ang1, ang2 + currAng)
 
-    " transform the new pose "
-    poseOrigin = Pose(currPose)
+    # transform the new pose
+    Pose(currPose)
 
     costThresh = 0.004
     # minMatchDist = 2.0
@@ -809,22 +817,25 @@ def globalOverlapICP_GPU2(
 
     startIteration = numIterations
 
-    " set the initial guess "
-    poseOrigin = Pose(currPose)
+    # set the initial guess
+    Pose(currPose)
 
-    " sample a series of points from the medial curves "
-    " augment points with point-to-line covariances "
-    " treat the points with the point-to-line constraint "
+    # sample a series of points from the medial curves
+    # augment points with point-to-line covariances
+    # treat the points with the point-to-line constraint
     globalPoints = addGPACVectorCovariance(
         globalSpline.getUniformSamples(), high_var=0.05, low_var=0.001
     )
-    # globalPoints = addGPACVectorCovariance(globalSpline.getUniformSamples(),high_var=0.05, low_var = 0.05)
-    # localPoints = addGPACVectorCovariance(localSpline.getUniformSamples(),high_var=0.05, low_var = 0.001)
+    # globalPoints = addGPACVectorCovariance(globalSpline.getUniformSamples(),high_var=0.05,
+    # low_var = 0.05)
+    # localPoints = addGPACVectorCovariance(localSpline.getUniformSamples(),high_var=0.05,
+    # low_var = 0.001)
     points = addGPACVectorCovariance(medialSpline.getUniformSamples(), high_var=0.05, low_var=0.001)
-    # points = addGPACVectorCovariance(medialSpline.getUniformSamples(),high_var=0.05, low_var = 0.05)
+    # points = addGPACVectorCovariance(medialSpline.getUniformSamples(),high_var=0.05, low_var
+    # = 0.05)
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points_offset = []
 
     globalPoly = []
@@ -832,16 +843,16 @@ def globalOverlapICP_GPU2(
         globalPoly.append([p[0], p[1]])
 
     while True:
-        " find the matching pairs "
+        # find the matching pairs
         match_pairs = []
 
-        " transform the target Hull with the latest offset "
+        # transform the target Hull with the latest offset
         points_offset = []
         for p in points:
             result = dispPoint(p, currPose)
             points_offset.append(result)
 
-        " transformed points without associated covariance "
+        # transformed points without associated covariance
         # posePoly = []
         # for p in points_offset:
         # 	posePoly.append([p[0],p[1]])
@@ -850,8 +861,10 @@ def globalOverlapICP_GPU2(
 
         # print points_offset
 
-        # cProfile.run('match_pairs = matchPairs(points, points_offset, globalPoints, minMatchDist)', 'match_prof')
-        # cProfile.runctx('match_pairs = matchPairs(points, points_offset, globalPoints, minMatchDist)', globals(), locals(), 'match_prof')
+        # cProfile.run('match_pairs = matchPairs(points, points_offset, globalPoints,
+        # minMatchDist)', 'match_prof')
+        # cProfile.runctx('match_pairs = matchPairs(points, points_offset, globalPoints,
+        # minMatchDist)', globals(), locals(), 'match_prof')
 
         match_pairs = matchPairs(points, points_offset, globalPoints, minMatchDist)
 
@@ -862,29 +875,33 @@ def globalOverlapICP_GPU2(
 		for i in range(len(globalPoints)):
 			p_1 = globalPoly[i]
 			#p_1 = localPoly[i]
-	
+
 			if isInCircle(p_1, radius2, center2):
-		
+
 				" for every point of B, find it's closest neighbor in transformed A "
 				p_2, i_2, minDist = findClosestPointInA(points_offset, p_1)
-	
+
 				if minDist <= minMatchDist:
-		
+
 					" add to the list of match pairs less than 1.0 distance apart "
 					" keep A points and covariances untransformed "
 					C2 = points[i_2][2]
-					
+
 					C1 = globalPoints[i][2]
-	
+
 					" we store the untransformed point, but the transformed covariance of the A point "
 					match_pairs.append([points[i_2],globalPoints[i],C1,C2])
 		"""
         # input_GPU = convertToGPU(match_pairs)
 
-        # oldCost = medialOverlapCostFunc([currU, currAng], match_pairs, globalSpline, medialSpline, uHigh, uLow, u1)
-        # oldCost = medialOverlapCostFunc_GPU([currU, currAng], input_GPU, len(match_pairs), globalSpline, medialSpline, uHigh, uLow, u1)
+        # oldCost = medialOverlapCostFunc([currU, currAng], match_pairs, globalSpline,
+        # medialSpline, uHigh, uLow, u1)
+        # oldCost = medialOverlapCostFunc_GPU([currU, currAng], input_GPU,
+        # len(match_pairs), globalSpline, medialSpline, uHigh, uLow, u1)
 
-        # newParam = scipy.optimize.fmin(medialOverlapCostFunc_GPU, [currU,currAng], [input_GPU, len(match_pairs), globalSpline, medialSpline, uHigh, uLow, u1], disp = 0)
+        # newParam = scipy.optimize.fmin(medialOverlapCostFunc_GPU, [currU,currAng],
+        # [input_GPU, len(match_pairs), globalSpline, medialSpline, uHigh, uLow, u1], disp
+        # = 0)
 
         flatMatchPairs = []
         for pair in match_pairs:
@@ -910,8 +927,8 @@ def globalOverlapICP_GPU2(
 
         """
 		globalPlotCount
-		
-		saveFile = ""	
+
+		saveFile = ""
 		saveFile += "flatMatchPairs = " + repr(flatMatchPairs) + "\n"
 		saveFile += "len(matchPairs) = " + repr(len(match_pairs)) + "\n"
 		saveFile += "u1 = " + repr(u1) + "\n"
@@ -929,7 +946,7 @@ def globalOverlapICP_GPU2(
 				f = open("icpInput_%04u.txt" % (globalPlotCount), 'w')
 				f.write(saveFile)
 				f.close()
-			except:
+			except Exception:
 				pass
 			else:
 				isWritten = True
@@ -945,15 +962,18 @@ def globalOverlapICP_GPU2(
             c_poses_2,
             len(poses_1),
         )
-        # newParam, newCost = nelminICP.ICPmin(flatMatchPairs, len(match_pairs), initGuess, c_poses_1, c_poses_2, len(poses_1))
+        # newParam, newCost = nelminICP.ICPmin(flatMatchPairs, len(match_pairs),
+        # initGuess, c_poses_1, c_poses_2, len(poses_1))
 
         # os.remove("icpInput_%04u.txt" % (globalPlotCount))
 
         newU = newParam[0]
         newAng = newParam[1]
 
-        # newCost = medialOverlapCostFunc([newU, newAng], match_pairs, globalSpline, medialSpline, uHigh, uLow, u1)
-        # newCost = medialOverlapCostFunc_GPU([newU, newAng], input_GPU, len(match_pairs), globalSpline, medialSpline, uHigh, uLow, u1)
+        # newCost = medialOverlapCostFunc([newU, newAng], match_pairs, globalSpline,
+        # medialSpline, uHigh, uLow, u1)
+        # newCost = medialOverlapCostFunc_GPU([newU, newAng], input_GPU, len(match_pairs),
+        # globalSpline, medialSpline, uHigh, uLow, u1)
 
         # saveStr = ""
         # saveStr += "initGuess = " + repr(initGuess) + '\n'
@@ -967,7 +987,7 @@ def globalOverlapICP_GPU2(
         # f.close()
 
         # exit()
-        " set the current parameters "
+        # set the current parameters
         currAng = normalizeAngle(newAng)
         currU = newU
 
@@ -992,7 +1012,8 @@ def globalOverlapICP_GPU2(
 
         currPose = computeOffset(point1, point2, ang1, ang2 + currAng)
 
-        # check for convergence condition, different between last and current cost is below threshold
+        # check for convergence condition, different between last and current cost is
+        # below threshold
 
         isTerminate = False
         if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
@@ -1008,7 +1029,7 @@ def globalOverlapICP_GPU2(
         # if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
         # 	break
 
-        " update after check for termination condition "
+        # update after check for termination condition
         lastCost = newCost
 
         numIterations += 1
@@ -1016,10 +1037,10 @@ def globalOverlapICP_GPU2(
         if isTerminate:
             break
 
-    " draw final position "
+    # draw final position
     if plotIter:
-        " set the origin of pose 1 "
-        poseOrigin = Pose(currPose)
+        # set the origin of pose 1
+        Pose(currPose)
 
         pylab.clf()
         pylab.axes()
@@ -1073,7 +1094,7 @@ def globalOverlapICP_GPU2(
         pylab.savefig("spline_plot_%04u.png" % globalPlotCount)
         pylab.clf()
 
-        " save inputs "
+        # save inputs
         # saveFile = ""
         # saveFile += "initGuess = " + repr(initGuess) + "\n"
         # saveFile += "globalPath = " + repr(globalPath) + "\n"
@@ -1155,7 +1176,7 @@ def findClosestPointInA(a_trans, b):
             minDist = dist
             min_i = i
 
-    if minPoint != None:
+    if minPoint is not None:
         return minPoint, min_i, minDist
     else:
         raise
@@ -1188,7 +1209,7 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
 
         # print "call", i, vecPoints2
 
-        " for every transformed point of A, find it's closest neighbor in B "
+        # for every transformed point of A, find it's closest neighbor in B
         try:
             p_1, minI, minDist = findClosestPointWithAngle(vecPoints1, p_2, pi / 8.0)
             # print "findClosest:", p_1, minI, minDist
@@ -1197,9 +1218,9 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
                 C2 = curvePoints2[i][2]
                 C1 = curvePoints1[minI][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 support_pairs.append([curvePoints2[i], curvePoints1[minI], C2, C1])
-        except:
+        except Exception:
             pass
 
     # print "numPairs:", len(support_pairs)
@@ -1250,7 +1271,7 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
     return cost
 
 
-" displace the point by the offset only.  No covariance "
+# displace the point by the offset only.  No covariance
 
 
 def dispOffset(p, offset):
@@ -1266,7 +1287,7 @@ def dispOffset(p, offset):
     return p_off
 
 
-" displace the point by the offset plus modify it's covariance "
+# displace the point by the offset plus modify it's covariance
 
 
 def dispPoint(p, offset):

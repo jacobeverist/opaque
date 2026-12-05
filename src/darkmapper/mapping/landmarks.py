@@ -6,21 +6,23 @@ from .shoots import computeGlobalControlPoses
 
 
 def nodeToGlobalLandmarks(
-    controlPoses, pathIDs, parentHash, nodeLandmarks, pathClasses, exemptNodes=[]
+    controlPoses, pathIDs, parentHash, nodeLandmarks, pathClasses, exemptNodes=None
 ):
 
     # print "nodeLandmarks:", nodeLandmarks
 
+    if exemptNodes is None:
+        exemptNodes = []
     controlPoses_G = computeGlobalControlPoses(controlPoses, parentHash)
 
-    """ collect landmarks that we can localize against """
+    # collect landmarks that we can localize against
     landmarks_G = []
     for pathID in pathIDs:
         nodeSet = pathClasses[pathID]["nodeSet"]
-        currFrame_L = Pose(controlPoses[pathID])
+        Pose(controlPoses[pathID])
 
         for nodeID in nodeSet:
-            if nodeLandmarks[pathID][nodeID] != None:
+            if nodeLandmarks[pathID][nodeID] is not None:
                 landmarkPoint_N, threshN, landName = nodeLandmarks[pathID][nodeID]
 
                 currFrame_G = Pose(controlPoses_G[pathID])
@@ -53,15 +55,15 @@ def getNodeLandmark(nodeID, poseData):
     targetNodeLandmark_N = None
     spatialFeature = poseData.spatialFeatures[nodeID][0]
 
-    if spatialFeature["bloomPoint"] != None:
+    if spatialFeature["bloomPoint"] is not None:
         landmarkPoint_N = spatialFeature["bloomPoint"]
         targetNodeLandmark_N = (landmarkPoint_N, BLOOM_THRESH, "bloomPoint")
 
-    elif spatialFeature["archPoint"] != None:
+    elif spatialFeature["archPoint"] is not None:
         landmarkPoint_N = spatialFeature["archPoint"]
         targetNodeLandmark_N = (landmarkPoint_N, ARCH_THRESH, "archPoint")
 
-    elif spatialFeature["inflectionPoint"] != None:
+    elif spatialFeature["inflectionPoint"] is not None:
         landmarkPoint_N = spatialFeature["inflectionPoint"]
         targetNodeLandmark_N = (landmarkPoint_N, BEND_THRESH, "bendPoint")
 
@@ -81,14 +83,13 @@ def computeConsistency(landmarks_G):
             p2 = landmarks_G[j][0]
             thresh2 = landmarks_G[j][1]
 
-            maxThresh = thresh1
             if thresh2 > thresh1:
-                maxThresh = thresh2
+                pass
 
             dist0 = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
             if dist0 < LANDMARK_THRESH:
-                """ square of the distance """
+                # square of the distance
                 # poseSum += sqrt(dist0*dist0/(maxThresh*maxThresh))
 
                 poseSum += sqrt(dist0 * dist0 / (thresh1 * thresh1 + thresh2 * thresh2))

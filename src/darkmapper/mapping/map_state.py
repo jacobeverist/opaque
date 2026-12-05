@@ -35,10 +35,10 @@ from .spline_fit import SplineFit
 pylab.ioff()
 
 
-" 1) probability that a path is the same as another path "
-" 2) new ID for each new path "
-" 3) test fitness of being its own path and being the same as other path "
-" 4) collapse path to old path if pass threshold "
+# 1) probability that a path is the same as another path
+# 2) new ID for each new path
+# 3) test fitness of being its own path and being the same as other path
+# 4) collapse path to old path if pass threshold
 
 """
 Path Data Structure
@@ -46,33 +46,34 @@ Path Data Structure
 parentID: int, the parent path ID
 branchNodeID: int, the node from which the branching point is computed
 localJunctionPose: [float*3], the pose of the branching point in local coordinates of branchNodeID
-sameProb: dict of floats for each pathID indicating probability this path is the same as older path 
+sameProb: dict of floats for each pathID indicating probability this path is the same as older path
 
 """
 
-" Likeness Test "
-" 1) % overlap of two paths via ICP "
-" 2) successful overlap of member nodes translated to old path "
-" 2a) maintain separate set of intra-path constraints for each path "
-" 2b) measure X_theta error for each path hypothesis "
+# Likeness Test
+# 1) % overlap of two paths via ICP
+# 2) successful overlap of member nodes translated to old path
+# 2a) maintain separate set of intra-path constraints for each path
+# 2b) measure X_theta error for each path hypothesis
 
-" New Path Condition "
-" 1) any new departure automatically creates a new path "
-" 2) a new departure that does not overlap correctly creates a new path "
-
-
-" Overlap State "
-" 1) perform best overlap of each splice "
-" 2) perform ICP of each splice "
-" 3) maintain path-state machine to keep track of overlaps and directions and likely configurations "
-" 4) extract path-state from particle filter motion estimation and subsequent ICP fit on splice "
+# New Path Condition
+# 1) any new departure automatically creates a new path
+# 2) a new departure that does not overlap correctly creates a new path
 
 
-" FIXME:  Branch direction does not seem to be used properly yet.  Only used in getOverlapDeparture() "
+# Overlap State
+# 1) perform best overlap of each splice
+# 2) perform ICP of each splice
+# 3) maintain path-state machine to keep track of overlaps and directions and likely configurations
+# 4) extract path-state from particle filter motion estimation and subsequent ICP fit on splice
+
+
+# FIXME:  Branch direction does not seem to be used properly yet.  Only used in
+# getOverlapDeparture()
 
 """
 
-Things that are happening with the data set with branches 
+Things that are happening with the data set with branches
 -----------
 
 Second branch detection fails because is deemed "similar" in departure angle to path 1.
@@ -81,7 +82,7 @@ Paradoxically, this node is not added to the similar path and is instead added t
 This is because the similar path 1 is not part of the orderedOverlap set.
 
 When the next instance of branch detection occurs, it is determined to be successful because of both dist and ang diff.
-However, this new branch eventually is constrained to the junction where it actually belongs and on top of the node 
+However, this new branch eventually is constrained to the junction where it actually belongs and on top of the node
 with the previous branch detection fail.  The mechanism of how this happens is?   NOTE:  This happened because of a bug in my code
 that allowed cross-path constraints between member nodes (node path membership always returned True).  Remarkably, there were no map errors from this permissiveness.
 
@@ -90,35 +91,39 @@ but not properly merged or constrained.
 
 """
 
-" 1) splice is signified by the paired terminals (t0,t1) "
-" 2) splice can only change by one terminal.  (t0,t1) -> (t0,t2) "
-" assume at most 3 paths for possible splice states "
+# 1) splice is signified by the paired terminals (t0,t1)
+# 2) splice can only change by one terminal.  (t0,t1) -> (t0,t2)
+# assume at most 3 paths for possible splice states
 
-" junctions indexed by their pathID "
-" terminals indexed by pathID+1,  root is 0 and 1 "
-" t%u % (pathID+1) dictionary returns pathID and index "
-" j%u % (pathID) dictionary returns pathID and index "
+# junctions indexed by their pathID
+# terminals indexed by pathID+1,  root is 0 and 1
+# t%u % (pathID+1) dictionary returns pathID and index
+# j%u % (pathID) dictionary returns pathID and index
 
-" 3) splice state for node0 and node1 are same or separate by one terminal delta "
-" 4) splice state for node2 and node3 are at most one delta away from node0 and node1 "
-" 5) generate possible splice states for node2 given splice state of node0 "
-" 6) apply displacement of node2 from node0's position for every given splice "
-" 7) compute its fit according to getMultiDeparture(), classifying by matchCount, cost, and contiguity (or ICP?) (see selectSplice function)"
-" 8) select its most likely splice state "
-" 9) repeat for node1 and node3 "
-" 10) difference of splice state between node2 and node3 is at most 1, but usually zero "
+# 3) splice state for node0 and node1 are same or separate by one terminal delta
+# 4) splice state for node2 and node3 are at most one delta away from node0 and node1
+# 5) generate possible splice states for node2 given splice state of node0
+# 6) apply displacement of node2 from node0's position for every given splice
+# 7) compute its fit according to getMultiDeparture(), classifying by matchCount, cost, and
+# contiguity (or ICP?) (see selectSplice function)
+# 8) select its most likely splice state
+# 9) repeat for node1 and node3
+# 10) difference of splice state between node2 and node3 is at most 1, but usually zero
 
 
-" FIXME: branch from set of ordered overlap pathIDs (0,2) selects 2 as the parent, but should really be 0 "
-" How did it overlap with 2 in the first place?  It departed from 0, but selected 2 as parent since it's the terminating pathID "
-" 2 was marked positive by overlapCondition since it was parallel to 2 within the minMatchDist of 1.0 "
+# FIXME: branch from set of ordered overlap pathIDs (0,2) selects 2 as the parent, but should
+# really be 0
+# How did it overlap with 2 in the first place?  It departed from 0, but selected 2 as parent
+# since it's the terminating pathID
+# 2 was marked positive by overlapCondition since it was parallel to 2 within the minMatchDist of
+# 1.0
 
 
 @logFunction
 def computePathAngleVariance(pathSamples):
     pathVar = []
 
-    " compute the local variance of the angle "
+    # compute the local variance of the angle
     VAR_WIDTH = 40
     for i in range(len(pathSamples)):
         lowK = i - VAR_WIDTH // 2
@@ -152,10 +157,10 @@ def computePathAngleVariance(pathSamples):
 
 class MapState:
     def __init__(self, poseData, hypothesisID, args=None):
-        """raw sensor data products"""
+        # raw sensor data products
         self.poseData = deepcopy(poseData)
 
-        """ pose particles for different combinations of poses and branch points """
+        # pose particles for different combinations of poses and branch points
         # self.numPoseParticles = 100
         # self.numPoseParticles = 40
 
@@ -172,10 +177,10 @@ class MapState:
 
         self.parentParticle = None
 
-        """ max index of particle """
+        # max index of particle
         self.currMaxIndex = 0
 
-        """ pose information for each of the spatial map nodes """
+        # pose information for each of the spatial map nodes
         self.isNodeBranching = {}
         self.nodeRawPoses = {}
         self.nodePoses = {}
@@ -183,20 +188,20 @@ class MapState:
         self.gndRawPoses = {}
         self.origPoses = {}
 
-        """ evaluation result of map consistency """
+        # evaluation result of map consistency
         self.utility = 0.0
 
-        """ if a branching decision was made, and this is the no-branch state """
+        # if a branching decision was made, and this is the no-branch state
         self.isNotBranched = False
 
-        """ criteria for rejecting this map state """
+        # criteria for rejecting this map state
         self.mapOverlapSum = 0.0
         self.isNoLocalize = False
 
-        """ unique ID for this MapState instantation """
+        # unique ID for this MapState instantation
         self.hypothesisID = hypothesisID
 
-        """ the alpha hull and maximum length path of shoot skeleton """
+        # the alpha hull and maximum length path of shoot skeleton
         self.paths = {0: []}
         self.hulls = {0: []}
         self.localPaths = {0: []}
@@ -205,10 +210,10 @@ class MapState:
         self.branchDiverges = {0: True}
         self.branchDivergeCount = {0: 0}
 
-        """ intermediate data structure for computing the shoot skeleton """
+        # intermediate data structure for computing the shoot skeleton
         self.localLeaf2LeafPathJunctions = {}
 
-        """ membership, parent-relationship, branch point, and control point for a shoot """
+        # membership, parent-relationship, branch point, and control point for a shoot
         self.pathClasses = {}
         self.pathClasses[0] = {
             "parentID": None,
@@ -223,32 +228,32 @@ class MapState:
             "controlPose": [0.0, 0.0, 0.0],
         }
 
-        """ number of shoots in the current map state """
+        # number of shoots in the current map state
         self.pathIDs = 1
 
-        """ travel destinations on the shoot map """
+        # travel destinations on the shoot map
         # self.pathTermsVisited = {-1: False, 0: False}
         self.pathTermsVisited = {}
         self.pathTermsData = {}
         self.pathTerms = {}
 
-        """ number of branch hypotheses and spacing between them for a branch point distribution """
+        # number of branch hypotheses and spacing between them for a branch point distribution
         self.DIV_LEN = 0.2
         self.NUM_BRANCHES = 5
         # self.DIV_LEN = 0.1
         # self.NUM_BRANCHES = 1
 
-        """ the entrance point of the environment """
+        # the entrance point of the environment
         self.rootPoint = [-3.2, 0.0]
 
-        """ data structures for computing splices on the shoot map """
+        # data structures for computing splices on the shoot map
         self.allSplices = {}
         self.allSplices2 = {}
         self.isChanged = True
 
         self.shootIDs = 1
 
-        """ plotting colors """
+        # plotting colors
         self.colors = []
 
         self.colors.append([127, 127, 255])
@@ -263,10 +268,10 @@ class MapState:
             color[1] = float(color[1]) / 256.0
             color[2] = float(color[2]) / 256.0
 
-        for i in range(1000):
+        for _i in range(1000):
             self.colors.append((random.random(), random.random(), random.random()))
 
-        """ plot counts """
+        # plot counts
         self.alphaPlotCount = 0
         self.medialCount = 0
         self.topCount = 0
@@ -298,7 +303,7 @@ class MapState:
 
         localOffset = gpacProfile.convertGlobalPoseToLocal(self.nodeRawPoses[nodeID])
 
-        " go back and convert this from GPAC pose to estPose "
+        # go back and convert this from GPAC pose to estPose
         newProfile = Pose(newPose)
         newEstPose = newProfile.convertLocalOffsetToGlobal(localOffset)
 
@@ -315,7 +320,7 @@ class MapState:
         for pathID in allPathIDs:
             if nodeID in self.pathClasses[pathID]["nodeSet"]:
                 if pathID != 0:
-                    """ convert the controlPose to coordinates local to the parent frame """
+                    # convert the controlPose to coordinates local to the parent frame
                     shootControlPose = globalControlPoses[pathID]
                     currFrame = Pose(shootControlPose)
                     localNodePose = currFrame.convertGlobalPoseToLocal(newPose)
@@ -347,19 +352,17 @@ class MapState:
                 newPose = maxParticle.junctionData[pathID]["localNodePoses"][nodeID]
                 self.pathClasses[pathID]["localNodePoses"][nodeID] = newPose
 
-        """ change to the maximum likelihood branch position as well """
+        # change to the maximum likelihood branch position as well
 
-        """ maximum likelihood pose particle """
+        # maximum likelihood pose particle
         maxParticle = particleDist2[maxIndex]
         partBranchTupleIndex = maxParticle.maxLikelihoodBranch
-        branchArcDists = maxParticle.branchArcDists
-        branchControls = maxParticle.branchControls
 
         branchPathIDs = deepcopy(allPathIDs)
         branchPathIDs.remove(0)
         branchPathIDs.sort()
 
-        if partBranchTupleIndex != None:
+        if partBranchTupleIndex is not None:
             branchResult = self.jointBranchEvaluations[partBranchTupleIndex]
         else:
             branchResult = None
@@ -367,9 +370,9 @@ class MapState:
         for k in range(len(branchPathIDs)):
             pathID = branchPathIDs[k]
 
-            if partBranchTupleIndex != None:
-                """ maximum likelihood branch point within maximum likelihood pose particle """
-                """ update of canonical branch point from maximum likelihood branch point """
+            if partBranchTupleIndex is not None:
+                # maximum likelihood branch point within maximum likelihood pose particle
+                # update of canonical branch point from maximum likelihood branch point
                 arcDist = partBranchTupleIndex[k]
                 controlPose_P = self.branchControlPoses[pathID][arcDist]
 
@@ -390,13 +393,13 @@ class MapState:
 
                 print("updating local tip point", self.hypothesisID, pathID, tipPoint_L)
 
-                """ FIXME:  was recycling the angle, but now we are regenerating it """
+                # FIXME:  was recycling the angle, but now we are regenerating it
                 self.setLocalJunctionPose(pathID, branchPose_L)
                 self.setLocalTipPoint(pathID, tipPoint_L)
 
-        """ update the recent nodes if we are displaced """
+        # update the recent nodes if we are displaced
 
-        """ update the visible nodes, self.nodePoses """
+        # update the visible nodes, self.nodePoses
         controlPoses = deepcopy(self.getControlPoses())
         globalControlPoses = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
@@ -413,12 +416,12 @@ class MapState:
 
                 nodePose_G = currFrame_G.convertLocalOffsetToGlobal(newPose_C)
 
-                """ get the relationship between current gpac and raw poses """
+                # get the relationship between current gpac and raw poses
                 oldGPACPose = self.getNodePose(nodeID)
                 gpacProfile = Pose(oldGPACPose)
                 localOffset = gpacProfile.convertGlobalPoseToLocal(self.nodeRawPoses[nodeID])
 
-                " go back and convert this from GPAC pose to estPose "
+                # go back and convert this from GPAC pose to estPose
                 newProfile = Pose(nodePose_G)
                 newEstPose = newProfile.convertLocalOffsetToGlobal(localOffset)
                 self.nodeRawPoses[nodeID] = newEstPose
@@ -458,14 +461,11 @@ class MapState:
 
         pathID = 0
         avgDist = (dist0 + dist1) / 2.0
-        spliceID = ("t0", "t1")
-
-        part = (pathID, avgDist, ("t0", "t1"))
 
         numParticles = self.poseParticles["numParticles"]
         initDist2 = []
 
-        " create the initial particle distibution "
+        # create the initial particle distibution
         while len(initDist2) < numParticles:
             hypDist = random.gauss(avgDist, 0.5)
 
@@ -488,13 +488,13 @@ class MapState:
     def batchDisplaceParticles(self, nodeID0, nodeID1):
 
         batchJobs = []
-        pathIDs = self.getPathIDs()
+        self.getPathIDs()
         parentPathIDs = self.getParentHash()
 
         controlPoses = deepcopy(self.getControlPoses())
-        controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
+        computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-        """ collect landmarks that we can localize against """
+        # collect landmarks that we can localize against
         candLandmarks_G = nodeToGlobalLandmarks(
             self.getControlPoses(),
             self.getPathIDs(),
@@ -517,7 +517,7 @@ class MapState:
             prevPose0 = part.prevPose0
             prevPose1 = part.prevPose1
 
-            """ this is a candidate replacement support curve """
+            # this is a candidate replacement support curve
             # currSplice0 = part.spliceCurve
 
             staticSplicedPaths0 = []
@@ -528,10 +528,14 @@ class MapState:
                 staticSplicedPaths0.append(sPath["skelPath"])
             for sPath in sPaths1:
                 staticSplicedPaths1.append(sPath["skelPath"])
-            # staticSplicedPaths0, spliceTerms0, staticSplicePathIDs0 = self.getSplicesByNearJunction2(hypPose0)
-            # staticSplicedPaths1, spliceTerms1, staticSplicePathIDs1 = self.getSplicesByNearJunction2(hypPose1)
+            # staticSplicedPaths0, spliceTerms0, staticSplicePathIDs0 =
+            # self.getSplicesByNearJunction2(hypPose0)
+            # staticSplicedPaths1, spliceTerms1, staticSplicePathIDs1 =
+            # self.getSplicesByNearJunction2(hypPose1)
 
-            # batchJobs.append([self.poseData, part, particleIndex, nodeID1, prevPose0, prevPose1, hypPose0, hypPose1, [], staticSplicedPaths0, staticSplicedPaths1, candLandmarks_G, targetNodeLandmarks_N])
+            # batchJobs.append([self.poseData, part, particleIndex, nodeID1,
+            # prevPose0, prevPose1, hypPose0, hypPose1, [], staticSplicedPaths0,
+            # staticSplicedPaths1, candLandmarks_G, targetNodeLandmarks_N])
             batchJobs.append(
                 [
                     self.poseData,
@@ -567,16 +571,14 @@ class MapState:
         # targetNodeLandmarks_N[nodeID0] = getNodeLandmark(nodeID0, self.poseData)
         # targetNodeLandmarks_N[nodeID1] = getNodeLandmark(nodeID1, self.poseData)
 
-        """ evaluate the landmark consistency to select the max hypothesis """
+        # evaluate the landmark consistency to select the max hypothesis
         landmarkPoint0_N = targetNodeLandmarks_N[nodeID0]
         landmarkPoint1_N = targetNodeLandmarks_N[nodeID1]
 
         minSum = 1e100
-        minPartIndex = self.currMaxIndex
         maxLandmarkSum = 0.0
-        maxPartIndex = 0
 
-        if landmarkPoint0_N != None or landmarkPoint1_N != None:
+        if landmarkPoint0_N is not None or landmarkPoint1_N is not None:
             for partIndex in range(len(particleDist2)):
                 part = particleDist2[partIndex]
 
@@ -588,7 +590,7 @@ class MapState:
                 poseFrame0_G = Pose(currPose0)
                 poseFrame1_G = Pose(currPose1)
 
-                if landmarkPoint0_N != None:
+                if landmarkPoint0_N is not None:
                     landmarkPoint0_G = (
                         poseFrame0_G.convertLocalToGlobal(landmarkPoint0_N[0]),
                         landmarkPoint0_N[1],
@@ -598,7 +600,7 @@ class MapState:
 
                     print("landmark0:", landmarkPoint0_G)
 
-                if landmarkPoint1_N != None:
+                if landmarkPoint1_N is not None:
                     landmarkPoint1_G = (
                         poseFrame1_G.convertLocalToGlobal(landmarkPoint1_N[0]),
                         landmarkPoint1_N[1],
@@ -616,11 +618,9 @@ class MapState:
 
                 if currSum < minSum:
                     minSum = currSum
-                    minPartIndex = partIndex
 
                 if currSum > maxLandmarkSum:
                     maxLandmarkSum = currSum
-                    maxPartIndex = partIndex
 
         maxProb = 0.0
         maxPart = 0
@@ -628,17 +628,16 @@ class MapState:
         for partIndex in range(len(particleDist2)):
             part = particleDist2[partIndex]
             currProb0 = part.displaceProb0
-            currProb1 = part.displaceProb1
 
             poseLandmarkSum = part.landmarkSum
 
-            """ check to avoid divide by zero """
+            # check to avoid divide by zero
             if maxLandmarkSum > 0.0:
                 if maxLandmarkSum > poseLandmarkSum:
                     newProb0 = currProb0 * ((maxLandmarkSum - poseLandmarkSum) / maxLandmarkSum)
                     # newProb0 = (maxLandmarkSum-poseLandmarkSum)/maxLandmarkSum
                 else:
-                    """ maximum landmark cost, means utility is zeroed """
+                    # maximum landmark cost, means utility is zeroed
                     newProb0 = 0.0
             else:
                 newProb0 = currProb0
@@ -653,7 +652,7 @@ class MapState:
         # self.currMaxIndex = minPartIndex
         self.currMaxIndex = maxPart
 
-        """ change to the maximum likelihood branch position as well """
+        # change to the maximum likelihood branch position as well
         # self.updateMaxParticle(self.currMaxIndex)
         self.setNodePose(nodeID0, deepcopy(particleDist2[self.currMaxIndex].pose0))
         self.setNodePose(nodeID1, deepcopy(particleDist2[self.currMaxIndex].pose1))
@@ -666,7 +665,7 @@ class MapState:
 
         poseData = self.poseData
 
-        """ smoothed and vectored root path """
+        # smoothed and vectored root path
 
         staticSplicedPaths = []
         sPaths0 = self.getAllSplices2()
@@ -679,7 +678,7 @@ class MapState:
         updateCount = self.poseParticles["updateCount"]
         particleDist2 = self.poseParticles["snapshots2"][0]
 
-        nodePose0 = self.getNodePose(nodeID0)
+        self.getNodePose(nodeID0)
 
         pathIDs = self.getPathIDs()
 
@@ -707,7 +706,7 @@ class MapState:
         medial0_vec = medialSpline0.getUniformSamples()
         medial1_vec = medialSpline1.getUniformSamples()
 
-        """ FIXME:  convert particle to control matrix and switch to local controls """
+        # FIXME:  convert particle to control matrix and switch to local controls
 
         """
 		1.  First, for given pose, compute distance to each junction point for each branch point distribution
@@ -772,7 +771,8 @@ class MapState:
                     parentID = parentPathIDs[pathID]
                     pathSpline = pathSplines[parentID]
 
-                    """ this is the point where the control pose gets erroneously moved back onto the longest path """
+                    # this is the point where the control pose gets
+                    # erroneously moved back onto the longest path
                     controlPose = part.junctionData[pathID]["controlPose"]
                     minDist, controlUVal, newControlPose = pathSpline.findClosestPoint(controlPose)
                     arcDist = pathSpline.dist_u(controlUVal)
@@ -794,7 +794,7 @@ class MapState:
                     # self.branchControlPoses = {}
                     # self.branchArcDists = {}
 
-                    """ bin the arc distances, and then compute discrete problem set """
+                    # bin the arc distances, and then compute discrete problem set
                     for pathID in branchPathIDs:
                         minArcDiff = 1e100
                         minIndex = 0
@@ -810,7 +810,7 @@ class MapState:
                                 minArcDiff = diff
                                 minIndex = k
 
-                        """ determine the range of values for this particular branch """
+                        # determine the range of values for this particular branch
                         newArcDist = self.branchArcDists[pathID][minIndex]
                         if origBranchDists[pathID] < JOINT_DIST:
                             if minIndex < 2:
@@ -853,7 +853,8 @@ class MapState:
                     for comb in combIterator:
                         jointComboControlSets.append(comb)
 
-                """ set the range of branches for this particular particle so we can reference them later """
+                # set the range of branches for this particular particle so we can
+                # reference them later
                 part.branchArcDists = newBranchArcDists
                 part.branchControls = newBranchControls
 
@@ -863,8 +864,8 @@ class MapState:
 
         time1 = time.time()
 
-        """ precompute the evaluation for branches and cache result """
-        """ each branch point is the max likelihood of each pose particle """
+        # precompute the evaluation for branches and cache result
+        # each branch point is the max likelihood of each pose particle
         self.batchPrecomputeBranches(jointComboControlSets)
 
         time2 = time.time()
@@ -875,7 +876,7 @@ class MapState:
         allSplicedPaths = []
         spliceCount = 0
 
-        """ collect landmarks that we can localize against for current nodes """
+        # collect landmarks that we can localize against for current nodes
         landmark0_N = None
         landmark1_N = None
         # landmark0_L = None
@@ -888,10 +889,10 @@ class MapState:
             for nodeID in nodeSet:
                 print("pathID,nodeID", pathID, nodeID)
 
-                landmarkPoint_N = self.nodeLandmarks[pathID][nodeID]
+                self.nodeLandmarks[pathID][nodeID]
 
                 nodePose_L = self.pathClasses[pathID]["localNodePoses"][nodeID]
-                poseFrame_L = Pose(nodePose_L)
+                Pose(nodePose_L)
 
                 if nodeID == nodeID0:
                     landmark0_N = self.nodeLandmarks[pathID][nodeID]
@@ -913,7 +914,7 @@ class MapState:
                 maxTuple = arcTuple
 
         maxSplicedPaths = []
-        if maxTuple != None:
+        if maxTuple is not None:
             branchResult = self.jointBranchEvaluations[maxTuple]
 
             # branchResult = self.jointBranchEvaluations[arcTuple]
@@ -939,7 +940,7 @@ class MapState:
             controlPoses = branchResult["controlSet"]
             controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-            """ collect landmarks that we can localize against """
+            # collect landmarks that we can localize against
             candLandmarks_G = nodeToGlobalLandmarks(
                 controlPoses,
                 self.getPathIDs(),
@@ -963,7 +964,8 @@ class MapState:
             # branchSplices = []
             # for branchSamp in samples:
             # 	"""
-            # 	8 = initial probability value of this branch position, initialized to 0.0 in this function
+            # 8 = initial probability value of this branch position, initialized to
+            # 0.0 in this function
             # 	1 = pose of the branch point
             # 	9 = set of splices including the branch at this position
             # 	"""
@@ -972,7 +974,8 @@ class MapState:
             # 	controlPoseDist.append(branchSamp["modControlPose"])
             # 	branchSplices.append(branchSamp["newSplices"])
 
-            # 	print "initProb, modJuncPose, modControlPose:", branchSamp["initProb"], branchSamp["modJuncPose"], branchSamp["modControlPose"]
+            # print "initProb, modJuncPose, modControlPose:", branchSamp["initProb"],
+            # branchSamp["modJuncPose"], branchSamp["modControlPose"]
 
             # probStr = ""
             # for probVal in probDist:
@@ -981,10 +984,14 @@ class MapState:
             # print self.hypothesisID, particleIndex, pathID, "branch probDist:", probStr
 
             ##self.poseParticles["snapshots2"][updateCount][particleIndex].junctionData[pathID] = {}
-            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["probDist"] = probDist
-            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchPoseDist"] = branchPoseDist
-            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["controlPoseDist"] = controlPoseDist
-            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchSplices"] = branchSplices
+            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["probDist"]
+            # = probDist
+            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchPoseDist"]
+            # = branchPoseDist
+            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["controlPoseDist"]
+            # = controlPoseDist
+            # self.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchSplices"]
+            # = branchSplices
 
             time1 = time.time()
 
@@ -992,28 +999,25 @@ class MapState:
 
             hypPose0 = part.pose0
             hypPose1 = part.pose1
-            hypDist = part.hypDist
             prevHypPose0 = part.prevPose0
             prevHypPose1 = part.prevPose1
 
-            resultsBySplice = []
-
             thisSplicedPaths = []
 
-            """ get control set of particle's branches indexed by arc distance """
+            # get control set of particle's branches indexed by arc distance
             # part.branchArcDists = newBranchArcDists
             # part.branchControls = newBranchControls
 
-            if maxTuple != None:
+            if maxTuple is not None:
                 for kIndex in range(len(branchPathIDs)):
                     pathID = branchPathIDs[kIndex]
                     maxDist = maxTuple[kIndex]
 
-                    """ compute the rails of the branch point distribution """
-                    arcHigh = maxDist + self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
+                    # compute the rails of the branch point distribution
+                    maxDist + self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
                     arcLow = maxDist - self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
 
-                    """ compute the sample points for the branch point distribution """
+                    # compute the sample points for the branch point distribution
                     arcDists = []
                     for k in range(self.NUM_BRANCHES):
                         newArcDist = arcLow + k * self.DIV_LEN
@@ -1025,7 +1029,7 @@ class MapState:
 
                 part.maxLikelihoodBranch = maxTuple
 
-            """ build indexing tuples for this particle """
+            # build indexing tuples for this particle
             argSet = []
             for pathID in branchPathIDs:
                 argSet.append(part.branchArcDists[pathID])
@@ -1036,13 +1040,13 @@ class MapState:
                 for comb in combIterator:
                     arcIndexes.append(tuple(comb))
 
-            if maxTuple != None:
+            if maxTuple is not None:
                 arcIndexes = [
                     maxTuple,
                 ]
 
             # TODO: consider single path longestPaths , including root
-            """ minimum 5 tuples """
+            # minimum 5 tuples
             for arcTuple in arcIndexes:
                 print("arcIndex:", arcTuple)
                 branchResult = self.jointBranchEvaluations[arcTuple]
@@ -1054,7 +1058,7 @@ class MapState:
                 controlPoses = branchResult["controlSet"]
                 controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-                """ collect landmarks that we can localize against """
+                # collect landmarks that we can localize against
                 candLandmarks_G = nodeToGlobalLandmarks(
                     controlPoses,
                     self.getPathIDs(),
@@ -1078,8 +1082,11 @@ class MapState:
                 print(len(splices_G), "splices")
                 splices_G = branchResult["splices_G"]
                 for splice in splices_G:
-                    # thisSplicedPaths.append((arcTuple, normMatchCount*normLandmark, splice, None, []))
-                    # thisSplicedPaths.append((arcTuple, normMatchCount*normLandmark, splice, None, candLandmarks_G))
+                    # thisSplicedPaths.append((arcTuple,
+                    # normMatchCount*normLandmark, splice, None, []))
+                    # thisSplicedPaths.append((arcTuple,
+                    # normMatchCount*normLandmark, splice, None,
+                    # candLandmarks_G))
                     thisSplicedPaths.append((arcTuple, normLandmark, splice, None, candLandmarks_G))
 
                 # splices_G = branchResult["splices_G"]
@@ -1097,7 +1104,7 @@ class MapState:
                 controlPoses = deepcopy(self.getControlPoses())
                 controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-                """ collect landmarks that we can localize against """
+                # collect landmarks that we can localize against
                 # candLandmarks_G = []
                 # for pathID in pathIDs:
 
@@ -1133,13 +1140,13 @@ class MapState:
             poseFrame = Pose(hypPose0)
             globalMedial0 = []
             medialSpline0 = SplineFit(medial0, smooth=0.1)
-            points0 = medialSpline0.getUniformSamples()
+            medialSpline0.getUniformSamples()
             # for p in points0:
             for p in medial0_vec:
                 globalMedial0.append(poseFrame.convertLocalOffsetToGlobal(p))
 
-            globalMedialP0 = poseFrame.convertLocalOffsetToGlobal(oldMedialP0)
-            globalMedialP1 = poseFrame.convertLocalOffsetToGlobal(oldMedialP1)
+            poseFrame.convertLocalOffsetToGlobal(oldMedialP0)
+            poseFrame.convertLocalOffsetToGlobal(oldMedialP1)
 
             for spliceIndex in range(len(thisSplicedPaths)):
                 branchSampleIndex = thisSplicedPaths[spliceIndex][0]
@@ -1209,9 +1216,9 @@ class MapState:
         isAllReject = True
         rejectDivergence = True
 
-        """ if all rejected, try again without divergence filter """
+        # if all rejected, try again without divergence filter
         while isAllReject:
-            """ set the rejection criteria """
+            # set the rejection criteria
             for index in range(len(results)):
                 part = results[index]
 
@@ -1225,7 +1232,7 @@ class MapState:
                 # pathID = allSplicedPaths[spliceIndex][3]
 
                 branchNormLandmarkCost = 1.0
-                if branchIndex != None:
+                if branchIndex is not None:
                     branchResult = self.jointBranchEvaluations[branchIndex]
                     branchNormLandmarkCost = branchResult["normLandmark"]
 
@@ -1250,27 +1257,27 @@ class MapState:
                 isInterior2_1 = part[37]
                 isExist2_1 = part[38]
                 contigFrac_1 = part[41]
-                overlapSum_1 = part[42]
+                part[42]
 
                 isReject = False
-                """ divergence is prohibited """
+                # divergence is prohibited
                 if rejectDivergence and (
                     isInterior1_0 or isInterior2_0 or isInterior1_1 or isInterior2_1
                 ):
                     print("reject because divergence")
                     isReject = True
 
-                """ only a single extension is permitted, but not two """
+                # only a single extension is permitted, but not two
                 if isExist1_0 and isExist2_0 or isExist1_1 and isExist2_1:
                     print("reject because double extension")
                     isReject = True
 
-                """ horrifically low contiguity is rejected out of hand """
+                # horrifically low contiguity is rejected out of hand
                 if contigFrac_0 <= 0.5 or contigFrac_1 <= 0.5:
                     print("reject because low contiguity")
                     isReject = True
 
-                """ contiguity between current and previous pose """
+                # contiguity between current and previous pose
                 if overlapSum is not None and overlapSum > 1e10:  # Py2: None > x was False
                     print("reject because no overlap")
                     isReject = True
@@ -1278,7 +1285,8 @@ class MapState:
                 # ANG_THRESH = 2.0*pi/3.0
                 ANG_THRESH = 1.0 * pi / 3.0
 
-                # if fabs(diffAngle(initPose0[2],newPose0[2])) > 2.0*pi/3.0 or fabs(diffAngle(initPose1[2],newPose1[2])) > 2.0*pi/3.0:
+                # if fabs(diffAngle(initPose0[2],newPose0[2])) > 2.0*pi/3.0 or
+                # fabs(diffAngle(initPose1[2],newPose1[2])) > 2.0*pi/3.0:
 
                 if (
                     fabs(diffAngle(initPose0[2], newPose0[2])) > ANG_THRESH
@@ -1288,7 +1296,10 @@ class MapState:
                     isReject = True
                 else:
                     pass
-                    # print "localize angle diff:", particleID, initPose0[2], newPose0[2], initPose1[2], newPose1[2], fabs(diffAngle(initPose0[2],newPose0[2])), fabs(diffAngle(initPose1[2],newPose1[2]))
+                    # print "localize angle diff:", particleID, initPose0[2],
+                    # newPose0[2], initPose1[2], newPose1[2],
+                    # fabs(diffAngle(initPose0[2],newPose0[2])),
+                    # fabs(diffAngle(initPose1[2],newPose1[2]))
 
                 normLandmarkSum = 0.0
                 normAngDiff = pi - fabs(diffAngle(initPose0[2], newPose0[2]))
@@ -1306,23 +1317,28 @@ class MapState:
                 else:
                     isAllReject = False
 
-                    """ check to avoid divide by zero """
+                    # check to avoid divide by zero
                     if maxLandmarkSum > 0.0:
                         if maxLandmarkSum > poseLandmarkSum:
                             normLandmarkSum = (maxLandmarkSum - poseLandmarkSum) / maxLandmarkSum
-                            # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) * contigFrac_0  * normLandmarkSum
+                            # newProb =
+                            # (pi-fabs(diffAngle(initPose0[2],newPose0[2]))
+                            # ) * contigFrac_0  * normLandmarkSum
                             # newProb = contigFrac_0 * normLandmarkSum
                             newProb = normLandmarkSum
                         else:
-                            """ maximum landmark cost, means utility is zeroed """
+                            # maximum landmark cost, means utility is zeroed
                             newProb = 0.0
                     else:
-                        # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) * contigFrac_0  * 0.0
+                        # newProb =
+                        # (pi-fabs(diffAngle(initPose0[2],newPose0[2])) )
+                        # * contigFrac_0  * 0.0
                         newProb = contigFrac_0
 
-                    # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) * contigFrac_0 * contigFrac_0 / overlapSum_0
+                    # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2]))
+                    # ) * contigFrac_0 * contigFrac_0 / overlapSum_0
 
-                    """ case if splice is root path """
+                    # case if splice is root path
                     # if normMatchCount != None:
                     # 	newProb *= normMatchCount
 
@@ -1369,9 +1385,17 @@ class MapState:
                     normAngDiff,
                 )
 
-                # print "%d %d %d %d %d normMatchCount, newUtilVal, overlapSum:" % (nodeID0, self.hypothesisID, particleID, index, spliceIndex), normMatchCount, results[index][45], overlapSum, contigFrac_0, contigFrac_1, initPose0[2], newPose0[2], int(isExist1_0), int(isExist2_0), int(isExist1_1), int(isExist2_1), int(isInterior1_0), int(isInterior2_0), int(isInterior1_1), int(isInterior2_1), isReject, branchIndex, poseLandmarkSum, len(landmarks_G), normLandmarkSum, normAngDiff, branchNormLandmarkCost
+                # print "%d %d %d %d %d normMatchCount, newUtilVal, overlapSum:" %
+                # (nodeID0, self.hypothesisID, particleID, index, spliceIndex),
+                # normMatchCount, results[index][45], overlapSum, contigFrac_0,
+                # contigFrac_1, initPose0[2], newPose0[2], int(isExist1_0),
+                # int(isExist2_0), int(isExist1_1), int(isExist2_1),
+                # int(isInterior1_0), int(isInterior2_0), int(isInterior1_1),
+                # int(isInterior2_1), isReject, branchIndex, poseLandmarkSum,
+                # len(landmarks_G), normLandmarkSum, normAngDiff,
+                # branchNormLandmarkCost
 
-            """ break condition, do not accept divergence if we have already branched """
+            # break condition, do not accept divergence if we have already branched
             if (
                 not rejectDivergence
                 or self.isNodeBranching[nodeID0]
@@ -1380,28 +1404,27 @@ class MapState:
                 # isAllReject = False
                 break
 
-            """ turn off divergence filter """
+            # turn off divergence filter
             rejectDivergence = False
 
-        """ sort by pose particle index followed by utility value """
+        # sort by pose particle index followed by utility value
         sortedResults = sorted(results, key=itemgetter(0, 45), reverse=True)
 
         print("particle sort")
         thisParticleID = -1
-        distMin = 1e100
         filteredParticles = []
         probResults = {}
         for res in sortedResults:
             try:
                 probResults[res[0]]
-            except:
+            except Exception:
                 probResults[res[0]] = []
 
             utilVal = res[45]
             probResults[res[0]].append(utilVal)
             if res[0] != thisParticleID:
                 thisParticleID = res[0]
-                distMin = res[1]
+                res[1]
                 filteredParticles.append(res)
 
         filteredParticles.reverse()
@@ -1441,13 +1464,15 @@ class MapState:
 
             newPose1 = part[24]
 
-            """ probability is the contigFrac squared """
+            # probability is the contigFrac squared
             newProb = 0.0
             if utilVal > 0.0:
                 newProb = utilVal
-                # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) * contigFrac_0 * contigFrac_0 / overlapSum_0
+                # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) *
+                # contigFrac_0 * contigFrac_0 / overlapSum_0
                 # newProb *= float(normMatchCount)/float(self.maxMatchCount)
-                # utilVal0 = (1.0-contigFrac_0) + (isExist1_0 or isExist2_0) + (1.0-contigFrac_1) + (isExist1_1 or isExist2_1)
+                # utilVal0 = (1.0-contigFrac_0) + (isExist1_0 or isExist2_0) +
+                # (1.0-contigFrac_1) + (isExist1_1 or isExist2_1)
             else:
                 newProb = 0.0
 
@@ -1481,12 +1506,13 @@ class MapState:
             particleObj.weightVal = newProb
             particleObj.spliceCurve = spliceCurve
 
-            """ Change branch if we are within a junction, otherwise, keep the most recent branch index """
-            if branchTupleIndex != None:
+            # Change branch if we are within a junction, otherwise, keep the most
+            # recent branch index
+            if branchTupleIndex is not None:
                 # particleObj.junctionData[pathID]["maxLikelihoodBranch"] = branchIndex
                 particleObj.maxLikelihoodBranch = branchTupleIndex
 
-                """ set branch points and control poses """
+                # set branch points and control poses
                 branchResult = self.jointBranchEvaluations[branchTupleIndex]
                 controlSet = branchResult["controlSet"]
                 branchPoses_L = branchResult["branchPoses_L"]
@@ -1514,7 +1540,7 @@ class MapState:
 
         self.drawPoseParticles()
 
-        """ now resample the particles """
+        # now resample the particles
         particleDist2 = self.poseParticles["snapshots2"][0]
         probSum = 0.0
         for part in particleDist2:
@@ -1527,7 +1553,7 @@ class MapState:
 
             poseProbVal = part.weightVal
 
-            """ if all 0.0 probabilities, make uniform distribution, set no localization flag """
+            # if all 0.0 probabilities, make uniform distribution, set no localization flag
             if probSum > 0.0:
                 probParticles.append(poseProbVal / probSum)
             else:
@@ -1536,11 +1562,11 @@ class MapState:
 
         print("probParticles:", self.isNoLocalize, probParticles)
 
-        """ now resample """
+        # now resample
         resampledParticles2 = []
         numParticles = self.poseParticles["numParticles"]
 
-        """ find the maximum likelihood particle.  Take average if tied for max """
+        # find the maximum likelihood particle.  Take average if tied for max
         maxVal = 0.0
         maxIndex = 0
         numMax = 0
@@ -1554,7 +1580,8 @@ class MapState:
 
         print("maxIndex, numMax, maxVal:", maxIndex, numMax, maxVal)
 
-        """ if more than one max, than we don't change the node pose, we accept the localize on the canonical pose """
+        # if more than one max, than we don't change the node pose, we accept the localize
+        # on the canonical pose
         if numMax >= 1:
             print(
                 "setting max likelihood poses",
@@ -1570,27 +1597,29 @@ class MapState:
 
             self.currMaxIndex = maxIndex
 
-            """ change to the maximum likelihood branch position as well """
+            # change to the maximum likelihood branch position as well
             self.updateMaxParticle(maxIndex)
 
-            """ we update the canonical poses afterward because for now, we don't let node poses vary between particles """
-            """ if we let them vary, then we would need to generate unique shoot maps for each particle """
+            # we update the canonical poses afterward because for now, we don't let
+            # node poses vary between particles
+            # if we let them vary, then we would need to generate unique shoot maps
+            # for each particle
 
-            """ update the poses across all particles based on this max displacement result """
+            # update the poses across all particles based on this max displacement result
             self.setNodePose(nodeID0, deepcopy(particleDist2[maxIndex].pose0))
             self.setNodePose(nodeID1, deepcopy(particleDist2[maxIndex].pose1))
 
-            """ using the results of localizePair() to position the nodes for generating map poses """
+            # using the results of localizePair() to position the nodes for generating map poses
             self.generatePaths()
 
         else:
             print("no maximum particle!", probParticles)
             raise
 
-        """ FIXME:  do we really do nothing here when we tie for maximum? """
+        # FIXME:  do we really do nothing here when we tie for maximum?
 
         print("particle evaluation:", nodeID0, self.hypothesisID, updateCount)
-        for i in range(numParticles):
+        for _i in range(numParticles):
             sampVal = random.random()
 
             k = 0
@@ -1627,7 +1656,7 @@ class MapState:
     @logFunction
     def drawPoseParticles(self):
 
-        updateCount = self.poseParticles["updateCount"]
+        self.poseParticles["updateCount"]
         # particleDist = self.poseParticles["snapshots"][updateCount]
         particleDist2 = self.poseParticles["snapshots2"][0]
 
@@ -1640,7 +1669,7 @@ class MapState:
 
                 origJuncPose = copy(self.pathClasses[pathID]["globalJunctionPose"])
                 origJuncPose[2] = 0.0
-                origJuncOrigin = Pose(origJuncPose)
+                Pose(origJuncPose)
 
                 localPathSegs = junctionDetails["localSegments"]
 
@@ -1670,8 +1699,6 @@ class MapState:
             hypPointsY_0.append(hypPose0[1])
             hypPointsX_1.append(hypPose1[0])
             hypPointsY_1.append(hypPose1[1])
-
-            thisSplice = part.spliceCurve
 
             poseOrigin0 = Pose(hypPose0)
 
@@ -1748,10 +1775,10 @@ class MapState:
                     # if pathID in part.junctionData.keys():
                     if False:
                         probDist = part.junctionData[pathID]["probDist"]
-                        branchPoseDist = part.junctionData[pathID]["branchPoseDist"]
+                        part.junctionData[pathID]["branchPoseDist"]
                         controlPoseDist = part.junctionData[pathID]["controlPoseDist"]
 
-                        """ FIXME:  convert to control matrix and local controls """
+                        # FIXME:  convert to control matrix and local controls
 
                         maxProb = -1e100
                         maxIndex = 0
@@ -1800,7 +1827,8 @@ class MapState:
         # pylab.scatter(hypPointsX_1, hypPointsY_1, color='b', linewidth=1, zorder=10, alpha=0.2)
 
         controlPoses_G = computeGlobalControlPoses(self.getControlPoses(), self.getParentHash())
-        # landmarks_G = nodeToGlobalLandmarks(self.getControlPoses(), self.getPathIDs(), self.getParentHash(), self.nodeLandmarks, self.pathClasses)
+        # landmarks_G = nodeToGlobalLandmarks(self.getControlPoses(), self.getPathIDs(),
+        # self.getParentHash(), self.nodeLandmarks, self.pathClasses)
 
         # xP = []
         # yP = []
@@ -1824,7 +1852,7 @@ class MapState:
         yP = []
         for pathID in allPathIDs:
             currFrame = Pose(controlPoses_G[pathID])
-            for point_L, pointThresh, pointName in self.localLandmarks[pathID]:
+            for point_L, _pointThresh, _pointName in self.localLandmarks[pathID]:
                 point_G = currFrame.convertLocalToGlobal(point_L)
 
                 xP.append(point_G[0])
@@ -1931,7 +1959,7 @@ class MapState:
 
         newObj.poseParticles = deepcopy(self.poseParticles)
 
-        updateCount = newObj.poseParticles["updateCount"]
+        newObj.poseParticles["updateCount"]
         particleDist2 = deepcopy(newObj.poseParticles["snapshots2"][0])
         for part in particleDist2:
             part.mapStateID = hypothesisID
@@ -1973,7 +2001,7 @@ class MapState:
         # newObj.orderedPathIDs1 = deepcopy(self.orderedPathIDs1)
         # newObj.orderedPathIDs2 = deepcopy(self.orderedPathIDs2)
 
-        " departure events for node 1 "
+        # departure events for node 1
         # newObj.departures1 = deepcopy(self.departures1)
         # newObj.interiors1 = deepcopy(self.interiors1)
         # newObj.depPoints1 = deepcopy(self.depPoints1)
@@ -1981,7 +2009,7 @@ class MapState:
         # newObj.depAngles1 = deepcopy(self.depAngles1)
         # newObj.contig1 = deepcopy(self.contig1)
 
-        " departure events for node 2 "
+        # departure events for node 2
         # newObj.departures2 = deepcopy(self.departures2)
         # newObj.interiors2 = deepcopy(self.interiors2)
         # newObj.depPoints2 = deepcopy(self.depPoints2)
@@ -1989,7 +2017,7 @@ class MapState:
         # newObj.depAngles2 = deepcopy(self.depAngles2)
         # newObj.contig2 = deepcopy(self.contig2)
 
-        """ branching primitive data """
+        # branching primitive data
         newObj.departureResultSet1 = deepcopy(self.departureResultSet1)
         newObj.departureResultSet2 = deepcopy(self.departureResultSet2)
         newObj.overlapSplice1 = deepcopy(self.overlapSplice1)
@@ -2017,17 +2045,15 @@ class MapState:
     @logFunction
     def computeEval(self):
 
-        parentHash = self.getParentHash()
+        self.getParentHash()
 
         totalSum = 0.0
 
         if False in list(self.branchDiverges.values()):
             totalSum = 1e100
 
-        """ look for outlier landmarks to invalidate a map state """
-        LANDMARK_THRESH = 7.0
+        # look for outlier landmarks to invalidate a map state
         # OUTLIER_THRESH = 1.5
-        OUTLIER_THRESH = 0.7
         # OUTLIER_THRESH = 0.4
 
         print("controlPoses_L:", self.getControlPoses())
@@ -2036,7 +2062,7 @@ class MapState:
 
         print("controlPoses_G:", controlPoses_G)
 
-        """ collect the current landmarks """
+        # collect the current landmarks
         landmarks_G = nodeToGlobalLandmarks(
             self.getControlPoses(),
             self.getPathIDs(),
@@ -2073,7 +2099,7 @@ class MapState:
                         landmarkType2 == "archPoint" or landmarkType2 == "bloomPoint"
                     ):
                         print(landmarkType1, landmarkType2)
-                        """ bloom only nearest neighbors """
+                        # bloom only nearest neighbors
                         thisLandmarksBloomNeighbors.append(
                             (
                                 j,
@@ -2087,7 +2113,7 @@ class MapState:
                             )
                         )
 
-                    """ all nearest neighbors """
+                    # all nearest neighbors
                     thisLandmarksNeighbors.append(
                         (
                             j,
@@ -2152,7 +2178,7 @@ class MapState:
 
         return totalSum
 
-    """ state save and restore methods """
+    # state save and restore methods
 
     @logFunction
     def saveState(self, saveCount):
@@ -2190,7 +2216,7 @@ class MapState:
 
         exec(saveStr)
 
-    """ member access methods """
+    # member access methods
 
     @logFunction
     def setLocalTipPoint(self, pathID, tipPoint_L):
@@ -2221,7 +2247,7 @@ class MapState:
                 self.getControlPoses(), self.getParentHash()
             )
 
-            """ convert the controlPose to coordinates local to the parent frame """
+            # convert the controlPose to coordinates local to the parent frame
             shootControlPose = globalControlPoses[pathID]
             currFrame = Pose(shootControlPose)
             globalJuncPose = currFrame.convertLocalOffsetToGlobal(localJuncPose)
@@ -2233,10 +2259,10 @@ class MapState:
 
         try:
             globJuncPose = self.pathClasses[pathID]["globalJunctionPose"]
-        except:
+        except Exception:
             branchNodeID = self.pathClasses[pathID]["branchNodeID"]
 
-            if branchNodeID == None:
+            if branchNodeID is None:
                 return None
 
             localDivergencePose = self.pathClasses[pathID]["localDivergencePose"]
@@ -2270,7 +2296,7 @@ class MapState:
         return parentPathIDs
 
     def getChildHash(self):
-        "determine which paths are descendants"
+        # determine which paths are descendants
         pathIDs = self.getPathIDs()
         childPathIDs = {}
         for k in pathIDs:
@@ -2281,7 +2307,7 @@ class MapState:
         for childID in pathIDs:
             parentID = parentPathIDs[childID]
 
-            if parentID != None:
+            if parentID is not None:
                 childPathIDs[parentID].append(childID)
 
         return childPathIDs
@@ -2328,7 +2354,7 @@ class MapState:
         """
         DIST_THRESH = 0.2
 
-        """ of all the terms, find the ones that are not subsumed by other shoots """
+        # of all the terms, find the ones that are not subsumed by other shoots
 
         self.branchDivergeCount = {}
 
@@ -2349,7 +2375,7 @@ class MapState:
         for currK1 in range(len(currKeys)):
             pathID1 = currKeys[currK1]
             self.branchDivergeCount[pathID1] = 0
-            segs1 = self.globalSegments[pathID1]
+            self.globalSegments[pathID1]
 
             terms_L = self.localTerms[pathID1]
 
@@ -2362,7 +2388,6 @@ class MapState:
                 term1_G = shootFrame.convertLocalToGlobal(term1)
 
                 minDist2 = 1e100
-                minP2 = None
 
                 for currK2 in range(len(currKeys)):
                     if currK2 != currK1:
@@ -2375,7 +2400,6 @@ class MapState:
 
                                 if dist2 < minDist2:
                                     minDist2 = dist2
-                                    minP2 = p
 
                 print(pathID1, minDist2, "terms:", term1_G)
                 if minDist2 > DIST_THRESH:
@@ -2386,7 +2410,7 @@ class MapState:
                     if pathID1 != 0:
                         self.branchDivergeCount[pathID1] += 1
 
-                    """ check if this terminal is close to another terminal in different shoot """
+                    # check if this terminal is close to another terminal in different shoot
                     isCoincident = False
                     for currK2 in range(currK1 + 1, len(currKeys)):
                         pathID2 = currKeys[currK2]
@@ -2402,7 +2426,7 @@ class MapState:
 
         self.subsumedTerms_L = allTerms_L
 
-        """ previous terminal visitation status """
+        # previous terminal visitation status
         prevTermsData = self.pathTermsData
         # prevTermsVisited = self.pathTermsVisited
         # self.pathTermsVisited = {}
@@ -2410,7 +2434,7 @@ class MapState:
 
         allPathIDs = self.getPathIDs()
 
-        """ previous terminals from last computation """
+        # previous terminals from last computation
         prevTermList = []
         for pathID, terms_L in self.subsumedTerms_L.items():
             shootFrame = Pose(controlPoses_G[pathID])
@@ -2428,7 +2452,7 @@ class MapState:
                 for termUUID, termData in prevTermsData.items():
                     termShootID = termData["frameID"]
                     prevTermPoint = termData["term_L"]
-                    visitStatus = termData["isVisited"]
+                    termData["isVisited"]
 
                     if termShootID in allPathIDs:
                         termFrame = Pose(controlPoses_G[termShootID])
@@ -2447,10 +2471,10 @@ class MapState:
 
                 if minDist < 1.0:
                     try:
-                        """ check for prior matches """
+                        # check for prior matches
                         bestDist = self.pathTermsData[minUUID][4]
                         if minDist < bestDist:
-                            """ overwrite previous match """
+                            # overwrite previous match
                             dataVal = {}
                             dataVal["frameID"] = pathID
                             dataVal["term_L"] = tuple(term_L)
@@ -2468,8 +2492,8 @@ class MapState:
                             dataVal["minDist"] = None
                             self.pathTermsData[uuid4().int] = dataVal
 
-                    except:
-                        """ no other matches, create new one """
+                    except Exception:
+                        # no other matches, create new one
                         dataVal = {}
                         dataVal["frameID"] = pathID
                         dataVal["term_L"] = tuple(term_L)
@@ -2490,7 +2514,7 @@ class MapState:
                     # (pathID, tuple(term_L), False, term1_G, None)
                     # self.pathTermsVisited[(pathID, tuple(term_L))] = False
 
-        """ data structures for navigation """
+        # data structures for navigation
         self.pathTermsVisited = {}
         self.pathTerms = {}
         for uuidVal, termData in self.pathTermsData.items():
@@ -2501,7 +2525,7 @@ class MapState:
         print("self.pathTerms:", self.pathTerms)
         print("self.pathTermsData:", self.pathTermsData)
 
-        termsVisited = self.getPathTermsVisited()
+        self.getPathTermsVisited()
         print("self.getPathTerms():", self.getPathTerms())
         print("self.getPathTermsVisited:", self.getPathTermsVisited())
 
@@ -2523,7 +2547,6 @@ class MapState:
 
         for termPath in termCombos:
             memberShootIDs = {}
-            joinPairs = []
 
             startPose = termPath[0]
             endPose = termPath[1]
@@ -2644,7 +2667,7 @@ class MapState:
                 "saving splicedPath_%04u_%04u_%04u.png"
                 % (self.hypothesisID, self.poseData.numNodes, self.spliceCount)
             )
-            pylab.title("Spliced Paths, pathIDs = %s" % self.getPathIDs())
+            pylab.title(f"Spliced Paths, pathIDs = {self.getPathIDs()}")
             pylab.savefig(
                 "newSplicedPath_%04u_%04u_%04u.png"
                 % (self.hypothesisID, self.poseData.numNodes, self.spliceCount)
@@ -2667,7 +2690,7 @@ class MapState:
 
         self.controlCurves = {}
         for pathID in allPathIDs:
-            if self.pathClasses[pathID]["parentID"] != None:
+            if self.pathClasses[pathID]["parentID"] is not None:
                 parentPathID = parentPathIDs[pathID]
                 parentSkeleton = self.localSkeletons[parentPathID]
                 parentTerm1 = self.pathClasses[pathID]["controlTerm1_P"]
@@ -2680,7 +2703,7 @@ class MapState:
                 self.controlCurves[pathID] = self.localPaths[pathID]
 
         for pathID in allPathIDs:
-            if self.pathClasses[pathID]["parentID"] != None:
+            if self.pathClasses[pathID]["parentID"] is not None:
                 parentPathID = parentPathIDs[pathID]
                 # pathSpline = SplineFit(self.localPaths[parentPathID])
                 pathSpline = SplineFit(self.controlCurves[parentPathID])
@@ -2710,21 +2733,21 @@ class MapState:
 
                 totalDist = pathSpline.dist_u(1.0)
 
-                """ arc distances """
+                # arc distances
                 currDist = 0.0
                 self.branchArcDists[pathID].append(currDist)
 
-                """ control poses """
+                # control poses
                 controlPose_P = pathSpline.getPointOfDist(currDist)
                 controlPose_P[2] = 0.0
                 self.branchControlPoses[pathID][currDist] = controlPose_P
 
                 while currDist <= totalDist:
-                    """ arc distances """
+                    # arc distances
                     currDist += self.DIV_LEN
                     self.branchArcDists[pathID].append(currDist)
 
-                    """ control poses """
+                    # control poses
                     controlPose_P = pathSpline.getPointOfDist(currDist)
                     controlPose_P[2] = 0.0
                     self.branchControlPoses[pathID][currDist] = controlPose_P
@@ -2733,22 +2756,22 @@ class MapState:
 
     @logFunction
     def batchPrecomputeBranches(self, jointComboControlSets):
-        """precompute the evaluation for branches and cache result"""
-        """ each branch point is the max likelihood of each pose particle """
-        """ computes discretized samples around each maximum likelihood branch point """
+        # precompute the evaluation for branches and cache result
+        # each branch point is the max likelihood of each pose particle
+        # computes discretized samples around each maximum likelihood branch point
 
-        """ probSets:  [ (pathID, globJuncPose), ] """
-        """ possible locations of branch point shoot pathID """
+        # probSets:  [ (pathID, globJuncPose), ]
+        # possible locations of branch point shoot pathID
 
         jointComboControlSets = sorted(jointComboControlSets, reverse=True)
 
-        """ sorted list of pathIDs for indexing arc distances in order to make indexable tuples """
+        # sorted list of pathIDs for indexing arc distances in order to make indexable tuples
         allPathIDs = self.getPathIDs()
         branchPathIDs = deepcopy(allPathIDs)
         branchPathIDs.remove(0)
         branchPathIDs.sort()
 
-        """ data needed for branch computation processes """
+        # data needed for branch computation processes
         localSkeletons = {}
         controlPoses = {}
         junctionPoses = {}
@@ -2768,10 +2791,10 @@ class MapState:
 
         parentPathIDs = self.getParentHash()
 
-        """ construct the joint control pose problem sets """
+        # construct the joint control pose problem sets
         jointBranchJobs = []
         for controlSet in jointComboControlSets:
-            """ values are overwritten by controlSet """
+            # values are overwritten by controlSet
             thisControlPoses = deepcopy(controlPoses)
             thisArcDists = {}
 
@@ -2800,7 +2823,10 @@ class MapState:
                     self.hypothesisID,
                 )
             )
-            # jointBranchJobs.append((localPathSegsByID, localTermsByID, self.controlCurves, localSkeletons, thisControlPoses, tipPoints, junctionPoses, self.localLandmarks, parentPathIDs, thisArcDists, len(self.nodePoses)-1, self.hypothesisID ))
+            # jointBranchJobs.append((localPathSegsByID, localTermsByID,
+            # self.controlCurves, localSkeletons, thisControlPoses, tipPoints,
+            # junctionPoses, self.localLandmarks, parentPathIDs, thisArcDists,
+            # len(self.nodePoses)-1, self.hypothesisID ))
 
         print(len(jointBranchJobs), "total branch jobs")
         jointResults = batchJointBranch(jointBranchJobs)
@@ -2816,18 +2842,18 @@ class MapState:
 		branchResult["branchPoses_L"]
 		branchResult["splices_G"]
 		branchResult["trimmedPaths"]
-		branchResult["longestPaths"] 
+		branchResult["longestPaths"]
 
 
 		#self.branchControlPoses
-		#self.branchArcDists 
+		#self.branchArcDists
 		#self.jointBranchEvaluations
 		#self.branchArcDists[pathID].append(currDist)
 		#self.branchControlPoses[pathID][currDist] = controlPose_P
-			
+
 		"""
 
-        """ get the maximum value for each of our features """
+        # get the maximum value for each of our features
         self.maxCost = -1e100
         self.maxMatchCount = -1000
         self.maxLandmarkCost = -1e100
@@ -2847,7 +2873,7 @@ class MapState:
             if totalMatchCount > self.maxMatchCount:
                 self.maxMatchCount = totalMatchCount
 
-        """ add slight value so that maximum normalized landmark cost is greater than zero """
+        # add slight value so that maximum normalized landmark cost is greater than zero
         self.maxLandmarkCost += 0.1
 
         for k in range(len(jointResults)):
@@ -2857,7 +2883,7 @@ class MapState:
             totalCost = branchResult["totalCost"]
             landmarkCost = branchResult["landmarkCost"]
 
-            """ compute normalized cost and match count """
+            # compute normalized cost and match count
             if self.maxMatchCount > 0:
                 normMatchCount = float(totalMatchCount) / float(self.maxMatchCount)
             else:
@@ -2873,10 +2899,11 @@ class MapState:
             else:
                 normLandmark = 1.0
 
-            """ multiply the overlap with the landmark utility """
+            # multiply the overlap with the landmark utility
             normLandmark *= normMatchCount
 
-            """ if branch is not diverging, then zero the landmark utility since we use this for evaluation """
+            # if branch is not diverging, then zero the landmark utility since we use
+            # this for evaluation
             if self.maxMatchCount <= 0:
                 normLandmark = 0.0
 
@@ -2884,7 +2911,7 @@ class MapState:
             branchResult["normCost"] = normCost
             branchResult["normLandmark"] = normLandmark
 
-            """ build indexing tuple """
+            # build indexing tuple
             arcDists = branchResult["arcDists"]
             arcList = []
             for pathID in branchPathIDs:
@@ -3000,7 +3027,7 @@ class MapState:
             )
             self.tempCount += 1
 
-    """ update landmark data structures """
+    # update landmark data structures
 
     def updateLandmarks(self):
 
@@ -3013,7 +3040,7 @@ class MapState:
         for pathID in pathIDs:
             controlPoses[pathID] = self.pathClasses[pathID]["controlPose"]
 
-        """ store landmark points into their proper shoots """
+        # store landmark points into their proper shoots
         self.localLandmarks = {}
         self.nodeLandmarks = {}
         for pathID in pathIDs:
@@ -3022,7 +3049,7 @@ class MapState:
 
             nodeSet = self.getNodes(pathID)
             for nodeID in nodeSet:
-                currFrame_L = Pose(controlPoses[pathID])
+                Pose(controlPoses[pathID])
                 nodePose_L = self.pathClasses[pathID]["localNodePoses"][nodeID]
                 poseFrame_L = Pose(nodePose_L)
 
@@ -3033,7 +3060,7 @@ class MapState:
 
                 self.nodeLandmarks[pathID][nodeID] = None
 
-                if spatialFeature["bloomPoint"] != None:
+                if spatialFeature["bloomPoint"] is not None:
                     print(
                         self.hypothesisID, "adding bloomPoint for node", nodeID, "in path", pathID
                     )
@@ -3048,14 +3075,14 @@ class MapState:
                         "bloomPoint",
                     )
 
-                elif spatialFeature["archPoint"] != None:
+                elif spatialFeature["archPoint"] is not None:
                     print(self.hypothesisID, "adding archPoint for node", nodeID, "in path", pathID)
                     landmarkPoint_N = spatialFeature["archPoint"]
                     landmarkPoint_L = poseFrame_L.convertLocalToGlobal(landmarkPoint_N)
                     self.localLandmarks[pathID].append((landmarkPoint_L, ARCH_THRESH, "archPoint"))
                     self.nodeLandmarks[pathID][nodeID] = (landmarkPoint_N, ARCH_THRESH, "archPoint")
 
-                elif spatialFeature["inflectionPoint"] != None:
+                elif spatialFeature["inflectionPoint"] is not None:
                     print(
                         self.hypothesisID,
                         "adding inflectionPoint for node",
@@ -3076,14 +3103,14 @@ class MapState:
 
         print(self.hypothesisID, "landmarks:", self.localLandmarks)
 
-    """ generate the paths from the node and pose information """
+    # generate the paths from the node and pose information
 
     @logFunction
     def generatePaths(self):
 
         self.updateLandmarks()
 
-        " COMPUTE MEDIAL AXIS FROM UNION OF PATH-CLASSIFIED NODES "
+        # COMPUTE MEDIAL AXIS FROM UNION OF PATH-CLASSIFIED NODES
         self.paths = {}
         self.hulls = {}
         self.localLeaf2LeafPathJunctions = {}
@@ -3142,7 +3169,7 @@ class MapState:
         print("finalPoses:", finalPoses)
         print("junctionPoses:", junctionPoses)
 
-        """ convert local to max likelihood global """
+        # convert local to max likelihood global
         for pathID, localPath in self.localPaths.items():
             shootFrame = Pose(finalPoses[pathID])
 
@@ -3153,7 +3180,7 @@ class MapState:
 
             self.paths[pathID] = globalPath
 
-        """ convert local to max likelihood global """
+        # convert local to max likelihood global
         for pathID, localHull in self.localHulls.items():
             shootFrame = Pose(finalPoses[pathID])
 
@@ -3199,7 +3226,7 @@ class MapState:
             self.localSkeletons, finalPoses, junctionPoses, parentPathIDs
         )
 
-        """ find root terminal """
+        # find root terminal
         rootPath = self.paths[0]
         dist1 = sqrt(
             (rootPath[0][0] - self.rootPoint[0]) ** 2 + (rootPath[0][1] - self.rootPoint[1]) ** 2
@@ -3214,12 +3241,12 @@ class MapState:
         else:
             self.rootPoint = rootPath[len(path) - 1]
 
-        """ don't care about return values, are stored as object member variable """
+        # don't care about return values, are stored as object member variable
         self.computeAllSplices2(plotIter=True)
 
         self.controlCurves = {}
         for pathID in pathIDs:
-            if self.pathClasses[pathID]["parentID"] != None:
+            if self.pathClasses[pathID]["parentID"] is not None:
                 parentPathID = parentPathIDs[pathID]
                 parentSkeleton = self.localSkeletons[parentPathID]
                 parentTerm1 = self.pathClasses[pathID]["controlTerm1_P"]
@@ -3250,14 +3277,14 @@ class MapState:
     @logFunction
     # def moveNode(self, nodeID, splicePathIDs):
     def moveNode(self, nodeID, targetPathID):
-        "change the shoot membership based on fitted splice"
+        # change the shoot membership based on fitted splice
 
         particleDist = self.poseParticles["snapshots2"][0]
 
-        " determine which paths are leaves "
+        # determine which paths are leaves
         pathIDs = self.getPathIDs()
 
-        " remove node from other shoots first"
+        # remove node from other shoots first
         for pathID in pathIDs:
             if nodeID in self.pathClasses[pathID]["nodeSet"]:
                 print("removing node", nodeID, "from path", pathID)
@@ -3271,16 +3298,16 @@ class MapState:
         self.pathClasses[targetPathID]["nodeSet"].append(nodeID)
         # self.addNode(nodeID,pathID)
 
-        """ convert the controlPose to coordinates local to the parent frame """
+        # convert the controlPose to coordinates local to the parent frame
         parentPathIDs = self.getParentHash()
 
-        """ control state of maximum likelihood particle determine's location of shoot frame """
+        # control state of maximum likelihood particle determine's location of shoot frame
         controlPoses = self.getControlPoses()
         globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
         shootControlPose_G = globalControlPoses_G[targetPathID]
         currFrame = Pose(shootControlPose_G)
 
-        """ convert from global to local """
+        # convert from global to local
         nodePose_G = self.getNodePose(nodeID)
         nodePose_C = currFrame.convertGlobalPoseToLocal(nodePose_G)
         self.pathClasses[targetPathID]["localNodePoses"][nodeID] = nodePose_C
@@ -3300,7 +3327,7 @@ class MapState:
         if nodeID not in self.pathClasses[pathID]["nodeSet"]:
             self.pathClasses[pathID]["nodeSet"].append(nodeID)
 
-            """ convert the controlPose to coordinates local to the parent frame """
+            # convert the controlPose to coordinates local to the parent frame
             parentPathIDs = self.getParentHash()
             controlPoses = self.getControlPoses()
             globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
@@ -3316,7 +3343,7 @@ class MapState:
         else:
             print("node", nodeID, "already present in path", pathID)
 
-        updateCount = self.poseParticles["updateCount"]
+        self.poseParticles["updateCount"]
         particleDist = self.poseParticles["snapshots2"][0]
 
         for p in particleDist:
@@ -3333,18 +3360,18 @@ class MapState:
 
         parentPathIDs = self.getParentHash()
 
-        """ target shoot we want to merge to """
+        # target shoot we want to merge to
         mergeTargetPathID = parentPathIDs[pathID]
 
         print("merging", pathID, "to", mergeTargetPathID)
 
-        """ if the root shoot, return after doing nothing """
-        if mergeTargetPathID == None:
+        # if the root shoot, return after doing nothing
+        if mergeTargetPathID is None:
             return
 
-        """ reparent the direct children of the merged shoot """
+        # reparent the direct children of the merged shoot
         childPathIDs = self.getChildHash()
-        tobeReparented = childPathIDs[pathID]
+        childPathIDs[pathID]
 
         nodeSet = deepcopy(self.pathClasses[pathID]["nodeSet"])
 
@@ -3370,7 +3397,7 @@ class MapState:
 
         particleDist2 = self.poseParticles["snapshots2"][0]
 
-        """ book-keeping for branch tuple indexing """
+        # book-keeping for branch tuple indexing
         branchPathIDs = deepcopy(self.getPathIDs())
         branchPathIDs.remove(0)
         branchPathIDs.sort()
@@ -3434,7 +3461,12 @@ class MapState:
                     # globalJunctionPose_G = pathClass["globalJunctionPose"]
                     # globalLongPath_G = self.paths[pathID]
 
-                    # controlPose_G, controlParentID, tipPoint_G, branchPose_G = getInitSkeletonBranchPoint(globalJunctionPose_G, pathID, globalLongPath_G, parentPathIDs, localPathSegsByID, self.localPaths, globalControlPoses_G, plotIter = False, hypothesisID = self.hypothesisID, nodeID = branchNodeID)
+                    # controlPose_G, controlParentID, tipPoint_G, branchPose_G
+                    # = getInitSkeletonBranchPoint(globalJunctionPose_G,
+                    # pathID, globalLongPath_G, parentPathIDs,
+                    # localPathSegsByID, self.localPaths,
+                    # globalControlPoses_G, plotIter = False, hypothesisID =
+                    # self.hypothesisID, nodeID = branchNodeID)
 
                     # newGlobJuncPose_G = branchPose_G
                     # pathClass["globalJunctionPose"] = branchPose_G
@@ -3443,14 +3475,14 @@ class MapState:
 
                     oldControlPose_G = globalControlPoses_G[childPathID]
 
-                    """ compute the control pose relative to the parent """
+                    # compute the control pose relative to the parent
                     parentControlPose_G = globalControlPoses_G[mergeTargetID]
                     parentFrame = Pose(parentControlPose_G)
 
                     controlPose_P = parentFrame.convertGlobalPoseToLocal(oldControlPose_G)
                     pathClass["controlPose"] = controlPose_P
 
-                    currFrame = Pose(oldControlPose_G)
+                    Pose(oldControlPose_G)
 
                     # junctionPose_C = currFrame.convertGlobalPoseToLocal(globalJunctionPose_G)
                     # pathClass["localJunctionPose"] = junctionPose_C
@@ -3474,7 +3506,9 @@ class MapState:
 
                         # partControlPoses = part.getControlPoses()
                         # print parentPathIDs, partControlPoses
-                        # partControlPoses_G = computeGlobalControlPoses(partControlPoses, parentPathIDs)
+                        # partControlPoses_G =
+                        # computeGlobalControlPoses(partControlPoses,
+                        # parentPathIDs)
 
                         partControlPoses_G = partSetControlPoses_G[k]
 
@@ -3486,12 +3520,14 @@ class MapState:
 
                         part.junctionData[childPathID]["parentID"] = mergeTargetID
 
-        except:
+        except Exception:
             print("FAIL to delete path!")
             raise
             pass
 
-        # part.addPath(newPathID, controlParentID, branchNodeID, nodePose_C, localDivergencePose_R, modJunctionPose_G, localJunctionPose_C, localParticleControlPose_P, self.NUM_BRANCHES, arcDists, controlPoses_P)
+        # part.addPath(newPathID, controlParentID, branchNodeID, nodePose_C,
+        # localDivergencePose_R, modJunctionPose_G, localJunctionPose_C,
+        # localParticleControlPose_P, self.NUM_BRANCHES, arcDists, controlPoses_P)
 
         self.isChanged = True
 
@@ -3516,26 +3552,27 @@ class MapState:
 
         print("addPath(", self.shootIDs, branchNodeID, localDivergencePose_R)
 
-        """ the raw pose and posture pose """
+        # the raw pose and posture pose
         nodePose_G = self.getNodePose(branchNodeID)
         rawPose_G = self.getNodeRawPose(branchNodeID)
 
-        """ the localDivergencePose computed from raw local coordinates to global coordinates """
+        # the localDivergencePose computed from raw local coordinates to global coordinates
         rawPoseFrame = Pose(rawPose_G)
         globalJunctionPose_G = rawPoseFrame.convertLocalOffsetToGlobal(localDivergencePose_R)
 
-        """ pathIDs from self.localLeaf2LeafPathJunctions structure because recent shoots may not be generated yet """
+        # pathIDs from self.localLeaf2LeafPathJunctions structure because recent shoots
+        # may not be generated yet
         # allPathIDs = self.getPathIDs()
         allPathIDs = list(self.localLeaf2LeafPathJunctions.keys())
 
-        """ new shoot ID """
+        # new shoot ID
         # newPathID = self.pathIDs
         newPathID = self.shootIDs
 
-        """ posture curve of local spatial map """
+        # posture curve of local spatial map
         medial0_L = self.poseData.medialAxes[branchNodeID]
 
-        """ medial axis converted to global coordinates from local posture coordinates """
+        # medial axis converted to global coordinates from local posture coordinates
         nodeFrame = Pose(nodePose_G)
         globalMedial0_G = []
         for p in medial0_L:
@@ -3572,15 +3609,23 @@ class MapState:
         )
 
         # try:
-        # 	branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID, parentPathIDs, localPathSegsByID, localPaths, controlPoses_G)
+        # branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID,
+        # parentPathIDs, localPathSegsByID, localPaths, controlPoses_G)
         # except:
-        # 	branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID, parentPathIDs, localPathSegsByID, localPaths, controlPoses_G, angThresh = pi)
+        # branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID,
+        # parentPathIDs, localPathSegsByID, localPaths, controlPoses_G, angThresh = pi)
 
         # """ compute branch point of posture curve diverging from parent shoot """
-        # newGlobJuncPose1_G, controlPoint1_G, angDeriv1 = getBranchPoint(globalJunctionPose_G, parentID, newPathID, trimmedParent_G, globalMedial0_G, plotIter = False, hypothesisID = self.hypothesisID, nodeID = branchNodeID)
+        # newGlobJuncPose1_G, controlPoint1_G, angDeriv1 =
+        # getBranchPoint(globalJunctionPose_G, parentID, newPathID, trimmedParent_G,
+        # globalMedial0_G, plotIter = False, hypothesisID = self.hypothesisID, nodeID =
+        # branchNodeID)
 
         # """ compute branch point of parent shoot diverging from posture curve """
-        # newGlobJuncPose2_G, controlPoint2_G, angDeriv2 = getBranchPoint(globalJunctionPose_G, newPathID, parentID, globalMedial0_G, trimmedParent_G, plotIter = False, hypothesisID = self.hypothesisID, nodeID = branchNodeID)
+        # newGlobJuncPose2_G, controlPoint2_G, angDeriv2 =
+        # getBranchPoint(globalJunctionPose_G, newPathID, parentID, globalMedial0_G,
+        # trimmedParent_G, plotIter = False, hypothesisID = self.hypothesisID, nodeID =
+        # branchNodeID)
 
         # """ the control point that is the flattest determines which curve is the diverging one """
         # """ the curve that is sharpest at the control point is the diverging curve """
@@ -3598,16 +3643,17 @@ class MapState:
 
         newGlobJuncPose_G = branchPose_G
 
-        """ choose a control point that is common between parent and child shoots """
-        # commonU1, commonU2, cPoint1_G, cPoint2_G = selectCommonOrigin(trimmedParent_G, globalMedial0_G)
+        # choose a control point that is common between parent and child shoots
+        # commonU1, commonU2, cPoint1_G, cPoint2_G = selectCommonOrigin(trimmedParent_G,
+        # globalMedial0_G)
         # controlPose_G = [cPoint1_G[0],cPoint1_G[1], 0.0]
 
-        """ convert the controlPose to coordinates local to the parent frame """
+        # convert the controlPose to coordinates local to the parent frame
         parentPathIDs = self.getParentHash()
         controlPoses = self.getControlPoses()
         globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
-        """ compute the control pose relative to the parent """
+        # compute the control pose relative to the parent
         parentControlPose_G = globalControlPoses_G[controlParentID]
         parentFrame = Pose(parentControlPose_G)
         controlPose_P = parentFrame.convertGlobalPoseToLocal(controlPose_G)
@@ -3618,7 +3664,7 @@ class MapState:
         junctionPose_C = currFrame.convertGlobalPoseToLocal(newGlobJuncPose_G)
         tipPoint_C = currFrame.convertGlobalToLocal(tipPoint_G)
 
-        """ basic shoot data structure """
+        # basic shoot data structure
         self.pathClasses[newPathID] = {
             "parentID": controlParentID,
             "branchNodeID": branchNodeID,
@@ -3643,10 +3689,10 @@ class MapState:
         self.pathIDs += 1
         self.shootIDs += 1
 
-        updateCount = self.poseParticles["updateCount"]
+        self.poseParticles["updateCount"]
         particleDist2 = self.poseParticles["snapshots2"][0]
 
-        """ FIXME:  Full path spline instead of just relevant section.  Does this always work? """
+        # FIXME:  Full path spline instead of just relevant section.  Does this always work?
         # parentShoot_G = self.paths[parentID]
         # parentShoot_L = self.localPaths[controlParentID]
         parentShoot_L = self.controlCurves[controlParentID]
@@ -3656,58 +3702,59 @@ class MapState:
 
         pathSpline_G = SplineFit(parentShoot_G)
 
-        """ add new path to particles """
+        # add new path to particles
         for part in particleDist2:
             nodePose_G = self.getNodePose(branchNodeID)
             rawPose_G = self.getNodeRawPose(branchNodeID)
 
-            """ get local transform of GPAC to raw pose """
+            # get local transform of GPAC to raw pose
             nodeFrame = Pose(nodePose_G)
             transform_N_to_R = nodeFrame.convertGlobalPoseToLocal(rawPose_G)
 
-            """ go back and convert this from GPAC pose to raw pose """
+            # go back and convert this from GPAC pose to raw pose
             particlePose_G = deepcopy(part.pose0)
             particlePose_G[2] = nodePose_G[2]
             particlePoseFrame = Pose(particlePose_G)
             particleRawFrame_G = particlePoseFrame.convertLocalOffsetToGlobal(transform_N_to_R)
 
-            """ location of junction point from raw to global in the particle pose """
+            # location of junction point from raw to global in the particle pose
             rawParticlePoseFrame = Pose(particleRawFrame_G)
             particleJunctionPose_G = rawParticlePoseFrame.convertLocalOffsetToGlobal(
                 localDivergencePose_R
             )
 
-            """ compute the particle control pose based on the global location of the particle pose """
+            # compute the particle control pose based on the global location of the particle pose
             controlPose_L = nodeFrame.convertGlobalPoseToLocal(controlPose_G)
             particleControlPose_G = particlePoseFrame.convertLocalOffsetToGlobal(controlPose_L)
 
-            # print "control poses:", nodePose_G, particlePose_G, controlPose_G, particleControlPose_G
+            # print "control poses:", nodePose_G, particlePose_G, controlPose_G,
+            # particleControlPose_G
 
-            """ location on the parent shoot closest to the locally computed branch point """
+            # location on the parent shoot closest to the locally computed branch point
             minDist, uVal, newJunctionPose_G = pathSpline_G.findClosestPoint(particleJunctionPose_G)
 
-            """ angle of junction corrected to the original orientation """
+            # angle of junction corrected to the original orientation
             modJunctionPose_G = copy(newJunctionPose_G)
             modJunctionPose_G[2] = globalJunctionPose_G[2]
 
-            """ get the arc distance of the control point """
+            # get the arc distance of the control point
             minDist, controlUVal, newControlPose_G = pathSpline_G.findClosestPoint(
                 particleControlPose_G
             )
             arcDist = pathSpline_G.dist_u(controlUVal)
 
-            """ compute the rails of the branch point distribution """
-            arcHigh = arcDist + self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
+            # compute the rails of the branch point distribution
+            arcDist + self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
             arcLow = arcDist - self.DIV_LEN * floor(self.NUM_BRANCHES / 2.0)
 
-            """ compute the sample points for the branch point distribution """
+            # compute the sample points for the branch point distribution
             arcDists = []
             for k in range(self.NUM_BRANCHES):
                 newArcDist = arcLow + k * self.DIV_LEN
                 arcDists.append((newPathID, newArcDist))
 
-            """ convert the controlPose to coordinates local to the parent frame """
-            """ compute the control pose relative to the parent """
+            # convert the controlPose to coordinates local to the parent frame
+            # compute the control pose relative to the parent
             parentPathIDs = self.getParentHash()
             controlPoses = self.getControlPoses()
             globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
@@ -3725,7 +3772,7 @@ class MapState:
 
             localParticleControlPose_P = parentFrame.convertGlobalPoseToLocal(particleControlPose_G)
 
-            """ add the details of this junction given particle pose is true """
+            # add the details of this junction given particle pose is true
             part.addPath(
                 newPathID,
                 controlParentID,
@@ -3753,7 +3800,7 @@ class MapState:
 
         try:
             self.pathTermsVisited[termID]
-        except:
+        except Exception:
             pass
         else:
             self.pathTermsVisited[termID] = True
@@ -3769,7 +3816,7 @@ class MapState:
     @logFunction
     def resetTerms(self):
 
-        for k, v in self.pathTermsVisited.items():
+        for k, _v in self.pathTermsVisited.items():
             self.pathTermsVisited[k] = False
             self.pathTermsData[k]["isVisited"] = False
 
@@ -3789,26 +3836,24 @@ class MapState:
             print("REJECT, no departure point!", nodeID1, depPoint)
             return False, -1
 
-        " check cartesian distance to similar junction points from parent path "
+        # check cartesian distance to similar junction points from parent path
 
-        " BEING MORE PERMISSIVE IN CREATING NEW BRANCHES BECAUSE WE CAN MERGE LATER "
+        # BEING MORE PERMISSIVE IN CREATING NEW BRANCHES BECAUSE WE CAN MERGE LATER
 
-        " cartesian distance "
-        DISC_THRESH = 0.5
+        # cartesian distance
 
         JOINT_DIST = 3.0
 
-        " 60 degree threshold "
+        # 60 degree threshold
         # ANG_THRESH = 0.523 # pi/6
-        ANG_THRESH = pi / 8
+        pi / 8
 
-        " maximum distance to the parent terminal point before creating a junction point "
+        # maximum distance to the parent terminal point before creating a junction point
         # TERM_THRESH = 0.8
-        TERM_THRESH = 0.5
 
         pathIDs = self.getPathIDs()
 
-        """ enforce too many neighbors constraint """
+        # enforce too many neighbors constraint
         neighborCount = 0
 
         for pathID in pathIDs:
@@ -3825,7 +3870,7 @@ class MapState:
             print("REJECT, too many neighbors", nodeID1, pathID, neighborCount, depPoint)
             return False, parentPathID
 
-        """ check over all spatial landmarks to determine if we are close to a junction """
+        # check over all spatial landmarks to determine if we are close to a junction
 
         controlPoses_L = {}
         for pathID in pathIDs:
@@ -3839,7 +3884,7 @@ class MapState:
 
         for pathID in pathIDs:
             currFrame = Pose(controlPoses_G[pathID])
-            for point_L, pointThresh, pointName in self.localLandmarks[pathID]:
+            for point_L, _pointThresh, _pointName in self.localLandmarks[pathID]:
                 point_G = currFrame.convertLocalToGlobal(point_L)
                 landmarkDist = sqrt(
                     (depPoint[0] - point_G[0]) ** 2 + (depPoint[1] - point_G[1]) ** 2
@@ -3863,8 +3908,10 @@ class MapState:
             return False, parentPathID
 
         # sF0 = self.poseData.spatialFeatures[nodeID1][0]
-        # if sF0["bloomPoint"] == None and sF0["archPoint"] == None and sF0["inflectionPoint"] == None:
-        # 	print "REJECT, diverging pose has no spatial landmark feature", nodeID1, pathID, neighborCount, depPoint
+        # if sF0["bloomPoint"] == None and sF0["archPoint"] == None and
+        # sF0["inflectionPoint"] == None:
+        # print "REJECT, diverging pose has no spatial landmark feature", nodeID1, pathID,
+        # neighborCount, depPoint
         # 	return False, parentPathID
 
         return True, -1
@@ -3941,22 +3988,23 @@ class MapState:
 
         self.shootIDs = shootIDs
 
-        # depAngle1, depAngle2, frontInterior1, frontExist1, frontInterior2, frontExist2, depPoint1, depPoint2 , isUnique1, isUnique2
+        # depAngle1, depAngle2, frontInterior1, frontExist1, frontInterior2, frontExist2,
+        # depPoint1, depPoint2 , isUnique1, isUnique2
 
         foreTerm1 = frontInterior1 and frontExist1
         foreTerm2 = frontInterior2 and frontExist2
 
         frontAngDiff = diffAngle(depAngle1, depAngle2)
 
-        " 60 degree threshold "
+        # 60 degree threshold
         ANG_THRESH = 1.047
 
         pathBranchIDs = [None, None]
 
         if foreTerm1 and foreTerm2:
-            " both departing case: check if same or different "
+            # both departing case: check if same or different
             if fabs(frontAngDiff) < ANG_THRESH:
-                " are on top of each other and are branching to the same path "
+                # are on top of each other and are branching to the same path
                 if isUnique1 and isUnique2:
                     branchNodeID = nodeID1
                     globalJunctionPoint = depPoint1
@@ -3976,7 +4024,7 @@ class MapState:
 
                 if isUnique1 and not isUnique2:
                     if dirFlag == 0:
-                        " foreTerm1 has unique departure "
+                        # foreTerm1 has unique departure
                         branchNodeID = nodeID1
                         globalJunctionPoint = depPoint1
                         depAng = depAngle1
@@ -3991,7 +4039,7 @@ class MapState:
 
                 if not isUnique1 and isUnique2:
                     if dirFlag == 1:
-                        " foreTerm2 has unique departure "
+                        # foreTerm2 has unique departure
                         branchNodeID = nodeID2
                         globalJunctionPoint = depPoint2
                         depAng = depAngle2
@@ -4005,7 +4053,7 @@ class MapState:
                         pathBranchIDs[1] = newPathID
 
             else:
-                " these are branching to separate new paths "
+                # these are branching to separate new paths
 
                 if isUnique1 and isUnique2:
                     if dirFlag == 0:
@@ -4038,7 +4086,7 @@ class MapState:
 
                 if isUnique1 and not isUnique2:
                     if dirFlag == 0:
-                        " foreTerm1 has unique departure "
+                        # foreTerm1 has unique departure
                         branchNodeID = nodeID1
                         globalJunctionPoint = depPoint1
                         depAng = depAngle1
@@ -4053,7 +4101,7 @@ class MapState:
 
                 if not isUnique1 and isUnique2:
                     if dirFlag == 1:
-                        " foreTerm2 has unique departure "
+                        # foreTerm2 has unique departure
                         branchNodeID = nodeID2
                         globalJunctionPoint = depPoint2
                         depAng = depAngle2
@@ -4069,7 +4117,7 @@ class MapState:
         elif foreTerm1 and not foreTerm2:
             if isUnique1:
                 if frontExist2 and fabs(frontAngDiff) < ANG_THRESH:
-                    " both have same departure "
+                    # both have same departure
                     branchNodeID = nodeID1
                     globalJunctionPoint = depPoint1
                     depAng = depAngle1
@@ -4087,7 +4135,7 @@ class MapState:
 
                 else:
                     if dirFlag == 0:
-                        " foreTerm1 has unique departure "
+                        # foreTerm1 has unique departure
                         branchNodeID = nodeID1
                         globalJunctionPoint = depPoint1
                         depAng = depAngle1
@@ -4105,7 +4153,7 @@ class MapState:
         elif foreTerm2 and not foreTerm1:
             if isUnique2:
                 if frontExist1 and fabs(frontAngDiff) < ANG_THRESH:
-                    " both have same departure "
+                    # both have same departure
                     branchNodeID = nodeID2
                     globalJunctionPoint = depPoint2
                     depAng = depAngle2
@@ -4122,7 +4170,7 @@ class MapState:
 
                 else:
                     if dirFlag == 1:
-                        " foreTerm2 has unique departure "
+                        # foreTerm2 has unique departure
                         branchNodeID = nodeID2
                         globalJunctionPoint = depPoint2
                         depAng = depAngle2
@@ -4143,7 +4191,7 @@ class MapState:
 
     @logFunction
     def getNearestPathPoint(self, originPoint):
-        "find closest point out of all the global segments"
+        # find closest point out of all the global segments
 
         pathIDs = self.getPathIDs()
         minP = None
@@ -4163,14 +4211,14 @@ class MapState:
 
     @logFunction
     def computeNavigationPath(self, startPose, endPose):
-        "get the trimmed paths"
+        # get the trimmed paths
 
-        " select shortest one "
+        # select shortest one
 
-        " get origin and target path "
+        # get origin and target path
 
-        " get splice of origin and target path "
-        " splice minJ1 and minJ2 "
+        # get splice of origin and target path
+        # splice minJ1 and minJ2
         # orderPathIDs = self.getPathPath(minI1, minI2)
 
         # splicedPaths = self.splicePathIDs(orderPathIDs)
@@ -4188,7 +4236,7 @@ class MapState:
 
         print(len(splicedPaths), "spliced paths for path finding ")
 
-        " again, find closest point of start and end pose "
+        # again, find closest point of start and end pose
 
         minTotalDist = 3e100
         minSplicePathID = 0
@@ -4236,7 +4284,7 @@ class MapState:
                 spliceIndex,
             )
 
-        " return splicePath[startIndex:endIndex+1]"
+        # return splicePath[startIndex:endIndex+1]
         if spliceIndex[0] < spliceIndex[1]:
             return splicedPaths[minSplicePathID]
             # pathSpline = SplineFit(splicedPaths[minSplicePathID])

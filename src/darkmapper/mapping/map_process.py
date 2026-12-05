@@ -7,7 +7,6 @@ from numpy import matrix
 from . import gen_icp
 from .functions import diffAngle, logFunction
 from .legacy_pose import Pose
-from .shoots import renderGlobalPlotCount
 from .splices import getMultiDeparturePoint, orientPathLean
 from .spline_fit import SplineFit
 from .stable_curve import StableCurve
@@ -19,7 +18,7 @@ renderGlobalPlotCount = 0
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):
     # poseData = mapHyp.poseData
 
-    "PERFORM INPLACE CONSTRAINT BETWEEN PAIR"
+    # PERFORM INPLACE CONSTRAINT BETWEEN PAIR
     # supportLine = mapHyp.paths[0]
 
     # posture1 = poseData.correctedPostures[nodeID1]
@@ -32,7 +31,6 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
 
     transform = makeInPlaceConstraint(poseData, nodeID1, nodeID2)
 
-    transform1 = transform
     offset1 = [transform[0, 0], transform[1, 0], transform[2, 0]]
 
     if len(supportLine) == 0:
@@ -66,7 +64,6 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
             isForward=direction,
         )
 
-    transform3 = transform
     offset3 = [transform[0, 0], transform[1, 0], transform[2, 0]]
     if len(supportLine) == 0:
         resultSum3 = 1e100
@@ -95,7 +92,7 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
 def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, distEst=0.5):
     # poseData = mapHyp.poseData
 
-    "ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE"
+    # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
     if nodeID2 >= 2:
         # estPose0 = mapHyp.nodePoses[nodeID0]
         # estPose2 = mapHyp.nodePoses[nodeID2]
@@ -156,13 +153,13 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
     medial1 = poseData.medialLongPaths[nodeID1][0]
     medial2 = poseData.medialLongPaths[nodeID2][0]
 
-    " compute the new posture "
-    " 1. compute the GPAC pose "
-    " 2. perform correction of GPAC pose "
-    " 3. compute location of rootPose from corrected GPAC pose "
+    # compute the new posture
+    # 1. compute the GPAC pose
+    # 2. perform correction of GPAC pose
+    # 3. compute location of rootPose from corrected GPAC pose
 
-    " node1 is the front poke node "
-    " nodes is the back poke node "
+    # node1 is the front poke node
+    # nodes is the back poke node
 
     # originPosture = posture1
     # newPosture = posture2
@@ -222,7 +219,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
     offset1 = originBackProfile.convertLocalOffsetToGlobal(localRootOffset3_1)
     offset2 = originForeProfile.convertLocalOffsetToGlobal(localRootOffset3_2)
 
-    " except the case where one node has not updated "
+    # except the case where one node has not updated
     cost1, matchCount1 = computeMedialError(nodeID1, nodeID2, offset1, medial1, medial2)
     cost2, matchCount2 = computeMedialError(nodeID1, nodeID2, offset2, medial1, medial2)
 
@@ -233,8 +230,8 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
     correctedProfile = Pose(correctedGPACPose)
 
-    " offset from 0,0 to newGPACPose "
-    " rootPose from neg. offset from correctedGPACPose "
+    # offset from 0,0 to newGPACPose
+    # rootPose from neg. offset from correctedGPACPose
     localRootOffset3 = correctedProfile.convertGlobalPoseToLocal([0.0, 0.0, 0.0])
 
     if cost1 < cost2:
@@ -264,8 +261,8 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points2_offset = []
     for p in points2:
         result = gen_icp.dispPoint(p, offset)
@@ -275,15 +272,15 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
     for p in points1:
         poly1.append([p[0], p[1]])
 
-    " find the matching pairs "
+    # find the matching pairs
     match_pairs = []
 
-    " transformed points without associated covariance "
+    # transformed points without associated covariance
     poly2 = []
     for p in points2_offset:
         poly2.append([p[0], p[1]])
 
-    " get the circles and radii "
+    # get the circles and radii
     radius2, center2 = gen_icp.computeEnclosingCircle(points2_offset)
     radius1, center1 = gen_icp.computeEnclosingCircle(points1)
 
@@ -291,33 +288,33 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
         p_2 = poly2[i]
 
         if gen_icp.isInCircle(p_2, radius1, center1):
-            " for every transformed point of A, find it's closest neighbor in B "
+            # for every transformed point of A, find it's closest neighbor in B
             p_1, minDist = gen_icp.findClosestPointInB(points1, p_2, [0.0, 0.0, 0.0])
 
             if minDist <= minMatchDist:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C2 = points2_offset[i][2]
                 C1 = p_1[2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([points2_offset[i], p_1, C2, C1])
 
     for i in range(len(points1)):
         p_1 = poly1[i]
 
         if gen_icp.isInCircle(p_1, radius2, center2):
-            " for every point of B, find it's closest neighbor in transformed A "
+            # for every point of B, find it's closest neighbor in transformed A
             p_2, i_2, minDist = gen_icp.findClosestPointInA(points2_offset, p_1)
 
             if minDist <= minMatchDist:
-                " add to the list of match pairs less than 1.0 distance apart "
-                " keep A points and covariances untransformed "
+                # add to the list of match pairs less than 1.0 distance apart
+                # keep A points and covariances untransformed
                 C2 = points2_offset[i_2][2]
 
                 C1 = points1[i][2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([points2_offset[i_2], points1[i], C2, C1])
 
     # match error of every pair in one call (was computeMatchErrorP per pair)
@@ -339,7 +336,7 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
 
     minMatchDist2 = 2.0
 
-    " set the initial guess "
+    # set the initial guess
     poseOrigin = Pose(estPose1)
 
     localSupport = []
@@ -356,26 +353,26 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
         medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
     )
 
-    " transform pose 2 by initial offset guess "
-    " transform the new pose "
+    # transform pose 2 by initial offset guess
+    # transform the new pose
     points2_offset = []
     for p in points2:
         result = gen_icp.dispPoint(p, offset)
         points2_offset.append(result)
 
-    " transformed points without associated covariance "
+    # transformed points without associated covariance
     poly2 = []
     for p in points2_offset:
         poly2.append([p[0], p[1]])
 
-    " get the circles and radii "
+    # get the circles and radii
     radius2, center2 = gen_icp.computeEnclosingCircle(points2_offset)
 
     support_pairs = []
     for i in range(len(poly2)):
         p_2 = poly2[i]
 
-        " for every transformed point of A, find it's closest neighbor in B "
+        # for every transformed point of A, find it's closest neighbor in B
         p_1, minDist = gen_icp.findClosestPointInB(supportPoints, p_2, [0.0, 0.0, 0.0])
 
         if gen_icp.isInCircle(p_1, radius2, center2):
@@ -383,7 +380,7 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
                 C2 = points2[i][2]
                 C1 = p_1[2]
 
-                " we store the untransformed point, but the transformed covariance of the A point "
+                # we store the untransformed point, but the transformed covariance of the A point
                 support_pairs.append([points2[i], p_1, C2, C1])
 
     # match error of every pair in one call (was computeMatchErrorP per pair)
@@ -409,27 +406,27 @@ def makeMultiJunctionMedialOverlapConstraint(
     # poseData = mapHyp.poseData
 
     def computeOffset(point1, point2, ang1, ang2):
-        "corner points and orientations"
+        # corner points and orientations
         corner1Pose = [point1[0], point1[1], ang1]
         corner2Pose = [point2[0], point2[1], ang2]
 
-        " convert the desired intersection point on curve 1 into global coordinates "
+        # convert the desired intersection point on curve 1 into global coordinates
         poseProfile1 = Pose([0.0, 0.0, 0.0])
 
-        " now convert this point into a pose, and perform the inverse transform using corner2Pose "
+        # now convert this point into a pose, and perform the inverse transform using corner2Pose
         desGlobalPose2 = Pose(corner1Pose)
 
-        " perform inverse offset from the destination pose "
+        # perform inverse offset from the destination pose
         negCurve2Pose = desGlobalPose2.doInverse(corner2Pose)
 
-        " relative pose between pose 1 and pose 2 to make corners coincide and same angle "
+        # relative pose between pose 1 and pose 2 to make corners coincide and same angle
         resPose2 = desGlobalPose2.convertLocalOffsetToGlobal(negCurve2Pose)
         localOffset = poseProfile1.convertGlobalPoseToLocal(resPose2)
 
         return [localOffset[0], localOffset[1], localOffset[2]]
 
-    hull1 = poseData.aHulls[nodeID1]
-    hull2 = poseData.aHulls[nodeID2]
+    poseData.aHulls[nodeID1]
+    poseData.aHulls[nodeID2]
 
     # estPose1 = mapHyp.nodePoses[nodeID1]
     # estPose2 = mapHyp.nodePoses[nodeID2]
@@ -437,7 +434,7 @@ def makeMultiJunctionMedialOverlapConstraint(
     originProfile = Pose(estPose1)
     diffOffset = originProfile.convertGlobalPoseToLocal(estPose2)
 
-    initDiff1 = diffAngle(estPose2[2], estPose1[2])
+    diffAngle(estPose2[2], estPose1[2])
 
     results = []
 
@@ -463,20 +460,20 @@ def makeMultiJunctionMedialOverlapConstraint(
                 points1 = medialSpline1.getUniformSamples()
                 points2 = medialSpline2.getUniformSamples()
 
-                " transform the past poses "
+                # transform the past poses
                 points2_offset = []
                 medialProfile = Pose(offset)
                 for p in points2:
                     result = medialProfile.convertLocalOffsetToGlobal(p)
                     points2_offset.append(result)
 
-                " transform the past poses "
+                # transform the past poses
                 medial2_offset = []
                 for p in medial2:
                     result = medialProfile.convertLocalToGlobal(p)
                     medial2_offset.append(result)
 
-                " if isMove is True, then we align medial2 with medial1 "
+                # if isMove is True, then we align medial2 with medial1
                 points2R_offset = deepcopy(points2_offset)
                 points2R_offset.reverse()
 
@@ -495,7 +492,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                         angleSum1 += ang1
                         angleSum2 += ang2
 
-                " select global path orientation based on which has the smallest angle between tangent vectors "
+                # select global path orientation based on which has the smallest
+                # angle between tangent vectors
                 print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
@@ -593,7 +591,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                # medialError, matchCount = computeMedialError(nodeID1, nodeID2, offset, minMatchDist = 0.5, tail1=k, tail2=l)
+                # medialError, matchCount = computeMedialError(nodeID1, nodeID2,
+                # offset, minMatchDist = 0.5, tail1=k, tail2=l)
 
                 # poseData = mapHyp.poseData
                 medial1 = poseData.medialLongPaths[nodeID1][k]
@@ -602,7 +601,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
 
-                " None result used to be covariance matrix "
+                # None result used to be covariance matrix
                 results.append(
                     (
                         hist[0],
@@ -637,20 +636,20 @@ def makeMultiJunctionMedialOverlapConstraint(
                 points1 = medialSpline1.getUniformSamples()
                 points2 = medialSpline2.getUniformSamples()
 
-                " transform the past poses "
+                # transform the past poses
                 points2_offset = []
                 medialProfile = Pose(offset)
                 for p in points2:
                     result = medialProfile.convertLocalOffsetToGlobal(p)
                     points2_offset.append(result)
 
-                " transform the past poses "
+                # transform the past poses
                 medial2_offset = []
                 for p in medial2:
                     result = medialProfile.convertLocalToGlobal(p)
                     medial2_offset.append(result)
 
-                " if isMove is True, then we align medial2 with medial1 "
+                # if isMove is True, then we align medial2 with medial1
                 points2R_offset = deepcopy(points2_offset)
                 points2R_offset.reverse()
 
@@ -669,7 +668,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                         angleSum1 += ang1
                         angleSum2 += ang2
 
-                " select global path orientation based on which has the smallest angle between tangent vectors "
+                # select global path orientation based on which has the smallest
+                # angle between tangent vectors
                 print(i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
                 if angleSum1 > angleSum2:
                     medial2Reverse = deepcopy(medial2)
@@ -709,7 +709,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                 u1 = originU1
                 angGuess = 0.0
 
-                " create the ground constraints "
+                # create the ground constraints
 
                 result, hist = gen_icp.overlapICP(
                     estPose1,
@@ -773,7 +773,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
 
-                " None result used to be covariance matrix "
+                # None result used to be covariance matrix
                 results.append(
                     (
                         hist[0],
@@ -822,15 +822,16 @@ def makeMedialOverlapConstraint(
     uRange=0.1,
     distEst=0.5,
 ):
-    # def makeMedialOverlapConstraint(mapHyp, nodeID1, nodeID2, isMove = True, isForward = True, inPlace = False, uRange = 0.1 ):
+    # def makeMedialOverlapConstraint(mapHyp, nodeID1, nodeID2, isMove = True, isForward =
+    # True, inPlace = False, uRange = 0.1 ):
 
     # poseData = mapHyp.poseData
 
     # print "recomputing hulls and medial axis"
-    "compute the medial axis for each pose"
+    # compute the medial axis for each pose
 
-    posture1 = poseData.correctedPostures[nodeID1]
-    posture2 = poseData.correctedPostures[nodeID2]
+    poseData.correctedPostures[nodeID1]
+    poseData.correctedPostures[nodeID2]
 
     medial1 = poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
@@ -847,7 +848,7 @@ def makeMedialOverlapConstraint(
     # distEst = 0.5
 
     if inPlace:
-        " FULL LENGTH MEDIAL AXIS "
+        # FULL LENGTH MEDIAL AXIS
         originU1 = 0.5
         originU2 = 0.5
 
@@ -912,7 +913,9 @@ def makeMedialOverlapConstraint(
     u1 = originU1
     angGuess = 0.0
 
-    # result, hist = gen_icp.overlapICP_GPU2(estPose1, [u1, u2, angGuess], medial1, medial2, [0.0,0.0], [0.0,0.0], inPlace = inPlace, plotIter = False, n1 = nodeID1, n2 = nodeID2, uRange = uRange)
+    # result, hist = gen_icp.overlapICP_GPU2(estPose1, [u1, u2, angGuess], medial1, medial2,
+    # [0.0,0.0], [0.0,0.0], inPlace = inPlace, plotIter = False, n1 = nodeID1, n2 = nodeID2,
+    # uRange = uRange)
     result, hist = gen_icp.overlapICP_GPU2(
         estPose1,
         [u1, u2, angGuess],
@@ -938,17 +941,13 @@ def makeMedialOverlapConstraint(
 def generateMap(mapHyp):
 
     mapHyp.generatePaths()
-    " TRIM THE RAW PATHS TO ONLY EXTRUDE FROM THEIR BRANCHING POINT "
+    # TRIM THE RAW PATHS TO ONLY EXTRUDE FROM THEIR BRANCHING POINT
 
 
 @logFunction
 def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
 
-    poseData = list(hypSet.values())[0].poseData
-
-    newHyps = {}
-
-    " IF THIS IS THE FIRST NODES IN THE FIRST PATH, JUST ADD THEM AS DEFAULT, DO NOTHING "
+    # IF THIS IS THE FIRST NODES IN THE FIRST PATH, JUST ADD THEM AS DEFAULT, DO NOTHING
     isFirst = False
     for pID, mapHyp in hypSet.items():
         if len(mapHyp.paths[0]) == 0:
@@ -969,14 +968,14 @@ def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
     for pID, mapHyp in hypSet.items():
         generateMap(mapHyp)
 
-    """ check branching of local spline from member path """
+    # check branching of local spline from member path
     computeLocalDivergence2(hypSet, nodeID1, nodeID2)
 
     for pID, mapHyp in hypSet.items():
         mapHyp.isNotBranched = True
         mapHyp.isSplit = False
 
-    """ check for branching conditions from path, spawn new hypotheses """
+    # check for branching conditions from path, spawn new hypotheses
     hypSet, shootIDs, particleIDs = checkForeBranch2(
         hypSet, nodeID1, nodeID2, shootIDs, particleIDs
     )
@@ -1010,9 +1009,7 @@ def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
 @logFunction
 def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
-    poseData = list(hypSet.values())[0].poseData
-
-    for pID, mapHyp in hypSet.items():
+    for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
         medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
         medial1_vec = medialSpline1.getUniformSamples()
@@ -1032,7 +1029,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
         for p in medial2_vec:
             globalMedial2.append(poseFrame2.convertLocalOffsetToGlobal(p))
 
-        " GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE "
+        # GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE
 
         memberShootIDs1 = mapHyp.memberShootIDs1
         print("memberShootIDs1:", memberShootIDs1)
@@ -1066,19 +1063,19 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
                     resultSet1.append(resultArgs1 + (shootID,))
 
-            """ overlapSum secondary, contigFrac primary """
+            # overlapSum secondary, contigFrac primary
             resultSet1 = sorted(resultSet1, key=itemgetter(13), reverse=False)
             resultSet1 = sorted(resultSet1, key=itemgetter(12), reverse=True)
 
             isAdded1 = False
             for result in resultSet1:
-                contigFrac0 = result[12]
+                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
 
                 if not isInterior1 and not isInterior2:
-                    """ add nodeID1 to this shoot """
+                    # add nodeID1 to this shoot
                     mapHyp.addNode(nodeID1, shootID)
                     isAdded1 = True
                     break
@@ -1117,23 +1114,26 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
                         plotIter=False,
                     )
 
-                    # departurePoint1, depAngle1, isInterior1, isExist1, discDist1, maxFront, departurePoint2, depAngle2, isInterior2, isExist2, discDist2, maxBack, contigFrac, overlapSum, angDiff2 = resultArgs2
+                    # departurePoint1, depAngle1, isInterior1, isExist1,
+                    # discDist1, maxFront, departurePoint2, depAngle2,
+                    # isInterior2, isExist2, discDist2, maxBack, contigFrac,
+                    # overlapSum, angDiff2 = resultArgs2
 
                     resultSet2.append(resultArgs2 + (shootID,))
 
-            """ overlapSum secondary, contigFrac primary """
+            # overlapSum secondary, contigFrac primary
             resultSet2 = sorted(resultSet2, key=itemgetter(13), reverse=False)
             resultSet2 = sorted(resultSet2, key=itemgetter(12), reverse=True)
 
             isAdded2 = False
             for result in resultSet2:
-                contigFrac0 = result[12]
+                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
 
                 if not isInterior1 and not isInterior2:
-                    """ add nodeID2 to this shoot """
+                    # add nodeID2 to this shoot
                     mapHyp.addNode(nodeID2, shootID)
                     isAdded2 = True
                     break
@@ -1150,9 +1150,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 @logFunction
 def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
-    poseData = list(hypSet.values())[0].poseData
-
-    for pID, mapHyp in hypSet.items():
+    for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
         medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
         medial1_vec = medialSpline1.getUniformSamples()
@@ -1172,7 +1170,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         for p in medial2_vec:
             globalMedial2.append(poseFrame2.convertLocalOffsetToGlobal(p))
 
-        " GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE "
+        # GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE
 
         allSplices = mapHyp.getAllSplices2()
         resultSet1 = []
@@ -1183,7 +1181,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         for k in range(len(allSplices)):
             sPath = allSplices[k]
             path = sPath["skelPath"]
-            termPoints = sPath["termPath"]
+            sPath["termPath"]
             memberShootIDs = sPath["memberShootIDs"]
 
             orientedSplice = orientPathLean(path, globalMedial1)
@@ -1235,9 +1233,11 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
             resultSet1.append(resultArgs1 + (k,))
             resultSet2.append(resultArgs2 + (k,))
 
-            "departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2"
+            # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront,
+            # departurePoint2, angle2, isInterior2, isExist2, dist2, maxBack,
+            # contigFrac, overlapSum, angDiff2
 
-        """ overlapSum secondary, contigFrac primary """
+        # overlapSum secondary, contigFrac primary
         resultSet1 = sorted(resultSet1, key=itemgetter(13), reverse=False)
         resultSet1 = sorted(resultSet1, key=itemgetter(12), reverse=True)
         resultSet2 = sorted(resultSet2, key=itemgetter(13), reverse=False)
@@ -1315,7 +1315,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
 @logFunction
 def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
-    "60 degree threshold"
+    # 60 degree threshold
     ANG_THRESH = 1.047
 
     newHyps = {}
@@ -1389,18 +1389,19 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         print("F node contig", nodeID1, ":", contig1)
         print("F node contig", nodeID2, ":", contig2)
 
-        " new junction finding logic "
-        " if terminal departures for each medial axis are None or exterior, than we stay on existing paths "
-        " if a terminal departure exists that is internal, than we have a new junction "
+        # new junction finding logic
+        # if terminal departures for each medial axis are None or exterior, than we stay
+        # on existing paths
+        # if a terminal departure exists that is internal, than we have a new junction
 
-        " NODE1: CHECK FRONT AND BACK FOR BRANCHING EVENTS "
+        # NODE1: CHECK FRONT AND BACK FOR BRANCHING EVENTS
         frontExist1 = departures1[0]
         frontInterior1 = interiors1[0]
         foreTerm1 = frontExist1 and frontInterior1
 
-        " DISCREPANCY BETWEEN TIP-CLOSEST and DEPARTURE-CLOSEST POINT ON PATH "
+        # DISCREPANCY BETWEEN TIP-CLOSEST and DEPARTURE-CLOSEST POINT ON PATH
 
-        " NODE2: CHECK FRONT AND BACK FOR BRANCHING EVENTS "
+        # NODE2: CHECK FRONT AND BACK FOR BRANCHING EVENTS
         frontExist2 = departures2[0]
         frontInterior2 = interiors2[0]
         foreTerm2 = frontExist2 and frontInterior2
@@ -1430,16 +1431,16 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         hasLandmark2 = True
 
         if (
-            sF1["bloomPoint"] == None
-            and sF1["archPoint"] == None
-            and sF1["inflectionPoint"] == None
+            sF1["bloomPoint"] is None
+            and sF1["archPoint"] is None
+            and sF1["inflectionPoint"] is None
         ):
             hasLandmark1 = False
 
         if (
-            sF2["bloomPoint"] == None
-            and sF2["archPoint"] == None
-            and sF2["inflectionPoint"] == None
+            sF2["bloomPoint"] is None
+            and sF2["archPoint"] is None
+            and sF2["inflectionPoint"] is None
         ):
             hasLandmark2 = False
 
@@ -1464,17 +1465,19 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
                 depPoint2,
             )
 
-            # print "REJECT, diverging pose has no spatial landmark feature", nodeID1, pathID, neighborCount, depPoint
+            # print "REJECT, diverging pose has no spatial landmark feature", nodeID1,
+            # pathID, neighborCount, depPoint
             # return False, parentPathID
 
         """ call with depAngle instead of depPoint[2] angle
 			since depPoint[2] angle refers to orientation of medial axis curve """
-        """ depAngle refers to tip angle, which is not necessarily what we want """
-        """ depPoint[2] is now inverted for forward angle """
+        # depAngle refers to tip angle, which is not necessarily what we want
+        # depPoint[2] is now inverted for forward angle
         parentPathID1 = 0
         parentPathID2 = 0
         if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1, nodeID1, depAngle1, depPoint1)
+            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
+            # nodeID1, depAngle1, depPoint1)
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -1483,7 +1486,8 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             duplicatePathID1 = -1
 
         if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2, nodeID2, depAngle2, depPoint2)
+            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
+            # nodeID2, depAngle2, depPoint2)
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
@@ -1491,7 +1495,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique2 = False
             duplicatePathID2 = -1
 
-        """ temporarily disable this branch requirement """
+        # temporarily disable this branch requirement
         hasSpatialFeature = True
 
         if isUnique1 and duplicatePathID1 != -1:
@@ -1545,7 +1549,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
-            " create a new map state where a branch decision is not made "
+            # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
 
@@ -1553,10 +1557,12 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             # newHyps[particleIDs] = newMapHyp
             # newHyps[particleIDs].isNotBranched = False
 
-            " in case current hypothesis has already branched, this ensures that topology is regenerated when branching "
+            # in case current hypothesis has already branched, this ensures that
+            # topology is regenerated when branching
             hypSet[pID].isNotBranched = False
 
-            # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ", len(paths) =", len(mapHyp.pathClasses)
+            # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
+            # len(paths) =", len(mapHyp.pathClasses)
             # particleIDs += 1
 
             # branchHyp = newMapHyp
@@ -1578,10 +1584,10 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             shootIDs,
         )
 
-        if pathBranchIDs[0] != None:
+        if pathBranchIDs[0] is not None:
             branchHyp.memberShootIDs1.append(pathBranchIDs[0])
 
-        if pathBranchIDs[1] != None:
+        if pathBranchIDs[1] is not None:
             branchHyp.memberShootIDs2.append(pathBranchIDs[1])
 
     hypSet.update(newHyps)
@@ -1591,7 +1597,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
 @logFunction
 def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
-    "60 degree threshold"
+    # 60 degree threshold
     ANG_THRESH = 1.047
 
     newHyps = {}
@@ -1698,16 +1704,16 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         hasLandmark2 = True
 
         if (
-            sF1["bloomPoint"] == None
-            and sF1["archPoint"] == None
-            and sF1["inflectionPoint"] == None
+            sF1["bloomPoint"] is None
+            and sF1["archPoint"] is None
+            and sF1["inflectionPoint"] is None
         ):
             hasLandmark1 = False
 
         if (
-            sF2["bloomPoint"] == None
-            and sF2["archPoint"] == None
-            and sF2["inflectionPoint"] == None
+            sF2["bloomPoint"] is None
+            and sF2["archPoint"] is None
+            and sF2["inflectionPoint"] is None
         ):
             hasLandmark2 = False
 
@@ -1735,7 +1741,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         parentPathID1 = 0
         parentPathID2 = 0
         if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1, nodeID1, depAngle1, depPoint1)
+            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
+            # nodeID1, depAngle1, depPoint1)
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -1744,7 +1751,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             duplicatePathID1 = -1
 
         if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2, nodeID2, depAngle2, depPoint2)
+            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
+            # nodeID2, depAngle2, depPoint2)
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
@@ -1752,7 +1760,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique2 = False
             duplicatePathID2 = -1
 
-        """ temporarily disable this branch requirement """
+        # temporarily disable this branch requirement
         hasSpatialFeature = True
 
         if isUnique1 and duplicatePathID1 != -1:
@@ -1806,7 +1814,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
-            " create a new map state where a branch decision is not made "
+            # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
 
@@ -1814,9 +1822,11 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             # newHyps[particleIDs] = newMapHyp
             # newHyps[particleIDs].isNotBranched = False
 
-            " in case current hypothesis has already branched, this ensures that topology is regenerated when branching "
+            # in case current hypothesis has already branched, this ensures that
+            # topology is regenerated when branching
             hypSet[pID].isNotBranched = False
-            # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ", len(paths) =", len(mapHyp.pathClasses)
+            # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
+            # len(paths) =", len(mapHyp.pathClasses)
 
             # particleIDs += 1
 
@@ -1839,10 +1849,10 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             shootIDs,
         )
 
-        if pathBranchIDs[0] != None:
+        if pathBranchIDs[0] is not None:
             branchHyp.memberShootIDs1.append(pathBranchIDs[0])
 
-        if pathBranchIDs[1] != None:
+        if pathBranchIDs[1] is not None:
             branchHyp.memberShootIDs2.append(pathBranchIDs[1])
 
     hypSet.update(newHyps)

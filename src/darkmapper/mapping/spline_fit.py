@@ -29,7 +29,7 @@ class SplineFit:
 
             newPath3 = []
 
-            " make sure path is geq than 5 points "
+            # make sure path is geq than 5 points
             while len(newPath3) <= 5:
                 max_spacing /= 2
 
@@ -49,7 +49,7 @@ class SplineFit:
                     # print "dist=", repr(dist), repr(max_spacing)
 
                     if dist > max_spacing:
-                        " cut into pieces max_spacing length or less "
+                        # cut into pieces max_spacing length or less
                         numCount = int(floor(dist / max_spacing))
 
                         for j in range(1, numCount + 1):
@@ -85,27 +85,27 @@ class SplineFit:
         intArray = [[], []]
         # 		for p in points:
 
-        " perturb the points to prevent degeneracies "
+        # perturb the points to prevent degeneracies
         for p in newP:
             try:
                 intArray[0].append(p[0] + gauss(0.0, 0.0001))
-            except:
+            except Exception:
                 intArray[0].append(p[0])
 
             try:
                 intArray[1].append(p[1] + gauss(0.0, 0.0001))
-            except:
+            except Exception:
                 intArray[1].append(p[1])
 
-        " performing spline fit "
+        # performing spline fit
         try:
             self.tck, self.u = scipy.interpolate.splprep(intArray, s=self.smoothNess, k=self.kp)
-        except:
+        except Exception:
             print("points:", points)
             print("intArray:", intArray)
             raise
 
-        " precomputed points "
+        # precomputed points
         self.densePoints = []
         self.distPoints = []
         self.denseAngles = []
@@ -145,7 +145,7 @@ class SplineFit:
         return sample_points
 
     def makePosesUniform(self, points, max_spacing=0.04, interpAngle=False):
-        "make the points uniformly distributed"
+        # make the points uniformly distributed
 
         new_points = []
 
@@ -164,7 +164,7 @@ class SplineFit:
             ang1 = p1[2]
 
             if dist > max_spacing:
-                " cut into pieces max_spacing length or less "
+                # cut into pieces max_spacing length or less
                 numCount = int(floor(dist / max_spacing))
 
                 angStep = diffAngle(ang0, ang1) / float(numCount + 1)
@@ -190,9 +190,9 @@ class SplineFit:
         return new_points
 
     def getUOfDist(self, startU, dist, distIter=None):
-        "search algorithm.   Find a high and a low"
-        " subdivide and determine if higher or lower than minimum point "
-        " repeat to a desired precision "
+        # search algorithm.   Find a high and a low
+        # subdivide and determine if higher or lower than minimum point
+        # repeat to a desired precision
 
         magDist = abs(dist)
 
@@ -203,7 +203,7 @@ class SplineFit:
             highU = 1.0
             lowU = startU
 
-            if distIter != None:
+            if distIter is not None:
                 termDist = self.dist(startU, highU, iter=distIter)
             else:
                 termDist = self.dist(startU, highU)
@@ -215,7 +215,7 @@ class SplineFit:
         else:
             highU = startU
             lowU = 0.0
-            if distIter != None:
+            if distIter is not None:
                 termDist = self.dist(startU, lowU, iter=distIter)
             else:
                 termDist = self.dist(startU, lowU)
@@ -229,9 +229,9 @@ class SplineFit:
             count = 0
 
             while True:
-                " find U between the highest and lowest"
+                # find U between the highest and lowest
                 midU = (highU - lowU) / 2.0 + lowU
-                if distIter != None:
+                if distIter is not None:
                     midDist = self.dist(startU, midU, iter=distIter)
                 else:
                     midDist = self.dist(startU, midU)
@@ -255,7 +255,7 @@ class SplineFit:
 
                 # print "highU =", highU, "lowU =", lowU
 
-                " terminate when close enough "
+                # terminate when close enough
                 if abs(magDist - midDist) < 0.01:
                     # print "returning u =", midU, "for midU =", midU
                     # print
@@ -268,7 +268,7 @@ class SplineFit:
                     print(startU, dist, highU, lowU, midU, midDist, magDist, termDist)
                     # raise
 
-                    " brute force search"
+                    # brute force search
                     bestDiff = 1e100
                     bestIndex = int(startU * 1000.0)
                     initDist = self.distPoints[bestIndex]
@@ -299,7 +299,6 @@ class SplineFit:
                     print(
                         "currDist, bestIndex, bestDiff, uVal =", currDist, bestIndex, bestDiff, uVal
                     )
-                    returnVal2 = uVal
 
                     return uVal
 
@@ -441,7 +440,7 @@ class SplineFit:
         unew = numpy.arange(0.0, 1.0 + iter, iter)
         out = scipy.interpolate.splev(unew, self.tck)
 
-        " 1001 points "
+        # 1001 points
         self.densePoints = []
         self.denseAngles = []
         kdInput = []
@@ -453,10 +452,10 @@ class SplineFit:
                 newPoint1 = [out[0][i], out[1][i]]
                 newPoint2 = [out[0][i + 1], out[1][i + 1]]
 
-            " tangent vector "
+            # tangent vector
             vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
 
-            " normalize "
+            # normalize
             mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
             vec = [vec[0] / mag, vec[1] / mag]
 
@@ -472,7 +471,7 @@ class SplineFit:
 
         # print "self.densePoints:", self.densePoints
 
-        " 1000 distances "
+        # 1000 distances
         totalDist = 0.0
         self.distPoints = [0.0]
         for i in range(len(self.densePoints) - 1):
@@ -558,11 +557,11 @@ class SplineFit:
 
         try:
             newPoint1 = [newPoint1[0][0], newPoint1[1][0]]
-        except:
+        except Exception:
             pass
         try:
             newPoint2 = [newPoint2[0][0], newPoint2[1][0]]
-        except:
+        except Exception:
             pass
 
         # print unew1, newPoint1, unew2, newPoint2
@@ -598,7 +597,7 @@ class SplineFit:
 
         return totalDist
 
-    " this matching algorithm tries to put the splines directly on top of each other "
+    # this matching algorithm tries to put the splines directly on top of each other
 
     def matchSpline2(self, rearSpline, plot=False, index=0):
 
@@ -630,9 +629,9 @@ class SplineFit:
 
 			pylab.xlim(-6,10)
 			pylab.ylim(-4,10)
-		
+
 			pylab.title("Cost = %f" % cost)
-			pylab.savefig("test_%04u.png" % index)	
+			pylab.savefig("test_%04u.png" % index)
 		"""
 
         return cost
@@ -728,7 +727,7 @@ class SplineFit:
 
     def drawSpline(self, clr="0.5"):
         unew = numpy.arange(0, 1.01, 0.01)
-        out = scipy.interpolate.splev(unew, self.tck)
+        scipy.interpolate.splev(unew, self.tck)
         # pylab.plot(out[0],out[1], color = clr)
 
     def getU(self, u):
@@ -740,7 +739,7 @@ class SplineFit:
         newPoint = scipy.interpolate.splev(unew, self.tck)
         try:
             newPoint = [newPoint[0][0], newPoint[1][0]]
-        except:
+        except Exception:
             pass
 
         return newPoint
@@ -785,12 +784,12 @@ class SplineFit:
 
             try:
                 newPoint1 = [newPoint1[0][0], newPoint1[1][0]]
-            except:
+            except Exception:
                 pass
 
             try:
                 newPoint2 = [newPoint2[0][0], newPoint2[1][0]]
-            except:
+            except Exception:
                 pass
 
             # tangent vector
@@ -822,7 +821,7 @@ class SplineFit:
         if len(self.distPoints) == 0:
             self.precompute()
 
-        " remove angle if it's there "
+        # remove angle if it's there
         queryPoint = [pos[0], pos[1]]
 
         minVal, min_i = self.denseTree.query(array(queryPoint))
