@@ -9,6 +9,12 @@ from uuid import uuid4
 
 import pylab
 
+# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
+from darkmapper.estimation.particle_filter import (
+    Particle,
+    batchDisplaceParticles,
+    batchLocalizeParticle,
+)
 from darkmapper.perception.io import to_plain
 
 from .branches import batchJointBranch, getInitSkeletonBranchPoint
@@ -16,13 +22,6 @@ from .constants import BEND_THRESH, JOINT_DIST, VAR_WIDTH
 from .functions import diffAngle, logFunction
 from .landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
 from .legacy_pose import Pose
-
-# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
-from .particle_filter import (
-    Particle,
-    batchDisplaceParticles,
-    batchLocalizeParticle,
-)
 from .skeletons import (
     computeGlobalControlPoses,
     computeShootSkeleton,

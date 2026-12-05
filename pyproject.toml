@@ -48,24 +48,27 @@ include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
 select = ["E", "F", "W", "I", "UP", "B", "NPY"]
 
 [tool.ruff.lint.per-file-ignores]
-# moved legacy mapping code: long lines are notes and old code kept in comments, "%" formats are
-# debug prints, and some unused loop variables are read after their loop
+# moved legacy mapping and estimation code: long lines are notes and old code kept in comments,
+# "%" formats are debug prints, and some unused loop variables are read after their loop
 "src/darkmapper/mapping/*" = ["E501", "UP031", "B007", "E741"]
+"src/darkmapper/estimation/contacts.py" = ["E501", "UP031", "B007", "E741"]
+"src/darkmapper/estimation/particle_filter.py" = ["E501", "UP031", "B007", "E741"]
 
 [tool.pyright]
 # tools/record_fixtures.py imports the legacy code and is not type checked
 include = ["src/darkmapper", "tests"]
-# moved legacy mapping modules not yet typed (attributes initialised as 0 and later set to objects,
+# moved legacy mapping and estimation modules not yet typed (attributes initialised as 0 and later set to objects,
 # values that are None until a later step); each leaves this list when it is split and typed.
 # ruff F821 still checks them for undefined names.
 exclude = [
+    "src/darkmapper/estimation/contacts.py",
+    "src/darkmapper/estimation/particle_filter.py",
     "src/darkmapper/mapping/bayes_mapper.py",
     "src/darkmapper/mapping/branches.py",
     "src/darkmapper/mapping/gen_icp.py",
     "src/darkmapper/mapping/map_process.py",
     "src/darkmapper/mapping/map_state.py",
     "src/darkmapper/mapping/map_user.py",
-    "src/darkmapper/mapping/particle_filter.py",
     "src/darkmapper/mapping/skeletons.py",
     "src/darkmapper/mapping/splices.py",
     "src/darkmapper/mapping/spline_fit.py",

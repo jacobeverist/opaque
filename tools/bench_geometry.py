@@ -92,10 +92,10 @@ def call_site_cases(data: dict[str, Any]) -> list[Case]:
     from PIL import Image
 
     sys.path.insert(1, str(SRC))
+    from darkmapper.estimation.ref_node import RefNode as PyRefNode
     from darkmapper.geometry.chain import ChainFrames
     from darkmapper.perception.local_maps import Grid, fill_quad
     from darkmapper.perception.stability import JointStability
-    from opaque.pose.RefNode import RefNode as PyRefNode
 
     out: list[Case] = []
     rng = np.random.default_rng(0)
@@ -139,7 +139,7 @@ def call_site_cases(data: dict[str, Any]) -> list[Case]:
     CRefNode = _legacy("reference", "RefNode")
     joints0 = rng.uniform(-1, 1, 39).tolist()
     c_nodes = [CRefNode(1, j, 0.0, 0.0, 0.0, 39, joints0) for j in range(39)] if CRefNode else []
-    from opaque.pose.RefNode import RefErrors
+    from darkmapper.estimation.ref_node import RefErrors
 
     ref_errors = RefErrors(39)
     for j in range(39):
