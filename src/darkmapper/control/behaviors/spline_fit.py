@@ -138,8 +138,8 @@ class SplineFit:
         unew2 = [u1 + iter]
         newPoint2: Any = scipy.interpolate.splev(unew2, self.tck)
 
-        # tangent vector
-        vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
+        # tangent vector (splev of a one-element list gives one-element arrays)
+        vec = [newPoint2[0][0] - newPoint1[0][0], newPoint2[1][0] - newPoint1[1][0]]
 
         # normalize
         mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
@@ -309,7 +309,8 @@ class SplineFit:
 
         unew = [u]
         newPoint = scipy.interpolate.splev(unew, self.tck)
-        return newPoint
+        # splev of a one-element list gives one-element arrays
+        return [newPoint[0][0], newPoint[1][0]]
 
     def getUSet(self, u_set):
         for u in u_set:

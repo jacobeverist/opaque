@@ -15,7 +15,16 @@ W = 0.2  # half width of the tube
 END = 2.6
 MAPS = {
     "short_dead_end.txt": [(-8.0, -W), (END, -W), (END, W), (-8.0, W)],
-    "short_t.txt": [(-8.0, -W), (END, -W), (END, W), (1.2, W), (1.2, 3.0), (0.8, 3.0), (0.8, W), (-8.0, W)],
+    "short_t.txt": [
+        (-8.0, -W),
+        (END, -W),
+        (END, W),
+        (1.2, W),
+        (1.2, 3.0),
+        (0.8, 3.0),
+        (0.8, W),
+        (-8.0, W),
+    ],
 }
 
 if __name__ == "__main__":

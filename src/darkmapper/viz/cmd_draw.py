@@ -18,6 +18,9 @@ class CmdDrawThings:
     def drawPath(self, pnts, color=(0.0, 0.0, 0.0)):
         pass
 
+    def drawPoints(self, pnts, color=(0.0, 0.0, 0.0)):
+        pass
+
     def render(self):
         pass
 
