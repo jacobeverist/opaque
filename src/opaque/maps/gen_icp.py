@@ -45,7 +45,7 @@ import scipy.linalg
 import scipy.optimize
 import math
 import pylab
-import pca_module
+from darkmapper.geometry.pca import principal_axes
 from . import functions
 from .functions import logFunction
 from subprocess import *
@@ -455,7 +455,7 @@ def findLocalNormal(pnt,points):
 	# NOTE:  seems to create opposing colinear vectors if data is colinear, not orthogonal vectors
 
 	try:
-		scores, loadings, E = pca_module.nipals_mat(cov_a, 2, 0.000001, False)
+		loadings = principal_axes(cov_a)
 
 	except:
 		raise

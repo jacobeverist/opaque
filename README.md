@@ -38,23 +38,18 @@ The system uses a **physics-based simulator** (MuJoCo; Bullet in the original wo
 The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13; the setup below is tested on macOS (Apple Silicon) with Homebrew.
 
 - Python 3.13 and [uv](https://docs.astral.sh/uv/)
-- A C/C++ compiler (Xcode command line tools on macOS) for the remaining Cython modules
 
 Physics runs on MuJoCo (`mujoco` from PyPI); the Bullet wrapper was removed (see the `legacy-py3` tag).
 
-CGAL, OpenCV, Ogre3D, python-graph and pca_module are no longer needed:
+No compiler is needed. CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cython modules were replaced:
 
-- `alphamod` (alpha shapes, was CGAL) and `medialaxis` (skeletonization, was OpenCV) are pure-Python ports in `src/modules/alphashape/alphamod.py` and `src/modules/medialaxis/medialaxis.py`.
-- python-graph 1.3.1 is vendored and ported in `src/modules/graph/`; `nipals_mat` from pca_module is ported in `src/modules/pca_module.py`.
-- Ogre3D visualization was removed; `startSim.py` runs headless with `CmdDrawThings`.
+- Geometry (joint chain poses, stability windows, ICP, alpha shapes, medial axis, graphs, principal axes) is in `src/darkmapper/geometry/`, in numpy and numba.
+- Ogre3D visualization was replaced by the MuJoCo viewer (`--viewer`, `--record`).
 
 ### Setup
 
 ```bash
-uv sync --python 3.13     # .venv with darkmapper, mujoco and the legacy build tools
-
-cd src/modules && ../../.venv/bin/python setup.py build_ext --inplace
-cd nelmin && ../../../.venv/bin/python setup.py build_ext --inplace
+uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 ```
 
 ### Running
@@ -98,11 +93,7 @@ opaque/
 │   │   ├── maps/          # Bayesian mapping, particle filter, path graphs
 │   │   ├── pose/          # Pose estimation from proprioception
 │   │   └── tests/         # Integration tests
-│   ├── modules/           # C++/Cython extension modules
-│   │   ├── alphashape/    # Alpha shape computation (alphamod.py)
-│   │   ├── medialaxis/    # Medial axis extraction (medialaxis.py)
-│   │   ├── graph/         # python-graph 1.3.1, ported to Python 3
-│   │   └── *.pyx          # Math utilities (transforms, ICP, stability)
+│   ├── darkmapper/        # New package: sim, viz, geometry, perception
 │   ├── testData/          # Test datasets and results
 │   ├── tests/             # Unit tests
 │   ├── startSim.py        # Main entry point (with visualization)
@@ -179,7 +170,7 @@ cd src
 ## Known Limitations
 
 - **Visualization**: the legacy code runs headless; the new `darkmapper` package will use the MuJoCo viewer and rerun.io (see `doc/refactor-plan.md`).
-- **Ported geometry**: `alphamod` and `medialaxis` are Python ports of the CGAL and OpenCV versions. `alphamod` returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
+- **Ported geometry**: the alpha shape and medial axis are Python ports of the CGAL and OpenCV versions. The alpha shape returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
 - **Runtime coverage**: The smoke test covers startup, movement and single-pose data processing. Full multi-pose runs have only been exercised for the first few poses; later stages may still hit Python 2/3 differences.
 
 ## Citation

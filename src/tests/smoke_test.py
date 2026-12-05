@@ -13,8 +13,6 @@ import math
 
 src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(1, src)
-for p in ["modules"]:
-	sys.path.insert(1, os.path.join(src, p))
 
 # 1. startup
 from opaque.robot.MuJoCoProbe import MuJoCoProbe

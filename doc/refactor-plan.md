@@ -136,6 +136,8 @@ Exit: a bounded `startSim.py --record` run writes a video of the robot moving th
 
 Exit: unit tests pass; legacy smoke test passes using the new geometry; Cython `func`, `icp`, `transform`, `reference`, `stability` and `nelminICP` are no longer imported by legacy code.
 
+Status: done. `geometry/` has `se2`, `chain`, `polygons` (with `alpha_shape`), `skeleton`, `graph`, `pca` and `icp`; `perception/stability.py` replaces `ValueStability`. All Cython modules, `src/modules/` (python-graph, pca_module, alphamod, medialaxis) and the build steps are removed. Hot paths use numba and were benchmarked at or below the Cython time per call on recorded inputs. `graph.py` keeps the python-graph interface with python-graph's MST and Dijkstra tie order instead of `networkx`, whose tie order differs and would change the skeletons; `pca.py` keeps the NIPALS iteration because an exact eigensolver differs by its tolerance. Deferred: `curves.py` (rerouting `SplineFit`) and rewiring `Pose`/`normalizeAngle` onto `se2`; neither was a Cython module, and both change results at the rounding level or above, so they move to the phases that port their callers.
+
 ### Phase 6: Perception
 
 - `perception/posture.py` (forward kinematics from joint angles), `local_maps.py` (raster maps with `skimage.draw`), `pose_node.py` (dataclass plus functions replacing `LocalNode` methods), `features.py` (bloom and bend features).
@@ -147,7 +149,7 @@ Exit: fixture tests for per-node outputs.
 
 - Split `shoots.py`, `MapState.py`, `Splices.py`, `MapProcess.py` by responsibility into `mapping/paths.py`, `junctions.py`, `branches.py`, `splices.py`, `path_merge.py`, `map_state.py`.
 - `BayesMapper` becomes `mapping/bayes_mapper.py`, an orchestrator over map hypotheses.
-- Graphs in `networkx`; persistence through `io/` instead of `exec`.
+- Graphs in `darkmapper.geometry.graph`; persistence through `io/` instead of `exec`.
 
 Exit: fixture test for the 3-4 pose map state (path and junction counts, path shapes within tolerance).
 
