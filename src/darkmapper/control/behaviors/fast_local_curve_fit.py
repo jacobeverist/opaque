@@ -4,7 +4,7 @@ from math import cos, pi, sin, sqrt
 from numpy import arange
 
 from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.functions import LeftOnEdge, closestSegPoint
+from darkmapper.mapping.functions import LeftOnEdge, closestSegPoint
 
 fastLocalNodeCount = 0
 

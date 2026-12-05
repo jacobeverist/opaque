@@ -6,9 +6,9 @@ from darkmapper.control.behaviors.back_concertina_curve import BackConcertinaCur
 from darkmapper.control.behaviors.behavior import Behavior
 from darkmapper.control.behaviors.fast_local_curve_fit import FastLocalCurveFit
 from darkmapper.control.behaviors.front_anchor_fit import FrontAnchorFit
-from darkmapper.control.behaviors.functions import closestSegPoint
 from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
 from darkmapper.control.behaviors.hold_transition import HoldTransition
+from darkmapper.mapping.functions import closestSegPoint
 
 """
 TODO
