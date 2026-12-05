@@ -13,7 +13,7 @@ import math
 
 src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(1, src)
-for p in ["modules", "modules/nelmin", "modules/medialaxis", "modules/alphashape"]:
+for p in ["modules", "modules/medialaxis", "modules/alphashape"]:
 	sys.path.insert(1, os.path.join(src, p))
 
 # 1. startup

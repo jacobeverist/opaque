@@ -12,7 +12,6 @@ print(relPath)
 
 sys.path.insert(1,relPath)
 sys.path.insert(1,relPath + "/modules/")
-sys.path.insert(1,relPath + "/modules/nelmin")
 sys.path.insert(1,relPath + "/modules/medialaxis")
 sys.path.insert(1,relPath + "/modules/alphashape")
 

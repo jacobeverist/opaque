@@ -61,10 +61,27 @@ def cases(data: dict[str, Any]) -> list[Case]:
         )
 
     out.extend(call_site_cases(data))
-    fn_case("IsContained (per call)", "func", "IsContained", None)
-    fn_case("computeMatchErrorP", "icp", "computeMatchErrorP", None)
-    fn_case("matchPairs", "icp", "matchPairs", None)
-    fn_case("ICPmin", "nelminICP", "ICPmin", None)
+    from opaque.maps import icp_compat
+
+    fn_case("matchPairs", "icp", "matchPairs", icp_compat.matchPairs)
+    fn_case("ICPmin", "nelminICP", "ICPmin", icp_compat.ICPmin)
+
+    # match errors of all pairs: legacy loop with computeMatchErrorP per pair, new matchErrors
+    pair_sets = [icp_compat.matchPairs(*args) for args, _ in s["matchPairs"]]
+    cmep = _legacy("icp", "computeMatchErrorP")
+
+    def legacy_errors(pairs: Any) -> Any:
+        vals = []
+        for a, b, ca, cb in pairs:
+            c = [ca[0][0], ca[0][1], ca[1][0], ca[1][1]]
+            d = [cb[0][0], cb[0][1], cb[1][0], cb[1][1]]
+            vals.append(cmep([0.1, 0.0, 0.2], [a[0], a[1]], [b[0], b[1]], c, d))
+        return vals
+
+    def new_errors(pairs: Any) -> Any:
+        return icp_compat.matchErrors([0.1, 0.0, 0.2], pairs)
+
+    out.append(("match errors, all pairs", pair_sets, legacy_errors if cmep else None, new_errors))
     return out
 
 

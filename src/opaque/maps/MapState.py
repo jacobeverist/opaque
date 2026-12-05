@@ -205,34 +205,9 @@ def getOverlapCondition(medial2, estPose2, supportLine, nodeID, plotIter = False
 	if len(support_pairs) == 0:
 		cost = 1e100
 	else:
-		vals = []
-		sum1 = 0.0
-		for pair in support_pairs:
-	
-			a = pair[0]
-			b = pair[1]
-			Ca = pair[2]
-			Cb = pair[3]
-	
-			ax = a[0]
-			ay = a[1]		 
-			bx = b[0]
-			by = b[1]
-	
-			c11 = Ca[0][0]
-			c12 = Ca[0][1]
-			c21 = Ca[1][0]
-			c22 = Ca[1][1]
-					
-			b11 = Cb[0][0]
-			b12 = Cb[0][1]
-			b21 = Cb[1][0]
-			b22 = Cb[1][1]	  
-		
-			val = gen_icp.computeMatchErrorP([0.0,0.0,0.0], [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-			
-			vals.append(val)
-			sum1 += val
+		# match error of every pair in one call (was computeMatchErrorP per pair)
+		vals = gen_icp.matchErrors([0.0,0.0,0.0], support_pairs)
+		sum1 = sum(vals, 0.0)
 			
 		cost = sum1 / len(support_pairs)
 		

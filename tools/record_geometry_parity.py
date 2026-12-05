@@ -149,12 +149,54 @@ def transform_grid() -> list:
     return out
 
 
+def icp_variants(samples: list) -> list:
+    """nelminICP results on recorded ICPmin inputs, for each entry point."""
+    import nelminICP
+
+    rng = random.Random(3)
+    out = []
+    for args, _ in samples:
+        pairs, n_pairs, init, u_high, u_low, poses1, poses2, n_poses = args
+        k = 3 * int(min(max(init[0], 0.0), 0.999) * (n_poses - 1))
+        pose1 = list(poses1[k : k + 3])
+        ang_nom, ang_lim = init[2], rng.choice([0.2, 1e100])
+        out.append(
+            {
+                "args": args,
+                "ICPmin": nelminICP.ICPmin(*args),
+                "ICPcost": nelminICP.ICPcost(*args),
+                "ICPbyPose": nelminICP.ICPbyPose(
+                    pairs, n_pairs, init, ang_nom, ang_lim, u_high, u_low, pose1, poses2, n_poses
+                ),
+                "pointCost": nelminICP.pointCost(
+                    pairs, n_pairs, init, ang_nom, ang_lim, u_high, u_low, pose1, poses2, n_poses
+                ),
+                "byPoseArgs": (ang_nom, ang_lim, pose1),
+            }
+        )
+    return out
+
+
+def add_icp_variants(path: Path) -> None:
+    """Add "icp_variants" to an existing fixture (the other recorders need deleted modules)."""
+    with gzip.open(path, "rb") as f:
+        data = pickle.load(f)
+    data["icp_variants"] = icp_variants(data["samples"]["ICPmin"])
+    with gzip.open(path, "wb") as f:
+        pickle.dump(data, f, protocol=4)
+    print(f"added {len(data['icp_variants'])} icp variant records to {path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--trace", type=Path, help="reuse an existing trace directory")
+    parser.add_argument("--add-icp", action="store_true", help="only add icp_variants to --out")
     opts = parser.parse_args()
     sys.path[1:1] = [str(SRC / "modules"), str(SRC / "modules" / "nelmin")]
+    if opts.add_icp:
+        add_icp_variants(opts.out)
+        return
 
     trace_dir = opts.trace
     if trace_dir is None:
@@ -169,6 +211,7 @@ def main() -> None:
         "stability_seq": stability_sequence(),
         "refnode_seq": refnode_sequence(),
         "transform_grid": transform_grid(),
+        "icp_variants": icp_variants(subsample(merged["ICPmin"]["samples"], KEEP["ICPmin"])),
     }
     opts.out.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(opts.out, "wb") as f:

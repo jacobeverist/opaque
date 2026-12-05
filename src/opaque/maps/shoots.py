@@ -14,7 +14,7 @@ from .Pose import Pose
 from .LocalNode import getLongestPath
 import pylab
 from . import gen_icp
-from icp import computeMatchErrorP
+from .icp_compat import computeMatchErrorP, matchErrors
 from .Splices import batchGlobalMultiFit, getMultiDeparturePoint, orientPath, getTipAngles
 #from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 import traceback
@@ -5334,35 +5334,9 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter = False, n1 = 0,
 		except:
 			pass
 
-	vals = []
-	sum1 = 0.0
-	for pair in match_pairs:
-
-		a = pair[0]
-		b = pair[1]
-		Ca = pair[2]
-		Cb = pair[3]
-
-		ax = a[0]
-		ay = a[1]		 
-		bx = b[0]
-		by = b[1]
-
-		c11 = Ca[0][0]
-		c12 = Ca[0][1]
-		c21 = Ca[1][0]
-		c22 = Ca[1][1]
-				
-		b11 = Cb[0][0]
-		b12 = Cb[0][1]
-		b21 = Cb[1][0]
-		b22 = Cb[1][1]	  
-
-		#val = computeMatchError(a, b, Ca, Cb)
-		val = computeMatchErrorP([0.0,0.0,0.0], [ax,ay], [bx,by], [c11,c12,c21,c22], [b11,b12,b21,b22])
-		
-		vals.append(val)
-		sum1 += val
+	# match error of every pair in one call (was computeMatchErrorP per pair)
+	vals = matchErrors([0.0,0.0,0.0], match_pairs)
+	sum1 = sum(vals, 0.0)
 
 	newCost = sum1
 		

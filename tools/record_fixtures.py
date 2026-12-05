@@ -40,7 +40,6 @@ def _setup_legacy_path() -> None:
     sys.path.insert(1, str(SRC))
     for p in [
         "modules",
-        "modules/nelmin",
         "modules/medialaxis",
         "modules/alphashape",
     ]:

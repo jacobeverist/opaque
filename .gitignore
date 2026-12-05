@@ -42,10 +42,6 @@ src/map_*.obj
 build/
 *.so
 
-# Cython-generated sources (recreated by setup.py build_ext)
-src/modules/icp.c
-src/modules/nelmin/nelminICP.cpp
-
 # MuJoCo warning log
 MUJOCO_LOG.TXT
 
