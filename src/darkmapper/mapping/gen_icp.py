@@ -423,7 +423,7 @@ def overlapICP(
         newParam = scipy.optimize.fmin(
             medialOverlapCostFunc,
             [currU, currAng],
-            [match_pairs, poses_1, poses_2, uHigh, uLow, u1],
+            (match_pairs, poses_1, poses_2, uHigh, uLow, u1),
             disp=0,
         )
         newU = newParam[0]
