@@ -28,6 +28,9 @@ dev = [
 [tool.uv]
 default-groups = ["dev"]
 
+[project.scripts]
+darkmapper = "darkmapper.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -41,7 +44,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# only the new package is linted; legacy src/opaque is removed in phase 9
+# src/darkmapper and the tests are linted
 include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
 
 [tool.ruff.lint]

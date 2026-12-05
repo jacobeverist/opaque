@@ -158,7 +158,7 @@ class MapState:
         # self.numPoseParticles = 40
 
         if args:
-            self.numPoseParticles = args.numPoseParticles
+            self.numPoseParticles = args.num_particles
         else:
             self.numPoseParticles = 40
 

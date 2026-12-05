@@ -180,10 +180,12 @@ Status: done, as a move with the protocol and state-machine rewrite deferred. `T
 ### Phase 10: Application and Legacy Removal
 
 - `config.py` (dataclasses + TOML), `cli.py`, run directory output, rerun.io logging, viewer option.
-- Scenario test: a few poses in `testData/curveEnv/mapFile0004.txt`, bounded to about a minute.
+- Scenario test: a few poses in the junction map (formerly `testData/curveEnv/mapFile0004.txt`), bounded to about a minute.
 - Delete `src/opaque`, `src/modules`, `startSim.py`, `requirements.txt`; update README and CLAUDE.md.
 
 Exit: `darkmapper run` explores the junction map for a few poses and writes a map; only `src/darkmapper` remains.
+
+Status: done. The tree before the removal is tagged `legacy-final`. `darkmapper.config` holds the run settings as dataclasses (`RunConfig` with a `RobotConfig`) read from and written to TOML; tuning thresholds stay module constants. `darkmapper run` (`darkmapper.cli`, a console script) builds the probe and navigator from a config, writes plots, node and map state files and `config.toml` into a run directory (`runs/<timestamp>/` or `--out`), and takes `--viewer`, `--record` and `--rerun`. `darkmapper.viz.rerun_log` logs ground truth under `world/` (walls, actual posture) and the robot's map under `map/` (estimated posture, node poses, paths, particles, per-node hull and medial axis); logging leaves the run unchanged. The junction map moved to `src/darkmapper/data/curve_junction.txt` and is read with `sim.worlds.load_map_file`. `startSim.py`, `src/tests/smoke_test.py` and `requirements.txt` are deleted; the smoke test's probe, estimation and behavior checks are pytest tests in `tests/control`, and `tests/test_scenario.py` runs `darkmapper run --max-poses 3` (about 20 s) and checks that the map has 4 nodes. `tools/record_fixtures.py` runs `darkmapper.cli` and gives a run identical to the phase 9 code. `tools/bench_geometry.py` and `tools/record_geometry_parity.py` still need a checkout from before phase 5 for their legacy columns.
 
 ## Risks
 

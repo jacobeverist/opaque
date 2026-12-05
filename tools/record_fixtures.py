@@ -1,6 +1,6 @@
-"""Record reference fixtures from the legacy code in src/opaque.
+"""Record reference fixtures from a short run.
 
-Runs startSim.py in-process for a short scenario (--maxNumPoses 3, which stops after 4 nodes)
+Runs ``darkmapper.cli`` in-process for a short scenario (max_poses 3, which stops after 4 nodes)
 inside a temporary directory, then writes:
 
     tests/fixtures/posture_sequence.npz  joint angles, commands, ground-truth joint poses per sample
@@ -34,14 +34,9 @@ from typing import Any
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "src"
 DEFAULT_OUT = ROOT / "tests" / "fixtures"
 TIME_LIMIT_S = 180
 SAMPLE_EVERY = 30  # frames between posture samples
-
-
-def _setup_legacy_path() -> None:
-    sys.path.insert(1, str(SRC))
 
 
 def _arr(x: Any, cols: int) -> np.ndarray:
@@ -51,25 +46,25 @@ def _arr(x: Any, cols: int) -> np.ndarray:
 
 
 def _timeout(signum: int, frame: Any) -> None:
-    raise TimeoutError(f"legacy run exceeded {TIME_LIMIT_S} s")
+    raise TimeoutError(f"run exceeded {TIME_LIMIT_S} s")
 
 
 def main() -> None:
     os.environ.setdefault("MPLBACKEND", "Agg")
     # reproducible particle motion draws, also in the spawned worker processes
     os.environ.setdefault("DARKMAPPER_SEED", "0")
-    _setup_legacy_path()
+    sys.setrecursionlimit(10000)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
     opts = parser.parse_args()
     out = opts.out.resolve()
-    sys.argv = ["startSim.py", "--maxNumPoses", "3"]
 
     workdir = tempfile.mkdtemp(prefix="darkmapper_fixtures_")
-    os.chdir(workdir)  # legacy code writes plots and save files into the cwd
+    os.chdir(workdir)  # the mapper writes plots and save files into the cwd
 
-    import startSim  # noqa: E402  (needs the legacy sys.path)
-    from darkmapper.mapping import gen_icp  # noqa: E402
+    from darkmapper import cli
+    from darkmapper.config import RunConfig
+    from darkmapper.mapping import gen_icp
 
     icp_calls: list[dict[str, Any]] = []
     orig_icp = gen_icp.overlapICP_GPU2
@@ -92,7 +87,7 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, draw_things = startSim.createTest()
+    probe, _navigator, _walls = cli.build(RunConfig(max_poses=3))
 
     samples: dict[str, list[np.ndarray]] = {
         "frame": [],
@@ -120,12 +115,10 @@ def main() -> None:
     signal.alarm(TIME_LIMIT_S)
     start = time.time()
     try:
-        startSim.runTest(probe, draw_things)
-    except SystemExit:
-        pass  # TestNavigation calls exit() once numNodes > maxNumPoses
+        cli.run(probe, [])  # returns once numNodes > max_poses
     finally:
         signal.alarm(0)
-    print(f"legacy run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")
+    print(f"run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")
 
     map_user = probe.control.mapGraph
     out.mkdir(parents=True, exist_ok=True)
@@ -217,7 +210,7 @@ def main() -> None:
         f"wrote fixtures to {out}: {len(node_ids)} nodes, {len(icp_calls)} ICP calls, "
         f"{len(hyp_ids)} map hypotheses, {len(samples['frame'])} posture samples"
     )
-    print(f"legacy run output left in {workdir}")
+    print(f"run output left in {workdir}")
 
 
 def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:

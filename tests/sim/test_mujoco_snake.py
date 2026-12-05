@@ -8,13 +8,14 @@ import numpy as np
 import pytest
 import shapely
 
+from darkmapper.config import DEFAULT_MAP
 from darkmapper.sim import calibration
 from darkmapper.sim.mujoco_snake import MuJoCoSnake
 from darkmapper.sim.robot import RobotParams
 from darkmapper.sim.worlds import load_map_file
 
 ROOT = Path(__file__).resolve().parents[2]
-WALLS = load_map_file(ROOT / "src" / "testData" / "curveEnv" / "mapFile0004.txt")
+WALLS = load_map_file(DEFAULT_MAP)
 
 
 class Adapter:

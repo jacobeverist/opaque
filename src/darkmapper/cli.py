@@ -1,0 +1,126 @@
+"""Command line: ``darkmapper run``.
+
+Builds the MuJoCo probe in a wall map, attaches the navigator and steps the simulation until
+the map has more than ``max_poses`` nodes. Plots and map state files are written into a run
+directory (``runs/<timestamp>/`` by default) together with the config used.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from darkmapper import config as cfg_mod
+from darkmapper.config import RunConfig
+
+
+def build(cfg: RunConfig) -> tuple[Any, Any, list]:
+    """Probe with the navigator attached, and the walls. Imports the controller lazily: it pulls
+    in matplotlib, which must get its backend first."""
+    from darkmapper.control.navigator import TestNavigation
+    from darkmapper.control.probe import MuJoCoProbe
+    from darkmapper.viz.cmd_draw import CmdDrawThings
+
+    r = cfg.robot
+    pos = [r.pos[0] + cfg.start_offset, r.pos[1], r.pos[2]]
+    probe = MuJoCoProbe(
+        r.quat, pos, r.num_segs, r.seg_length, r.seg_height, r.seg_width, r.max_torque, r.friction
+    )
+    navigator = TestNavigation(probe, CmdDrawThings(probe.robotParam), cfg)
+    probe.addControl(navigator)
+    walls = cfg_mod.load_walls(cfg.map_file)
+    probe.setWalls(walls)
+    return probe, navigator, walls
+
+
+def run(probe: Any, visualizers: list) -> None:
+    """Step until the navigator ends the run (it calls ``exit()`` after ``max_poses`` nodes)."""
+    try:
+        while True:
+            probe.frameStarted()
+            for vis in visualizers:
+                vis.update(probe.errors)
+    except SystemExit:
+        print("finished: max_poses reached")
+    finally:
+        for vis in visualizers:
+            vis.close()
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="darkmapper", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("run", help="explore a wall map and build a map")
+    p.add_argument("--config", type=Path, help="TOML run config (see darkmapper.config)")
+    p.add_argument("--map", dest="map_file", help="wall map file (default: the junction map)")
+    p.add_argument("--max-poses", type=int, help="stop after this many nodes (+1)")
+    p.add_argument("--num-particles", type=int, help="pose particles per map hypothesis")
+    p.add_argument("--bloom", action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument("--bend", action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument("--start-offset", type=float, help="probe start displacement (m)")
+    p.add_argument("--out", type=Path, help="run directory (default runs/<timestamp>)")
+    p.add_argument("--viewer", action="store_true", help="live MuJoCo viewer (macOS: mjpython)")
+    p.add_argument("--realtime", action="store_true", help="with --viewer, simulated speed")
+    p.add_argument("--record", help="write a video of the run (.mp4 or .gif)")
+    p.add_argument("--record-every", type=int, default=4, help="video frame stride")
+    p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
+    return parser
+
+
+def config_from_args(args: argparse.Namespace) -> RunConfig:
+    cfg = cfg_mod.load(args.config) if args.config else RunConfig()
+    overrides = {
+        k: getattr(args, k)
+        for k in ("map_file", "max_poses", "num_particles", "bloom", "bend", "start_offset")
+        if getattr(args, k) is not None
+    }
+    if overrides.get("map_file"):
+        overrides["map_file"] = str(Path(overrides["map_file"]).resolve())
+    return replace(cfg, **overrides)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _parser().parse_args(argv)
+    cfg = config_from_args(args)
+    # plots are only saved to files; a GUI backend fails when mjpython runs this off the main
+    # thread for --viewer
+    import matplotlib
+
+    matplotlib.use("Agg")
+    sys.setrecursionlimit(10000)
+
+    out = args.out or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
+    record = str(Path(args.record).resolve()) if args.record else None
+    rerun = args.rerun
+    if rerun and rerun != "spawn":
+        rerun = str(Path(rerun).resolve())
+    out.mkdir(parents=True, exist_ok=True)
+    os.chdir(out)  # the mapper writes plots and state files into the cwd
+    Path("config.toml").write_text(cfg_mod.to_toml(cfg))
+    print("run directory:", Path.cwd())
+
+    probe, navigator, walls = build(cfg)
+    visualizers: list = []
+    snake = probe.sim_snake.sim
+    if args.viewer:
+        from darkmapper.viz import LiveViewer
+
+        visualizers.append(LiveViewer(snake, realtime=args.realtime))
+    if record:
+        from darkmapper.viz import VideoRecorder
+
+        visualizers.append(VideoRecorder(snake, record, every=args.record_every))
+    if rerun:
+        from darkmapper.viz.rerun_log import RerunLog
+
+        visualizers.append(RerunLog(probe, navigator, walls, rerun))
+    run(probe, visualizers)
+
+
+if __name__ == "__main__":
+    main()
