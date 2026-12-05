@@ -37,8 +37,6 @@ class MapUser:
         # self.mapAlgorithm = PoseGraph(self.probe, self.contacts)
         self.mapAlgorithm = BayesMapper.BayesMapper(self.probe.getWalls(), args=self.args)
 
-        self.initPose = self.probe.getActualJointPose(19)
-
         self.currNode = 0
         self.foreNode = 0
         self.backNode = 0

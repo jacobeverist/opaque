@@ -32,7 +32,7 @@ def _segment_geoms(snake: MuJoCoSnake) -> np.ndarray:
 
 
 def color_by_error(snake: MuJoCoSnake, errors: np.ndarray | None = None) -> None:
-    """Blend each segment from orange to red by the larger error of its two joints."""
+    # Blend each segment from orange to red by the larger error of its two joints.
     if errors is None:
         errors = np.abs(snake.joint_targets() - snake.joint_angles())
     e = np.asarray(errors, dtype=float)
