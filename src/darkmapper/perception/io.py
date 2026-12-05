@@ -13,11 +13,14 @@ from PIL import Image
 MAP_NAMES = ("occ", "sweep", "obstacle", "boundary")
 
 
-def _plain(value: Any) -> Any:
+def to_plain(value: Any) -> Any:
+    """``json.dumps`` default for numpy values and sets."""
     if isinstance(value, np.ndarray):
         return value.tolist()
     if isinstance(value, np.generic):
         return value.item()
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
     raise TypeError(f"not JSON serializable: {type(value)}")
 
 
@@ -26,7 +29,7 @@ def save_node(
 ) -> None:
     """Write ``node%04u.json`` and ``node%04u_<map>.png`` into ``directory``."""
     d = Path(directory)
-    (d / f"node{node_id:04d}.json").write_text(json.dumps(state, default=_plain))
+    (d / f"node{node_id:04d}.json").write_text(json.dumps(state, default=to_plain))
     for name, image in maps.items():
         Image.fromarray(np.asarray(image, dtype=np.uint8)).save(d / f"node{node_id:04d}_{name}.png")
 
