@@ -55,12 +55,14 @@ from .functions import logFunction
 from .icp_compat import matchErrors, matchPairs, shapeCostC
 from .icp_geometry import (
     addGPACVectorCovariance,
+    closest_index,
     computeEnclosingCircle,
     computeOffset,
     dispOffset,
     dispPoint,
     findClosestPointInA,
     isInCircle,
+    xy_arrays,
 )
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
@@ -655,6 +657,10 @@ def overlapICP_GPU2(
     for p in points1:
         poly1.append([p[0], p[1]])
 
+    # points1 does not change in the loop
+    xs1, ys1 = xy_arrays(points1)
+    radius1, center1 = computeEnclosingCircle(points1)
+
     while True:
         # find the matching pairs
         match_pairs = []
@@ -672,7 +678,7 @@ def overlapICP_GPU2(
 
         # get the circles and radii
         radius2, center2 = computeEnclosingCircle(points2_offset)
-        radius1, center1 = computeEnclosingCircle(points1)
+        xs2, ys2 = xy_arrays(points2_offset)
 
         for i in range(len(points2_offset)):
             p_2 = poly2[i]
@@ -680,7 +686,8 @@ def overlapICP_GPU2(
             if isInCircle(p_2, radius1, center1):
                 # for every transformed point of A, find it's closest neighbor in B
                 # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
-                p_1, i_1, minDist = findClosestPointInA(points1, p_2)
+                i_1, minDist = closest_index(xs1, ys1, p_2[0], p_2[1])
+                p_1 = copy(points1[i_1])
 
                 if minDist <= minMatchDist:
                     # add to the list of match pairs less than 1.0 distance apart
@@ -697,7 +704,7 @@ def overlapICP_GPU2(
 
             if isInCircle(p_1, radius2, center2):
                 # for every point of B, find it's closest neighbor in transformed A
-                p_2, i_2, minDist = findClosestPointInA(points2_offset, p_1)
+                i_2, minDist = closest_index(xs2, ys2, p_1[0], p_1[1])
 
                 if minDist <= minMatchDist:
                     # add to the list of match pairs less than 1.0 distance apart

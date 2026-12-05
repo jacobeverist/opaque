@@ -1,6 +1,6 @@
 import random
 from copy import copy
-from math import acos, asin, ceil, cos, floor, sin, sqrt
+from math import ceil, cos, floor, sin, sqrt
 from random import gauss
 
 import numpy
@@ -442,48 +442,24 @@ class SplineFit:
         unew = numpy.arange(0.0, 1.0 + iter, iter)
         out = scipy.interpolate.splev(unew, self.tck)
 
-        # 1001 points
-        self.densePoints = []
-        self.denseAngles = []
-        kdInput = []
-        for i in range(len(out[0])):
-            if i == len(out[0]) - 1:
-                newPoint1 = [out[0][i - 1], out[1][i - 1]]
-                newPoint2 = [out[0][i], out[1][i]]
-            else:
-                newPoint1 = [out[0][i], out[1][i]]
-                newPoint2 = [out[0][i + 1], out[1][i + 1]]
+        # 1001 points; the tangent of the last point is that of the segment before it
+        x, y = numpy.asarray(out[0]), numpy.asarray(out[1])
+        nxt = numpy.minimum(numpy.arange(1, len(x) + 1), len(x) - 1)
+        cur = nxt - 1
+        dx = x[nxt] - x[cur]
+        dy = y[nxt] - y[cur]
+        mag = numpy.sqrt(dx**2 + dy**2)
+        angles = numpy.arccos(dx / mag)
+        # asin(v) < 0 exactly when v < 0
+        angles = numpy.where(dy / mag < 0, -angles, angles)
 
-            # tangent vector
-            vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
+        self.denseAngles = angles.tolist()
+        self.densePoints = numpy.column_stack((x, y, angles)).tolist()
+        self.denseTree = cKDTree(numpy.column_stack((x, y)))
 
-            # normalize
-            mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
-            vec = [vec[0] / mag, vec[1] / mag]
-
-            angle = acos(vec[0])
-            if asin(vec[1]) < 0:
-                angle = -angle
-
-            kdInput.append([out[0][i], out[1][i]])
-            self.densePoints.append([out[0][i], out[1][i], angle])
-            self.denseAngles.append(angle)
-
-        self.denseTree = cKDTree(array(kdInput))
-
-        # print "self.densePoints:", self.densePoints
-
-        # 1000 distances
-        totalDist = 0.0
-        self.distPoints = [0.0]
-        for i in range(len(self.densePoints) - 1):
-            pnt0 = self.densePoints[i]
-            pnt1 = self.densePoints[i + 1]
-            currDist = sqrt((pnt1[0] - pnt0[0]) ** 2 + (pnt1[1] - pnt0[1]) ** 2)
-
-            totalDist += currDist
-
-            self.distPoints.append(totalDist)
+        # 1000 distances, summed in order
+        steps = numpy.sqrt(numpy.diff(x) ** 2 + numpy.diff(y) ** 2)
+        self.distPoints = [0.0] + numpy.cumsum(steps).tolist()
 
         # print "self.distPoints:", self.distPoints
 
@@ -771,48 +747,21 @@ class SplineFit:
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
 
-        # zip the points together
-        zipPoints = []
-
+        # tangent from the points at u and u + 0.01 (u - 0.01 and u near the end); splev evaluates
+        # each u on its own, so one call per array gives the per-point values
         iter = 0.01
+        u = numpy.asarray(u_set, dtype=float)
+        u = numpy.where(u > 1.0 - iter, u - iter, u)
+        x1, y1 = scipy.interpolate.splev(u, self.tck)
+        x2, y2 = scipy.interpolate.splev(u + iter, self.tck)
+        dx = x2 - x1
+        dy = y2 - y1
+        mag = numpy.sqrt(dx**2 + dy**2)
+        angles = numpy.arccos(dx / mag)
+        # asin(v) < 0 exactly when v < 0
+        angles = numpy.where(dy / mag < 0, -angles, angles)
 
-        for i in range(len(u_set)):
-            u = u_set[i]
-            if u > 1.0 - iter:
-                u = u - iter
-
-            unew1 = [u]
-            newPoint1 = scipy.interpolate.splev(unew1, self.tck)
-            unew2 = [u + iter]
-            newPoint2 = scipy.interpolate.splev(unew2, self.tck)
-
-            try:
-                newPoint1 = [newPoint1[0][0], newPoint1[1][0]]
-            except Exception:
-                pass
-
-            try:
-                newPoint2 = [newPoint2[0][0], newPoint2[1][0]]
-            except Exception:
-                pass
-
-            # tangent vector
-            vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
-
-            # normalize
-            mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
-            vec = [vec[0] / mag, vec[1] / mag]
-
-            angle = acos(vec[0])
-            if asin(vec[1]) < 0:
-                angle = -angle
-
-            zipPoints.append([newPoints[0][i], newPoints[1][i], angle])
-
-        # for i in range(0,len(newPoints[0])):
-        # 	zipPoints.append([newPoints[0][i],newPoints[1][i]])
-
-        return zipPoints
+        return [[newPoints[0][i], newPoints[1][i], angles[i].item()] for i in range(len(u_set))]
 
     def findClosestPoint(self, pos):
         # find closest location on spline to pos
