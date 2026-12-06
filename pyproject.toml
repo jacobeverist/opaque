@@ -53,6 +53,8 @@ line-length = 100
 target-version = "py312"
 # src/darkmapper and the tests are linted
 include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
+# analysis studies keep the code they were run with; see doc/analysis/README.md
+extend-exclude = ["tools/analysis"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "NPY"]

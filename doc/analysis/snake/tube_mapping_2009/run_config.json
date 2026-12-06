@@ -1,0 +1,15 @@
+{
+  "trajectories": 8,
+  "seed": 2009,
+  "tolerance": 1.0,
+  "grid": 7,
+  "length": 0.15,
+  "width": 0.05,
+  "friction": 1.0,
+  "tube": 0.425,
+  "amplitude": 70.0,
+  "noise": 0.25,
+  "slip": 1.0,
+  "xAxis": "length",
+  "yAxis": "friction"
+}
