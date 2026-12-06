@@ -5,14 +5,18 @@ mapper reads its hulls, medial axis, features and GPAC frame; all of them are co
 darkmapper.perception. This class keeps the method names MapUser and BayesMapper call.
 """
 
+import logging
 from copy import copy, deepcopy
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.pose import Pose, legacy_normalize
 from darkmapper.perception import io as node_io
 from darkmapper.perception.hull import gpac_hull, map_hull, static_hull
 from darkmapper.perception.local_maps import Grid, LocalMaps
 from darkmapper.perception.posture import gpac_pose, stabilized_root_pose, to_gpac
-from darkmapper.perception.skeleton import compute_skeleton, is_featureless
+from darkmapper.perception.skeleton import compute_skeleton, is_featureless, posture_skeleton
+
+logger = logging.getLogger(__name__)
 
 
 def computeHullAxis(nodeID, node2, tailCutOff=False):
@@ -222,7 +226,14 @@ class LocalNode:
         if self.isDirty():
             self.synch()
         if not self.hullAComputed:
-            self.a_vert = map_hull(self.maps.occ, self.grid)
+            try:
+                self.a_vert = map_hull(self.maps.occ, self.grid)
+            except DegenerateInputError as err:
+                logger.warning(
+                    "node %d: occupancy hull failed (%s), using posture hull", self.nodeID, err
+                )
+                self.computeStaticAlphaBoundary()
+                self.a_vert = self.c_vert
             self.hullAComputed = True
 
     def computeStaticAlphaBoundary(self):
@@ -251,9 +262,13 @@ class LocalNode:
         sk = self._skeletons.get(static)
         if sk is None:
             hull = gpac_hull(self.getAlphaBoundary(static=static), self.localGPACPose)
-            sk = compute_skeleton(
-                hull, self.getStableGPACPosture(), self.nodeID, self.useBloom, self.useBend
-            )
+            try:
+                sk = compute_skeleton(
+                    hull, self.getStableGPACPosture(), self.nodeID, self.useBloom, self.useBend
+                )
+            except DegenerateInputError as err:
+                logger.warning("node %d: skeleton failed (%s), using the posture", self.nodeID, err)
+                sk = posture_skeleton(self.getStableGPACPosture())
             self._skeletons[static] = sk
         self.longPaths = sk.long_paths
         self.medialLongPaths = sk.medial_long_paths

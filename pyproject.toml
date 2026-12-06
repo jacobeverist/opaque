@@ -44,6 +44,8 @@ packages = ["src/darkmapper"]
 testpaths = ["tests"]
 # a hang (an unbounded loop on a degenerate input) fails its test instead of stalling the suite
 timeout = 120
+# the signal method cannot interrupt numba code; thread ends the whole run but never hangs
+timeout_method = "thread"
 markers = ["slow: over about 5 s; tools/check.sh --fast skips them"]
 
 [tool.ruff]

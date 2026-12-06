@@ -13,6 +13,7 @@ from collections.abc import Sequence
 import numpy as np
 import scipy.interpolate
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.pca import principal_axes
 from darkmapper.geometry.pose import Pose
 
@@ -21,12 +22,14 @@ Posture = list[list[float]]
 
 def unit_angle(vx: float, vy: float) -> float:
     """Angle of a unit vector by acos/asin, as the legacy code computes headings."""
-    angle = math.acos(vx)
-    return -angle if math.asin(vy) < 0 else angle
+    angle = math.acos(max(-1.0, min(1.0, vx)))
+    return -angle if vy < 0 else angle
 
 
 def _heading(vx: float, vy: float) -> float:
     mag = math.sqrt(vx**2 + vy**2)
+    if not mag > 0.0:
+        raise DegenerateInputError("zero-length heading")
     return unit_angle(vx / mag, vy / mag)
 
 
@@ -50,13 +53,18 @@ def gpac_pose(
     """[x, y, heading] of the GPAC frame in the posture's frame."""
     frame = horizontal_frame(posture)
     pts = frame.global_to_local(np.asarray(posture, dtype=float)[:, :2])
-    tck, _ = scipy.interpolate.splprep([pts[:, 0].tolist(), pts[:, 1].tolist()], s=smooth, k=kp)
+    try:
+        tck, _ = scipy.interpolate.splprep([pts[:, 0].tolist(), pts[:, 1].tolist()], s=smooth, k=kp)
+    except (ValueError, TypeError) as err:
+        raise DegenerateInputError(f"GPAC spline fit failed: {err}") from err
     x, y = np.asarray(scipy.interpolate.splev(np.arange(0.0, 1.0 + step, step), tck))
     seg = np.sqrt((x[1:] - x[:-1]) ** 2 + (y[1:] - y[:-1]) ** 2)
     # cumsum adds left to right like the legacy loop, so the totals are bitwise equal
     cum = np.cumsum(seg)
+    if not (np.isfinite(cum[-1]) and cum[-1] > 0.0):
+        raise DegenerateInputError("GPAC curve has no length")
     half = cum[-1] / 2.0
-    i = int(np.argmax(cum >= half)) + 1
+    i = min(int(np.argmax(cum >= half)) + 1, len(x) - 2)
     m1, m2 = frame.local_to_global([[x[i], y[i]], [x[i + 1], y[i + 1]]]).tolist()
     return [m1[0], m1[1], _heading(m2[0] - m1[0], m2[1] - m1[1])]
 
