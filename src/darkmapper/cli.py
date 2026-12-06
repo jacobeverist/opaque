@@ -135,7 +135,7 @@ def run_main(argv: list[str] | None = None) -> Any:
     if rerun:
         from darkmapper.viz.rerun_log import RerunLog
 
-        visualizers.append(RerunLog(probe, navigator, walls, rerun))
+        visualizers.append(RerunLog(navigator, walls, rerun))
     run(probe, visualizers)
     return navigator
 

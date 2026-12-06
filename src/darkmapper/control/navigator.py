@@ -13,6 +13,7 @@ from darkmapper.control.behaviors.hold_position import HoldPosition
 from darkmapper.control.behaviors.hold_transition import HoldTransition
 from darkmapper.control.behaviors.path_step import PathStep
 from darkmapper.control.behaviors.poke_walls import PokeWalls
+from darkmapper.control.snake_body import SnakeBody
 from darkmapper.control.snake_control import SnakeControl
 from darkmapper.estimation.contacts import AverageContacts
 from darkmapper.mapping.map_user import MapUser
@@ -90,7 +91,9 @@ class TestNavigation(SnakeControl):
         # pose estimation
         # the probe has not moved yet: its placement defines the map frame
         self.insertionPose = self.probe.getActualJointPose(19)
+        self.body = SnakeBody(self.probe, None)
         self.contacts = AverageContacts(self.probe, self.insertionPose)
+        self.body.contacts = self.contacts
         self.contacts.setTimerAliasing(5)
 
         # get the probe state
@@ -460,6 +463,7 @@ class TestNavigation(SnakeControl):
     def _global_start_estimator(self, probeState):
         # create the motion model object
         self.contacts = AverageContacts(self.probe, self.insertionPose)
+        self.body.contacts = self.contacts
 
         self.globalState = NavState.STABILIZE_REFERENCES
 
@@ -483,12 +487,7 @@ class TestNavigation(SnakeControl):
 
     def _global_start_mapper(self, probeState):
         # create the mapping object
-        # self.mapGraph = MapGraph(self.probe, self.contacts, isStable = True)
-        # self.mapGraph = MapUser(self.probe, self.contacts, isStable = True,
-        # self.maxNumPoses, self.numPoseParticles, self.bloomFeature,
-        # self.bendFeature)
-        self.mapGraph = MapUser(self.probe, self.contacts, isStable=True, args=self.args)
-        # self.maxNumPoses, self.numPoseParticles, self.bloomFeature, self.bendFeature)
+        self.mapGraph = MapUser(self.body, isStable=True, args=self.args)
 
         self.restState = deepcopy(probeState)
 

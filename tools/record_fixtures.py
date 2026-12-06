@@ -228,10 +228,10 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
 
     def update(self: Any) -> None:
         # stabilizeRootPose, run inside update, reads this posture
-        posture = self.probe.getJointPoses([0.0, 0.0, 0.0], int(self.rootNode))
+        posture = self.body.posture([0.0, 0.0, 0.0])
         orig_update(self)
         data = {
-            "servos": [float(v) for v in self._servos()],
+            "servos": [float(v) for v in self.body._servos()],
             "root_pose": list(map(float, self.rootPose)),
             "root_node": int(self.rootNode),
             "posture": posture,
@@ -242,7 +242,7 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
 
     def contact(self: Any, direction: bool) -> None:
         data = {
-            "servos": [float(v) for v in self._servos()],
+            "servos": [float(v) for v in self.body._servos()],
             "root_node": int(self.rootNode),
             "is_front": bool(direction),
         }

@@ -211,12 +211,23 @@ class LocalMaps:
         self.obstacle = self.grid.blank(0)
 
     def update(self, servos: Sequence[float], root_node: int, root_pose: Sequence[float]) -> None:
+        """Queue the snake footprint for joint angles ``servos`` (recorded map events)."""
         args = (servos, root_node, root_pose, self.seg_length, self.seg_width)
-        self._occ_rects.append(free_space_quads(*args))
-        self._sweep_rects.append(free_space_quads(*args, direction=self.face_dir))
+        self.add_footprint(
+            free_space_quads(*args), free_space_quads(*args, direction=self.face_dir)
+        )
+
+    def add_footprint(self, occ: list[tuple[int, Quad]], sweep: list[tuple[int, Quad]]) -> None:
+        """Queue occupied rectangles for the occupancy map and the sweep map."""
+        self._occ_rects.append(occ)
+        self._sweep_rects.append(sweep)
 
     def contact(self, servos: Sequence[float], root_node: int, front: bool) -> None:
-        angle, x, y = probe_tip(servos, root_node, self.seg_length, front)
+        """Queue an obstacle at the snake tip for ``servos`` (recorded map events)."""
+        self.add_contact(*probe_tip(servos, root_node, self.seg_length, front))
+
+    def add_contact(self, angle: float, x: float, y: float) -> None:
+        """Queue an obstacle ahead of a tip at (x, y) pointing along ``angle``."""
         self._obstacles.append(obstacle_quad(x, y, angle, self.seg_length, self.seg_width))
 
     def build(self) -> None:

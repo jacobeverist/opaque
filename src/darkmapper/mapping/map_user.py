@@ -16,7 +16,6 @@ from .functions import normalizeAngle
 from .legacy_pose import Pose
 from .local_node import LocalNode, computeHullAxis
 from .spline_fit import SplineFit
-from .stable_pose import StablePose
 
 logger = logging.getLogger(__name__)
 
@@ -27,17 +26,18 @@ MAPSIZE = 40.0
 
 
 class MapUser:
-    def __init__(self, probe, contacts, isStable=False, args: Any = None):
-
-        #
+    def __init__(self, body, isStable=False, args: Any = None):
+        """``body`` is a ``darkmapper.robot.Body``."""
         self.isStable = isStable
-        self.probe = probe
-        self.contacts = contacts
-        self.stablePose = StablePose(self.probe)
+        self.body = body
+        # the snake's probe and estimator, read only by the drawNavigation plots
+        self.probe: Any = getattr(body, "probe", None)
+        self.contacts: Any = getattr(body, "contacts", None)
+        self.stablePose = body.stable_pose()
 
         self.args = args
 
-        self.mapAlgorithm = BayesMapper.BayesMapper(self.probe.getWalls(), args=self.args)
+        self.mapAlgorithm = BayesMapper.BayesMapper(body.walls(), args=self.args)
 
         # LocalNode once the first node pair exists (0 before)
         self.currNode: Any = 0
@@ -355,10 +355,8 @@ class MapUser:
 
         if faceDir:
             self.currNode = LocalNode(
-                self.probe,
-                self.contacts,
+                self.body,
                 self.numNodes,
-                19,
                 self.pixelSize,
                 stabilizePose=self.isStable,
                 faceDir=faceDir,
@@ -369,10 +367,8 @@ class MapUser:
             self.foreNode = self.currNode
         else:
             self.currNode = LocalNode(
-                self.probe,
-                self.contacts,
+                self.body,
                 self.numNodes + 1,
-                19,
                 self.pixelSize,
                 stabilizePose=self.isStable,
                 faceDir=faceDir,
@@ -382,8 +378,9 @@ class MapUser:
             )
             self.backNode = self.currNode
 
-        self.stablePose.reset()
-        self.stablePose.setNode(self.currNode)
+        if self.stablePose is not None:
+            self.stablePose.reset()
+            self.stablePose.setNode(self.currNode)
 
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
@@ -405,7 +402,8 @@ class MapUser:
         self.currNode.updateCorrectPosture()
 
     def forceUpdate(self, isForward=True):
-        self.stablePose.setDirection(isForward)
+        if self.stablePose is not None:
+            self.stablePose.setDirection(isForward)
         self.currNode.update()
 
         nodeID = self.currNode.nodeID
@@ -745,8 +743,7 @@ class MapUser:
 
         frontierPoint = self.getDestination(termID, termPoint)
 
-        frontPose = self.contacts.getAverageSegPose(0)
-        backPose = self.contacts.getAverageSegPose(39)
+        frontPose, backPose = self.body.tip_poses()
 
         frontPathPoint = self.getNearestPathPoint(frontPose)
         backPathPoint = self.getNearestPathPoint(backPose)

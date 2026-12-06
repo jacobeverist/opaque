@@ -18,8 +18,8 @@ class RerunLog:
     """Visualizer with the ``update``/``close`` interface of ``LiveViewer``. ``target`` is
     "spawn" (open the rerun viewer) or a path to write an ``.rrd`` recording."""
 
-    def __init__(self, probe: Any, navigator: Any, walls: list, target: str, every: int = 30):
-        self.probe = probe
+    def __init__(self, navigator: Any, walls: list, target: str, every: int = 30):
+        """``navigator.body`` is a ``darkmapper.robot.Body``."""
         self.nav = navigator
         self.every = every
         self.frame = 0
@@ -35,18 +35,11 @@ class RerunLog:
         if self.frame % self.every:
             return
         rr.set_time("frame", sequence=self.frame)
-        n = self.probe.getNumJoints()
-        actual = np.array([self.probe.getActualJointPose(i)[:2] for i in range(n)])
-        rr.log("world/posture", rr.LineStrips2D([actual], colors=[40, 120, 220]))
-        contacts = getattr(self.nav, "contacts", None)
-        if contacts is not None and contacts.numRef > 0:
-            try:
-                root = contacts.getAveragePose(19)
-            except AttributeError:
-                root = None  # no stable reference node yet after an estimator reset
-            if root is not None:
-                est = np.array([self.probe.getJointWRTJointPose(root, 19, i)[:2] for i in range(n)])
-                rr.log("map/posture", rr.LineStrips2D([est], colors=[220, 120, 40]))
+        body = self.nav.body
+        rr.log("world/posture", rr.LineStrips2D([body.actual_posture()], colors=[40, 120, 220]))
+        est = body.est_posture()
+        if est is not None:
+            rr.log("map/posture", rr.LineStrips2D([est], colors=[220, 120, 40]))
         mapper = getattr(self.nav, "mapGraph", None)
         if mapper is not None and mapper.numNodes != self.logged_nodes:
             self.logged_nodes = mapper.numNodes
