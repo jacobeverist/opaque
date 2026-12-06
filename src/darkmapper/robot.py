@@ -25,7 +25,9 @@ class Observation:
     posture: list[Pose]  # body poses
     footprints: list[tuple[list, list]] = field(default_factory=list)  # (all, face subset)
     contacts: list[tuple[float, float, float]] = field(default_factory=list)  # tip (angle, x, y)
-    odom_pose: Pose | None = None  # raw odometry root pose; None without odometry
+    # raw odometry root pose. With it the mapper places the stop by odometry (no step or
+    # in-place guesses); None without odometry
+    odom_pose: Pose | None = None
     gnd_pose: Pose | None = None  # simulator root pose; evaluation only
 
 
@@ -34,15 +36,10 @@ class Body(Protocol):
     seg_length: float  # footprint and obstacle sizes
     seg_width: float
     map_size: float  # half width of a node's local map (m)
-    has_odometry: bool  # True: node poses come from odometry; no step or in-place guesses
     odom_noise: float  # odometry noise, standard deviation per unit of displacement
 
     def est_root_pose(self) -> Pose:
         """Estimated global pose of the root."""
-        ...
-
-    def odometry_root(self) -> Pose:
-        """Raw odometry pose of the root (only with ``has_odometry``)."""
         ...
 
     def actual_root_pose(self) -> Pose:

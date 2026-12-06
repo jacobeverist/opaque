@@ -84,8 +84,8 @@ class LocalNode:
         else:
             self.setEstPose(body.est_root_pose())
             self.setGndPose(body.actual_root_pose())
-            # raw odometry root pose, and the displacement MapUser computes from it
-            self.odomPose = body.odometry_root() if body.has_odometry else None
+            self.odomPose = None  # the snake has no odometry
+        # raw odometry root pose (None without odometry), and the displacement MapUser computes
         self.odomDelta = None
 
         self.grid = Grid(pixelSize, self.mapSize)

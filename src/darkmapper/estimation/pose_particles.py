@@ -225,7 +225,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
         hypPose1 = part.pose1
         prevPose0 = part.prevPose0
         prevPose1 = part.prevPose1
-        if mapState.poseData.hasOdometry:
+        if nodeID0 in mapState.poseData.odomDeltas:
             # odometry displaces the mapped pose of the previous pair, not each particle's copy
             # of it (spread along the path when the particles were initialized)
             prevPose0 = mapState.getNodePose(nodeID0 - 2)
@@ -1113,7 +1113,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             fabs(diffAngle(initPose1[2], newPose1[2])),
         )
 
-        if mapState.poseData.hasOdometry:
+        if nodeID0 in mapState.poseData.odomDeltas:
             # the medial fit does not fix the position along a featureless tube: a fit far from
             # the odometry-displaced pose keeps that pose
             shift = sqrt((newPose0[0] - initPose0[0]) ** 2 + (newPose0[1] - initPose0[1]) ** 2)

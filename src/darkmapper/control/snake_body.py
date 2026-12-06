@@ -19,7 +19,6 @@ class SnakeBody:
         self.seg_length = probe.robotParam["segLength"]
         self.seg_width = probe.segWidth
         self.map_size = self.seg_length * self.num_segs + 2.0 + 2.0
-        self.has_odometry = False
         self.odom_noise = 0.0
 
     def _servos(self) -> list[float]:
@@ -27,9 +26,6 @@ class SnakeBody:
 
     def est_root_pose(self) -> list[float]:
         return self.contacts.getAveragePose(self.root_node)
-
-    def odometry_root(self) -> list[float]:
-        raise NotImplementedError("the snake has no odometry")
 
     def actual_root_pose(self) -> list[float]:
         return self.probe.getActualJointPose(self.root_node)

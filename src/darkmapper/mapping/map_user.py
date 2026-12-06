@@ -44,7 +44,6 @@ class MapUser:
 
         self.mapAlgorithm = BayesMapper.BayesMapper(body.walls(), args=self.args)
         self.mapAlgorithm.poseData.odomNoise = body.odom_noise
-        self.mapAlgorithm.poseData.hasOdometry = body.has_odometry
         self.prevForeNode: Any = None  # forward node of the previous pair (odometry deltas)
 
         # LocalNode once the first node pair exists (0 before)
@@ -232,7 +231,7 @@ class MapUser:
             poseData.travelDirs[foreNodeID] = self.foreNode.travelDir
             poseData.spatialFeatures[foreNodeID] = self.foreNode.spatialFeatures
 
-            if nodeID % 2 == 0 and self.body.has_odometry:
+            if nodeID % 2 == 0 and self.foreNode.odomPose is not None:
                 # the estimate is the odometry since the last reset: no step guess
                 self.foreNode.odomDelta = odometryDelta(self.prevForeNode, self.foreNode)
             elif nodeID % 2 == 0:
@@ -243,7 +242,7 @@ class MapUser:
 
                 self.foreNode.setGPACPose(newPose2)
 
-            if nodeID % 2 == 1 and self.body.has_odometry:
+            if nodeID % 2 == 1 and self.backNode.odomPose is not None:
                 # the base did not move between the two sweeps of a stop
                 self.backNode.setEstPose(self.foreNode.getEstPose())
             elif nodeID % 2 == 1:

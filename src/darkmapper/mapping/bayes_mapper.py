@@ -119,7 +119,8 @@ class BayesMapper:
         self.poseData.backProbeError[nodeID] = newNode.backProbeError
         self.poseData.travelDirs[nodeID] = newNode.travelDir
         self.poseData.spatialFeatures[nodeID] = newNode.spatialFeatures
-        if newNode.odomDelta is not None:
+        if newNode.odomPose is not None and newNode.faceDir:
+            # a stop placed by odometry; the first stop's delta is None
             self.poseData.odomDeltas[nodeID] = newNode.odomDelta
 
         for _mid, mapHyp in self.mapHyps.items():

@@ -53,7 +53,6 @@ class ArmBody:
         self.seg_width = p.link_width
         self.reach = p.base_radius + p.num_links * p.link_length  # centre to a straight arm's tip
         self.map_size = self.reach + 2.0
-        self.has_odometry = True
         self.odom_noise = p.odom_noise
         self._walls = walls
         # estimate = correction composed with the odometry, both as root poses
