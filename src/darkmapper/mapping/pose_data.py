@@ -21,3 +21,9 @@ class PoseData:
         self.frontProbeError = {}
         self.backProbeError = {}
         self.spatialFeatures = {}
+        # robots with odometry: per forward node, its odometry displacement from the previous
+        # forward node in that node's GPAC frame (None for the first); empty for the snake
+        self.odomDeltas = {}
+        # True when the two nodes of a pair were taken without moving: they share one pose
+        self.hasOdometry = False
+        self.odomNoise = 0.0

@@ -49,11 +49,16 @@ class ArmBody:
         self.seg_width = p.link_width
         self.reach = max(p.base_radius, p.num_links * p.link_length)  # arm mounted at the centre
         self.map_size = self.reach + 2.0
+        self.has_odometry = True
+        self.odom_noise = p.odom_noise
         self._walls = walls
         # estimate = correction composed with the odometry, both as root poses
         self._correction = [0.0, 0.0, 0.0]
 
     # poses ---------------------------------------------------------------------------------
+    def odometry_root(self) -> list[float]:
+        return self._odom_root()
+
     def _odom_root(self) -> list[float]:
         x, y, yaw = self.arm.odometry()
         return [float(x), float(y), _wrap(float(yaw) + math.pi)]

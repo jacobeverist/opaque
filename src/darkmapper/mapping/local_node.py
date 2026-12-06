@@ -69,6 +69,9 @@ class LocalNode:
 
         self.setEstPose(body.est_root_pose())
         self.setGndPose(body.actual_root_pose())
+        # raw odometry root pose, and the displacement MapUser computes from it
+        self.odomPose = body.odometry_root() if body.has_odometry else None
+        self.odomDelta = None
 
         self.grid = Grid(pixelSize, self.mapSize)
         self.maps = LocalMaps(self.grid, body.seg_length, body.seg_width, faceDir)

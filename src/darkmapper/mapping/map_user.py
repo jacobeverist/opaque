@@ -10,6 +10,7 @@ import pylab
 
 from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
+from darkmapper.geometry.pose import Pose as GeoPose
 
 from . import bayes_mapper as BayesMapper
 from .functions import normalizeAngle
@@ -25,6 +26,15 @@ PIXELSIZE = 0.05
 MAPSIZE = 40.0
 
 
+def odometryDelta(prevNode, node):
+    """Odometry displacement from ``prevNode`` to ``node`` in ``prevNode``'s GPAC frame."""
+    if prevNode is None:
+        return None
+    gpac0 = GeoPose(prevNode.odomPose).local_offset_to_global(prevNode.getLocalGPACPose())
+    gpac1 = GeoPose(node.odomPose).local_offset_to_global(node.getLocalGPACPose())
+    return GeoPose(gpac0).global_pose_to_local(gpac1)
+
+
 class MapUser:
     def __init__(self, body, isStable=False, args: Any = None):
         """``body`` is a ``darkmapper.robot.Body``."""
@@ -38,6 +48,9 @@ class MapUser:
         self.args = args
 
         self.mapAlgorithm = BayesMapper.BayesMapper(body.walls(), args=self.args)
+        self.mapAlgorithm.poseData.odomNoise = body.odom_noise
+        self.mapAlgorithm.poseData.hasOdometry = body.has_odometry
+        self.prevForeNode: Any = None  # forward node of the previous pair (odometry deltas)
 
         # LocalNode once the first node pair exists (0 before)
         self.currNode: Any = 0
@@ -354,6 +367,7 @@ class MapUser:
         # 	self.currNode.saveToFile()
 
         if faceDir:
+            self.prevForeNode = self.foreNode if self.foreNode != 0 else None
             self.currNode = LocalNode(
                 self.body,
                 self.numNodes,
@@ -430,7 +444,10 @@ class MapUser:
             poseData.travelDirs[foreNodeID] = self.foreNode.travelDir
             poseData.spatialFeatures[foreNodeID] = self.foreNode.spatialFeatures
 
-            if nodeID % 2 == 0:
+            if nodeID % 2 == 0 and self.body.has_odometry:
+                # the estimate is the odometry since the last reset: no step guess
+                self.foreNode.odomDelta = odometryDelta(self.prevForeNode, self.foreNode)
+            elif nodeID % 2 == 0:
                 estPose0 = mapHyp.getNodePose(nodeID - 2)
                 estPose2 = self.foreNode.getGlobalGPACPose()
 
@@ -438,7 +455,10 @@ class MapUser:
 
                 self.foreNode.setGPACPose(newPose2)
 
-            if nodeID % 2 == 1:
+            if nodeID % 2 == 1 and self.body.has_odometry:
+                # the base did not move between the two sweeps of a stop
+                self.backNode.setEstPose(self.foreNode.getEstPose())
+            elif nodeID % 2 == 1:
                 foreNodeID = self.foreNode.nodeID
                 backNodeID = self.backNode.nodeID
 

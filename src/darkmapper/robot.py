@@ -18,9 +18,15 @@ class Body(Protocol):
     seg_length: float  # footprint and obstacle sizes
     seg_width: float
     map_size: float  # half width of a node's local map (m)
+    has_odometry: bool  # True: node poses come from odometry; no step or in-place guesses
+    odom_noise: float  # odometry noise, standard deviation per unit of displacement
 
     def est_root_pose(self) -> Pose:
         """Estimated global pose of the root."""
+        ...
+
+    def odometry_root(self) -> Pose:
+        """Raw odometry pose of the root (only with ``has_odometry``)."""
         ...
 
     def actual_root_pose(self) -> Pose:

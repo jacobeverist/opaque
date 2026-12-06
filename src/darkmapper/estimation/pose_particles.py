@@ -1091,6 +1091,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             fabs(diffAngle(initPose1[2], newPose1[2])),
         )
 
+        if mapState.poseData.hasOdometry:
+            newPose1 = newPose0  # the pair's nodes were taken at one base pose
+
         particleObj = particleDist2[particleIndex].copy()
 
         particleObj.pose0 = newPose0

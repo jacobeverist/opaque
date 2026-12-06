@@ -2,8 +2,10 @@
 tube (walls at y = +-0.2, closed at x = 2.6)."""
 
 import math
+from pathlib import Path
 
 import numpy as np
+import pytest
 
 from darkmapper import config
 from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
@@ -11,7 +13,7 @@ from darkmapper.control.arm_body import NUM_POSTURE, ArmBody
 from darkmapper.mapping.local_node import LocalNode
 from darkmapper.sim.mujoco_arm import MuJoCoArm
 
-WALLS = config.load_walls("src/darkmapper/data/short_dead_end.txt")
+WALLS = config.load_walls(str(Path(config.__file__).parent / "data" / "short_dead_end.txt"))
 START = (1.5, 0.0, 0.0)  # facing the closed end, 1.1 m ahead
 
 
@@ -73,3 +75,43 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
     # the hull spans the reach ahead of the base and the tube width
     span = hull.max(axis=0) - hull.min(axis=0)
     assert span.max() > 0.8 and span.min() < 0.6
+
+
+def sweep_stop(arm, mapper) -> None:
+    """Forward and backward sweep nodes at one stop, loaded into the mapper."""
+    for face in (True, False):
+        mapper.newNode(face, True)
+        node = mapper.currNode
+        run(Sweep(arm, fan(face), node.update, lambda n=node, f=face: n.obstCallBack(f)), 20000)
+        mapper.forceUpdate(face)
+    mapper.pairDone()
+    mapper.localizePose()
+
+
+def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
+    from darkmapper.config import RunConfig
+    from darkmapper.mapping.map_user import MapUser
+
+    monkeypatch.chdir(tmp_path)  # nodes are saved to the working directory
+    monkeypatch.setenv("DARKMAPPER_SEED", "0")
+    arm, body = make((1.0, 0.0, 0.0))
+    mapper = MapUser(body, isStable=False, args=RunConfig(num_particles=4))
+    sweep_stop(arm, mapper)
+    body.reset_pose(mapper.getMaxPose())
+    run(DriveTo(arm, (0.7, 0.0), body.est_base_pose))  # 0.3 m back, away from the closed end
+    sweep_stop(arm, mapper)
+
+    pd = mapper.mapAlgorithm.poseData
+    assert pd.numNodes == 4
+    assert 0 not in pd.odomDeltas and np.hypot(*pd.odomDeltas[2][:2]) == pytest.approx(
+        0.3, abs=0.02
+    )
+    hyp = mapper.getMaxHyp()
+    poses = [np.array(hyp.getNodePose(i)) for i in range(4)]
+    # the two sweeps of a stop share a pose
+    assert np.allclose(poses[0], poses[1]) and np.allclose(poses[2], poses[3])
+    # the second stop is placed back from the first. Localization fits the medial axes, which
+    # in a straight tube do not fix the position along it, and pulls the stops together:
+    # 0.18 m for 0.3 m of odometry with seed 0
+    gap = np.hypot(*(poses[2] - poses[0])[:2])
+    assert 0.1 < gap < 0.35
