@@ -24,7 +24,7 @@ from darkmapper.config import RunConfig
 def build(cfg: RunConfig) -> tuple[Any, Any, list]:
     """Probe with the navigator attached, and the walls. Imports the controller lazily: it pulls
     in matplotlib, which must get its backend first. For the arm robot the navigator is also
-    the probe: ``run`` calls its ``frameStarted``."""
+    the probe. ``run`` iterates the navigator's ``frames``."""
     if cfg.robot_type == "arm":
         return build_arm(cfg)
     from darkmapper.control.navigator import TestNavigation
@@ -64,15 +64,15 @@ def build_arm(cfg: RunConfig) -> tuple[Any, Any, list]:
     return navigator, navigator, walls
 
 
-def run(probe: Any, visualizers: list) -> None:
-    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes)."""
+def run(navigator: Any, visualizers: list) -> None:
+    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes).
+    ``navigator.frames()`` steps the simulator once per item and yields the joint errors."""
     from darkmapper.control.navigator import RunFinished
 
     try:
-        while True:
-            probe.frameStarted()
+        for errors in navigator.frames():
             for vis in visualizers:
-                vis.update(probe.errors)
+                vis.update(errors)
     except RunFinished:
         print("finished: max_poses reached")
     finally:
@@ -171,7 +171,7 @@ def run_main(argv: list[str] | None = None) -> Any:
         from darkmapper.viz.rerun_log import RerunLog
 
         visualizers.append(RerunLog(navigator, walls, rerun))
-    run(probe, visualizers)
+    run(navigator, visualizers)
     return navigator
 
 

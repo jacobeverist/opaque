@@ -7,8 +7,8 @@ metres per stop along map paths toward unvisited path ends (``MapUser.selectNext
 an end counts as visited once a drive toward it is blocked. The run ends with ``RunFinished``
 once the map has more than ``max_poses`` nodes.
 
-``frameStarted`` advances one simulator frame, so ``darkmapper.cli.run`` drives it like the
-snake probe.
+``frames`` runs the control up to each simulator step, steps the simulator and yields the joint
+errors; ``darkmapper.cli.run`` iterates it. The behaviors only set commands and read sensors.
 """
 
 from __future__ import annotations
@@ -70,9 +70,7 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    sweep = Sweep(arm, fan(face), sample, contact)
-    while not sweep.step():
-        yield
+    yield from Sweep(arm, fan(face), sample, contact).run()
     sample()
     return obs
 
@@ -85,17 +83,17 @@ class ArmNavigator:
         self.cfg = cfg
         self.max_poses = cfg.max_poses
         self.mapGraph: Any = None
-        self.errors = arm.arm_errors()
-        self._loop = self._run()
 
-    def frameStarted(self) -> None:
-        next(self._loop)
-        self.errors = self.arm.arm_errors()
+    def frames(self) -> Iterator[np.ndarray]:
+        """One simulator step per item: the control up to the step, the step, then the joint
+        errors. Ends with ``RunFinished``."""
+        for _ in self._run():
+            self.arm.step()
+            yield self.arm.arm_errors()
 
-    # one frame per yield -------------------------------------------------------------------
+    # one simulator step per yield ----------------------------------------------------------
     def _do(self, behavior: Any) -> Iterator[None]:
-        while not behavior.step():
-            yield
+        yield from behavior.run()
 
     def _stop(self, travel_dir: bool) -> Iterator[None]:
         """Sweep the forward and backward nodes, localize the pair, reset the estimate."""
@@ -114,7 +112,6 @@ class ArmNavigator:
 
     def _run(self) -> Iterator[None]:
         self.mapGraph = MapUser(self.body, self.truth, isStable=False, args=self.cfg)
-        yield
         # explore forward until the arm ahead meets a wall
         while True:
             yield from self._stop(True)

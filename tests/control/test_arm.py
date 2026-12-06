@@ -24,11 +24,20 @@ def make(start=START) -> tuple[MuJoCoArm, ArmBody]:
     return arm, ArmBody(arm)
 
 
-def run(behavior, frames: int = 5000) -> None:
+def finish(gen, arm, frames: int = 20000):
+    """Run a frame generator to its end, stepping the simulator once per yield, as
+    ``ArmNavigator.frames`` does; its return value."""
     for _ in range(frames):
-        if behavior.step():
-            return
-    raise AssertionError("behavior did not finish")
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return stop.value
+        arm.step()
+    raise AssertionError("generator did not finish")
+
+
+def run(behavior, frames: int = 5000) -> None:
+    finish(behavior.run(), behavior.arm, frames)
 
 
 def test_frames_and_reset() -> None:
@@ -61,16 +70,6 @@ def test_drive_reaches_goal_and_stops_at_dead_end() -> None:
     d = DriveTo(arm, (3.0, 0.0), body.est_base_pose)
     run(d)
     assert d.blocked and 2.6 - 1.02 - 0.05 < arm.base_pose()[0] < 2.6 - 1.02 + 0.01
-
-
-def finish(gen, frames: int = 20000):
-    """Run a frame generator to its end; its return value."""
-    for _ in range(frames):
-        try:
-            next(gen)
-        except StopIteration as stop:
-            return stop.value
-    raise AssertionError("generator did not finish")
 
 
 def test_sweep_makes_a_node_inside_the_tube() -> None:
@@ -108,7 +107,7 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
 def sweep_stop(arm, mapper) -> None:
     """Forward and backward sweep nodes at one stop, loaded into the mapper."""
     for face in (True, False):
-        mapper.add_observation(finish(observe(arm, mapper.body, mapper.truth, face, True)))
+        mapper.add_observation(finish(observe(arm, mapper.body, mapper.truth, face, True), arm))
     mapper.pairDone()
     mapper.localizePose()
 
@@ -151,7 +150,8 @@ def test_back_arm_sweeps_behind() -> None:
     node = LocalNode(body, 1, 0.05, faceDir=False, useBloom=False, useBend=False)
     sweep = Sweep(arm, fan(False), node.update, lambda: node.obstCallBack(False))
     front = []
-    while not sweep.step():
+    for _ in sweep.run():
+        arm.step()
         front.append(np.abs(arm.arm_angles()[:6]).max())
     assert sweep.contacts > 0 and max(front) < 0.1
     links = arm.link_poses()
@@ -169,7 +169,8 @@ def test_arms_stay_on_their_side() -> None:
         arm, _body = make()
         sweep = Sweep(arm, fan(face), lambda: None, lambda: None)
         deepest = 1.0
-        while not sweep.step():
+        for _ in sweep.run():
+            arm.step()
             x = arm.link_poses()[:, 0] - START[0]
             deepest = min(deepest, x[:6].min() if face else -x[6:].max())
         assert deepest > -0.12  # within the base disk

@@ -109,7 +109,7 @@ def main() -> None:
     signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
     start = time.time()
     try:
-        cli.run(probe, [])  # returns once numNodes > max_poses
+        cli.run(navigator, [])  # returns once numNodes > max_poses
     finally:
         signal.alarm(0)
     print(f"run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")

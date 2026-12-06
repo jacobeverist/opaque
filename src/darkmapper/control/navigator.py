@@ -151,6 +151,13 @@ class TestNavigation(SnakeControl):
 
             self.drawThings.saveView("scene%06u.png" % (self.globalTimer / inc))
 
+    def frames(self):
+        """One frame per item: the probe steps the simulator, then runs this controller.
+        Yields the joint errors; ends with ``RunFinished``."""
+        while True:
+            self.probe.frameStarted()
+            yield self.probe.errors
+
     def frameStarted(self):
 
         self.grabImage()

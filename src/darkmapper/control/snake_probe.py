@@ -53,10 +53,10 @@ class MuJoCoSnakeProbe:
         pass
 
     def getServo(self, i):
-        return float(self.sim.data.qpos[self.sim._qadr[i]])
+        return float(self.sim.joint_angles()[i])
 
     def getServoCmd(self, i):
-        return float(self.sim._targets[i])
+        return float(self.sim.joint_targets()[i])
 
     def setServo(self, i, angle):
         self.sim.set_joint_target(i, angle)
@@ -65,13 +65,12 @@ class MuJoCoSnakeProbe:
         self.sim.set_joint_force_limit(i, torque)
 
     def getJointTorque(self, i):
-        return float(self.sim._limits[i])
+        return float(self.sim.joint_force_limits()[i])
 
     def getGlobalPosition(self, i):
-        x, y = self.sim.data.xpos[self.sim._bodies[i], :2]
+        x, y, _ = self.sim.link_poses()[i]
         return [float(x), self.params.seg_height / 2, float(y)]
 
     def getGlobalOrientation(self, i):
-        mat = self.sim.data.xmat[self.sim._bodies[i]]
-        heading = math.atan2(mat[3], mat[0])
+        heading = float(self.sim.link_poses()[i][2])
         return [0.0, -math.sin(heading / 2), 0.0, math.cos(heading / 2)]

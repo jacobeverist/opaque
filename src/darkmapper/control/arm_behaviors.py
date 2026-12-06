@@ -1,13 +1,15 @@
-"""Motions of the base + arm robot. Each ``step()`` runs one frame and returns True when done.
+"""Motions of the base + arm robot. Each ``run()`` is a generator: it sets the commands for a
+simulator step, yields, and reads the sensors after the caller has stepped the simulator. It
+returns when the motion is done.
 
-They command ``darkmapper.sim.mujoco_arm.MuJoCoArm`` directly; the snake's ``Behavior`` base
-class describes a joint chain the arm does not have.
+They command ``darkmapper.sim.mujoco_arm.MuJoCoArm`` (or any object with its methods); the
+snake's ``Behavior`` base class describes a joint chain the arm does not have.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import numpy as np
@@ -72,10 +74,12 @@ class Sweep:
         if targets:
             arm.set_arm_targets(targets[0])
 
-    def step(self) -> bool:
-        if self.index >= len(self.targets):
-            return True
-        self.arm.step()
+    def run(self) -> Iterator[None]:
+        while self.index < len(self.targets):
+            yield
+            self._after_step()
+
+    def _after_step(self) -> None:
         self.frames += 1
         if self.frames % SAMPLE_EVERY == 0:
             self.on_sample()
@@ -95,7 +99,6 @@ class Sweep:
             self.frames = 0
             if self.index < len(self.targets):
                 self.arm.set_arm_targets(self.targets[self.index])
-        return self.index >= len(self.targets)
 
 
 class DriveTo:
@@ -127,23 +130,23 @@ class DriveTo:
         self._frames = 0
         arm.set_arm_targets([0.0] * arm.params.num_joints)
 
-    def step(self) -> bool:
-        x, y, yaw = self.est_pose()
-        dx, dy = self.goal[0] - x, self.goal[1] - y
-        dist = math.hypot(dx, dy)
-        if dist < self.tol:
-            self.reached = True
-            self.arm.set_base_velocity(0.0, 0.0, 0.0)
-            return True
-        c, s = math.cos(yaw), math.sin(yaw)
-        v = min(self.speed, 2.0 * dist) / dist
-        wz = 3.0 * ((self.heading - yaw + math.pi) % (2 * math.pi) - math.pi)
-        self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), wz)
-        self.arm.step()
-        self._frames += 1
-        self._stalled = self._stalled + 1 if self.arm.base_speed() < 0.01 else 0
-        if self._frames > 30 and self._stalled > 30:
-            self.blocked = True
-            self.arm.set_base_velocity(0.0, 0.0, 0.0)
-            return True
-        return False
+    def run(self) -> Iterator[None]:
+        while True:
+            x, y, yaw = self.est_pose()
+            dx, dy = self.goal[0] - x, self.goal[1] - y
+            dist = math.hypot(dx, dy)
+            if dist < self.tol:
+                self.reached = True
+                self.arm.set_base_velocity(0.0, 0.0, 0.0)
+                return
+            c, s = math.cos(yaw), math.sin(yaw)
+            v = min(self.speed, 2.0 * dist) / dist
+            wz = 3.0 * ((self.heading - yaw + math.pi) % (2 * math.pi) - math.pi)
+            self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), wz)
+            yield
+            self._frames += 1
+            self._stalled = self._stalled + 1 if self.arm.base_speed() < 0.01 else 0
+            if self._frames > 30 and self._stalled > 30:
+                self.blocked = True
+                self.arm.set_base_velocity(0.0, 0.0, 0.0)
+                return
