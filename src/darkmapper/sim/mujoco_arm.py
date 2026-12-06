@@ -52,6 +52,11 @@ class ArmParams:
     yaw_kv: float = 10.0
     odom_noise: float = 0.0  # odometry noise, standard deviation per metre (and per radian)
 
+    @property
+    def num_segs(self) -> int:
+        """Bodies coloured by the viewer: the base and the links (``viz.mujoco_view``)."""
+        return self.num_links + 1
+
 
 def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[float]) -> str:
     p = params
@@ -131,6 +136,8 @@ class MuJoCoArm:
         self._links = np.array(
             [self.model.body(f"link{i}").id for i in range(self.params.num_links)]
         )
+        # the base then the links, for the viewer (``viz.mujoco_view``)
+        self._bodies = np.concatenate([[self.model.body("base").id], self._links])
         self.data.qpos[self._base_q] = start
         self._base_cmd = np.zeros(3)  # base frame (vx, vy, wz)
         self._hold: np.ndarray | None = None  # pose held while the command is zero

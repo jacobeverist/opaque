@@ -76,8 +76,9 @@ class Sweep:
 
 
 class DriveTo:
-    """Drive the base to ``goal`` (x, y) in the estimated frame, holding its heading, with the
-    arm straight ahead (a straight 0.9 m arm cannot turn round in a tube). ``est_pose`` returns
+    """Drive the base to ``goal`` (x, y) in the estimated frame with the arm straight ahead,
+    holding its yaw or turning it toward ``heading`` (gradually: a straight 0.9 m arm cannot
+    turn round in a tube). ``est_pose`` returns
     the base's estimated (x, y, yaw). Ends at the goal (``reached``) or when the base stalls
     against a wall (``blocked``)."""
 
@@ -88,12 +89,14 @@ class DriveTo:
         est_pose: Callable[[], list[float]],
         speed: float = 0.3,
         tol: float = 0.02,
+        heading: float | None = None,
     ):
         self.arm = arm
         self.goal = goal
         self.est_pose = est_pose
         self.speed = speed
         self.tol = tol
+        self.heading = heading  # base yaw to turn to while driving; None holds the yaw
         self.reached = False
         self.blocked = False
         self._stalled = 0
@@ -110,7 +113,10 @@ class DriveTo:
             return True
         c, s = math.cos(yaw), math.sin(yaw)
         v = min(self.speed, 2.0 * dist) / dist
-        self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), 0.0)
+        wz = 0.0
+        if self.heading is not None:
+            wz = 1.0 * ((self.heading - yaw + math.pi) % (2 * math.pi) - math.pi)
+        self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), wz)
         self.arm.step()
         self._frames += 1
         self._stalled = self._stalled + 1 if self.arm.base_speed() < 0.01 else 0
