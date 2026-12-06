@@ -124,7 +124,7 @@ The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two 
 
 ![Arm robot in the T-junction map](doc/images/sim_arm.png)
 
-The arm robot in `short_junction.txt` after 10 poses, the front arm sweeping against the end wall of the tube past the side branch.
+The arm robot in `short_junction.txt` after 10 poses, under the side branch, with the back arm sweeping the tube behind it.
 
 ### Mapping System
 
@@ -141,7 +141,7 @@ Each node has local raster maps in its own frame (0.05 m pixels). The occupancy 
 
 ![Local occupancy and obstacle maps of one node per robot](doc/images/local_maps.png)
 
-The global map places each node's alpha hull (blue) at its mapped pose and fits paths through them. The walls (grey) are drawn in the map frame by the transform that takes node 0's simulator pose to its mapped pose. In these runs the snake maps one path along the main tube and does not reach the junction; the arm maps three paths, one of which turns up the side branch, and its hulls extend past the walls.
+The global map places each node's alpha hull (blue) at its mapped pose and fits paths through them. The walls (grey) are drawn in the map frame by the transform that takes node 0's simulator pose to its mapped pose. In these runs the snake maps one path along the main tube and does not reach the junction. The arm's side branch becomes a second path at its third stop and the mapper merges the two paths at its fifth, so the final map has one path that bends toward the branch; its hulls extend up the branch and past the walls.
 
 ![Global maps of the snake and arm runs](doc/images/global_maps.png)
 
