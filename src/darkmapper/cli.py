@@ -23,7 +23,10 @@ from darkmapper.config import RunConfig
 
 def build(cfg: RunConfig) -> tuple[Any, Any, list]:
     """Probe with the navigator attached, and the walls. Imports the controller lazily: it pulls
-    in matplotlib, which must get its backend first."""
+    in matplotlib, which must get its backend first. For the arm robot the navigator is also
+    the probe: ``run`` calls its ``frameStarted``."""
+    if cfg.robot_type == "arm":
+        return build_arm(cfg)
     from darkmapper.control.navigator import TestNavigation
     from darkmapper.control.probe import MuJoCoProbe
     from darkmapper.viz.cmd_draw import CmdDrawThings
@@ -38,6 +41,27 @@ def build(cfg: RunConfig) -> tuple[Any, Any, list]:
     walls = cfg_mod.load_walls(cfg.map_file)
     probe.setWalls(walls)
     return probe, navigator, walls
+
+
+def build_arm(cfg: RunConfig) -> tuple[Any, Any, list]:
+    from darkmapper.control.arm_navigator import ArmNavigator
+    from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
+
+    a = cfg.arm
+    params = ArmParams(
+        base_radius=a.base_radius,
+        num_links=a.num_links,
+        link_length=a.link_length,
+        link_width=a.link_width,
+        max_torque=a.max_torque,
+        odom_noise=a.odom_noise,
+    )
+    walls = cfg_mod.load_walls(cfg.map_file)
+    seed = int(os.environ.get("DARKMAPPER_SEED", "0"))
+    start = [a.start[0] + cfg.start_offset, a.start[1], a.start[2]]
+    arm = MuJoCoArm(params, walls, start, seed=seed)
+    navigator = ArmNavigator(arm, walls, cfg)
+    return navigator, navigator, walls
 
 
 def run(probe: Any, visualizers: list) -> None:
@@ -67,6 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bloom", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--bend", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--start-offset", type=float, help="probe start displacement (m)")
+    p.add_argument("--robot", dest="robot_type", choices=["snake", "arm"], help="default snake")
     p.add_argument("--out", type=Path, help="run directory (default runs/<timestamp>)")
     p.add_argument("--viewer", action="store_true", help="live MuJoCo viewer (macOS: mjpython)")
     p.add_argument("--realtime", action="store_true", help="with --viewer, simulated speed")
@@ -84,7 +109,15 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
     cfg = cfg_mod.load(args.config) if args.config else RunConfig()
     overrides = {
         k: getattr(args, k)
-        for k in ("map_file", "max_poses", "num_particles", "bloom", "bend", "start_offset")
+        for k in (
+            "map_file",
+            "max_poses",
+            "num_particles",
+            "bloom",
+            "bend",
+            "start_offset",
+            "robot_type",
+        )
         if getattr(args, k) is not None
     }
     if overrides.get("map_file"):
@@ -123,19 +156,21 @@ def run_main(argv: list[str] | None = None) -> Any:
 
     probe, navigator, walls = build(cfg)
     visualizers: list = []
-    snake = probe.sim_snake.sim
+    arm = cfg.robot_type == "arm"
+    sim = navigator.arm if arm else probe.sim_snake.sim
+    track = 0 if arm else 9  # camera body: the base, or snake segment 9
     if args.viewer:
         from darkmapper.viz import LiveViewer
 
-        visualizers.append(LiveViewer(snake, realtime=args.realtime))
+        visualizers.append(LiveViewer(sim, realtime=args.realtime, segment=track))
     if record:
         from darkmapper.viz import VideoRecorder
 
-        visualizers.append(VideoRecorder(snake, record, every=args.record_every))
+        visualizers.append(VideoRecorder(sim, record, every=args.record_every, segment=track))
     if rerun:
         from darkmapper.viz.rerun_log import RerunLog
 
-        visualizers.append(RerunLog(probe, navigator, walls, rerun))
+        visualizers.append(RerunLog(navigator, walls, rerun))
     run(probe, visualizers)
     return navigator
 

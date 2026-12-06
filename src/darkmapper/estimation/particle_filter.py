@@ -104,7 +104,21 @@ def displaceParticle(
 
     splicePaths = pathSplices2 + pathSplices3
 
-    if nodeID > 0:
+    odomDelta = poseData.odomDeltas.get(nodeID - 1)
+    if nodeID > 0 and nodeID % 2 == 1 and odomDelta is not None:
+        # odometry: the pair moved by the odometry delta, with noise proportional to it; the
+        # two nodes of a pair share their pose
+        rState = random.getstate()
+        seed = os.environ.get("DARKMAPPER_SEED")
+        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
+        sigma = poseData.odomNoise
+        delta = [d + random.gauss(0.0, sigma * abs(d) + 1e-3) for d in odomDelta]
+        random.setstate(rState)
+        currPose2 = Pose(estPose0).convertLocalOffsetToGlobal(delta)
+        currPose3 = currPose2
+        logger.debug("%s %s %s", "displacing by odometry", odomDelta, delta)
+
+    elif nodeID > 0:
         if nodeID % 2 == 1:
             rState = random.getstate()
             # DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS

@@ -5,7 +5,6 @@ mapper reads its hulls, medial axis, features and GPAC frame; all of them are co
 darkmapper.perception. This class keeps the method names MapUser and BayesMapper call.
 """
 
-import math
 from copy import copy, deepcopy
 
 from darkmapper.geometry.pose import Pose, legacy_normalize
@@ -43,10 +42,8 @@ def getLongestPath(node, currSum, currPath, tree, isVisited, nodePath, nodeSum):
 class LocalNode:
     def __init__(
         self,
-        probe,
-        contacts,
+        body,
         nodeID,
-        rootNode,
         pixelSize,
         stabilizePose=False,
         faceDir=True,
@@ -56,31 +53,30 @@ class LocalNode:
     ):
         self.pixelSize = pixelSize
         self.stabilizePose = stabilizePose
-        self.robotParam = probe.robotParam
-        self.numSegs = self.robotParam["numSegs"]
-        self.segLength = self.robotParam["segLength"]
-        self.mapSize = self.segLength * self.numSegs + 2.0 + 2.0
+        self.body = body
+        self.mapSize = body.map_size
         self.faceDir = faceDir
         self.travelDir = travelDir
         self.partnerNodeID = 0
         self.useBloom = useBloom
         self.useBend = useBend
         self.nodeID = nodeID
-        self.probe = probe
-        self.contacts = contacts
-        self.rootNode = rootNode
+        self.rootNode = body.root_node
         self.frontProbeError = []
         self.backProbeError = []
         self.dirty = False
         self.saveCount = 0
 
-        self.setEstPose(self.contacts.getAveragePose(self.rootNode))
-        self.setGndPose(self.probe.getActualJointPose(self.rootNode))
+        self.setEstPose(body.est_root_pose())
+        self.setGndPose(body.actual_root_pose())
+        # raw odometry root pose, and the displacement MapUser computes from it
+        self.odomPose = body.odometry_root() if body.has_odometry else None
+        self.odomDelta = None
 
         self.grid = Grid(pixelSize, self.mapSize)
-        self.maps = LocalMaps(self.grid, self.segLength, probe.segWidth, faceDir)
+        self.maps = LocalMaps(self.grid, body.seg_length, body.seg_width, faceDir)
 
-        self.localPosture = self.probe.getJointPoses([0.0, 0.0, 0.0], self.rootNode)
+        self.localPosture = body.posture([0.0, 0.0, 0.0])
         self.correctedPosture = deepcopy(self.localPosture)
         self.localGPACPose = gpac_pose(self.localPosture)
         self.rootPose = [0.0, 0.0, 0.0]
@@ -159,33 +155,15 @@ class LocalNode:
     def getStableGPACPosture(self):
         return to_gpac(self.correctedPosture, self.localGPACPose)
 
-    def getJointPose(self, jointI):
-        # Pose of joint ``jointI`` relative to the root joint, from the current servo angles.
-        x = z = angle = 0.0
-        seg = self.probe.segLength
-        if jointI > self.rootNode:
-            for i in range(self.rootNode, jointI):
-                x = x + seg * math.cos(angle)
-                z = z + seg * math.sin(angle)
-                angle = legacy_normalize(angle - self.probe.getServo(i + 1))
-        elif jointI < self.rootNode:
-            for i in range(self.rootNode - 1, jointI - 1, -1):
-                angle = legacy_normalize(angle + self.probe.getServo(i + 1))
-                x = x - seg * math.cos(angle)
-                z = z - seg * math.sin(angle)
-        return [x, z, angle]
-
     def stabilizeRootPose(self):
-        current = self.probe.getJointPoses([0.0, 0.0, 0.0], self.rootNode)
+        current = self.body.posture([0.0, 0.0, 0.0])
         self.rootPose = stabilized_root_pose(self.localPosture, current)
-        self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
+        self.correctedPosture = self.body.posture(self.rootPose)
         # ground truth, kept for evaluation only
-        self.gndRootPose = Pose(self.gndPose).global_pose_to_local(
-            self.probe.getActualJointPose(self.rootNode)
-        )
+        self.gndRootPose = Pose(self.gndPose).global_pose_to_local(self.body.actual_root_pose())
 
     def updateCorrectPosture(self):
-        self.correctedPosture = self.probe.getJointPoses(self.rootPose, self.rootNode)
+        self.correctedPosture = self.body.posture(self.rootPose)
 
     # accessors
 
@@ -195,16 +173,15 @@ class LocalNode:
     def getNodeID(self):
         return self.nodeID
 
-    def _servos(self):
-        return [self.probe.getServo(j) for j in range(self.numSegs - 1)]
-
     def obstCallBack(self, direction):
-        self.maps.contact(self._servos(), self.rootNode, direction)
+        self.maps.add_contact(*self.body.tip(direction))
 
     def update(self):
         if self.stabilizePose:
             self.stabilizeRootPose()
-        self.maps.update(self._servos(), self.rootNode, self.rootPose)
+        self.maps.add_footprint(
+            self.body.footprint(self.rootPose), self.body.footprint(self.rootPose, self.faceDir)
+        )
         self.dirty = True
         self._reset()
 
@@ -251,7 +228,7 @@ class LocalNode:
     def computeStaticAlphaBoundary(self):
         if not self.hullCComputed:
             self.c_vert = static_hull(
-                self.correctedPosture, self.probe.segLength, self.probe.segWidth
+                self.correctedPosture, self.body.seg_length, self.body.seg_width
             )
             self.hullCComputed = True
 

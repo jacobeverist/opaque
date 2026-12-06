@@ -18,3 +18,10 @@ def test_principal_axes_match_eigenvectors() -> None:
         assert abs(loadings[0] @ loadings[1]) < 1e-3
         # sign follows the first column of cov, as nipals_mat
         assert loadings[0] @ cov[:, 0] > 0
+
+
+def test_principal_axes_of_collinear_points() -> None:
+    # rank-1 covariance: the second loading is left zero instead of iterating on NaN
+    x = np.linspace(-1.0, 1.0, 39)
+    axes = principal_axes(np.cov(x, np.zeros_like(x)))
+    assert np.allclose(np.abs(axes[0]), [1.0, 0.0]) and np.allclose(axes[1], 0.0)

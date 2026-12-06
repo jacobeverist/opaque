@@ -23,6 +23,8 @@ def principal_axes(cov: ArrayLike, count: int = 2, threshold: float = 1e-6) -> N
         raise ValueError("all column vectors are zero vectors")
     t = e[:, nonzero[0]].copy()
     for i in range(count):
+        if not e.any():
+            break  # rank below ``count`` (collinear points): the remaining loadings stay zero
         ready = False
         old = 0.0
         while True:

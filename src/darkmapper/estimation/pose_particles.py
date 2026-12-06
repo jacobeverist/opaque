@@ -24,6 +24,8 @@ from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
 
+ODOM_LOCALIZE_LIMIT = 0.1  # m; see localizePoseParticles
+
 logger = logging.getLogger(__name__)
 
 
@@ -1090,6 +1092,14 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             fabs(diffAngle(initPose0[2], newPose0[2])),
             fabs(diffAngle(initPose1[2], newPose1[2])),
         )
+
+        if mapState.poseData.hasOdometry:
+            # the medial fit does not fix the position along a featureless tube: a fit far from
+            # the odometry-displaced pose keeps that pose
+            shift = sqrt((newPose0[0] - initPose0[0]) ** 2 + (newPose0[1] - initPose0[1]) ** 2)
+            if shift > ODOM_LOCALIZE_LIMIT:
+                newPose0 = initPose0
+            newPose1 = newPose0  # the pair's nodes were taken at one base pose
 
         particleObj = particleDist2[particleIndex].copy()
 

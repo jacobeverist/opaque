@@ -29,6 +29,19 @@ class RobotConfig:
 
 
 @dataclass
+class ArmConfig:
+    """The base + arm robot (``darkmapper.sim.mujoco_arm``); ``start`` is the base's x, y, yaw."""
+
+    base_radius: float = 0.12
+    num_links: int = 6
+    link_length: float = 0.15
+    link_width: float = 0.15
+    max_torque: float = 2.0
+    odom_noise: float = 0.02
+    start: list[float] = field(default_factory=lambda: [1.65, 0.0, 0.0])
+
+
+@dataclass
 class RunConfig:
     max_poses: int = 300
     num_particles: int = 40
@@ -37,17 +50,21 @@ class RunConfig:
     start_offset: float = 0.0
     # wall file; empty means the junction map shipped in darkmapper/data
     map_file: str = ""
+    # "snake" or "arm"
+    robot_type: str = "snake"
     robot: RobotConfig = field(default_factory=RobotConfig)
+    arm: ArmConfig = field(default_factory=ArmConfig)
 
 
 def load(path: str | Path) -> RunConfig:
     data = tomllib.loads(Path(path).read_text())
     robot = RobotConfig(**data.pop("robot", {}))
+    arm = ArmConfig(**data.pop("arm", {}))
     known = {f.name for f in fields(RunConfig)}
     unknown = set(data) - known
     if unknown:
         raise ValueError(f"unknown config keys: {sorted(unknown)}")
-    return RunConfig(**data, robot=robot)
+    return RunConfig(**data, robot=robot, arm=arm)
 
 
 def to_toml(cfg: RunConfig) -> str:
@@ -62,8 +79,10 @@ def to_toml(cfg: RunConfig) -> str:
 
     d = asdict(cfg)
     robot = d.pop("robot")
+    arm = d.pop("arm")
     lines = [f"{k} = {value(v)}" for k, v in d.items()]
     lines += ["", "[robot]"] + [f"{k} = {value(v)}" for k, v in robot.items()]
+    lines += ["", "[arm]"] + [f"{k} = {value(v)}" for k, v in arm.items()]
     return "\n".join(lines) + "\n"
 
 

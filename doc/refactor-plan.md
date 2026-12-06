@@ -211,6 +211,18 @@ Each item was checked with seeded fixtures against the previous commit: the 4-no
 5. Types: 15 of the 20 excluded modules are type checked (276 errors to 23). Two bugs: `MapState.copy` read `subsumedTerms`, which is never set, so copying a hypothesis raised `AttributeError` (the scenario test now copies one), and `displaceParticle` returned `None` for node 0.
 6. Long functions split into stage functions in the same module: `computeShootSkeleton` 816 to 230 lines (ten `_shoot_*` stages; the spline smoothing it ran twice is one function), `globalPathToNodeOverlapICP2` 581 to 114 (setup, iteration loop, two plot stages), `overlapICP` 354 to 115 (setup, matching, plot, optimization; its two plot copies are one function). An `if False:` plot block, three unused assignments and a 70-line string of old code went with them. The seeded 10-pose dead-end run calls the three functions 17, 880 and 366 times, and its fixtures are identical. Not split: `localizePoseParticles` (893 lines), `displaceParticle` (502) and `getMultiDeparturePoint` (489), which were not in the plan.
 
+### Branch `arm-robot`: base + arm robot
+
+The snake does not reach the places the navigator sends it, so bounded runs did not reach a branch. `--robot arm` selects a second robot: a holonomic disk base (0.12 m radius) with a planar 6-joint arm (0.15 m links, 0.9 m reach) whose joint angles and joint errors are the proprioceptive input. The snake stays the default; each commit left both snake fixture sets identical.
+
+1. Body interface: `darkmapper.robot.Body` is what `LocalNode`, `MapUser` and `RerunLog` read (footprint, tips, posture, estimated pose, walls). `SnakeBody` implements it over `MuJoCoProbe` and `AverageContacts`.
+2. Simulation: `sim/mujoco_arm.py` (velocity-driven base, force-limited position servos on the arm, odometry with noise proportional to the displacement); `sim/walls.py` builds the wall geoms for both robots.
+3. Motions: `ArmBody` puts the arm in the snake's frames (root yaw = base yaw + pi, a 39-point posture along the base axis); `Sweep` fans the arm through the front or back half and reports contacts by joint error; `DriveTo` drives the base with the arm straight ahead.
+4. Mapper: bodies with odometry skip the step and in-place guesses. The pair's two nodes share one pose, particles move by the odometry delta between forward nodes with noise proportional to it, and localization keeps the odometry pose when the medial fit moves it more than 0.1 m, because in a straight tube the fit does not fix the position along it.
+5. Navigator: `ArmNavigator` sweeps a node pair per stop, drives forward 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends. A 10-pose run takes about 7 s. On the dead-end map it reaches the end and drives back; on `short_junction.txt` (a T-junction) the second path appears at the third stop and follows the side branch, with estimates within 0.02 m of the simulator poses. `tests/test_scenario.py` runs the T-junction case.
+
+Not done: one node per stop, and arm fixtures in `record_fixtures.py` (it records the snake's posture sequence); the scenario test checks the arm run instead.
+
 ## Risks
 
 - `shoots.py` and `MapState.py` mix several responsibilities with shared mutable state. Splitting them needs the Phase 2 fixtures in place first.

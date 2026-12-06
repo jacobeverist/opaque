@@ -29,8 +29,8 @@ from typing import Any
 
 import mujoco as _mujoco
 import numpy as np
-import shapely
 
+from . import walls as walls_mod
 from .robot import FRAME_DT, SUBSTEPS, RobotParams, impulse_to_torque
 
 mujoco: Any = _mujoco  # the mujoco bindings ship no type information for pyright
@@ -44,8 +44,6 @@ JOINT_SOLIMP = "0.9 0.95 0.001"
 LIMIT_SOLREF = "0.005 1"
 # the constraint trails its setpoint by about its time constant; the setpoint leads by this (s)
 SETPOINT_LEAD = 0.01
-WALL_THICKNESS = 0.1  # Bullet walls are zero-thickness meshes; thin boxes let segments tunnel
-WALL_HALF_HEIGHT = 0.1  # the model is planar, so height only affects rendering
 CONTACT_SOLREF = "0.01 1"
 CONTACT_SOLIMP = "0.99 0.999 0.001"
 
@@ -61,28 +59,7 @@ def build_mjcf(
     fr = f"{p.friction} 0.005 0.0001"
     lim = math.degrees(p.joint_limit)
 
-    # walls are boxes along each polyline edge, shifted outward so the inner face lies on the
-    # edge; "outward" is the side away from the free space enclosed by the first polyline
-    free = shapely.Polygon(walls[0]) if len(walls) and len(walls[0]) >= 3 else None
-    half_t = WALL_THICKNESS / 2
-    wall_geoms = []
-    for k, poly in enumerate(walls):
-        pts = np.asarray(poly, dtype=float)
-        for e, (a, b) in enumerate(zip(pts[:-1], pts[1:], strict=True)):
-            d = b - a
-            length = float(np.hypot(*d))
-            if length < 1e-9:
-                continue
-            n = np.array([d[1], -d[0]]) / length
-            mid = (a + b) / 2
-            if free is not None and free.contains(shapely.Point(*(mid + 0.01 * n))):
-                n = -n
-            c = mid + n * (WALL_THICKNESS / 2 if free is not None else 0.0)
-            yaw = math.degrees(math.atan2(d[1], d[0]))
-            wall_geoms.append(
-                f'<geom name="wall{k}_{e}" type="box" pos="{c[0]} {c[1]} 0" euler="0 0 {yaw}" '
-                f'size="{length / 2 + half_t} {half_t} {WALL_HALF_HEIGHT}" rgba="0.55 0.6 0.7 1"/>'
-            )
+    wall_geoms = walls_mod.wall_geoms(walls)
 
     seg_geom = (
         f'<geom type="box" size="{hx} {hy} {hz}" mass="{p.seg_mass}" friction="{fr}" '
