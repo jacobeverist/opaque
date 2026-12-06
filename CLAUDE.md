@@ -33,6 +33,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--num-particles <int>`: pose particles per map hypothesis (default 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
 - `--start-offset <float>`: probe start displacement (default 0.0)
+- `--robot snake|arm`: robot (default snake; `RunConfig.robot_type`, the arm's settings in the `[arm]` table, `ArmConfig`)
 - `--out <dir>`: run directory
 - `-v` / `--verbose`: log the mapping and control trace (DEBUG); the default level is INFO, a few lines per run. Modules log through `logging.getLogger(__name__)`; `darkmapper.output.setup_logging` sends records to stdout and `run.log` and is the pool worker initializer (`DARKMAPPER_LOG_LEVEL` carries the level).
 - `--plots`: write the debug plots and mapper snapshots (`darkmapper.output.plots`; the `DARKMAPPER_PLOTS` environment variable carries it to the pool workers)
@@ -50,6 +51,14 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `snake_control.py`: base control interface; `control_error.py`
 - `behaviors/`: motion behaviors on `behavior.Behavior` (`step(probeState) -> bool`, True when done; joint targets in degrees, `None` leaves a joint to a lower-priority behavior). Gaits `adaptive_step.py`, `path_step.py`; primitives `hold_position.py`, `front_extend.py`, `anchor.py`, `curl.py`, `poke_walls.py`; curve fitting (`adaptive_anchor_curve.py`, `back_concertina_curve.py`, `front_anchor_fit.py`, `fast_local_curve_fit.py`, `global_curve_fit.py`, `global_curve_slide.py`, `voronoi_fit.py`); transitions (`anchor_transition.py`, `hold_transition.py`, `hold_slide_transition.py`, `transition.py`).
 - Control reads the simulator pose once, as the insertion pose of joint 19 before the probe moves; after that it uses the estimator only.
+
+**Arm robot** (`--robot arm`, branch `arm-robot`): a holonomic disk base with a planar 6-joint arm, the replacement for the snake, whose locomotion does not reach its goals.
+- `darkmapper/robot.py`: `Body`, the protocol `LocalNode`, `MapUser` and `RerunLog` read the robot through; `control/snake_body.py` (`SnakeBody`) and `control/arm_body.py` (`ArmBody`) implement it. `ArmBody` uses the snake's frames: root yaw = base yaw + pi, a 39-point posture along the base axis, footprint = base square plus link rectangles.
+- `sim/mujoco_arm.py`: `MuJoCoArm` (base velocity commands, held in place at zero; arm position servos; `odometry()` with noise proportional to the displacement); `sim/walls.py`: wall geoms for both robots.
+- `control/arm_behaviors.py`: `Sweep` (fan the arm through the front or back half; a joint error above 0.3 rad is a contact) and `DriveTo` (base to a point, arm straight ahead).
+- `control/arm_navigator.py`: `ArmNavigator`, two nodes per stop (forward sweep, backward sweep) at one base pose; drives 0.3 m per stop. `frameStarted` advances one frame.
+- Mapper changes for bodies with `has_odometry`: no step or in-place guesses, the pair shares one pose, particles move by the odometry delta (`PoseData.odomDeltas`), localization keeps the odometry pose when the fit moves it more than `ODOM_LOCALIZE_LIMIT` (0.1 m). The snake path is unchanged (fixtures identical).
+- Bounded check: `darkmapper run --robot arm --map src/darkmapper/data/short_junction.txt --max-poses 10` (about 7 s) maps the side branch as a second path; `tests/test_scenario.py` runs it.
 
 **Mapping System** (`src/darkmapper/mapping/`, moved from `src/opaque/maps` in phase 7):
 
@@ -105,7 +114,7 @@ walls = [
 ]
 ```
 
-The default map is `src/darkmapper/data/curve_junction.txt` (points carry 4 values; only x, y are used). `darkmapper.config.load_walls` reads it and closes the first wall.
+The default map is `src/darkmapper/data/curve_junction.txt` (points carry 4 values; only x, y are used). `darkmapper.config.load_walls` reads it and closes the first wall. Despite its name it is one curved tube without a branch. `tools/make_test_maps.py` writes `short_dead_end.txt` and `short_junction.txt` (a T-junction).
 
 ## Development Workflow
 
