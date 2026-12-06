@@ -9,6 +9,7 @@ from numpy import array
 from scipy.spatial import KDTree
 
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError
 
 from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
@@ -162,16 +163,15 @@ def getMultiDeparturePoint(
     # Compute the front and back departure points by finding the inflection point on the
     # distance curve
     # these indices become frontDepI and backDepI respectively
+    if len(distances) < 5:
+        raise DegenerateInputError(f"departure check needs 5 points, got {len(distances)}")
     maxFront = distances[0]
     maxBack = distances[-1]
 
     currI = 1
-    try:
-        while distances[currI + 3] < maxFront:
-            maxFront = distances[currI]
-            currI += 1
-    except Exception:
-        pass
+    while currI + 3 < len(distances) and distances[currI + 3] < maxFront:
+        maxFront = distances[currI]
+        currI += 1
 
     frontDepI = currI
 
@@ -205,14 +205,10 @@ def getMultiDeparturePoint(
     # forePathAngle, angle1, foreDiffAngle, newFrontDepI,
     # diffAngle(normalizeAngle(points2_offset[newFrontDepI][2]+pi), forePathAngle)
 
-    # FIXME:  index out of bounds case
     currI = 2
-    try:
-        while distances[-currI - 3] < maxBack:
-            maxBack = distances[-currI]
-            currI += 1
-    except Exception:
-        pass
+    while currI + 3 <= len(distances) and distances[-currI - 3] < maxBack:
+        maxBack = distances[-currI]
+        currI += 1
 
     backDepI = len(distances) - currI
 
@@ -682,7 +678,7 @@ def findClosestPointInA(a_trans, b):
     if minPoint is not None:
         return minPoint, min_i, minDist
     else:
-        raise
+        raise RuntimeError("findClosestPointInA: not (minPoint is not None)")
 
 
 def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
@@ -703,17 +699,14 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
         p_2 = vecPoints2[i]
 
         # for every transformed point of A, find it's closest neighbor in B
-        try:
-            p_1, minI, minDist = findClosestPointWithAngle(vecPoints1, p_2, pi / 8.0)
+        p_1, minI, minDist = findClosestPointWithAngle(vecPoints1, p_2, pi / 8.0)
 
-            if minDist <= minMatchDist2:
-                C2 = curvePoints2[i][2]
-                C1 = curvePoints1[minI][2]
+        if minDist <= minMatchDist2:
+            C2 = curvePoints2[i][2]
+            C1 = curvePoints1[minI][2]
 
-                # we store the untransformed point, but the transformed covariance of the A point
-                support_pairs.append([curvePoints2[i], curvePoints1[minI], C2, C1])
-        except Exception:
-            pass
+            # we store the untransformed point, but the transformed covariance of the A point
+            support_pairs.append([curvePoints2[i], curvePoints1[minI], C2, C1])
 
     cost = 0.0
     if len(support_pairs) == 0:

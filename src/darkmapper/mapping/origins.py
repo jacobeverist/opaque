@@ -106,7 +106,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
     logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
 
     if len(allPairs) == 0:
-        raise
+        raise RuntimeError("selectCommonOrigin: len(allPairs) == 0")
 
     originU2 = 0.5
     originU1 = 0.5
@@ -246,7 +246,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
 
     if len(allPairs) == 0:
-        raise
+        raise RuntimeError("selectLocalCommonOrigin: len(allPairs) == 0")
 
     originU2 = 0.5
     originU1 = 0.5

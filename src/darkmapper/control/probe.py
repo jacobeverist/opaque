@@ -176,12 +176,12 @@ class MuJoCoProbe:
     def getServo(self, index):
         if index < self.numSegs:
             return self.sim_snake.getServo(index)
-        raise
+        raise RuntimeError("getServo: unexpected state")
 
     def getServoCmd(self, index):
         if index < self.numSegs:
             return self.sim_snake.getServoCmd(index)
-        raise
+        raise RuntimeError("getServoCmd: unexpected state")
 
     def setJointTorque(self, i, torque):
         self.sim_snake.setJointTorque(i, torque)
@@ -315,7 +315,9 @@ class MuJoCoProbe:
                 "%s %s %s %s %s", "Received joint", originJoint, "and", targetJoint, "with pose"
             )
             logger.debug("%s %s %s", originPose[0], originPose[1], originPose[2])
-            raise
+            raise RuntimeError(
+                "getJointWRTJointPose: originJoint >= self.numSegs - 1 or targetJoint >= self.numSegs or originJoint < 0 or (targetJoint < -1)"
+            )
 
         # origin and target are the same, so return origin pose
         if originJoint == targetJoint:

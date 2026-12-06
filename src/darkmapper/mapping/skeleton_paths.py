@@ -228,7 +228,7 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
 
     if len(newPath2) < 2:
         logger.debug("%s %s %s", len(newPath2), "not enough points to expand with", newPath2)
-        raise
+        raise RuntimeError("ensureEnoughPoints: len(newPath2) < 2")
 
     max_spacing = 0.08
     newPath3 = []

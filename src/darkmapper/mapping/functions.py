@@ -52,7 +52,7 @@ def findClosestPoint(a_trans, b):
     if minPoint is not None:
         return minPoint, min_i, minDist
     else:
-        raise
+        raise RuntimeError("findClosestPoint: not (minPoint is not None)")
 
 
 def makePosesUniform(points, max_spacing=0.04, interpAngle=False):

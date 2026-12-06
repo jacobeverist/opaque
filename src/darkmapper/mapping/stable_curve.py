@@ -98,7 +98,7 @@ class StableCurve:
             raise
 
         if len(loadings) < 2:
-            raise
+            raise RuntimeError("horizontalizePosture: len(loadings) < 2")
 
         highVarVec = loadings[0]
         lowVarVec = loadings[1]

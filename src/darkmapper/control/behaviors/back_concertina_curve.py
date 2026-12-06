@@ -221,7 +221,7 @@ class BackConcertinaCurve:
         # if we go beyond the curve, raise an exception
         p3 = self.control["p3"]
         if curvePoint1[0] > p3[0]:
-            raise
+            raise RuntimeError("computeX: curvePoint1[0] > p3[0]")
 
         return curvePoint1
 
@@ -298,7 +298,7 @@ class BackConcertinaCurve:
 
         else:
             logger.debug("points not in expected configuration")
-            raise
+            raise RuntimeError("findClosestPoint: not (point[0] >= p3[0])")
 
         # Hypothesis 3: closest point on the leading edge
         if point[0] <= p1[0]:
@@ -315,7 +315,7 @@ class BackConcertinaCurve:
 
         else:
             logger.debug("points not in expected configuration")
-            raise
+            raise RuntimeError("findClosestPoint: not (point[0] >= pA[0])")
 
         min = 0.0
         pnt = []

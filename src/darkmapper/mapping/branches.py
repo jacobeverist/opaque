@@ -563,41 +563,30 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
     for i in range(len(parentVecSoup)):
         p_1 = parentVecSoup[i]
 
-        try:
-            p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(
-                childVecSoup, p_1, matchAngTol
-            )
+        p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(childVecSoup, p_1, matchAngTol)
 
-            if minDist <= minMatchDist:
-                # add to the list of match pairs less than 1.0 distance apart
-                # keep A points and covariances untransformed
-                C1 = parentCovSoup[i][2]
-                C2 = childCovSoup[i_2][2]
+        if minDist <= minMatchDist:
+            # add to the list of match pairs less than 1.0 distance apart
+            # keep A points and covariances untransformed
+            C1 = parentCovSoup[i][2]
+            C2 = childCovSoup[i_2][2]
 
-                # we store the untransformed point, but the transformed covariance of the A point
-                match_pairs.append([parentVecSoup[i], childVecSoup[i_2], C1, C2])
-
-        except Exception:
-            pass
+            # we store the untransformed point, but the transformed covariance of the A point
+            match_pairs.append([parentVecSoup[i], childVecSoup[i_2], C1, C2])
 
     for i in range(len(childVecSoup)):
         p_1 = childVecSoup[i]
 
-        try:
-            p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(
-                parentVecSoup, p_1, matchAngTol
-            )
+        p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(parentVecSoup, p_1, matchAngTol)
 
-            if minDist <= minMatchDist2:
-                # add to the list of match pairs less than 1.0 distance apart
-                # keep A points and covariances untransformed
-                C1 = parentCovSoup[i_2][2]
-                C2 = childCovSoup[i][2]
+        if minDist <= minMatchDist2:
+            # add to the list of match pairs less than 1.0 distance apart
+            # keep A points and covariances untransformed
+            C1 = parentCovSoup[i_2][2]
+            C2 = childCovSoup[i][2]
 
-                # we store the untransformed point, but the transformed covariance of the A point
-                match_pairs.append([parentVecSoup[i_2], childVecSoup[i], C1, C2])
-        except Exception:
-            pass
+            # we store the untransformed point, but the transformed covariance of the A point
+            match_pairs.append([parentVecSoup[i_2], childVecSoup[i], C1, C2])
 
     # match error of every pair in one call (was computeMatchErrorP per pair)
     vals = matchErrors([0.0, 0.0, 0.0], match_pairs)
