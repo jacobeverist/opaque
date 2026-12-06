@@ -1,10 +1,9 @@
 import logging
 import pickle as pickle
 from copy import deepcopy
-from math import cos, fabs, sin, sqrt
+from math import fabs, sqrt
 from typing import Any
 
-import matplotlib.patches as mpatches
 import numpy
 import pylab
 
@@ -13,7 +12,6 @@ from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.geometry.pose import Pose as GeoPose
 
 from . import bayes_mapper as BayesMapper
-from .functions import normalizeAngle
 from .legacy_pose import Pose
 from .local_node import LocalNode, computeHullAxis
 from .spline_fit import SplineFit
@@ -40,9 +38,6 @@ class MapUser:
         """``body`` is a ``darkmapper.robot.Body``."""
         self.isStable = isStable
         self.body = body
-        # the snake's probe and estimator, read only by the drawNavigation plots
-        self.probe: Any = getattr(body, "probe", None)
-        self.contacts: Any = getattr(body, "contacts", None)
         self.stablePose = body.stable_pose()
 
         self.args = args
@@ -77,220 +72,16 @@ class MapUser:
             return
         pylab.clf()
 
-        segWidth = self.probe.segWidth
-        segLength = self.probe.segLength
-
-        logger.debug("%s %s %s", "segWidth, segLength:", segWidth, segLength)
-
-        walls = self.probe.getWalls()
-
-        for wall in walls:
-            xP = []
-            yP = []
-            for p in wall:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, color="k", alpha=0.5)
-
-        for i in range(0, 40):
-            pose = self.probe.getActualSegPose(i)
-            xTotal = pose[0]
-            zTotal = pose[1]
-            totalAngle = pose[2]
-
-            logger.debug("%s %s %s", "pose", i, pose)
-
-            p1 = [
-                xTotal + 0.5 * segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
-                zTotal + 0.5 * segLength * sin(totalAngle) + 0.5 * segWidth * cos(totalAngle),
-            ]
-            p2 = [
-                xTotal + 0.5 * segLength * cos(totalAngle) + 0.5 * segWidth * sin(totalAngle),
-                zTotal + 0.5 * segLength * sin(totalAngle) - 0.5 * segWidth * cos(totalAngle),
-            ]
-            p3 = [
-                xTotal - 0.5 * segLength * cos(totalAngle) + 0.5 * segWidth * sin(totalAngle),
-                zTotal - 0.5 * segLength * sin(totalAngle) - 0.5 * segWidth * cos(totalAngle),
-            ]
-            p4 = [
-                xTotal - 0.5 * segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
-                zTotal - 0.5 * segLength * sin(totalAngle) + 0.5 * segWidth * cos(totalAngle),
-            ]
-            # p1 = [xTotal - 0.5*segWidth*sin(totalAngle), zTotal + 0.5*segWidth*cos(totalAngle)]
-            # p2 = [xTotal + 0.5*segWidth*sin(totalAngle), zTotal - 0.5*segWidth*cos(totalAngle)]
-            # p3 = [xTotal - segLength*cos(totalAngle) + 0.5*segWidth*sin(totalAngle),
-            # zTotal - segLength*sin(totalAngle) - 0.5*segWidth*cos(totalAngle)]
-            # p4 = [xTotal - segLength*cos(totalAngle) - 0.5*segWidth*sin(totalAngle),
-            # zTotal - segLength*sin(totalAngle) + 0.5*segWidth*cos(totalAngle)]
-
-            xP = []
-            yP = []
-            xP.append(p4[0])
-            xP.append(p3[0])
-            xP.append(p2[0])
-            xP.append(p1[0])
-            xP.append(p4[0])
-            yP.append(p4[1])
-            yP.append(p3[1])
-            yP.append(p2[1])
-            yP.append(p1[1])
-            yP.append(p4[1])
-
-            xy = numpy.array([p4, p3, p2, p1])
-
-            # add a rectangle
-            polygon = mpatches.Polygon(xy, closed=True, color="k", alpha=0.2)
-            pylab.gca().add_patch(polygon)
-
-        rootPose = self.contacts.getAveragePose(19)
-        mapHyps = self.mapAlgorithm.mapHyps
-
-        for _hypID, mapHyp in mapHyps.items():
-            if True:
-                xTotal = rootPose[0]
-                zTotal = rootPose[1]
-                totalAngle = rootPose[2]
-
-                joints = list(range(-1, 19))
-                joints.reverse()
-
-                for i in joints:
-                    totalAngle = totalAngle + self.probe.getServo(i + 1)
-                    totalAngle = normalizeAngle(totalAngle)
-
-                    p1 = [
-                        xTotal - 0.5 * segWidth * sin(totalAngle),
-                        zTotal + 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p2 = [
-                        xTotal + 0.5 * segWidth * sin(totalAngle),
-                        zTotal - 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p3 = [
-                        xTotal - segLength * cos(totalAngle) + 0.5 * segWidth * sin(totalAngle),
-                        zTotal - segLength * sin(totalAngle) - 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p4 = [
-                        xTotal - segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
-                        zTotal - segLength * sin(totalAngle) + 0.5 * segWidth * cos(totalAngle),
-                    ]
-
-                    xTotal = xTotal - segLength * cos(totalAngle)
-                    zTotal = zTotal - segLength * sin(totalAngle)
-
-                    xP = []
-                    yP = []
-                    xP.append(p4[0])
-                    xP.append(p3[0])
-                    xP.append(p2[0])
-                    xP.append(p1[0])
-                    xP.append(p4[0])
-                    yP.append(p4[1])
-                    yP.append(p3[1])
-                    yP.append(p2[1])
-                    yP.append(p1[1])
-                    yP.append(p4[1])
-
-                    xy = numpy.array([p4, p3, p2, p1])
-
-                    # add a rectangle
-                    polygon = mpatches.Polygon(xy, closed=True, color="b", alpha=0.2)
-                    pylab.gca().add_patch(polygon)
-
-                joints = list(range(19, self.probe.numSegs - 1))
-
-                xTotal = rootPose[0]
-                zTotal = rootPose[1]
-                totalAngle = rootPose[2]
-
-                for i in joints:
-                    xTotal = xTotal + segLength * cos(totalAngle)
-                    zTotal = zTotal + segLength * sin(totalAngle)
-
-                    p1 = [
-                        xTotal - 0.5 * segWidth * sin(totalAngle),
-                        zTotal + 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p2 = [
-                        xTotal + 0.5 * segWidth * sin(totalAngle),
-                        zTotal - 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p3 = [
-                        xTotal - segLength * cos(totalAngle) + 0.5 * segWidth * sin(totalAngle),
-                        zTotal - segLength * sin(totalAngle) - 0.5 * segWidth * cos(totalAngle),
-                    ]
-                    p4 = [
-                        xTotal - segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
-                        zTotal - segLength * sin(totalAngle) + 0.5 * segWidth * cos(totalAngle),
-                    ]
-
-                    xP = []
-                    yP = []
-                    xP.append(p4[0])
-                    xP.append(p3[0])
-                    xP.append(p2[0])
-                    xP.append(p1[0])
-                    xP.append(p4[0])
-                    yP.append(p4[1])
-                    yP.append(p3[1])
-                    yP.append(p2[1])
-                    yP.append(p1[1])
-                    yP.append(p4[1])
-
-                    xy = numpy.array([p4, p3, p2, p1])
-
-                    # add a rectangle
-                    polygon = mpatches.Polygon(xy, closed=True, color="b", alpha=0.2)
-                    pylab.gca().add_patch(polygon)
-
-                    if i < self.probe.numSegs - 2:
-                        totalAngle = totalAngle - self.probe.getServo(i + 1)
-                        totalAngle = normalizeAngle(totalAngle)
-
-        """
-		for i in range(0,39):
-
-			#pose = self.probe.getActualJointPose(i)
-			#pose = self.probe.getActualSegPose(i)
-			#pose = self.probe.getJointPose(rootPose, 19, i)
-			#pose = self.probe.getJointPose([0.0,0.0,0.0], 19, i)
-			pose = self.currNode.getJointPose(i)
-			#pose = self.contacts.getAverageSegPose(i)
-			xTotal = pose[0]
-			zTotal = pose[1]
-			#totalAngle = pose[2] - pi
-			totalAngle = pose[2]
-
-			print "pose", i, pose
-
-			p1 = [xTotal - 0.5*segWidth*sin(totalAngle), zTotal + 0.5*segWidth*cos(totalAngle)]
-			p2 = [xTotal + 0.5*segWidth*sin(totalAngle), zTotal - 0.5*segWidth*cos(totalAngle)]
-			p3 = [xTotal - segLength*cos(totalAngle) + 0.5*segWidth*sin(totalAngle), zTotal - segLength*sin(totalAngle) - 0.5*segWidth*cos(totalAngle)]
-			p4 = [xTotal - segLength*cos(totalAngle) - 0.5*segWidth*sin(totalAngle), zTotal - segLength*sin(totalAngle) + 0.5*segWidth*cos(totalAngle)]
-
-
-
-			xP = []
-			yP = []
-			xP.append(p4[0])
-			xP.append(p3[0])
-			xP.append(p2[0])
-			xP.append(p1[0])
-			xP.append(p4[0])
-			yP.append(p4[1])
-			yP.append(p3[1])
-			yP.append(p2[1])
-			yP.append(p1[1])
-			yP.append(p4[1])
-
-			xy = numpy.array([p4,p3,p2,p1])
-
-			# add a rectangle
-			polygon = mpatches.Polygon(xy, closed=True, color='b', alpha=0.2)
-			pylab.gca().add_patch(polygon)
-			#pylab.plot(xP,yP, color='k', alpha=0.5)
-		"""
+        # ground truth (walls, actual posture) in black, the estimated posture in blue
+        for wall in self.body.walls():
+            w = numpy.asarray(wall, dtype=float)
+            pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
+        actual = numpy.asarray(self.body.actual_posture(), dtype=float)
+        pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
+        est = self.body.est_posture()
+        if est is not None:
+            e = numpy.asarray(est, dtype=float)
+            pylab.plot(e[:, 0], e[:, 1], color="b", alpha=0.3, linewidth=4)
 
         if len(path) > 0:
             xP = []
@@ -357,41 +148,34 @@ class MapUser:
     def numNodes(self):
         return self.mapAlgorithm.numNodes
 
-    def newNode(self, faceDir, travelDir):
-
-        # if self.numNodes > 0:
-        #
-        # 	if self.currNode.isDirty():
-        # 		self.currNode.synch()
-        #
-        # 	self.currNode.saveToFile()
-
+    def _addNode(self, faceDir, travelDir, obs=None):
         if faceDir:
             self.prevForeNode = self.foreNode if self.foreNode != 0 else None
-            self.currNode = LocalNode(
-                self.body,
-                self.numNodes,
-                self.pixelSize,
-                stabilizePose=self.isStable,
-                faceDir=faceDir,
-                travelDir=travelDir,
-                useBloom=self.args.bloom,
-                useBend=self.args.bend,
-            )
+        self.currNode = LocalNode(
+            self.body,
+            self.numNodes if faceDir else self.numNodes + 1,
+            self.pixelSize,
+            stabilizePose=self.isStable,
+            faceDir=faceDir,
+            travelDir=travelDir,
+            useBloom=self.args.bloom,
+            useBend=self.args.bend,
+            obs=obs,
+        )
+        if faceDir:
             self.foreNode = self.currNode
         else:
-            self.currNode = LocalNode(
-                self.body,
-                self.numNodes + 1,
-                self.pixelSize,
-                stabilizePose=self.isStable,
-                faceDir=faceDir,
-                travelDir=travelDir,
-                useBloom=self.args.bloom,
-                useBend=self.args.bend,
-            )
             self.backNode = self.currNode
 
+    def add_observation(self, obs):
+        """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
+        pose, as ``newNode`` with the sweep's updates and ``forceUpdate`` do."""
+        self._addNode(obs.face, obs.travel_dir, obs=obs)
+        self._guessPose()
+
+    def newNode(self, faceDir, travelDir):
+        """Start a node that the robot updates while it moves (the snake)."""
+        self._addNode(faceDir, travelDir)
         if self.stablePose is not None:
             self.stablePose.reset()
             self.stablePose.setNode(self.currNode)
@@ -419,7 +203,11 @@ class MapUser:
         if self.stablePose is not None:
             self.stablePose.setDirection(isForward)
         self.currNode.update()
+        self._guessPose()
 
+    def _guessPose(self):
+        """Pose of the current node from the previous pair: odometry, or the step guess for a
+        front node and the in-place guess for a back node."""
         nodeID = self.currNode.nodeID
         direction = self.currNode.travelDir
 

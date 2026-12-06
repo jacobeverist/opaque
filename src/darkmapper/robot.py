@@ -7,10 +7,26 @@ Poses are ``[x, y, angle]``; node-frame values are relative to the body's root a
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 Pose = list[float]
 Quad = list[list[float]]
+
+
+@dataclass
+class Observation:
+    """One sweep of a stop, as the mapper reads it: the robot's state when the sweep started
+    and what the sweep recorded, all in the node frame (root at the origin)."""
+
+    face: bool  # front (True) or back sweep: the footprint subset, tip and branch direction
+    travel_dir: bool
+    est_pose: Pose  # estimated global root pose
+    posture: list[Pose]  # body poses
+    footprints: list[tuple[list, list]] = field(default_factory=list)  # (all, face subset)
+    contacts: list[tuple[float, float, float]] = field(default_factory=list)  # tip (angle, x, y)
+    odom_pose: Pose | None = None  # raw odometry root pose; None without odometry
+    gnd_pose: Pose | None = None  # simulator root pose; evaluation only
 
 
 class Body(Protocol):

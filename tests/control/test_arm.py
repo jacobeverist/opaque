@@ -10,7 +10,9 @@ import pytest
 from darkmapper import config
 from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
 from darkmapper.control.arm_body import NUM_POSTURE, ArmBody
+from darkmapper.control.arm_navigator import observe
 from darkmapper.mapping.local_node import LocalNode
+from darkmapper.robot import Observation
 from darkmapper.sim.mujoco_arm import MuJoCoArm
 
 WALLS = config.load_walls(str(Path(config.__file__).parent / "data" / "short_dead_end.txt"))
@@ -61,11 +63,38 @@ def test_drive_reaches_goal_and_stops_at_dead_end() -> None:
     assert d.blocked and 2.6 - 1.02 - 0.05 < arm.base_pose()[0] < 2.6 - 1.02 + 0.01
 
 
+def finish(gen, frames: int = 20000):
+    """Run a frame generator to its end; its return value."""
+    for _ in range(frames):
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return stop.value
+    raise AssertionError("generator did not finish")
+
+
 def test_sweep_makes_a_node_inside_the_tube() -> None:
     arm, body = make()
+    zero = [0.0, 0.0, 0.0]
     node = LocalNode(body, 0, 0.05, faceDir=True, useBloom=False, useBend=False)
-    sweep = Sweep(arm, fan(True), node.update, lambda: node.obstCallBack(True))
+    # the same sweep recorded as an Observation, added to a second node afterwards
+    obs = Observation(
+        True, True, body.est_root_pose(), body.posture(zero), gnd_pose=body.actual_root_pose()
+    )
+
+    def sample() -> None:
+        node.update()
+        obs.footprints.append((body.footprint(zero), body.footprint(zero, True)))
+
+    def contact() -> None:
+        node.obstCallBack(True)
+        obs.contacts.append(body.tip(True))
+
+    sweep = Sweep(arm, fan(True), sample, contact)
     run(sweep, frames=20000)
+    replayed = LocalNode(body, 0, 0.05, useBloom=False, useBend=False, obs=obs)
+    assert np.array_equal(np.array(replayed.getBareHull()), np.array(node.getBareHull()))
+    assert np.array_equal(replayed.maps.obstacle, node.maps.obstacle)
     assert sweep.contacts > 0
     # every link joint stayed inside the tube
     assert np.abs(arm.link_poses()[:, 1]).max() < 0.2
@@ -80,10 +109,7 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
 def sweep_stop(arm, mapper) -> None:
     """Forward and backward sweep nodes at one stop, loaded into the mapper."""
     for face in (True, False):
-        mapper.newNode(face, True)
-        node = mapper.currNode
-        run(Sweep(arm, fan(face), node.update, lambda n=node, f=face: n.obstCallBack(f)), 20000)
-        mapper.forceUpdate(face)
+        mapper.add_observation(finish(observe(arm, mapper.body, face, True)))
     mapper.pairDone()
     mapper.localizePose()
 
