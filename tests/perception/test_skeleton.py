@@ -43,3 +43,14 @@ def test_leafs_and_featureless_match_legacy(perception: dict[int, dict[str, Any]
         if not rec["is_bowtie"]:
             assert sk.num_leafs == rec["num_leafs"]
         assert is_featureless(sk.medial_long_paths[0]) == rec["is_featureless"]
+
+
+def test_extend_short_paths() -> None:
+    """Skeleton paths of 3 or 4 pixels (small hulls) extend along their end steps; the averaged
+    directions need 5 pixels."""
+    from darkmapper.perception.skeleton import _extend
+
+    for n in (3, 4, 6):
+        path = [(float(i), 0.0) for i in range(n)]
+        head, tail = _extend(path, 10)
+        assert head == (-10.0, 0.0) and tail == (n - 1 + 10.0, 0.0)

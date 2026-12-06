@@ -105,10 +105,13 @@ def _undirected(mst: dict[Any, Any]) -> dict[Any, list[Any]]:
 
 
 def _extend(path: list[Any], length: float) -> tuple[Any, Any]:
-    """Points ``length`` beyond both ends of a pixel path along its averaged end directions."""
+    """Points ``length`` beyond both ends of a pixel path along its averaged end directions
+    (the last three 2-pixel steps; fewer on paths shorter than 5 pixels)."""
     front = [0.0, 0.0]
     back = [0.0, 0.0]
     for i in (2, 1, 0):
+        if i + 2 >= len(path):
+            continue
         p1, p2 = path[i + 2], path[i]
         front[0] += p2[0] - p1[0]
         front[1] += p2[1] - p1[1]
