@@ -1,11 +1,14 @@
-"""Planar mobile base with an articulated arm in MuJoCo.
+"""Planar mobile base with two articulated arms in MuJoCo.
 
 - The base is a disk on slide x, slide y and hinge yaw joints, driven by force-limited velocity
   actuators, so it stops against a wall instead of passing through it.
-- The arm is a chain of ``num_links`` boxes hinged about +z, the first at the base centre. A
-  positive joint angle turns the next link counter-clockwise: heading[i] = yaw + sum(angle[:i+1]).
-  Joints are force-limited position servos, so a link pressed against a wall stops short of its
-  target and the joint error (target - angle) is the contact signal.
+- Two arms, each a chain of ``num_links`` boxes hinged about +z: the front arm from the front
+  edge of the base pointing forward, the back arm from the back edge pointing backward. Joint
+  arrays hold the front arm's joints then the back arm's. A positive joint angle turns the next
+  link counter-clockwise: heading[i] = yaw + mount + sum(angle[:i+1]) within an arm, with mount
+  0 for the front arm and pi for the back arm. Joints are force-limited position servos, so a
+  link pressed against a wall stops short of its target and the joint error (target - angle)
+  is the contact signal.
 - The robot does not collide with itself (contype 2, conaffinity 1; walls 1 and 2); there is no
   gravity and no ground, as in the snake model. Contacts are frictionless.
 - Odometry integrates the base's actual displacement per frame in the base frame, with Gaussian
@@ -40,9 +43,9 @@ class ArmParams:
     base_mass: float = 5.0
     num_links: int = 6
     link_length: float = 0.15
-    link_width: float = 0.15
+    link_width: float = 0.0375
     link_mass: float = 0.2
-    joint_limit: float = math.radians(150.0)  # all but the first joint, which turns freely
+    joint_limit: float = math.radians(150.0)  # all but each arm's first joint, which turns freely
     max_torque: float = 2.0  # arm joint torque limit (N m)
     kp: float = 20.0  # arm position servo gain (N m / rad)
     joint_damping: float = 0.5
@@ -53,9 +56,14 @@ class ArmParams:
     odom_noise: float = 0.0  # odometry noise, standard deviation per metre (and per radian)
 
     @property
+    def num_joints(self) -> int:
+        """Joints of both arms."""
+        return 2 * self.num_links
+
+    @property
     def num_segs(self) -> int:
         """Bodies coloured by the viewer: the base and the links (``viz.mujoco_view``)."""
-        return self.num_links + 1
+        return self.num_joints + 1
 
 
 def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[float]) -> str:
@@ -63,16 +71,19 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
     hl, hw, hz = p.link_length / 2, p.link_width / 2, 0.05
     lim = math.degrees(p.joint_limit)
     arm = ""
-    for i in range(p.num_links):
-        pos = "0 0 0" if i == 0 else f"{p.link_length} 0 0"
-        limit = "" if i == 0 else f' limited="true" range="{-lim} {lim}"'
-        arm += (
-            f'<body name="link{i}" pos="{pos}">'
-            f'<joint name="a{i}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"{limit}/>'
-            f'<geom type="box" pos="{hl} 0 0" size="{hl} {hw} {hz}" mass="{p.link_mass}" '
-            f'rgba="0.2 0.5 0.8 1"{ROBOT_CONTACT}/>'
-        )
-    arm += "</body>" * p.num_links
+    for side, (x0, yaw0) in enumerate(((p.base_radius, 0), (-p.base_radius, 180))):
+        for j in range(p.num_links):
+            i = side * p.num_links + j
+            pos = f'{x0} 0 0" euler="0 0 {yaw0}' if j == 0 else f"{p.link_length} 0 0"
+            limit = "" if j == 0 else f' limited="true" range="{-lim} {lim}"'
+            arm += (
+                f'<body name="link{i}" pos="{pos}">'
+                f'<joint name="a{i}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
+                f"{limit}/>"
+                f'<geom type="box" pos="{hl} 0 0" size="{hl} {hw} {hz}" mass="{p.link_mass}" '
+                f'rgba="0.2 0.5 0.8 1"{ROBOT_CONTACT}/>'
+            )
+        arm += "</body>" * p.num_links
     base = (
         '<body name="base" pos="0 0 0">'
         '<joint name="base_x" type="slide" axis="1 0 0"/>'
@@ -92,7 +103,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
     act += "".join(
         f'<position name="p{i}" joint="a{i}" kp="{p.kp}" forcelimited="true" '
         f'forcerange="{-p.max_torque} {p.max_torque}"/>'
-        for i in range(p.num_links)
+        for i in range(p.num_joints)
     )
     return f"""<mujoco model="arm">
   <option timestep="{FRAME_DT / SUBSTEPS}" gravity="0 0 0" integrator="implicitfast"/>
@@ -131,17 +142,17 @@ class MuJoCoArm:
         jid = [self.model.joint(n).id for n in ("base_x", "base_y", "base_yaw")]
         self._base_q = np.array([self.model.jnt_qposadr[j] for j in jid])
         self._base_v = np.array([self.model.jnt_dofadr[j] for j in jid])
-        aid = [self.model.joint(f"a{i}").id for i in range(self.params.num_links)]
+        aid = [self.model.joint(f"a{i}").id for i in range(self.params.num_joints)]
         self._arm_q = np.array([self.model.jnt_qposadr[j] for j in aid])
         self._links = np.array(
-            [self.model.body(f"link{i}").id for i in range(self.params.num_links)]
+            [self.model.body(f"link{i}").id for i in range(self.params.num_joints)]
         )
         # the base then the links, for the viewer (``viz.mujoco_view``)
         self._bodies = np.concatenate([[self.model.body("base").id], self._links])
         self.data.qpos[self._base_q] = start
         self._base_cmd = np.zeros(3)  # base frame (vx, vy, wz)
         self._hold: np.ndarray | None = None  # pose held while the command is zero
-        self._targets = np.zeros(self.params.num_links)
+        self._targets = np.zeros(self.params.num_joints)
         self._rng = np.random.default_rng(seed)
         self._odom = np.array(start, dtype=float)
         mujoco.mj_forward(self.model, self.data)
@@ -158,7 +169,7 @@ class MuJoCoArm:
 
     def step(self) -> None:
         before = self.base_pose()
-        n = self.params.num_links
+        n = self.params.num_joints
         for _ in range(SUBSTEPS):
             yaw = self.data.qpos[self._base_q[2]]
             c, s = math.cos(yaw), math.sin(yaw)

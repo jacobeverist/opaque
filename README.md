@@ -52,6 +52,8 @@ No compiler is needed. CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cy
 uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 ```
 
+On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+
 ### Running
 
 **Run** (headless; node and map state files and the config used go to `runs/<timestamp>/`; add `--plots` for the debug plots):
@@ -65,9 +67,9 @@ uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 .venv/bin/darkmapper run --max-poses 10 --record run.mp4 --rerun spawn
 ```
 
-**Arm robot**: `--robot arm` runs a disk base with a 6-joint arm instead of the snake (see Robot Model). `src/darkmapper/data/short_junction.txt` is a T-junction it maps within 10 poses:
+**Robots**: the default robot is a disk base with a front and a back arm (see Robot Model); `--robot snake` runs the snake. `src/darkmapper/data/short_junction.txt` is a T-junction; in 10 poses the robot maps its side branch as a second path:
 ```bash
-.venv/bin/darkmapper run --robot arm --map src/darkmapper/data/short_junction.txt --max-poses 10
+.venv/bin/darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
 ```
 
 ### Command-Line Options
@@ -78,7 +80,7 @@ uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 - `--num-particles <int>`: pose particles per map hypothesis (default: 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: bloom and bend spatial features
 - `--start-offset <float>`: probe start displacement
-- `--robot snake|arm`: robot (default: snake)
+- `--robot snake|arm`: robot (default: arm)
 - `--out <dir>`: run directory
 
 ## Project Structure
@@ -104,7 +106,7 @@ The snake robot consists of **~40 segments**, each with:
 - Contact sensors for tactile feedback
 - Simulated with **MuJoCoProbe** on `darkmapper.sim.MuJoCoSnake` (MuJoCo physics)
 
-The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with a planar arm of 6 joints and 0.15 m links (0.9 m reach), simulated by `darkmapper.sim.mujoco_arm`. At each stop the arm sweeps the front half into one map node and the back half into another; joint errors above 0.3 rad mark contacts. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
+The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another; joint errors above 0.3 rad mark contacts. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
 
 ### Mapping System
 

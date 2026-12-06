@@ -16,6 +16,8 @@ from darkmapper.mapping.pool import map_jobs
 from darkmapper.mapping.splices import getCurveOverlap, getMultiDeparturePoint, orientPath
 from darkmapper.mapping.spline_fit import SplineFit
 
+ODOM_LOCALIZE_LIMIT = 0.05  # m; largest map fit correction of an odometry pose
+
 logger = logging.getLogger(__name__)
 
 
@@ -105,6 +107,7 @@ def displaceParticle(
     splicePaths = pathSplices2 + pathSplices3
 
     odomDelta = poseData.odomDeltas.get(nodeID - 1)
+    odomPose2 = None  # the odometry-displaced pose, when there is one
     if nodeID > 0 and nodeID % 2 == 1 and odomDelta is not None:
         # odometry: the pair moved by the odometry delta, with noise proportional to it; the
         # two nodes of a pair share their pose
@@ -117,6 +120,7 @@ def displaceParticle(
         currPose2 = Pose(estPose0).convertLocalOffsetToGlobal(delta)
         currPose3 = currPose2
         logger.debug("%s %s %s", "displacing by odometry", odomDelta, delta)
+        odomPose2 = currPose2
 
     elif nodeID > 0:
         if nodeID % 2 == 1:
@@ -566,6 +570,17 @@ def displaceParticle(
                 currSplice2 = splicePaths[0]
             if len(currSplice3) == 0:
                 currSplice3 = splicePaths[0]
+
+            if odomPose2 is not None:
+                # the path fit does not fix the position along a featureless tube: a fit far
+                # from the odometry pose keeps that pose; the pair shares one pose
+                shift = sqrt(
+                    (currPose2[0] - odomPose2[0]) ** 2 + (currPose2[1] - odomPose2[1]) ** 2
+                )
+                if shift > ODOM_LOCALIZE_LIMIT:
+                    currPose2 = odomPose2
+                currPose3 = currPose2
+                currProb3 = currProb2
 
             # move the pose particles along their paths
 

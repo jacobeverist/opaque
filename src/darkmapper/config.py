@@ -35,7 +35,7 @@ class ArmConfig:
     base_radius: float = 0.12
     num_links: int = 6
     link_length: float = 0.15
-    link_width: float = 0.15
+    link_width: float = 0.0375
     max_torque: float = 2.0
     odom_noise: float = 0.02
     start: list[float] = field(default_factory=lambda: [1.65, 0.0, 0.0])
@@ -51,7 +51,7 @@ class RunConfig:
     # wall file; empty means the junction map shipped in darkmapper/data
     map_file: str = ""
     # "snake" or "arm"
-    robot_type: str = "snake"
+    robot_type: str = "arm"
     robot: RobotConfig = field(default_factory=RobotConfig)
     arm: ArmConfig = field(default_factory=ArmConfig)
 

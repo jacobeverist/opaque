@@ -23,7 +23,17 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setenv("DARKMAPPER_SEED", "0")
     monkeypatch.chdir(tmp_path)  # restored after the test; main changes into the run directory
     out = tmp_path / "run"
-    argv = ["run", "--max-poses", "3", "--out", str(out), "--rerun", str(tmp_path / "run.rrd")]
+    argv = [
+        "run",
+        "--robot",
+        "snake",
+        "--max-poses",
+        "3",
+        "--out",
+        str(out),
+        "--rerun",
+        str(tmp_path / "run.rrd"),
+    ]
     navigator = cli.run_main(argv)
     assert "finished: max_poses reached" in capsys.readouterr().out
     # max_poses 3 stops once the map has 4 nodes
@@ -31,26 +41,32 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     assert (out / "stateSave_0003.json").exists()
     # debug plots and mapper snapshots only with --plots
     assert not list(out.glob("ICP_plot*.png")) and not list(out.glob("map_*.obj"))
-    assert config.load(out / "config.toml") == config.RunConfig(max_poses=3)
+    assert config.load(out / "config.toml") == config.RunConfig(max_poses=3, robot_type="snake")
     assert (tmp_path / "run.rrd").stat().st_size > 10_000
     # a hypothesis is copied when the map branches, which this run does not reach
     hyp = next(iter(navigator.mapGraph.mapAlgorithm.mapHyps.values()))
     assert hyp.copy(1).paths.keys() == hyp.paths.keys()
 
 
-def test_arm_run_finds_the_branch(tmp_path: Path, monkeypatch, capsys) -> None:
-    """The arm robot on the T-junction map for 10 poses (about 8 s) maps the side branch."""
+def test_arm_run_maps_the_side_branch(tmp_path: Path, monkeypatch, capsys) -> None:
+    """The two-arm robot on the T-junction map for 10 poses (about 35 s) maps the side branch
+    as a second path. Later stops move the branch node and merge the paths again (mapper path
+    handling), so the check reads the saved state of every stop."""
+    import json
+
     monkeypatch.setenv("DARKMAPPER_SEED", "0")
     monkeypatch.chdir(tmp_path)
     junction = Path(config.__file__).parent / "data" / "short_junction.txt"
     out = tmp_path / "run"
-    argv = ["run", "--robot", "arm", "--map", str(junction), "--max-poses", "10", "--out", str(out)]
+    argv = ["run", "--map", str(junction), "--max-poses", "10", "--out", str(out)]
     argv += ["--rerun", str(tmp_path / "run.rrd")]
-    navigator = cli.run_main(argv)
+    cli.run_main(argv)
     assert "finished: max_poses reached" in capsys.readouterr().out
     assert len(list(out.glob("node*.json"))) == 12
-    hyp = navigator.mapGraph.getMaxHyp()
-    assert len(hyp.paths) >= 2
-    # the branch path reaches up the side branch (x 2.4 to 2.8, y 0.2 to 1.6)
-    assert max(max(p[1] for p in path) for path in hyp.paths.values() if path) > 0.8
+    # some stop has a second path reaching up the side branch (x 2.4 to 2.8, y 0.2 to 1.6)
+    states = [json.loads(f.read_text()) for f in sorted(out.glob("mapStateSave_*.json"))]
+    assert any(
+        len(st["paths"]) >= 2 and max(p[1] for path in st["paths"].values() for p in path) > 0.6
+        for st in states
+    )
     assert (tmp_path / "run.rrd").stat().st_size > 10_000

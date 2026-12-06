@@ -90,7 +90,9 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, _navigator, _walls = cli.build(RunConfig(max_poses=opts.max_poses, map_file=opts.map))
+    probe, _navigator, _walls = cli.build(
+        RunConfig(max_poses=opts.max_poses, map_file=opts.map, robot_type="snake")
+    )
 
     samples: dict[str, list[np.ndarray]] = {
         "frame": [],

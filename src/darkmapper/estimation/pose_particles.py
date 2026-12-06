@@ -14,7 +14,11 @@ from typing import Any
 import pylab
 
 from darkmapper import output as run_output
-from darkmapper.estimation.particle_filter import Particle, batchLocalizeParticle
+from darkmapper.estimation.particle_filter import (
+    ODOM_LOCALIZE_LIMIT,
+    Particle,
+    batchLocalizeParticle,
+)
 from darkmapper.estimation.particle_filter import batchDisplaceParticles as batchDisplaceJobs
 from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle
@@ -23,8 +27,6 @@ from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
-
-ODOM_LOCALIZE_LIMIT = 0.1  # m; see localizePoseParticles
 
 logger = logging.getLogger(__name__)
 
@@ -214,6 +216,11 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
         hypPose1 = part.pose1
         prevPose0 = part.prevPose0
         prevPose1 = part.prevPose1
+        if mapState.poseData.hasOdometry:
+            # odometry displaces the mapped pose of the previous pair, not each particle's copy
+            # of it (spread along the path when the particles were initialized)
+            prevPose0 = mapState.getNodePose(nodeID0 - 2)
+            prevPose1 = mapState.getNodePose(nodeID1 - 2)
 
         # this is a candidate replacement support curve
         # currSplice0 = part.spliceCurve

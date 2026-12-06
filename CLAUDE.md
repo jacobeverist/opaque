@@ -33,7 +33,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--num-particles <int>`: pose particles per map hypothesis (default 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
 - `--start-offset <float>`: probe start displacement (default 0.0)
-- `--robot snake|arm`: robot (default snake; `RunConfig.robot_type`, the arm's settings in the `[arm]` table, `ArmConfig`)
+- `--robot snake|arm`: robot (default arm; `RunConfig.robot_type`, the arm's settings in the `[arm]` table, `ArmConfig`)
 - `--out <dir>`: run directory
 - `-v` / `--verbose`: log the mapping and control trace (DEBUG); the default level is INFO, a few lines per run. Modules log through `logging.getLogger(__name__)`; `darkmapper.output.setup_logging` sends records to stdout and `run.log` and is the pool worker initializer (`DARKMAPPER_LOG_LEVEL` carries the level).
 - `--plots`: write the debug plots and mapper snapshots (`darkmapper.output.plots`; the `DARKMAPPER_PLOTS` environment variable carries it to the pool workers)
@@ -52,13 +52,13 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `behaviors/`: motion behaviors on `behavior.Behavior` (`step(probeState) -> bool`, True when done; joint targets in degrees, `None` leaves a joint to a lower-priority behavior). Gaits `adaptive_step.py`, `path_step.py`; primitives `hold_position.py`, `front_extend.py`, `anchor.py`, `curl.py`, `poke_walls.py`; curve fitting (`adaptive_anchor_curve.py`, `back_concertina_curve.py`, `front_anchor_fit.py`, `fast_local_curve_fit.py`, `global_curve_fit.py`, `global_curve_slide.py`, `voronoi_fit.py`); transitions (`anchor_transition.py`, `hold_transition.py`, `hold_slide_transition.py`, `transition.py`).
 - Control reads the simulator pose once, as the insertion pose of joint 19 before the probe moves; after that it uses the estimator only.
 
-**Arm robot** (`--robot arm`, branch `arm-robot`): a holonomic disk base with a planar 6-joint arm, the replacement for the snake, whose locomotion does not reach its goals.
-- `darkmapper/robot.py`: `Body`, the protocol `LocalNode`, `MapUser` and `RerunLog` read the robot through; `control/snake_body.py` (`SnakeBody`) and `control/arm_body.py` (`ArmBody`) implement it. `ArmBody` uses the snake's frames: root yaw = base yaw + pi, a 39-point posture along the base axis, footprint = base square plus link rectangles.
-- `sim/mujoco_arm.py`: `MuJoCoArm` (base velocity commands, held in place at zero; arm position servos; `odometry()` with noise proportional to the displacement); `sim/walls.py`: wall geoms for both robots.
-- `control/arm_behaviors.py`: `Sweep` (fan the arm through the front or back half; a joint error above 0.3 rad is a contact) and `DriveTo` (base to a point, arm straight ahead).
-- `control/arm_navigator.py`: `ArmNavigator`, two nodes per stop (forward sweep, backward sweep) at one base pose; drives 0.3 m per stop. `frameStarted` advances one frame.
-- Mapper changes for bodies with `has_odometry`: no step or in-place guesses, the pair shares one pose, particles move by the odometry delta (`PoseData.odomDeltas`), localization keeps the odometry pose when the fit moves it more than `ODOM_LOCALIZE_LIMIT` (0.1 m). The snake path is unchanged (fixtures identical).
-- Bounded check: `darkmapper run --robot arm --map src/darkmapper/data/short_junction.txt --max-poses 10` (about 7 s) maps the side branch as a second path; `tests/test_scenario.py` runs it.
+**Arm robot** (the default; `--robot snake` for the snake): a holonomic disk base with two planar 6-joint arms (links 0.15 m long, 0.0375 m wide): a front arm on the front edge pointing forward and a back arm on the back edge pointing backward, as the snake's front and back halves. It is the replacement for the snake, whose locomotion does not reach its goals.
+- `darkmapper/robot.py`: `Body`, the protocol `LocalNode`, `MapUser` and `RerunLog` read the robot through; `control/snake_body.py` (`SnakeBody`) and `control/arm_body.py` (`ArmBody`) implement it. `ArmBody` uses the snake's frames: root yaw = base yaw + pi, a 39-point posture along the base axis, footprint = base square plus link rectangles; the forward sweep footprint and front tip are the front arm's, the backward ones the back arm's.
+- `sim/mujoco_arm.py`: `MuJoCoArm` (base velocity commands, held in place at zero; arm position servos, 12 joints with the front arm's first; `odometry()` with noise proportional to the displacement); `sim/walls.py`: wall geoms for both robots.
+- `control/arm_behaviors.py`: `Sweep` (`fan(True)` moves the front arm, `fan(False)` the back arm, the other held straight; for each heading from -90 to 90 degrees off the arm's straight direction the arm folds into a coil, turns, and straightens joint by joint from the base; a joint error above 0.3 rad with the arm stopped is a contact; `fan` gives the targets) and `DriveTo` (base to a point with both arms straight, holding the starting yaw).
+- `control/arm_navigator.py`: `ArmNavigator`, two nodes per stop (front arm sweep, back arm sweep) at one base pose; drives 0.3 m per stop. `frameStarted` advances one frame.
+- Mapper changes for bodies with `has_odometry`: no step or in-place guesses, the pair shares one pose, particles move by the odometry delta (`PoseData.odomDeltas`) from the mapped pose of the previous pair, and the path fit and localization keep the odometry pose when they would move it more than `particle_filter.ODOM_LOCALIZE_LIMIT` (0.05 m), because in a featureless tube the fit slides along it. The snake path is unchanged (fixtures identical).
+- Bounded check: `darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10` (about 35 s): the side branch becomes a second path at the third stop; later stops move the branch node and merge the paths again (mapper path handling, not yet investigated). `tests/test_scenario.py` runs it.
 
 **Mapping System** (`src/darkmapper/mapping/`, moved from `src/opaque/maps` in phase 7):
 
@@ -125,6 +125,8 @@ Tested on macOS (Apple Silicon) with Python 3.13:
 ```bash
 uv sync --python 3.13                    # darkmapper, mujoco, numba and dev tools
 ```
+
+On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
 
 Nothing is compiled. Removed or replaced dependencies:
 - CGAL, OpenCV, python-graph and pca_module: replaced by `darkmapper.geometry` (see Physics and Geometry).
