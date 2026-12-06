@@ -130,6 +130,7 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
 
     pd = mapper.mapAlgorithm.poseData
     assert pd.numNodes == 4
+    assert pd.stops == [[0, 1], [2, 3]]
     assert pd.odomDeltas[0] is None and np.hypot(*pd.odomDeltas[2][:2]) == pytest.approx(
         0.3, abs=0.02
     )

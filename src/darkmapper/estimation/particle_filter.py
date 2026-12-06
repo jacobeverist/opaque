@@ -36,7 +36,10 @@ def displaceParticle(
     pathSplices2,
     pathSplices3,
     supportLine,
+    nodeID2,
     nodeID3,
+    prevNodeID0,
+    prevNodeID1,
     initPose2,
     initPose3,
     prevPose0,
@@ -45,16 +48,16 @@ def displaceParticle(
     landmarks_G,
     landmarks_N,
 ):
-
+    """Displace one particle of the stop (``nodeID2``, ``nodeID3``) from the previous stop
+    (``prevNodeID0``, ``prevNodeID1``)."""
     logger.debug("displaceParticle()")
 
     estPose0 = prevPose0
     estPose2 = initPose2
     estPose3 = initPose3
 
-    nodeID2 = nodeID3 - 1
-    nodeID1 = nodeID2 - 1
-    nodeID0 = nodeID1 - 1
+    nodeID1 = prevNodeID1
+    nodeID0 = prevNodeID0
 
     nodeID = nodeID3
 
@@ -77,9 +80,9 @@ def displaceParticle(
 
     splicePaths = pathSplices2 + pathSplices3
 
-    odomDelta = poseData.odomDeltas.get(nodeID - 1)
+    odomDelta = poseData.odomDeltas.get(nodeID2)
     odomPose2 = None  # the odometry-displaced pose, when there is one
-    if nodeID > 0 and nodeID % 2 == 1 and odomDelta is not None:
+    if odomDelta is not None:
         # odometry: the pair moved by the odometry delta, with noise proportional to it; the
         # two nodes of a pair share their pose
         rState = random.getstate()
@@ -93,48 +96,42 @@ def displaceParticle(
         logger.debug("%s %s %s", "displacing by odometry", odomDelta, delta)
         odomPose2 = currPose2
 
-    elif nodeID > 0:
-        if nodeID % 2 == 1:
-            rState = random.getstate()
-            # DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS
-            seed = os.environ.get("DARKMAPPER_SEED")
-            random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
-            moveChance = random.random()
-            random.random()
+    else:
+        rState = random.getstate()
+        # DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS
+        seed = os.environ.get("DARKMAPPER_SEED")
+        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
+        moveChance = random.random()
+        random.random()
 
-            if moveChance >= 0.1:
-                distEst = random.gauss(0.7, 0.6)
-            else:
-                distEst = random.gauss(-0.5, 0.6)
-
-            random.setstate(rState)
-
-            logger.debug("%s %s %s", "displacing", moveChance, distEst)
-
-            # the guess process gives a meaningful guess for these node's poses
-            # before this, it is meaningless
-            currPose2 = getStepGuess(
-                poseData, nodeID - 3, nodeID - 1, estPose0, estPose2, direction, distEst=distEst
-            )
-
-            # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2,
-            # estPose3, supportLine, direction)
-            currPose3 = getInPlaceGuess(
-                poseData, nodeID - 1, nodeID, currPose2, estPose3, [], direction
-            )
-
-            logger.debug(
-                "%s %s %s %s %s %s",
-                "displace old to new poses:",
-                estPose0,
-                estPose2,
-                estPose3,
-                currPose2,
-                currPose3,
-            )
-
+        if moveChance >= 0.1:
+            distEst = random.gauss(0.7, 0.6)
         else:
-            logger.debug("movePath:  DO NOTHING")
+            distEst = random.gauss(-0.5, 0.6)
+
+        random.setstate(rState)
+
+        logger.debug("%s %s %s", "displacing", moveChance, distEst)
+
+        # the guess process gives a meaningful guess for these node's poses
+        # before this, it is meaningless
+        currPose2 = getStepGuess(
+            poseData, prevNodeID0, nodeID2, estPose0, estPose2, direction, distEst=distEst
+        )
+
+        # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2,
+        # estPose3, supportLine, direction)
+        currPose3 = getInPlaceGuess(poseData, nodeID2, nodeID3, currPose2, estPose3, [], direction)
+
+        logger.debug(
+            "%s %s %s %s %s %s",
+            "displace old to new poses:",
+            estPose0,
+            estPose2,
+            estPose3,
+            currPose2,
+            currPose3,
+        )
 
         # if the node has a spatial feature, localize it to the closest landmark
 
@@ -192,240 +189,237 @@ def displaceParticle(
         # this constrains it to the previously explored environment
         # all possible splices are used, and they are filtered to determine the best result
 
-        if poseData.numNodes >= 4 and nodeID % 2 == 1:
-            # 1) get spliced path that the previous node is on
-            # medial2 = medialAxis0
-            # medial3 = medialAxis1
+        # 1) get spliced path that the previous node is on
+        # medial2 = medialAxis0
+        # medial3 = medialAxis1
 
-            logger.debug("%s %s", "initPose2:", initPose2)
-            logger.debug("%s %s", "initPose3:", initPose3)
+        logger.debug("%s %s", "initPose2:", initPose2)
+        logger.debug("%s %s", "initPose3:", initPose3)
 
-            resultMoves2 = []
-            resultMoves3 = []
+        resultMoves2 = []
+        resultMoves3 = []
 
-            for spliceIndex in range(len(splicePaths)):
-                path = splicePaths[spliceIndex]
+        for spliceIndex in range(len(splicePaths)):
+            path = splicePaths[spliceIndex]
 
-                # 2) get pose of previous node, get point on path curve
-                # pose0 = mapHyp.nodePoses[nodeID-3]
-                # pose1 = mapHyp.nodePoses[nodeID-2]
-                pose0 = prevPose0
-                pose1 = prevPose1
+            # 2) get pose of previous node, get point on path curve
+            # pose0 = mapHyp.nodePoses[nodeID-3]
+            # pose1 = mapHyp.nodePoses[nodeID-2]
+            pose0 = prevPose0
+            pose1 = prevPose1
 
-                # FIXME:  make sure path is oriented correctly wrt node medial axis
-                # medial0 = prevMedialAxis0
+            # FIXME:  make sure path is oriented correctly wrt node medial axis
+            # medial0 = prevMedialAxis0
 
-                poseOrigin0 = Pose(pose0)
-                globalMedial0 = []
-                for p in medial0:
-                    globalMedial0.append(poseOrigin0.convertLocalToGlobal(p))
+            poseOrigin0 = Pose(pose0)
+            globalMedial0 = []
+            for p in medial0:
+                globalMedial0.append(poseOrigin0.convertLocalToGlobal(p))
 
-                orientedSplicePath = orientPath(path, globalMedial0)
-                currPathSpline = SplineFit(orientedSplicePath, smooth=0.1)
+            orientedSplicePath = orientPath(path, globalMedial0)
+            currPathSpline = SplineFit(orientedSplicePath, smooth=0.1)
 
-                logger.debug("%s %s %s", "pose0,pose1:", pose0, pose1)
+            logger.debug("%s %s %s", "pose0,pose1:", pose0, pose1)
 
-                minDist0, u0, p0 = currPathSpline.findClosestPoint(pose0[0:2])
-                minDist1, u1, p1 = currPathSpline.findClosestPoint(pose1[0:2])
+            minDist0, u0, p0 = currPathSpline.findClosestPoint(pose0[0:2])
+            minDist1, u1, p1 = currPathSpline.findClosestPoint(pose1[0:2])
 
-                logger.debug("%s %s %s", "u0,u1:", u0, u1)
-                logger.debug("%s %s", "len(distPoints):", len(currPathSpline.distPoints))
+            logger.debug("%s %s %s", "u0,u1:", u0, u1)
+            logger.debug("%s %s", "len(distPoints):", len(currPathSpline.distPoints))
 
-                currPathSpline.distPoints[int(u0 * 1000)]
-                currPathSpline.distPoints[int(u1 * 1000)]
+            currPathSpline.distPoints[int(u0 * 1000)]
+            currPathSpline.distPoints[int(u1 * 1000)]
 
-                # 3) step distance along the path in direction of travel
+            # 3) step distance along the path in direction of travel
 
-                pose2 = currPose2
-                pose3 = currPose3
+            pose2 = currPose2
+            pose3 = currPose3
 
-                logger.debug("%s %s %s", "pose2,pose3:", pose2, pose3)
+            logger.debug("%s %s %s", "pose2,pose3:", pose2, pose3)
 
-                # 4) set as pose of new node
-                # mapHyp.nodePoses[nodeID-1] = pose2
-                # mapHyp.nodePoses[nodeID] = pose3
+            # 4) set as pose of new node
+            # mapHyp.nodePoses[nodeID-1] = pose2
+            # mapHyp.nodePoses[nodeID] = pose3
 
-                uPath2, uMedialOrigin2 = selectLocalCommonOrigin(orientedSplicePath, medial2, pose2)
+            uPath2, uMedialOrigin2 = selectLocalCommonOrigin(orientedSplicePath, medial2, pose2)
 
-                uPath3, uMedialOrigin3 = selectLocalCommonOrigin(orientedSplicePath, medial3, pose3)
+            uPath3, uMedialOrigin3 = selectLocalCommonOrigin(orientedSplicePath, medial3, pose3)
 
-                u2 = uPath2
-                u3 = uPath3
+            u2 = uPath2
+            u3 = uPath3
 
-                logger.debug(
-                    "%s %s %s %s", "input: uMedialOrigin2, u2, pose2:", uMedialOrigin2, u2, pose2
-                )
-                logger.debug(
-                    "%s %s %s %s", "input: uMedialOrigin3, u3, pose3:", uMedialOrigin3, u3, pose3
-                )
+            logger.debug(
+                "%s %s %s %s", "input: uMedialOrigin2, u2, pose2:", uMedialOrigin2, u2, pose2
+            )
+            logger.debug(
+                "%s %s %s %s", "input: uMedialOrigin3, u3, pose3:", uMedialOrigin3, u3, pose3
+            )
 
-                resultPose2, lastCost2, matchCount2, currAng2, currU2 = (
-                    gen_icp.globalPathToNodeOverlapICP2(
-                        [u2, uMedialOrigin2, 0.0],
-                        orientedSplicePath,
-                        medial2,
-                        plotIter=False,
-                        n1=nodeID - 1,
-                        n2=-1,
-                        arcLimit=0.01,
-                    )
-                )
-                resultPose3, lastCost3, matchCount3, currAng3, currU3 = (
-                    gen_icp.globalPathToNodeOverlapICP2(
-                        [u3, uMedialOrigin3, 0.0],
-                        orientedSplicePath,
-                        medial3,
-                        plotIter=False,
-                        n1=nodeID,
-                        n2=-1,
-                        arcLimit=0.01,
-                    )
-                )
-
-                logger.debug("%s %s %s", "resultPoses:", resultPose2, resultPose3)
-
-                multiDepCount = 0
-
-                result2 = getMultiDeparturePoint(
+            resultPose2, lastCost2, matchCount2, currAng2, currU2 = (
+                gen_icp.globalPathToNodeOverlapICP2(
+                    [u2, uMedialOrigin2, 0.0],
                     orientedSplicePath,
-                    medial2_vec,
-                    pose2,
-                    resultPose2,
-                    [],
-                    nodeID - 1,
-                    hypID=partObj.mapStateID,
-                    pathPlotCount=0,
-                    particleIndex=particleIndex,
-                    spliceIndex=spliceIndex,
+                    medial2,
                     plotIter=False,
+                    n1=nodeID2,
+                    n2=-1,
+                    arcLimit=0.01,
                 )
-                multiDepCount += 1
-                result3 = getMultiDeparturePoint(
+            )
+            resultPose3, lastCost3, matchCount3, currAng3, currU3 = (
+                gen_icp.globalPathToNodeOverlapICP2(
+                    [u3, uMedialOrigin3, 0.0],
                     orientedSplicePath,
-                    medial3_vec,
-                    pose3,
-                    resultPose3,
-                    [],
-                    nodeID,
-                    hypID=partObj.mapStateID,
-                    pathPlotCount=0,
-                    particleIndex=particleIndex,
-                    spliceIndex=spliceIndex,
+                    medial3,
                     plotIter=False,
+                    n1=nodeID,
+                    n2=-1,
+                    arcLimit=0.01,
                 )
-                multiDepCount += 1
+            )
 
-                # results1.append(result+(k,))
-                # (departurePoint1, angle1, isInterior1, isExist1, dist1,
-                # maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2,
-                # maxBack, contigFrac, overlapSum, angDiff2 )
+            logger.debug("%s %s %s", "resultPoses:", resultPose2, resultPose3)
 
-                contigFrac_2 = result2[12]
-                contigFrac_3 = result3[12]
-                overlapSum2 = result2[13]
-                overlapSum3 = result3[13]
+            multiDepCount = 0
 
-                angDiff2 = abs(diffAngle(pose2[2], resultPose2[2]))
-                angDiff3 = abs(diffAngle(pose3[2], resultPose3[2]))
+            result2 = getMultiDeparturePoint(
+                orientedSplicePath,
+                medial2_vec,
+                pose2,
+                resultPose2,
+                [],
+                nodeID2,
+                hypID=partObj.mapStateID,
+                pathPlotCount=0,
+                particleIndex=particleIndex,
+                spliceIndex=spliceIndex,
+                plotIter=False,
+            )
+            multiDepCount += 1
+            result3 = getMultiDeparturePoint(
+                orientedSplicePath,
+                medial3_vec,
+                pose3,
+                resultPose3,
+                [],
+                nodeID,
+                hypID=partObj.mapStateID,
+                pathPlotCount=0,
+                particleIndex=particleIndex,
+                spliceIndex=spliceIndex,
+                plotIter=False,
+            )
+            multiDepCount += 1
 
-                if overlapSum2 > 1e10:
-                    newProb2 = 0.0
-                else:
-                    newProb2 = (pi - angDiff2) * contigFrac_2
+            # results1.append(result+(k,))
+            # (departurePoint1, angle1, isInterior1, isExist1, dist1,
+            # maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2,
+            # maxBack, contigFrac, overlapSum, angDiff2 )
 
-                if overlapSum3 > 1e10:
-                    newProb3 = 0.0
-                else:
-                    newProb3 = (pi - angDiff3) * contigFrac_3
+            contigFrac_2 = result2[12]
+            contigFrac_3 = result3[12]
+            overlapSum2 = result2[13]
+            overlapSum3 = result3[13]
 
-                logger.debug("%s %s %s", "angDiff:", angDiff2, angDiff3)
-                logger.debug("%s %s %s", "overlapSum:", overlapSum2, overlapSum3)
-                logger.debug("%s %s %s", "newProb:", newProb2, newProb3)
+            angDiff2 = abs(diffAngle(pose2[2], resultPose2[2]))
+            angDiff3 = abs(diffAngle(pose3[2], resultPose3[2]))
 
-                # NOTE:  added minimum threshold to angle difference
-                # NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate
-                if angDiff2 < 0.5:
-                    # resultMoves2.append((resultPose2,lastCost2,matchCount2,fabs(currAng2))
-                    # + result2)
-                    resultMoves2.append(
-                        (resultPose2, lastCost2, matchCount2, fabs(0.0))
-                        + result2
-                        + (orientedSplicePath, newProb2)
-                    )
-                if angDiff3 < 0.5:
-                    # resultMoves3.append((resultPose3,lastCost3,matchCount3,fabs(currAng3))
-                    # + result3)
-                    resultMoves3.append(
-                        (resultPose3, lastCost3, matchCount3, fabs(0.0))
-                        + result3
-                        + (orientedSplicePath, newProb3)
-                    )
-
-            # sort by angDiff follwed by contigFrac
-            resultMoves2 = sorted(resultMoves2, key=itemgetter(18))
-            resultMoves2 = sorted(resultMoves2, key=itemgetter(16), reverse=True)
-
-            resultMoves3 = sorted(resultMoves3, key=itemgetter(18))
-            resultMoves3 = sorted(resultMoves3, key=itemgetter(16), reverse=True)
-
-            logger.debug("resultMoves2:")
-            for res in resultMoves2:
-                logger.debug("%s", res)
-            logger.debug("resultMoves3:")
-            for res in resultMoves3:
-                logger.debug("%s", res)
-
-            currSplice2 = []
-            currSplice3 = []
-
-            # select the best pose for each node
-            # record the splice used for the fit
-            if len(resultMoves2) > 0:
-                currPose2 = resultMoves2[0][0]
-                currSplice2 = resultMoves2[0][19]
-                currProb2 = resultMoves2[0][20]
-
+            if overlapSum2 > 1e10:
+                newProb2 = 0.0
             else:
-                logger.debug("%s %s %s", "node", nodeID - 1, "not movePathed because no valid pose")
-                currProb2 = 0.0
+                newProb2 = (pi - angDiff2) * contigFrac_2
 
-            if len(resultMoves3) > 0:
-                currPose3 = resultMoves3[0][0]
-                currSplice3 = resultMoves3[0][19]
-                currProb3 = resultMoves3[0][20]
-
+            if overlapSum3 > 1e10:
+                newProb3 = 0.0
             else:
-                logger.debug("%s %s %s", "node", nodeID, "not movePathed because no valid pose")
-                currProb3 = 0.0
+                newProb3 = (pi - angDiff3) * contigFrac_3
 
-            if len(currSplice2) == 0 and len(currSplice3) > 0:
-                currSplice2 = currSplice3
+            logger.debug("%s %s %s", "angDiff:", angDiff2, angDiff3)
+            logger.debug("%s %s %s", "overlapSum:", overlapSum2, overlapSum3)
+            logger.debug("%s %s %s", "newProb:", newProb2, newProb3)
 
-            if len(currSplice3) == 0 and len(currSplice2) > 0:
-                currSplice3 = currSplice2
-
-            # default to the 1st splice, no particular meaning
-            # FIXME: default to previous pose's splice configuration
-            if len(currSplice2) == 0:
-                currSplice2 = splicePaths[0]
-            if len(currSplice3) == 0:
-                currSplice3 = splicePaths[0]
-
-            if odomPose2 is not None:
-                # the path fit does not fix the position along a featureless tube: a fit far
-                # from the odometry pose keeps that pose; the pair shares one pose
-                shift = sqrt(
-                    (currPose2[0] - odomPose2[0]) ** 2 + (currPose2[1] - odomPose2[1]) ** 2
+            # NOTE:  added minimum threshold to angle difference
+            # NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate
+            if angDiff2 < 0.5:
+                # resultMoves2.append((resultPose2,lastCost2,matchCount2,fabs(currAng2))
+                # + result2)
+                resultMoves2.append(
+                    (resultPose2, lastCost2, matchCount2, fabs(0.0))
+                    + result2
+                    + (orientedSplicePath, newProb2)
                 )
-                if shift > ODOM_LOCALIZE_LIMIT:
-                    currPose2 = odomPose2
-                currPose3 = currPose2
-                currProb3 = currProb2
+            if angDiff3 < 0.5:
+                # resultMoves3.append((resultPose3,lastCost3,matchCount3,fabs(currAng3))
+                # + result3)
+                resultMoves3.append(
+                    (resultPose3, lastCost3, matchCount3, fabs(0.0))
+                    + result3
+                    + (orientedSplicePath, newProb3)
+                )
 
-            # move the pose particles along their paths
+        # sort by angDiff follwed by contigFrac
+        resultMoves2 = sorted(resultMoves2, key=itemgetter(18))
+        resultMoves2 = sorted(resultMoves2, key=itemgetter(16), reverse=True)
 
-            logger.debug("%s %s %s", "fitted poses:", currPose2, currPose3)
-            logger.debug("%s %s %s", "currProbs:", currProb2, currProb3)
+        resultMoves3 = sorted(resultMoves3, key=itemgetter(18))
+        resultMoves3 = sorted(resultMoves3, key=itemgetter(16), reverse=True)
+
+        logger.debug("resultMoves2:")
+        for res in resultMoves2:
+            logger.debug("%s", res)
+        logger.debug("resultMoves3:")
+        for res in resultMoves3:
+            logger.debug("%s", res)
+
+        currSplice2 = []
+        currSplice3 = []
+
+        # select the best pose for each node
+        # record the splice used for the fit
+        if len(resultMoves2) > 0:
+            currPose2 = resultMoves2[0][0]
+            currSplice2 = resultMoves2[0][19]
+            currProb2 = resultMoves2[0][20]
+
+        else:
+            logger.debug("%s %s %s", "node", nodeID2, "not movePathed because no valid pose")
+            currProb2 = 0.0
+
+        if len(resultMoves3) > 0:
+            currPose3 = resultMoves3[0][0]
+            currSplice3 = resultMoves3[0][19]
+            currProb3 = resultMoves3[0][20]
+
+        else:
+            logger.debug("%s %s %s", "node", nodeID, "not movePathed because no valid pose")
+            currProb3 = 0.0
+
+        if len(currSplice2) == 0 and len(currSplice3) > 0:
+            currSplice2 = currSplice3
+
+        if len(currSplice3) == 0 and len(currSplice2) > 0:
+            currSplice3 = currSplice2
+
+        # default to the 1st splice, no particular meaning
+        # FIXME: default to previous pose's splice configuration
+        if len(currSplice2) == 0:
+            currSplice2 = splicePaths[0]
+        if len(currSplice3) == 0:
+            currSplice3 = splicePaths[0]
+
+        if odomPose2 is not None:
+            # the path fit does not fix the position along a featureless tube: a fit far
+            # from the odometry pose keeps that pose; the pair shares one pose
+            shift = sqrt((currPose2[0] - odomPose2[0]) ** 2 + (currPose2[1] - odomPose2[1]) ** 2)
+            if shift > ODOM_LOCALIZE_LIMIT:
+                currPose2 = odomPose2
+            currPose3 = currPose2
+            currProb3 = currProb2
+
+        # move the pose particles along their paths
+
+        logger.debug("%s %s %s", "fitted poses:", currPose2, currPose3)
+        logger.debug("%s %s %s", "currProbs:", currProb2, currProb3)
 
     return currPose2, currPose3, currProb2, currProb3
 

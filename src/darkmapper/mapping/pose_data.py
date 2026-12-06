@@ -8,6 +8,8 @@ class PoseData:
     def __init__(self):
 
         self.numNodes = 0
+        # node IDs of each stop, in sweep order; the first is the stop's anchor
+        self.stops: list[list[int]] = []
 
         self.medialAxes = {}
         self.aHulls = {}

@@ -493,11 +493,8 @@ class TestNavigation(SnakeControl):
 
         self.restState = deepcopy(probeState)
 
-        faceDir = True
-        self.mapGraph.newNode(faceDir, self.travelDir)
-        self.mapGraph.forceUpdate(faceDir)
-
-        self.contacts.resetPose(self.mapGraph.currNode.getEstPose())
+        # the estimator's own root pose (a node made here was replaced before it was mapped)
+        self.contacts.resetPose(self.contacts.getAveragePose(self.body.root_node))
         self.lastPose1 = self.contacts.getAverageSegPose(0)
         self.lastPose2 = self.contacts.getAverageSegPose(39)
 

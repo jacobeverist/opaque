@@ -98,6 +98,8 @@ class BayesMapper:
         return self.poseData.numNodes
 
     def loadNewNode(self, newNode):
+        """Add a node's data to the map and every hypothesis; returns its ID. The stop's nodes
+        are integrated together by ``integrateStop``."""
 
         nodeID = self.poseData.numNodes
 
@@ -157,83 +159,86 @@ class BayesMapper:
                             controlPoseDist,
                         )
 
-        self.mapHyps = self.integrateNode(currHyps, nodeID)
+        return nodeID
 
-    def integrateNode(self, hypSet, nodeID):
-        # DIRECTION OF TRAVEL FROM PREVIOUS POSE PAIR
-        self.poseData.travelDirs[nodeID]
+    def integrateStop(self, nodeIDs):
+        """Integrate the loaded nodes of one stop: displace the particles from the previous
+        stop, check for branching, add the nodes to the paths and localize."""
+        prevNodeIDs = self.poseData.stops[-1] if self.poseData.stops else None
+        self.poseData.stops.append(list(nodeIDs))
+        for mapHyp in self.mapHyps.values():
+            mapHyp.poseData.stops.append(list(nodeIDs))
+        self.mapHyps = self.integrateNode(self.mapHyps, nodeIDs, prevNodeIDs)
 
-        logger.info("integrating node %s", nodeID)
+    def integrateNode(self, hypSet, nodeIDs, prevNodeIDs):
+        # ponytail: a stop is a front and a back sweep; N sweeps per stop is plan step 3b
+        nodeID1, nodeID2 = nodeIDs
 
-        if nodeID > 0:
-            # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
-            if self.poseData.numNodes >= 4:
-                if nodeID % 2 == 1:
-                    for pID, currHyp in hypSet.items():
-                        time1 = time.time()
-                        batchDisplaceParticles(currHyp, nodeID - 1, nodeID)
+        logger.info("integrating stop %s", nodeIDs)
 
-                        drawPoseParticles(currHyp)
-                        time2 = time.time()
-                        logger.debug(
-                            "%s %s %s %s", "TIME displace", currHyp.hypothesisID, "=", time2 - time1
-                        )
+        if prevNodeIDs is not None:
+            # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT FROM THE PREVIOUS STOP
+            for pID, currHyp in hypSet.items():
+                time1 = time.time()
+                batchDisplaceParticles(currHyp, nodeID1, nodeID2, prevNodeIDs)
 
-        nodeID1 = self.poseData.numNodes - 2
-        nodeID2 = self.poseData.numNodes - 1
+                drawPoseParticles(currHyp)
+                time2 = time.time()
+                logger.debug(
+                    "%s %s %s %s", "TIME displace", currHyp.hypothesisID, "=", time2 - time1
+                )
 
         logger.debug("%s %s %s", "nodeID1, nodeID2 =", nodeID1, nodeID2)
 
         # CHECK FOR A BRANCHING EVENT
 
-        if self.poseData.numNodes >= 2 and self.poseData.numNodes % 2 == 0:
-            for pID, mapHyp in hypSet.items():
-                mapHyp.isNodeBranching[nodeID1] = False
-                mapHyp.isNodeBranching[nodeID2] = False
+        for pID, mapHyp in hypSet.items():
+            mapHyp.isNodeBranching[nodeID1] = False
+            mapHyp.isNodeBranching[nodeID2] = False
 
+        time1 = time.time()
+        self.shootIDs, self.particleIDs, hypSet = addToPaths2(
+            self.shootIDs, self.particleIDs, hypSet, nodeID1, nodeID2
+        )
+        for pID, currHyp in hypSet.items():
+            drawPoseParticles(currHyp)
+        time2 = time.time()
+        logger.debug("%s %s", "TIME addToPaths =", time2 - time1)
+
+        for pID, mapHyp in hypSet.items():
             time1 = time.time()
-            self.shootIDs, self.particleIDs, hypSet = addToPaths2(
-                self.shootIDs, self.particleIDs, hypSet, nodeID1, nodeID2
-            )
-            for pID, currHyp in hypSet.items():
-                drawPoseParticles(currHyp)
+
+            localizePoseParticles(mapHyp, nodeID1, nodeID2, prevNodeIDs)
+
             time2 = time.time()
-            logger.debug("%s %s", "TIME addToPaths =", time2 - time1)
 
-            for pID, mapHyp in hypSet.items():
-                time1 = time.time()
+            logger.debug("%s %s %s %s", "TIME localize", pID, "=", time2 - time1)
 
-                localizePoseParticles(mapHyp, nodeID1, nodeID2)
-
-                time2 = time.time()
-
-                logger.debug("%s %s %s %s", "TIME localize", pID, "=", time2 - time1)
-
-            for pID, currHyp in hypSet.items():
-                # merge a shoot if it does not diverge
-                isSubsumed = False
+        for pID, currHyp in hypSet.items():
+            # merge a shoot if it does not diverge
+            isSubsumed = False
+            logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+            for val in list(currHyp.branchDivergeCount.values()):
+                if val >= 2:
+                    isSubsumed = True
+            while isSubsumed:
                 logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+                list(currHyp.branchDivergeCount.keys())
+                for pathID, divergeCount in currHyp.branchDivergeCount.items():
+                    if divergeCount >= 2:
+                        currHyp.mergePath(pathID)
+                        currHyp.generatePaths()
+                        drawPoseParticles(currHyp)
+                        break
+                isSubsumed = False
                 for val in list(currHyp.branchDivergeCount.values()):
                     if val >= 2:
                         isSubsumed = True
-                while isSubsumed:
-                    logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
-                    list(currHyp.branchDivergeCount.keys())
-                    for pathID, divergeCount in currHyp.branchDivergeCount.items():
-                        if divergeCount >= 2:
-                            currHyp.mergePath(pathID)
-                            currHyp.generatePaths()
-                            drawPoseParticles(currHyp)
-                            break
-                    isSubsumed = False
-                    for val in list(currHyp.branchDivergeCount.values()):
-                        if val >= 2:
-                            isSubsumed = True
 
-                # evaluate the map integrity
-                currHyp.computeEval()
+            # evaluate the map integrity
+            currHyp.computeEval()
 
-                self.drawPathAndHull2(currHyp)
+            self.drawPathAndHull2(currHyp)
 
         # remove defective maps
         for pID, currHyp in hypSet.items():
