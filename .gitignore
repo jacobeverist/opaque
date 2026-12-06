@@ -49,3 +49,7 @@ MUJOCO_LOG.TXT
 *.nbi
 *.nbc
 runs/
+
+# analysis study figures are kept; the self-occupancy replay fetches its pinned source here
+!doc/analysis/**/*.png
+tools/analysis/self_occupancy/reference/

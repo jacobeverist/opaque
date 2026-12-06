@@ -200,6 +200,7 @@ Long runs: `tools/soak.py` runs `darkmapper run` per map and seed with a timeout
 ## Documentation
 
 High-level algorithm description: `doc/algorithm.txt`
+Analysis studies (arm and snake), with proposed experiments: `doc/analysis/README.md`; code in `tools/analysis/`. The project skill `proprioceptive-mapping-research` (`.claude/skills/`) is the guide for research questions about the mapper.
 Research papers: `doc/*.pdf`
 Dissertation materials: `doc/Dissertation/`
 

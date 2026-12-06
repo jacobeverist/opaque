@@ -1,0 +1,13 @@
+{
+  "useRecordedDemo": true,
+  "linkLength": 0.15,
+  "linkWidth": 0.15,
+  "rootJoint": 19,
+  "anchorMode": "stable",
+  "gridSpacing": 0.03,
+  "alphaSquared": 0.2,
+  "sampleStart": 0,
+  "sampleStop": 180,
+  "sampleStride": 1,
+  "angleUnits": "radians"
+}
