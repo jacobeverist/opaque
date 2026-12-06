@@ -132,3 +132,16 @@ def test_back_arm_sweeps_behind() -> None:
     # the backward node's hull lies behind the base (the root frame's +x)
     hull = np.array(node.getBareHull())
     assert len(hull) > 4 and hull[:, 0].mean() > 0
+
+
+def test_arms_stay_on_their_side() -> None:
+    """While sweeping in the tube, neither arm crosses the base into the other arm's side
+    (the back of the base for the front arm, and the reverse)."""
+    for face in (True, False):
+        arm, _body = make()
+        sweep = Sweep(arm, fan(face), lambda: None, lambda: None)
+        deepest = 1.0
+        while not sweep.step():
+            x = arm.link_poses()[:, 0] - START[0]
+            deepest = min(deepest, x[:6].min() if face else -x[6:].max())
+        assert deepest > -0.12  # within the base disk

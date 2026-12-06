@@ -20,13 +20,16 @@ STALL_SPEED = 0.002  # rad per frame; slower joints count as stopped
 STALL_FRAMES = 5  # frames stopped with a joint error above CONTACT_ERROR: a contact
 
 
-FOLD = 2.5  # rad; every joint of the folded arm bends this way: a coil within 0.16 m
+FOLD = 2.5  # rad; every joint of the folded arm bends this much one way: a coil within 0.16 m
 
 
 def _reach(a: float, num_links: int) -> list[list[float]]:
     """Fold into a coil, turn joint 0 to heading ``a``, then straighten one joint at a time from
-    the base, so the rest of the arm stays a small coil while it turns."""
-    return [[a] + [0.0] * k + [FOLD] * (num_links - 1 - k) for k in range(num_links)]
+    the base, so the rest of the arm stays a small coil while it turns. The coil curls toward
+    the arm's straight direction: curling away from it (counter-clockwise on the arm's left), the
+    coil slides back across the base into the other arm's side when it meets the near wall."""
+    bend = -FOLD if a > 0 else FOLD
+    return [[a] + [0.0] * k + [bend] * (num_links - 1 - k) for k in range(num_links)]
 
 
 def fan(direction: bool, step_deg: float = 15.0, num_links: int = 6) -> list[list[float]]:
