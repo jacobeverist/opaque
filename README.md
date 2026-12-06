@@ -116,7 +116,15 @@ The snake robot consists of **~40 segments**, each with:
 - Contact sensors for tactile feedback
 - Simulated with **MuJoCoProbe** on `darkmapper.sim.MuJoCoSnake` (MuJoCo physics)
 
+![Snake robot in the T-junction map](doc/images/sim_snake.png)
+
+The snake in `short_junction.txt` after 4 poses, top-down MuJoCo render. Segments are shaded from orange to red by joint error.
+
 The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another. For each heading from -90 to 90 degrees off its straight direction, the arm folds into a coil curled toward that direction, turns, and straightens joint by joint; a joint error above 0.3 rad with the arm stopped marks a contact. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
+
+![Arm robot in the T-junction map](doc/images/sim_arm.png)
+
+The arm robot in `short_junction.txt` after 10 poses, the front arm sweeping against the end wall of the tube past the side branch.
 
 ### Mapping System
 
@@ -128,6 +136,16 @@ The mapping architecture uses a sophisticated probabilistic approach:
 4. **Path Graphs** (`darkmapper/mapping/map_state.py`, `paths.py`, `junctions.py`): Represent environment as branching paths with junctions
 5. **ICP Alignment** (`darkmapper/mapping/gen_icp.py`): Iterative Closest Point for path matching
 6. **Branch Detection** (`darkmapper/mapping/branch_points.py`, `branches.py`): Identify when robot departs from known paths
+
+Each node has local raster maps in its own frame (0.05 m pixels). The occupancy map marks the area the body covered while the node was recorded (white) against unknown space (black); the obstacle map marks contacts on the boundary of that area. The snake's node covers its posture over the gait and has contacts only at its tip; the arm's node covers the base and one sweep, with contacts where the arm met the walls, and its lobe is the sweep reaching into the side branch.
+
+![Local occupancy and obstacle maps of one node per robot](doc/images/local_maps.png)
+
+The global map places each node's alpha hull (blue) at its mapped pose and fits paths through them. The walls (grey) are drawn in the map frame by the transform that takes node 0's simulator pose to its mapped pose. In these runs the snake maps one path along the main tube and does not reach the junction; the arm maps three paths, one of which turns up the side branch, and its hulls extend past the walls.
+
+![Global maps of the snake and arm runs](doc/images/global_maps.png)
+
+The figures come from two bounded runs on `short_junction.txt` and `tools/doc_figures.py`, whose docstring has the commands.
 
 **Key Concept**: Poses are organized into **paths** that branch at **junctions**. The system detects new branches when the robot explores previously unmapped areas, using spline-fitted skeletons to represent paths and ICP to align overlapping segments.
 
