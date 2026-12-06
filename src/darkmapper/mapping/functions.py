@@ -266,7 +266,6 @@ def closestSegPoint(seg, tPoint):
         n1 = [vec1[0] / mag1, vec1[1] / mag1]
 
         mag2 = sqrt(vec2[0] ** 2 + vec2[1] ** 2)
-        [vec2[0] / mag2, vec2[1] / mag2]
 
         bVec = [a * n1[0], a * n1[1]]
 

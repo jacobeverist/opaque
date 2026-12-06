@@ -101,30 +101,11 @@ class StablePose:
         self.maxWidth = self.highIndex - self.lowIndex
 
         # 1. check if root node is within contiguous stable region or not
-        if False:
-            # if maxWidth > 0 and (self.node.rootNode < self.lowIndex or
-            # self.node.rootNode > self.highIndex):
-
-            # 2. if not, compute the root node's new position with respect to a node
-            # in stable region
-            diff = self.highIndex - self.lowIndex
-            diff /= 2
-
-            refNode = self.lowIndex + diff
-
-            resultPose = self.probe.getJointWRTJointPose(
-                self.refPoses[refNode], refNode, self.node.rootNode
-            )
-
-            self.refPoses[self.node.rootNode] = resultPose
-
-            self.node.setEstPose(resultPose)
 
         # 3. compute all the node positions with respect to the root node
 
         # compute reference poses
         segLength = self.probe.segLength
-        self.probe.numSegs - 1
 
         xTotal = self.refPoses[self.node.rootNode][0]
         zTotal = self.refPoses[self.node.rootNode][1]
@@ -175,7 +156,6 @@ class StablePose:
 
         # compute reference poses
         segLength = self.probe.segLength
-        self.probe.numSegs - 1
 
         xTotal = 0.0
         zTotal = 0.0

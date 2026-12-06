@@ -23,6 +23,8 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
     "pyright>=1.1.380",
+    "hypothesis>=6.170.29",
+    "pytest-timeout>=2.4.0",
 ]
 
 [tool.uv]
@@ -40,6 +42,9 @@ packages = ["src/darkmapper"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# a hang (an unbounded loop on a degenerate input) fails its test instead of stalling the suite
+timeout = 120
+markers = ["slow: over about 5 s; tools/check.sh --fast skips them"]
 
 [tool.ruff]
 line-length = 100

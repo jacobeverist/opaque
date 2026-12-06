@@ -1039,7 +1039,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
         arcDist = pathSpline_G.dist_u(controlUVal)
 
         # compute the rails of the branch point distribution
-        arcDist + mapState.DIV_LEN * floor(mapState.NUM_BRANCHES / 2.0)
         arcLow = arcDist - mapState.DIV_LEN * floor(mapState.NUM_BRANCHES / 2.0)
 
         # compute the sample points for the branch point distribution

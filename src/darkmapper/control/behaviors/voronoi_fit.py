@@ -36,8 +36,6 @@ class VoronoiFit:
             if dist < minDist:
                 minDist = dist
 
-        sumDist / (len(self.points) - 1)
-
         self.curve = SplineFit(self.points, smooth=0.1)
 
         self.draw()
