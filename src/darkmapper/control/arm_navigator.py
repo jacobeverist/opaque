@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from typing import Any
 
 import numpy as np
@@ -24,6 +24,7 @@ from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
 from darkmapper.control.arm_body import ArmBody
 from darkmapper.control.navigator import RunFinished
 from darkmapper.mapping.map_user import MapUser
+from darkmapper.robot import Observation
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,35 @@ def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.nd
     seg = path[-1] - path[max(len(path) - 2, 0)]
     a = math.atan2(seg[1], seg[0])
     return path[-1] + max(left, 0.0) * np.array([math.cos(a), math.sin(a)]), a
+
+
+def observe(
+    arm: Any, body: ArmBody, face: bool, travel_dir: bool
+) -> Generator[None, None, Observation]:
+    """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
+    ``Observation``: the state at the start, a footprint every few frames and one at the end,
+    and the tip at each contact."""
+    zero = [0.0, 0.0, 0.0]
+    obs = Observation(
+        face=face,
+        travel_dir=travel_dir,
+        est_pose=body.est_root_pose(),
+        posture=body.posture(zero),
+        odom_pose=body.odometry_root(),
+        gnd_pose=body.actual_root_pose(),
+    )
+
+    def sample() -> None:
+        obs.footprints.append((body.footprint(zero), body.footprint(zero, face)))
+
+    def contact() -> None:
+        obs.contacts.append(body.tip(face))
+
+    sweep = Sweep(arm, fan(face), sample, contact)
+    while not sweep.step():
+        yield
+    sample()
+    return obs
 
 
 class ArmNavigator:
@@ -70,13 +100,8 @@ class ArmNavigator:
         """Sweep the forward and backward nodes, localize the pair, reset the estimate."""
         m = self.mapGraph
         for face in (True, False):
-            m.newNode(face, travel_dir)
-            node = m.currNode
-            sweep = Sweep(
-                self.arm, fan(face), node.update, lambda n=node, f=face: n.obstCallBack(f)
-            )
-            yield from self._do(sweep)
-            m.forceUpdate(face)
+            obs = yield from observe(self.arm, self.body, face, travel_dir)
+            m.add_observation(obs)
         m.pairDone()
         m.localizePose()
         self.body.reset_pose(m.getMaxPose())

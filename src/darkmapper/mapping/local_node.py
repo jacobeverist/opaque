@@ -54,7 +54,13 @@ class LocalNode:
         travelDir=True,
         useBloom=True,
         useBend=True,
+        obs=None,
     ):
+        """With ``obs`` (a ``darkmapper.robot.Observation``) the node takes its poses, posture
+        and swept footprints and contacts from it; without, it reads ``body`` and is updated
+        while the robot moves (the snake)."""
+        if obs is not None:
+            faceDir, travelDir = obs.face, obs.travel_dir
         self.pixelSize = pixelSize
         self.stabilizePose = stabilizePose
         self.body = body
@@ -71,16 +77,21 @@ class LocalNode:
         self.dirty = False
         self.saveCount = 0
 
-        self.setEstPose(body.est_root_pose())
-        self.setGndPose(body.actual_root_pose())
-        # raw odometry root pose, and the displacement MapUser computes from it
-        self.odomPose = body.odometry_root() if body.has_odometry else None
+        if obs is not None:
+            self.setEstPose(obs.est_pose)
+            self.setGndPose(obs.gnd_pose)
+            self.odomPose = obs.odom_pose
+        else:
+            self.setEstPose(body.est_root_pose())
+            self.setGndPose(body.actual_root_pose())
+            # raw odometry root pose, and the displacement MapUser computes from it
+            self.odomPose = body.odometry_root() if body.has_odometry else None
         self.odomDelta = None
 
         self.grid = Grid(pixelSize, self.mapSize)
         self.maps = LocalMaps(self.grid, body.seg_length, body.seg_width, faceDir)
 
-        self.localPosture = body.posture([0.0, 0.0, 0.0])
+        self.localPosture = obs.posture if obs is not None else body.posture([0.0, 0.0, 0.0])
         self.correctedPosture = deepcopy(self.localPosture)
         self.localGPACPose = gpac_pose(self.localPosture)
         self.rootPose = [0.0, 0.0, 0.0]
@@ -94,6 +105,14 @@ class LocalNode:
         self.medialPathC = []
         self.numLeafs = 0
         self._reset()
+        if obs is not None:
+            # footprints and contacts are queued separately until synch, so adding them after
+            # the sweep gives the same maps as adding them while it ran
+            for occ, sweep in obs.footprints:
+                self.maps.add_footprint(occ, sweep)
+            for tip in obs.contacts:
+                self.maps.add_contact(*tip)
+            self.dirty = bool(obs.footprints)
 
     def _reset(self):
         # Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before.
