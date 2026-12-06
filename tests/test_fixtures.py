@@ -72,6 +72,22 @@ def test_icp() -> None:
         assert icp[f"c{i}_medial1"].shape[1] == 2 and icp[f"c{i}_medial2"].shape[1] == 2
 
 
+def test_arm_fixtures() -> None:
+    """The arm set: 3 stops (6 nodes) on short_junction.txt, recorded with --robot arm."""
+    arm = FIXTURES / "arm"
+    with np.load(arm / "posture_sequence.npz") as p:
+        assert p["joints"].shape[1] == int(p["num_joints"]) == p["commands"].shape[1]
+        assert p["gnd_poses"].shape[1:] == (int(p["num_joints"]), 3)
+    with np.load(arm / "nodes.npz") as n:
+        assert len(n["node_ids"]) == 6
+        for nid in n["node_ids"]:
+            assert n[f"n{nid}_occ_map"].shape == (121, 121)  # the arm's smaller map_size
+            assert set(np.unique(n[f"n{nid}_occ_map"])) <= {127, 255}
+    with np.load(arm / "map_state.npz") as s:
+        for hid in s["hyp_ids"]:
+            assert s[f"h{hid}_node_poses"].shape == (6, 3)
+
+
 def test_map_state() -> None:
     state = load("map_state")
     for hid in state["hyp_ids"]:
