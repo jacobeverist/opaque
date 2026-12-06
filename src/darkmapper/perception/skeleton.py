@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.graph import Graph
 from darkmapper.geometry.pose import legacy_normalize
 from darkmapper.geometry.skeleton import skeleton_image
@@ -54,6 +55,8 @@ class Skeleton:
 
     @property
     def is_bowtie(self) -> bool:
+        if not self.bowtie_values:
+            return False
         great, sums = self.bowtie_values[0]
         return (sums[2] < sums[0] and sums[2] < sums[4]) or great >= 4
 
@@ -120,6 +123,8 @@ def _extend(path: list[Any], length: float) -> tuple[Any, Any]:
         back[1] += p2[1] - p1[1]
     fm = math.sqrt(front[0] * front[0] + front[1] * front[1])
     bm = math.sqrt(back[0] * back[0] + back[1] * back[1])
+    if fm == 0.0 or bm == 0.0:
+        raise DegenerateInputError(f"no end direction on a {len(path)}-pixel path")
     front = [front[0] / fm, front[1] / fm]
     back = [back[0] / bm, back[1] / bm]
     return (
@@ -130,11 +135,15 @@ def _extend(path: list[Any], length: float) -> tuple[Any, Any]:
 
 def _clip_to_hull(path: list[Any], p: Any, q: Any) -> list[Any]:
     """Replace the extended ends of a path by the points where they leave the hull."""
+    if len(path) < 2:
+        raise DegenerateInputError(f"cannot clip a {len(path)}-point path")
     e1, e2 = path[0:2], path[-2:]
     fv = [e1[0][0] - e1[1][0], e1[0][1] - e1[1][1]]
     bv = [e2[1][0] - e2[0][0], e2[1][1] - e2[0][1]]
     fm = math.sqrt(fv[0] * fv[0] + fv[1] * fv[1])
     bm = math.sqrt(bv[0] * bv[0] + bv[1] * bv[1])
+    if fm == 0.0 or bm == 0.0:
+        raise DegenerateInputError("path ends on a repeated point")
     fv = [fv[0] / fm, fv[1] / fm]
     bv = [bv[0] / bm, bv[1] / bm]
     edge1 = [(e1[1][0] + fv[0] * 2, e1[1][1] + fv[1] * 2), e1[1]]
@@ -150,6 +159,8 @@ def _clip_to_hull(path: list[Any], p: Any, q: Any) -> list[Any]:
 
 
 def _tail_cut(medial: list[Any], from_end: bool) -> list[Any]:
+    if not medial:
+        return []
     term = medial[-1] if from_end else medial[0]
     k = 0
     for k in range(len(medial)):
@@ -320,10 +331,9 @@ def spatial_features(
         counts.append(len(run_u))
         densities.append(thresh_area / float(len(run_u)))
         asymm_sums.append(float(np.sum(run_a)))
-        for j in range(n - 1):
-            u1, u2 = widths[j]["distU"], widths[j + 1]["distU"]
-            if u1 <= center < u2:
-                point_index.append(j + 1 if math.fabs(u1 - center) > math.fabs(u2 - center) else j)
+        # the sample nearest the center, the lower one on a tie; one per run, so it lines up
+        # with ``bounds``
+        point_index.append(min(range(n), key=lambda j: math.fabs(widths[j]["distU"] - center)))
         lens.append(len(run_u))
         bounds.append((start, final))
         run_u, run_w, run_a = [], [], []
@@ -479,13 +489,43 @@ def compute_skeleton(
         out.medial_widths.append(widths)
         out.spatial_features.append(spatial_features(widths, use_bloom, use_bend))
         out.bowtie_values.append(bowtie_value(widths))
+    if not out.medial_long_paths:
+        raise DegenerateInputError(f"node {node_id}: skeleton has no path between two leaves")
     return out
+
+
+def posture_skeleton(stable_posture: Sequence[Sequence[float]]) -> Skeleton:
+    """Stand-in for a node whose hull gives no skeleton: the stable posture as the one medial
+    axis, with no width features."""
+    medial = [[p[0], p[1]] for p in stable_posture]
+    featureless = {
+        "inflectionPoint": None,
+        "maxDeriv": 0.0,
+        "maxDerivU": 0.0,
+        "medialWidths": [],
+        "bloomPoint": None,
+        "archPoint": None,
+        **{k: [] for k in ("centerMasses", "contigCounts", "contigDensities", "contigAreas")},
+        **{k: [] for k in ("contigLens", "contigPointIndex", "contigBoundaries")},
+        **{k: [] for k in ("contigAsymmSum", "contigNegArea", "contigSlopes")},
+    }
+    return Skeleton(
+        leaves=[medial[0], medial[-1]],
+        long_paths=[medial],
+        leaf_pairs=[(0, 1)],
+        medial_long_paths=[medial],
+        medial_tail_cuts=[medial],
+        medial_widths=[[]],
+        spatial_features=[featureless],
+    )
 
 
 def is_featureless(medial: Sequence[Sequence[float]]) -> bool:
     """True when samples of the medial axis lie on average within 0.04 of their fitted line
     (``LocalNode.getIsFeatureless``)."""
     pts = np.asarray(MedialSpline(medial, smooth=0.1).uniform_points(spacing=0.1))
+    if len(pts) < 2:
+        return True  # shorter than one 0.1 sample step: no feature to find
     a, b = np.polyfit(pts[:, 0], pts[:, 1], 1)
     a, b = np.round(a, 5), np.round(b, 5)
     xf = [pts[0, 0], pts[-1, 0]]

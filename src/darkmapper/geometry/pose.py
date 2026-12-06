@@ -18,7 +18,10 @@ Array = NDArray[np.float64]
 
 
 def legacy_normalize(angle: float) -> float:
-    """Angle in (-pi, pi] by repeated 2 pi steps, as the legacy ``normalizeAngle``."""
+    """Angle in (-pi, pi] by repeated 2 pi steps, as the legacy ``normalizeAngle``; inf and nan
+    give nan."""
+    if not abs(angle) < 100.0:  # inf, nan, large: modulo (the loop never ends on inf)
+        return math.pi - (math.pi - angle) % (2 * math.pi)
     while angle > math.pi:
         angle = angle - 2 * math.pi
     while angle <= -math.pi:
