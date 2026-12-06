@@ -12,9 +12,14 @@ Use the repo-root venv (`.venv`, Python 3.13); see "Development Workflow" for se
 
 ### Main Entry Points
 
-**Quick check** (probe movement, estimation without ground truth, behaviors; a few seconds). Prefer this over runs to check a change:
+**Checks** (prefer these over runs to check a change):
 ```bash
-uv run pytest tests/control
+tools/check.sh --fast                     # ruff, format check, pyright, tests not marked slow (~11 s)
+tools/check.sh                            # everything (~60 s)
+uv run pytest tests/control               # probe movement, estimation without ground truth, behaviors
+uv run pytest tests/perception/test_skeleton.py::test_extend_short_paths   # one test
+HYPOTHESIS_PROFILE=check uv run pytest tests/perception/test_perception_edges.py  # derandomized
+uv run ruff check --fix && uv run ruff format   # fix lint and formatting
 ```
 
 **Run** (`src/darkmapper/cli.py`):
@@ -155,7 +160,7 @@ Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for
 
 ### Process Pool
 
-`darkmapper.mapping.pool.map_jobs(fn, jobs)` runs the branch and particle batches on one `ProcessPoolExecutor`, created on first use and shut down at exit. Results come back in job order and worker exceptions are raised in the caller. Workers are spawned (macOS), so job functions must be module-level.
+`darkmapper.mapping.pool.map_jobs(fn, jobs)` runs the branch and particle batches on one `ProcessPoolExecutor`, created on first use and shut down at exit. Results come back in job order and worker exceptions are raised in the caller. Workers are spawned (macOS), so job functions must be module-level. A job is the keyword-argument dict of its target function (`particle_filter._displace_job`, `_localize_job`), so a misnamed field fails at the call.
 
 ## Key Algorithms
 
@@ -185,7 +190,7 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 Check changes with the tests; do not run long simulations to verify a change. `tools/check.sh` runs `ruff check`, `ruff format --check`, `pyright` and `pytest` (about 90 s); `tools/check.sh --fast` skips the tests marked `slow` (about 10 s). Install the pre-commit hook that runs `--fast` once per clone: `git config core.hooksPath .githooks`. pytest fails a test after 120 s (`pytest-timeout`), so an unbounded loop shows as a failure. `tests/test_scenario.py` calls `darkmapper.cli.run_main` in-process for a 4-node snake run and a 10-pose arm run; `tests/control` drives both robots.
 
-Edge cases: property tests use Hypothesis. `tests/conftest.py` has two profiles, selected with `HYPOTHESIS_PROFILE`: `dev` (the default, new examples each run) and `check` (derandomized, used by `tools/check.sh`). Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError` instead of hanging or returning an arbitrary value.
+Edge cases: property tests use Hypothesis. `tests/conftest.py` has two profiles, selected with `HYPOTHESIS_PROFILE`: `dev` (the default, new examples each run) and `check` (derandomized, used by `tools/check.sh`). Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError` instead of hanging or returning an arbitrary value. `LocalNode` catches it at the node boundary: a failed occupancy hull uses the posture hull, a failed skeleton uses `perception.skeleton.posture_skeleton` (the stable posture as a featureless medial axis), each with a warning naming the node. Loops that retry or iterate get a cap; a bare `raise` outside an `except` block is a Python 2 leftover (`RuntimeError: No active exception to reraise`), so raise a named exception instead. pytest-timeout uses `timeout_method = "thread"` because the signal method cannot interrupt numba code; a timeout ends the whole pytest run.
 
 Long runs: `tools/soak.py` runs `darkmapper run` per map and seed with a timeout per run (default 300 poses) and writes `runs/soak/<timestamp>/summary.json` with the status, node count, traceback and the command that reproduces each failure. It takes hours; the user runs it.
 
