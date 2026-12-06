@@ -2,7 +2,7 @@
 
 This repository contains the experimental code and simulation framework developed for my PhD dissertation research entitled, [Robot Mapping with Proprioceptive Spatial Awareness in Confined and Sensor-Challenged Environments](doc/Everist_Dissertation_2015.pdf).
 
-The project investigates how snake-like robotic probes can explore, map, and navigate through unknown confined environments when all external sensors have failed, relying solely on proprioception (joint angles and body contact) and physical interaction with the environment.
+The project investigates how robots can explore, map, and navigate through unknown confined environments when all external sensors have failed, relying on proprioception (joint angles and body contact) and physical interaction with the environment. The dissertation used a snake-like probe; the code now defaults to a holonomic base with two planar arms (see Robot Model), because the snake's locomotion did not reach the places the navigator sent it.
 
 ## Research Overview
 
@@ -29,6 +29,9 @@ The system uses a **physics-based simulator** (MuJoCo; Bullet in the original wo
 - **Dissertation Materials**: `doc/Dissertation/` - Writing Materials, incomplete
 - **Related Research Papers**: `doc/*.pdf` - Published conference/journal papers
 - **Algorithm Overview**: `doc/algorithm.txt` - High-level algorithm description
+- **Analysis Studies**: `doc/analysis/README.md` - Studies of the mapping method (arm and snake), their results, and proposed experiments X1–X8; code in `tools/analysis/`
+- **Research Guide**: `.claude/skills/proprioceptive-mapping-research/SKILL.md` - Project skill for research questions about the mapper
+- **Refactor History**: `doc/refactor-plan.md` - Phases of the port to `darkmapper` and the work after it
 - **Developer Guide**: `CLAUDE.md` - Detailed codebase documentation
 
 ## Quick Start
@@ -82,6 +85,10 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 - `--start-offset <float>`: probe start displacement
 - `--robot snake|arm`: robot (default: arm)
 - `--out <dir>`: run directory
+- `-v` / `--verbose`: log the mapping and control trace
+- `--plots`: write the debug plots and mapper snapshots
+- `--viewer`, `--realtime`, `--record <file.mp4>`, `--record-every N`: MuJoCo viewer and offscreen video
+- `--rerun spawn|<file.rrd>`: rerun.io logging
 
 ## Project Structure
 
@@ -90,8 +97,11 @@ opaque/
 ├── src/                    # All source code
 │   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors), cli (`darkmapper run`), config, data (wall maps)
 ├── tests/                 # pytest suite, fixtures recorded from bounded runs
-├── tools/                 # fixture recording and comparison, geometry benchmarks
-├── doc/                   # Dissertation, papers, presentations
+├── tools/                 # checks, fixture recording and comparison, soak runs, test maps, geometry benchmarks
+│   └── analysis/          # code of the analysis studies
+├── doc/                   # Dissertation, papers, presentations, refactor plan
+│   └── analysis/          # analysis studies and proposed experiments
+├── .claude/skills/        # research guide skill
 ├── CLAUDE.md              # Detailed developer documentation
 └── README.md              # This file
 ```
@@ -106,7 +116,15 @@ The snake robot consists of **~40 segments**, each with:
 - Contact sensors for tactile feedback
 - Simulated with **MuJoCoProbe** on `darkmapper.sim.MuJoCoSnake` (MuJoCo physics)
 
-The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another; joint errors above 0.3 rad mark contacts. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
+![Snake robot in the T-junction map](doc/images/sim_snake.png)
+
+The snake in `short_junction.txt` after 4 poses, top-down MuJoCo render. Segments are shaded from orange to red by joint error.
+
+The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another. For each heading from -90 to 90 degrees off its straight direction, the arm folds into a coil curled toward that direction, turns, and straightens joint by joint; a joint error above 0.3 rad with the arm stopped marks a contact. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
+
+![Arm robot in the T-junction map](doc/images/sim_arm.png)
+
+The arm robot in `short_junction.txt` after 10 poses, the front arm sweeping against the end wall of the tube past the side branch.
 
 ### Mapping System
 
@@ -119,11 +137,23 @@ The mapping architecture uses a sophisticated probabilistic approach:
 5. **ICP Alignment** (`darkmapper/mapping/gen_icp.py`): Iterative Closest Point for path matching
 6. **Branch Detection** (`darkmapper/mapping/branch_points.py`, `branches.py`): Identify when robot departs from known paths
 
+Each node has local raster maps in its own frame (0.05 m pixels). The occupancy map marks the area the body covered while the node was recorded (white) against unknown space (black); the obstacle map marks contacts on the boundary of that area. The snake's node covers its posture over the gait and has contacts only at its tip; the arm's node covers the base and one sweep, with contacts where the arm met the walls, and its lobe is the sweep reaching into the side branch.
+
+![Local occupancy and obstacle maps of one node per robot](doc/images/local_maps.png)
+
+The global map places each node's alpha hull (blue) at its mapped pose and fits paths through them. The walls (grey) are drawn in the map frame by the transform that takes node 0's simulator pose to its mapped pose. In these runs the snake maps one path along the main tube and does not reach the junction; the arm maps three paths, one of which turns up the side branch, and its hulls extend past the walls.
+
+![Global maps of the snake and arm runs](doc/images/global_maps.png)
+
+The figures come from two bounded runs on `short_junction.txt` and `tools/doc_figures.py`, whose docstring has the commands.
+
 **Key Concept**: Poses are organized into **paths** that branch at **junctions**. The system detects new branches when the robot explores previously unmapped areas, using spline-fitted skeletons to represent paths and ICP to align overlapping segments.
 
 ### Navigation Behaviors
 
-Hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkmapper/control/navigator.py`:
+The arm robot uses `Sweep` and `DriveTo` (`darkmapper/control/arm_behaviors.py`), run by `ArmNavigator` (`darkmapper/control/arm_navigator.py`): it sweeps a node pair per stop, drives 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends.
+
+The snake uses hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkmapper/control/navigator.py`:
 - **AdaptiveStep**: Adaptive stepping for general navigation
 - **PathStep**: Follow computed paths through the map
 - **PokeWalls**: Tactile wall exploration
@@ -132,12 +162,7 @@ Hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkma
 
 ### Parallelization
 
-The system uses Python `multiprocessing` extensively for computationally intensive operations:
-- ICP computation across pose pairs
-- Particle filter updates
-- Branch detection and path comparison
-
-Process pools are automatically cleaned up on exit.
+Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper/mapping/pool.py`), created on first use and shut down at exit. Results come back in job order, and worker exceptions are raised in the caller.
 
 ## Python 3 Migration
 
@@ -155,13 +180,13 @@ See `CLAUDE.md` for developer notes.
 
 ## Testing
 
-`tools/check.sh` runs ruff, the format check, pyright and pytest (about 90 s); `tools/check.sh --fast` skips the slow tests (about 10 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, both robots in the test maps (`tests/control`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it.
+`tools/check.sh` runs ruff, the format check, pyright and pytest (about 70 s); `tools/check.sh --fast` skips the slow tests (about 20 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, both robots in the test maps (`tests/control`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it. Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError`; a node whose hull or skeleton fails falls back to its posture, with a warning.
 
 ## Known Limitations
 
-- **Visualization**: the legacy code runs headless; the new `darkmapper` package will use the MuJoCo viewer and rerun.io (see `doc/refactor-plan.md`).
 - **Ported geometry**: the alpha shape and medial axis are Python ports of the CGAL and OpenCV versions. The alpha shape returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
-- **Runtime coverage**: bounded runs cover 12 nodes on the junction map and path following on the dead-end map (`src/darkmapper/data/short_dead_end.txt`). With the arm robot, 10 poses on `short_junction.txt` reach branching.
+- **Runtime coverage**: bounded runs cover 12 nodes on the junction map and path following on the dead-end map (`src/darkmapper/data/short_dead_end.txt`). With the arm robot, 10 poses on `short_junction.txt` reach branching: the side branch becomes a second path at the third stop, the branch node moves at the fourth and the paths merge at the fifth; whether the merged map keeps the T topology is open (experiment X2 in `doc/analysis/proposed_experiments.md`).
+- **Snake locomotion**: the snake does not reach the places the navigator sends it, which is why the arm robot replaced it as the default.
 
 ## Citation
 

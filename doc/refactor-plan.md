@@ -224,6 +224,29 @@ The snake does not reach the places the navigator sends it, so bounded runs did 
 7. Two arms: a back arm on the back edge of the base, pointing backward, as the snake's back half; the front arm moved to the front edge. The forward node is the front arm's sweep and the backward node the back arm's, each over -90 to 90 degrees off its arm's straight direction, so the robot no longer turns one arm round to probe behind. `DriveTo` holds the starting yaw (a zero yaw-rate command let arm contacts turn the base 0.2 rad). Two mapper fixes for odometry bodies: displacement starts every particle from the mapped pose of the previous pair, not each particle's own copy (spread along the path at initialization, which with all particle weights 0 placed the pair at an arbitrary particle's pose), and the path fit after displacement is limited like localization; the limit is 0.05 m (`particle_filter.ODOM_LOCALIZE_LIMIT`). On the dead-end map (start 0.4 m back, since the 1.02 m front arm reaches the end wall from the default start) mapped poses stay within 0.08 m of the simulator poses for 10 poses. On the T-junction map the side branch becomes a second path at the third stop, ending 0.8 m up the branch; at the fourth stop the mapper moves the branch node 0.4 m and the paths are merged at the fifth. Snake fixtures are identical.
 
 Not done: one node per stop, and arm fixtures in `record_fixtures.py` (it records the snake's posture sequence); the scenario test checks the arm run instead.
+8. Sweep coil direction (#24): every coil curled counter-clockwise, so for headings on the arm's left the coiled end slid backward across the base into the other arm's side, 0.61 m past the base centre. The coil now curls toward the arm's straight direction; each arm stays within 0.05 m past the base centre, and a test checks both arms.
+
+### Robustness (#25, #26, #28)
+
+An unbounded arm run failed at node 226 on a 3-pixel skeleton path; this section bounds the failure modes found by that run and by property tests.
+
+1. Short skeleton paths (#25): `_extend` read `path[4]`, so paths of 3 or 4 pixels raised `IndexError`. It now uses the steps the path has; paths of 5 or more pixels give the same result.
+2. Guardrails (#26): `tools/check.sh` (ruff, format check, pyright, pytest; `--fast` skips tests marked `slow`) and a pre-commit hook in `.githooks`; pytest-timeout at 120 s per test with the thread method, because the signal method cannot interrupt numba code; Hypothesis with a random `dev` profile and a derandomized `check` profile; `tools/soak.py` for long runs per map and seed; `darkmapper.errors.DegenerateInputError`.
+3. Perception and geometry (#28): Hypothesis edge tests (`tests/geometry/test_geometry_edges.py`, `tests/perception/test_perception_edges.py`) failed 11 of 12 on degenerate inputs, 5 by hanging. Angle wraps, `alpha_shape`, `principal_axes`, `alpha_hull`, the curve and skeleton helpers now raise `DegenerateInputError` or return a defined result. `LocalNode` falls back to the posture hull or `posture_skeleton` for a failed node, with a warning.
+4. Mapping and estimation (#28): particle sampling and resampling loops are bounded; `computeSkeletonFromImage` stops after 10 hull tries; departure and splice scans have explicit bounds; `findClosestPointWithAngle` returns an infinite distance instead of raising, so three `except Exception: pass` blocks are gone; 39 bare `raise` statements outside an `except` raise named `RuntimeError`s; particle jobs are keyword dicts. `tests/test_mapping_edges.py` covers them.
+
+Snake 4-node and dead-end fixtures are identical after each item; arm 10-pose runs on the junction and dead-end maps finish.
+
+### Analysis studies (#29, #30)
+
+Studies of the mapping method, outside the package: `doc/analysis/` (reports, validation notes, exported results; index in `doc/analysis/README.md`) and `tools/analysis/` (code, excluded from ruff, with its own dependencies).
+
+- `arm/holonomic_mapping_transition.md`: the 2015 dissertation method traced through the current arm code, at `611f070`.
+- `snake/self_occupancy/`: replay of sampled snake footprints against the raster and alpha hull, at `12e51e1`. The alpha hull added 0.454 m² beyond the footprint union and dropped 0.050 m² of it.
+- `snake/tube_mapping_2009/`: a synthetic model of the 2009 contour method with a slip law, exploratory; its README states the scope.
+- `proposed_experiments.md`: X1–X8, none implemented (odometry against map-fit placement, T-junction topology over time, base footprint, arm alpha-hull accounting, heading in the odometry guard, lateral offset, navigation on a saved map, the tube registration model).
+
+The project skill `.claude/skills/proprioceptive-mapping-research/` is the guide for research questions about the mapper.
 
 ## Risks
 
@@ -234,6 +257,5 @@ Not done: one node per stop, and arm fixtures in `record_fixtures.py` (it record
 
 ## Open Questions
 
-- Minimum Python version (3.12 or 3.13).
-- Visualization: rerun.io plus the MuJoCo viewer, or matplotlib only.
-- Whether to keep the legacy branch runnable after Phase 9 for comparison runs.
+- Settled: Python 3.13; visualization is the MuJoCo viewer, rerun.io and matplotlib debug plots; the legacy tree is kept as the `legacy-py3` and `legacy-final` tags, not as a runnable branch.
+- Open research questions are in `doc/analysis/proposed_experiments.md`.
