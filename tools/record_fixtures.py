@@ -3,16 +3,24 @@
 Runs ``darkmapper.cli`` in-process for a short scenario (max_poses 3, which stops after 4 nodes)
 inside a temporary directory, then writes:
 
-    tests/fixtures/posture_sequence.npz  joint angles, commands, ground-truth joint poses per sample
+    tests/fixtures/posture_sequence.npz  joint angles, commands, ground-truth joint (snake) or
+                                         link (arm) poses per sample
     tests/fixtures/nodes.npz             per-node posture, alpha hull, medial axis, GPAC pose,
                                          spatial feature points, occupancy/sweep/obstacle maps
     tests/fixtures/icp.npz               inputs and outputs of gen_icp.overlapICP_GPU2 calls
     tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses,
                                          particle poses, weights, splices and member paths
+    tests/fixtures/perception.pkl.gz     per node, map events and perception outputs (snake only:
+                                         the events replay through the snake's joint chain)
 
 Usage (about 20 s, 180 s cap):
 
     .venv/bin/python tools/record_fixtures.py [--out DIR] [--max-poses N]
+    .venv/bin/python tools/record_fixtures.py --robot arm --max-poses 5 --out tests/fixtures/arm \
+        --map src/darkmapper/data/short_junction.txt
+
+--robot arm samples once per simulator step of the arm, so moving the step call between control
+code and the run loop does not shift the samples.
 
 --out writes elsewhere, for example to compare a run against the committed fixtures. --max-poses
 sets a longer run (10 takes about a minute); the time limit grows with it.
@@ -59,8 +67,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
     parser.add_argument("--max-poses", type=int, default=3, help="stop after this many nodes (+1)")
     parser.add_argument("--map", default="", help="wall map file (default: the junction map)")
+    parser.add_argument("--robot", choices=("snake", "arm"), default="snake", help="robot")
     opts = parser.parse_args()
     out = opts.out.resolve()
+    map_file = str(Path(opts.map).resolve()) if opts.map else ""  # before the chdir below
 
     workdir = tempfile.mkdtemp(prefix="darkmapper_fixtures_")
     os.chdir(workdir)  # the mapper writes plots and save files into the cwd
@@ -90,31 +100,10 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, _navigator, _walls = cli.build(
-        RunConfig(max_poses=opts.max_poses, map_file=opts.map, robot_type="snake")
+    probe, navigator, _walls = cli.build(
+        RunConfig(max_poses=opts.max_poses, map_file=map_file, robot_type=opts.robot)
     )
-
-    samples: dict[str, list[np.ndarray]] = {
-        "frame": [],
-        "joints": [],
-        "commands": [],
-        "gnd_poses": [],
-    }
-    orig_frame = probe.frameStarted
-    frame_count = [0]
-
-    def recording_frame() -> None:
-        orig_frame()
-        frame_count[0] += 1
-        if frame_count[0] % SAMPLE_EVERY == 0:
-            n = probe.getNumJoints()
-            samples["frame"].append(np.asarray(frame_count[0]))
-            samples["joints"].append(np.array([probe.getServo(i) for i in range(n)]))
-            samples["commands"].append(np.array([probe.getServoCmd(i) for i in range(n)]))
-            gnd = [probe.getActualJointPose(i) for i in range(n + 1)]
-            samples["gnd_poses"].append(np.array(gnd))
-
-    probe.frameStarted = recording_frame
+    samples, frame_count, robot_info = _record_postures(probe, navigator, opts.robot)
 
     signal.signal(signal.SIGALRM, _timeout)
     signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
@@ -125,7 +114,7 @@ def main() -> None:
         signal.alarm(0)
     print(f"run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")
 
-    map_user = probe.control.mapGraph
+    map_user = navigator.mapGraph
     out.mkdir(parents=True, exist_ok=True)
 
     np.savez_compressed(
@@ -134,8 +123,7 @@ def main() -> None:
         joints=np.stack(samples["joints"]),
         commands=np.stack(samples["commands"]),
         gnd_poses=np.stack(samples["gnd_poses"]),
-        seg_length=np.asarray(probe.segLength),
-        num_segs=np.asarray(probe.numSegs),
+        **robot_info,
     )
 
     pose_data = map_user.mapAlgorithm.poseData
@@ -209,13 +197,68 @@ def main() -> None:
         state[h + "particle_splice"] = np.array([repr(p.spliceName) for p in particles])
         state[h + "particle_paths"] = np.array([repr(p.memberPaths) for p in particles])
     np.savez_compressed(out / "map_state.npz", **state)
-    _write_perception(out, map_user, perception_inputs)
+    if opts.robot == "snake":
+        _write_perception(out, map_user, perception_inputs)
 
     print(
         f"wrote fixtures to {out}: {len(node_ids)} nodes, {len(icp_calls)} ICP calls, "
         f"{len(hyp_ids)} map hypotheses, {len(samples['frame'])} posture samples"
     )
     print(f"run output left in {workdir}")
+
+
+def _record_postures(
+    probe: Any, navigator: Any, robot: str
+) -> tuple[dict[str, list[np.ndarray]], list[int], dict[str, np.ndarray]]:
+    """Wrap the robot so that every SAMPLE_EVERY-th frame records joint angles, joint commands
+    and ground-truth poses. Returns the sample lists, the frame counter and constant fields."""
+    samples: dict[str, list[np.ndarray]] = {
+        "frame": [],
+        "joints": [],
+        "commands": [],
+        "gnd_poses": [],
+    }
+    frame_count = [0]
+
+    def sample(joints: Any, commands: Any, gnd: Any) -> None:
+        samples["frame"].append(np.asarray(frame_count[0]))
+        samples["joints"].append(np.asarray(joints, float))
+        samples["commands"].append(np.asarray(commands, float))
+        samples["gnd_poses"].append(np.asarray(gnd, float))
+
+    if robot == "arm":
+        arm = navigator.arm
+        orig_step = arm.step
+
+        def recording_step() -> None:
+            orig_step()
+            frame_count[0] += 1
+            if frame_count[0] % SAMPLE_EVERY == 0:
+                sample(arm.arm_angles(), arm.arm_targets(), arm.link_poses())
+
+        arm.step = recording_step
+        info = {
+            "link_length": np.asarray(arm.params.link_length),
+            "num_joints": np.asarray(arm.params.num_joints),
+        }
+        return samples, frame_count, info
+
+    orig_frame = probe.frameStarted
+
+    def recording_frame() -> None:
+        orig_frame()
+        frame_count[0] += 1
+        if frame_count[0] % SAMPLE_EVERY == 0:
+            n = probe.getNumJoints()
+            sample(
+                [probe.getServo(i) for i in range(n)],
+                [probe.getServoCmd(i) for i in range(n)],
+                [probe.getActualJointPose(i) for i in range(n + 1)],
+            )
+
+    probe.frameStarted = recording_frame
+    info = {"seg_length": np.asarray(probe.segLength), "num_segs": np.asarray(probe.numSegs)}
+    return samples, frame_count, info
 
 
 def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
@@ -228,12 +271,17 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
 
     orig_update = LocalNode.update
 
+    def joints(body: Any) -> list[float]:
+        # the snake's servo angles; the arm's joint angles (not replayable by LocalMaps)
+        values = body._servos() if hasattr(body, "_servos") else body.arm.arm_angles()
+        return [float(v) for v in values]
+
     def update(self: Any) -> None:
         # stabilizeRootPose, run inside update, reads this posture
         posture = self.body.posture([0.0, 0.0, 0.0])
         orig_update(self)
         data = {
-            "servos": [float(v) for v in self.body._servos()],
+            "servos": joints(self.body),
             "root_pose": list(map(float, self.rootPose)),
             "root_node": int(self.rootNode),
             "posture": posture,
@@ -244,7 +292,7 @@ def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
 
     def contact(self: Any, direction: bool) -> None:
         data = {
-            "servos": [float(v) for v in self.body._servos()],
+            "servos": joints(self.body),
             "root_node": int(self.rootNode),
             "is_front": bool(direction),
         }
@@ -286,9 +334,9 @@ def _write_perception(out: Path, map_user: Any, inputs: dict[int, list[tuple[str
             "params": {
                 "pixel_size": node.pixelSize,
                 "map_size": node.mapSize,
-                "seg_length": node.segLength,
-                "seg_width": node.probe.segWidth,
-                "num_segs": node.numSegs,
+                "seg_length": node.body.seg_length,
+                "seg_width": node.body.seg_width,
+                "num_segs": len(node.localPosture) + 1,
                 "face_dir": bool(node.faceDir),
                 "travel_dir": bool(node.travelDir),
                 "use_bloom": bool(node.useBloom),
