@@ -210,38 +210,24 @@ class BayesMapper:
 
             for pID, currHyp in hypSet.items():
                 # merge a shoot if it does not diverge
-                if False:
-                    if 1 in list(currHyp.pathClasses.keys()):
-                        currHyp.mergePath(1)
-                        currHyp.generatePaths()
-                        drawPoseParticles(currHyp)
-
-                else:
-                    isSubsumed = False
+                isSubsumed = False
+                logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+                for val in list(currHyp.branchDivergeCount.values()):
+                    if val >= 2:
+                        isSubsumed = True
+                while isSubsumed:
                     logger.debug("%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount)
+                    list(currHyp.branchDivergeCount.keys())
+                    for pathID, divergeCount in currHyp.branchDivergeCount.items():
+                        if divergeCount >= 2:
+                            currHyp.mergePath(pathID)
+                            currHyp.generatePaths()
+                            drawPoseParticles(currHyp)
+                            break
+                    isSubsumed = False
                     for val in list(currHyp.branchDivergeCount.values()):
                         if val >= 2:
                             isSubsumed = True
-
-                    while isSubsumed:
-                        logger.debug(
-                            "%s %s %s", pID, "branchDivergeCount:", currHyp.branchDivergeCount
-                        )
-
-                        list(currHyp.branchDivergeCount.keys())
-
-                        for pathID, divergeCount in currHyp.branchDivergeCount.items():
-                            if divergeCount >= 2:
-                                currHyp.mergePath(pathID)
-                                currHyp.generatePaths()
-                                drawPoseParticles(currHyp)
-
-                                break
-
-                        isSubsumed = False
-                        for val in list(currHyp.branchDivergeCount.values()):
-                            if val >= 2:
-                                isSubsumed = True
 
                 # evaluate the map integrity
                 currHyp.computeEval()

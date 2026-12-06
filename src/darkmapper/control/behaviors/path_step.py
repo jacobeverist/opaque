@@ -537,47 +537,9 @@ class PathStep(Behavior):
 
             logger.debug("%s %s %s %s", "anchor errors =", err1, err2, err3)
 
-            if False:
-                # TODO
-                # if the anchor failed, increment the splice joint higher
-
-                # if self.direction:
-                # 	self.spliceJoint = 7
-                # else:
-                # 	self.spliceJoint = 31
-
-                # if we've exhausted too many joints, lets just quit with what we have
-                if self.direction and self.spliceJoint >= 15:
-                    self.frontAnchoringDone = True
-                elif not self.direction and self.spliceJoint <= 23:
-                    self.frontAnchoringDone = True
-
-                else:
-                    if self.direction:
-                        self.spliceJoint += 2
-                    else:
-                        self.spliceJoint -= 2
-
-                    self.mask = [0.0 for i in range(0, 40)]
-                    self.count = 0
-
-                    self.minAmp = 0.0
-                    self.maxAmp = 0.0
-                    self.ampInc = 0.04
-                    self.currPeak = 0
-
-                    self.lastSpliceAngle = 0.0
-                    self.frontAnchorFit = 0
-                    self.frontCurve = 0
-                    self.adaptiveCurve = 0
-                    self.concertinaFit = 0
-
-                    self.computeCurve()
-
-            else:
-                # Front anchoring is done!
-                # we're done with this behavior. go to concertina gait
-                self.frontAnchoringDone = True
+            # Front anchoring is done!
+            # we're done with this behavior. go to concertina gait
+            self.frontAnchoringDone = True
 
             # reset everything to default values
             self.minAmp = 0.0

@@ -1352,32 +1352,9 @@ def drawPoseParticles(mapState):
         yP = []
         for pathID in allPathIDs:
             if pathID != 0:
-                if False:
-                    probDist = part.junctionData[pathID]["probDist"]
-                    part.junctionData[pathID]["branchPoseDist"]
-                    controlPoseDist = part.junctionData[pathID]["controlPoseDist"]
-
-                    # FIXME:  convert to control matrix and local controls
-
-                    maxProb = -1e100
-                    maxIndex = 0
-                    for k in range(len(probDist)):
-                        modPose0 = deepcopy(controlPoseDist[k])
-
-                        xP.append(modPose0[0])
-                        yP.append(modPose0[1])
-
-                        if probDist[k] > maxProb:
-                            maxProb = probDist[k]
-                            maxIndex = k
-
-                    modPose0 = deepcopy(controlPoseDist[maxIndex])
-                    modPose0 = deepcopy(part.junctionData[pathID]["controlPose"])
-
-                else:
-                    modPose0 = deepcopy(controlPoses_G[pathID])
-                    xP.append(modPose0[0])
-                    yP.append(modPose0[1])
+                modPose0 = deepcopy(controlPoses_G[pathID])
+                xP.append(modPose0[0])
+                yP.append(modPose0[1])
 
         poseOrigin1 = Pose(hypPose1)
 

@@ -22,8 +22,6 @@ logger = logging.getLogger(__name__)
 
 random.seed(0)
 
-MAX_NODES = 60
-
 
 class RunFinished(Exception):
     """Raised when the map has more than max_poses nodes; ends the run (darkmapper.cli.run)."""
@@ -1038,21 +1036,6 @@ class TestNavigation(SnakeControl):
                         else:
                             self.travelDir = not self.localPathDirection
                         return True
-
-                    # elif self.distCount >= 2:
-                # elif self.distCount >= 1:
-                elif False:
-                    logger.debug(
-                        "%s %s %s %s",
-                        "changing direction from",
-                        self.localDirection,
-                        "to",
-                        not self.localDirection,
-                    )
-                    # if we're going the wrong way, reverse our direction
-                    self.localDirection = not self.localDirection
-                    self.lastDist1 = 1e100
-                    self.distCount = 0
 
             faceDir = True
             self.mapGraph.newNode(faceDir, self.localPathDirection)

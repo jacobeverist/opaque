@@ -1,0 +1,3 @@
+#!/bin/sh
+# Fast checks before each commit. Install once per clone: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/tools/check.sh" --fast

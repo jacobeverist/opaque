@@ -100,7 +100,7 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 **Geometry** (`src/darkmapper/geometry/`, phase 5): replaces the Cython modules (`transform`, `stability`, `reference`, `func`, `icp`, `nelminICP`) and the vendored `graph`, `pca_module`, `alphamod` and `medialaxis`. No compiled extension remains.
 - `se2.py`, `chain.py` (joint chain poses, numba), `polygons.py` (`in_convex_quad`, `alpha_shape`), `skeleton.py` (medial axis thinning), `graph.py` (python-graph interface, heap MST and Dijkstra with python-graph's tie order), `pca.py` (NIPALS principal axes, same iteration as `nipals_mat`), `icp.py` (match pairs, match cost and Nelder-Mead ICP, numba).
 - `src/darkmapper/perception/stability.py`: joint stability windows (numba).
-- `src/darkmapper/perception/` (phase 6): `local_maps.py` (node occupancy, sweep, boundary and obstacle maps as uint8 arrays indexed [y, x]), `hull.py` (alpha hulls), `posture.py` (GPAC frame, root pose stabilization), `curves.py` (`SplineFit`/`StableCurve` subset), `skeleton.py` (medial axis, widths, spatial features, bowtie and featureless tests), `io.py` (node JSON and PNG maps). `geometry/pose.py` is the legacy `Pose` arithmetic, vectorized. All match the legacy outputs bitwise on `tests/fixtures/perception.pkl.gz`; keep the arithmetic order when changing them (elementwise products, `np.sum` where the legacy code summed numpy scalars).
+- `src/darkmapper/perception/` (phase 6): `local_maps.py` (node occupancy, sweep, boundary and obstacle maps as uint8 arrays indexed [y, x]), `hull.py` (alpha hulls), `posture.py` (GPAC frame, root pose stabilization), `curves.py` (`SplineFit`/`StableCurve` subset), `skeleton.py` (medial axis, widths, spatial features, bowtie and featureless tests), `io.py` (node JSON and PNG maps). `geometry/pose.py` is the legacy `Pose` arithmetic, vectorized. They matched the legacy outputs bitwise on `tests/fixtures/perception.pkl.gz` when ported. Matching the legacy code is no longer required: a change may alter results when it fixes or improves something, and then re-records the fixtures (see Testing).
 - Legacy adapters: `darkmapper/mapping/icp_compat.py` (old `icp`/`nelminICP` names and signatures), `darkmapper/mapping/functions.py` (`doAlpha`, `computeMedialAxis`), `darkmapper/estimation/ref_node.py`.
 - The Cython code existed because these functions were bottlenecks. Replacements were benchmarked against it on recorded inputs (`tools/bench_geometry.py`, needs a checkout from before phase 5 for the legacy column) and kept at or below its time per call. numba kernels use `cache=True`; the first call in a process loads the cache (about 0.1 s).
 
@@ -140,7 +140,7 @@ Dependencies are in `pyproject.toml` (`uv sync`).
 **Migration Status:**
 - `2to3` conversion of `src/` (2025).
 - All 235 non-vendored `.py` files compile on Python 3.13.
-- `darkmapper run` runs 12 nodes on the junction map (`--max-poses 10`). On `src/darkmapper/data/short_dead_end.txt` (written by `tools/make_test_maps.py`) the probe reaches the dead end within 10 poses and the navigator plans and follows a path. Branching (`MapState.copy`, junctions, path merging) has not been reached in a bounded run and may hit further Python 2/3 differences.
+- `darkmapper run` runs 12 nodes on the junction map (`--max-poses 10`). On `src/darkmapper/data/short_dead_end.txt` (written by `tools/make_test_maps.py`) the probe reaches the dead end within 10 poses and the navigator plans and follows a path. With the arm robot, 10 poses on `short_junction.txt` reach branching (a second path, `MapState.copy`, path merging).
 
 Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for these when a new runtime error appears):
 - Mixed tabs/spaces: expand leading whitespace at 8 columns (Python 2 tab width), not 4.
@@ -183,9 +183,13 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
-Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` calls `darkmapper.cli.run_main` for `--max-poses 3` in-process and copies the map hypothesis, `tests/control` drives the probe).
+Check changes with the tests; do not run long simulations to verify a change. `tools/check.sh` runs `ruff check`, `ruff format --check`, `pyright` and `pytest` (about 90 s); `tools/check.sh --fast` skips the tests marked `slow` (about 10 s). Install the pre-commit hook that runs `--fast` once per clone: `git config core.hooksPath .githooks`. pytest fails a test after 120 s (`pytest-timeout`), so an unbounded loop shows as a failure. `tests/test_scenario.py` calls `darkmapper.cli.run_main` in-process for a 4-node snake run and a 10-pose arm run; `tests/control` drives both robots.
 
-`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap; `--max-poses N` and `--map ABS_PATH` record other bounded runs, e.g. 10 poses on the dead-end map, about 60 s). The refactor plan is in `doc/refactor-plan.md`.
+Edge cases: property tests use Hypothesis. `tests/conftest.py` has two profiles, selected with `HYPOTHESIS_PROFILE`: `dev` (the default, new examples each run) and `check` (derandomized, used by `tools/check.sh`). Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError` instead of hanging or returning an arbitrary value.
+
+Long runs: `tools/soak.py` runs `darkmapper run` per map and seed with a timeout per run (default 300 poses) and writes `runs/soak/<timestamp>/summary.json` with the status, node count, traceback and the command that reproduces each failure. It takes hours; the user runs it.
+
+`tests/fixtures/*.npz` and `perception.pkl.gz` are regression baselines, first recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To see whether a change alters a bounded run, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. A difference is not a failure: when the change is meant to alter results, re-record the fixtures and give the reason in the commit message. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap; `--max-poses N` and `--map ABS_PATH` record other bounded runs, e.g. 10 poses on the dead-end map, about 60 s). The refactor plan is in `doc/refactor-plan.md`.
 
 
 ## Documentation
@@ -198,7 +202,6 @@ Dissertation materials: `doc/Dissertation/`
 
 - The camera follows segment 9 of the robot during visualization
 - Default test environment is the junction map in `src/darkmapper/data/`
-- MAX_NODES in TestNavigation is set to 60 (configurable: 60/100/300)
 - Default recursion limit is 10000 for deep mapping computations
 - `random` is seeded with 0 in `navigator.py`; `DARKMAPPER_SEED` seeds the particle draws
 - Runtime coverage is the tests plus bounded runs of `darkmapper run` (see Migration Status)

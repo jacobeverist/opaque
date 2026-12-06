@@ -174,7 +174,6 @@ def getMultiDeparturePoint(
         pass
 
     frontDepI = currI
-    frontPoint = [frontDepI, distances[frontDepI]]
 
     frontAngleRefI = frontDepI
     while distances[frontAngleRefI] < DEP_DIST:
@@ -216,7 +215,6 @@ def getMultiDeparturePoint(
         pass
 
     backDepI = len(distances) - currI
-    backPoint = [backDepI, distances[backDepI]]
 
     backAngleRefI = backDepI
     while distances[backAngleRefI] < DEP_DIST:
@@ -328,38 +326,6 @@ def getMultiDeparturePoint(
 
     # sum of closest points on front and back
     # select the one with minimal cost
-
-    if False:
-        pylab.clf()
-        xP = list(range(len(points2_offset)))
-        yP = distances
-        pylab.plot(xP, yP, color="b")
-
-        yP = foreAngDiffs
-        pylab.plot(xP, yP, color="r")
-
-        yP = backAngDiffs
-        pylab.plot(xP, yP, color="g")
-
-        if maxFront > 0.5:
-            xP = [frontPoint[0]]
-            yP = [frontPoint[1]]
-            pylab.scatter(xP, yP, color="b")
-
-        if maxBack > 0.5:
-            xP = [backPoint[0]]
-            yP = [backPoint[1]]
-            pylab.scatter(xP, yP, color="b")
-
-        pylab.xlim(0, 200)
-        pylab.ylim(0, 2)
-        # pylab.title("%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%1.2f,%d,%d,%d,%d" %
-        # (frontSum,backSum,frontAvg,backAvg,frontI,backI,max1,max2,d1[max1],d2[max2]))
-        pylab.title(
-            "nodeID %d: %1.2f %1.2f %d %d %d %d %1.2f"
-            % (nodeID, maxFront, maxBack, len(pathPoints), max1, max2, maxContig, overlapSum)
-        )
-        pylab.savefig("multi_distances_%04u.png" % pathPlotCount)
 
     if plotIter:
         pylab.clf()
