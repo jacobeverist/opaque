@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 
 from darkmapper import config
-from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
-from darkmapper.control.arm_body import NUM_POSTURE, ArmBody, ArmGroundTruth
-from darkmapper.control.arm_navigator import observe
 from darkmapper.mapping.local_node import LocalNode
 from darkmapper.robot import Observation
+from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
+from darkmapper.robots.arm.body import NUM_POSTURE, ArmBody, ArmGroundTruth
+from darkmapper.robots.arm.navigator import observe
 from darkmapper.sim.mujoco_arm import MuJoCoArm
 
 WALLS = config.load_walls(str(Path(config.__file__).parent / "data" / "short_dead_end.txt"))

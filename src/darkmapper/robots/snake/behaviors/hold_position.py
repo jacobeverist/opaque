@@ -1,6 +1,6 @@
 from math import pi
 
-from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 
 class HoldPosition(Behavior):

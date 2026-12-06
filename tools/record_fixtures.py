@@ -100,10 +100,10 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, navigator, _walls = cli.build(
+    navigator = cli.build(
         RunConfig(max_poses=opts.max_poses, map_file=map_file, robot_type=opts.robot)
     )
-    samples, frame_count, robot_info = _record_postures(probe, navigator, opts.robot)
+    samples, frame_count, robot_info = _record_postures(navigator, opts.robot)
 
     signal.signal(signal.SIGALRM, _timeout)
     signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
@@ -208,7 +208,7 @@ def main() -> None:
 
 
 def _record_postures(
-    probe: Any, navigator: Any, robot: str
+    navigator: Any, robot: str
 ) -> tuple[dict[str, list[np.ndarray]], list[int], dict[str, np.ndarray]]:
     """Wrap the robot so that every SAMPLE_EVERY-th frame records joint angles, joint commands
     and ground-truth poses. Returns the sample lists, the frame counter and constant fields."""
@@ -243,6 +243,7 @@ def _record_postures(
         }
         return samples, frame_count, info
 
+    probe = navigator.probe
     orig_frame = probe.frameStarted
 
     def recording_frame() -> None:

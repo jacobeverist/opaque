@@ -1,7 +1,7 @@
 from copy import copy
 from typing import Any
 
-from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 
 class Transition(Behavior):

@@ -1,8 +1,8 @@
 from copy import copy
 from math import cos, pi
 
-from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.transition import Transition
+from darkmapper.robots.snake.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.transition import Transition
 
 
 class AnchorTransition(Behavior):

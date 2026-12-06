@@ -20,11 +20,10 @@ from typing import Any
 
 import numpy as np
 
-from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
-from darkmapper.control.arm_body import ArmBody, ArmGroundTruth
-from darkmapper.control.navigator import RunFinished
 from darkmapper.mapping.map_user import MapUser
-from darkmapper.robot import GroundTruth, Observation
+from darkmapper.robot import GroundTruth, Observation, RunFinished
+from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
+from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +77,8 @@ def observe(
 class ArmNavigator:
     def __init__(self, arm: Any, walls: list, cfg: Any):
         self.arm = arm
+        self.sim = arm  # the MuJoCo model the viewer and recorder show
+        self.camera_body = 0  # the base
         self.body = ArmBody(arm)
         self.truth = ArmGroundTruth(arm, self.body, walls)
         self.cfg = cfg

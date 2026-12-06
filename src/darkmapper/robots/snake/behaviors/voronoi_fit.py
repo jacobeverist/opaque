@@ -2,7 +2,7 @@ from copy import copy
 from math import floor, sqrt
 
 from darkmapper import output as run_output
-from darkmapper.control.behaviors.spline_fit import SplineFit
+from darkmapper.robots.snake.behaviors.spline_fit import SplineFit
 
 
 class VoronoiFit:

@@ -3,14 +3,14 @@ from copy import copy
 from math import cos, fabs, pi, sin, sqrt
 from typing import Any
 
-from darkmapper.control.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
-from darkmapper.control.behaviors.back_concertina_curve import BackConcertinaCurve
-from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.fast_local_curve_fit import FastLocalCurveFit
-from darkmapper.control.behaviors.front_anchor_fit import FrontAnchorFit
-from darkmapper.control.behaviors.hold_slide_transition import HoldSlideTransition
-from darkmapper.control.behaviors.hold_transition import HoldTransition
 from darkmapper.mapping.functions import closestSegPoint
+from darkmapper.robots.snake.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
+from darkmapper.robots.snake.behaviors.back_concertina_curve import BackConcertinaCurve
+from darkmapper.robots.snake.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.fast_local_curve_fit import FastLocalCurveFit
+from darkmapper.robots.snake.behaviors.front_anchor_fit import FrontAnchorFit
+from darkmapper.robots.snake.behaviors.hold_slide_transition import HoldSlideTransition
+from darkmapper.robots.snake.behaviors.hold_transition import HoldTransition
 
 logger = logging.getLogger(__name__)
 

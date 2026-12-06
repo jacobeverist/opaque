@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 
 from darkmapper.config import RunConfig, load_walls
-from darkmapper.control.behaviors.front_extend import FrontExtend
-from darkmapper.control.behaviors.hold_position import HoldPosition
-from darkmapper.control.probe import MuJoCoProbe
 from darkmapper.estimation.contacts import AverageContacts
+from darkmapper.robots.snake.behaviors.front_extend import FrontExtend
+from darkmapper.robots.snake.behaviors.hold_position import HoldPosition
+from darkmapper.robots.snake.probe import MuJoCoProbe
 
 STATE: dict[str, Any] = {}
 

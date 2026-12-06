@@ -1,8 +1,8 @@
 from typing import Any
 
-from darkmapper.control.behaviors.anchor import Anchor
-from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.curl import Curl
+from darkmapper.robots.snake.behaviors.anchor import Anchor
+from darkmapper.robots.snake.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.curl import Curl
 
 
 class PokeWalls(Behavior):

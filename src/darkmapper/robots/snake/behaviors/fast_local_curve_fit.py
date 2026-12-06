@@ -4,8 +4,8 @@ from typing import Any
 
 from numpy import arange
 
-from darkmapper.control.behaviors.behavior import Behavior
 from darkmapper.mapping.functions import LeftOnEdge
+from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 fastLocalNodeCount = 0
 

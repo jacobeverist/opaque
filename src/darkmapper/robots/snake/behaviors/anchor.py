@@ -1,6 +1,6 @@
 from math import cos, pi
 
-from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 
 class Anchor(Behavior):

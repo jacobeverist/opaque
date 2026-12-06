@@ -3,7 +3,7 @@ from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
 from typing import Any
 
-from darkmapper.control.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 logger = logging.getLogger(__name__)
 

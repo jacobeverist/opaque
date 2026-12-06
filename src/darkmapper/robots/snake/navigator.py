@@ -6,25 +6,22 @@ from enum import IntEnum
 from math import sqrt
 from typing import Any
 
-from darkmapper.control.behaviors.adaptive_step import AdaptiveStep
-from darkmapper.control.behaviors.anchor_transition import AnchorTransition
-from darkmapper.control.behaviors.front_extend import FrontExtend
-from darkmapper.control.behaviors.hold_position import HoldPosition
-from darkmapper.control.behaviors.hold_transition import HoldTransition
-from darkmapper.control.behaviors.path_step import PathStep
-from darkmapper.control.behaviors.poke_walls import PokeWalls
-from darkmapper.control.snake_body import SnakeBody, SnakeGroundTruth
-from darkmapper.control.snake_control import SnakeControl
 from darkmapper.estimation.contacts import AverageContacts
 from darkmapper.mapping.map_user import MapUser
+from darkmapper.robot import RunFinished
+from darkmapper.robots.snake.behaviors.adaptive_step import AdaptiveStep
+from darkmapper.robots.snake.behaviors.anchor_transition import AnchorTransition
+from darkmapper.robots.snake.behaviors.front_extend import FrontExtend
+from darkmapper.robots.snake.behaviors.hold_position import HoldPosition
+from darkmapper.robots.snake.behaviors.hold_transition import HoldTransition
+from darkmapper.robots.snake.behaviors.path_step import PathStep
+from darkmapper.robots.snake.behaviors.poke_walls import PokeWalls
+from darkmapper.robots.snake.body import SnakeBody, SnakeGroundTruth
+from darkmapper.robots.snake.snake_control import SnakeControl
 
 logger = logging.getLogger(__name__)
 
 random.seed(0)
-
-
-class RunFinished(Exception):
-    """Raised when the map has more than max_poses nodes; ends the run (darkmapper.cli.run)."""
 
 
 class NavState(IntEnum):
@@ -89,6 +86,7 @@ class TestNavigation(SnakeControl):
         # pose estimation
         # the probe has not moved yet: its placement defines the map frame
         self.insertionPose = self.probe.getActualJointPose(19)
+        self.mapGraph: Any = None  # the MapUser, made when the estimator is ready
         self.body = SnakeBody(self.probe, None)
         self.truth = SnakeGroundTruth(self.probe)
         self.contacts = AverageContacts(self.probe, self.insertionPose)
@@ -150,6 +148,13 @@ class TestNavigation(SnakeControl):
             self.drawThings.render()
 
             self.drawThings.saveView("scene%06u.png" % (self.globalTimer / inc))
+
+    camera_body = 9  # snake segment the viewer follows
+
+    @property
+    def sim(self):
+        """The MuJoCo model the viewer and recorder show (rebuilt when the walls are set)."""
+        return self.probe.sim_snake.sim
 
     def frames(self):
         """One frame per item: the probe steps the simulator, then runs this controller.

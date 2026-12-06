@@ -102,8 +102,8 @@ Read these modules under `src/darkmapper/` as needed, not indiscriminately:
 |---|---|
 | Selection and settings | `config.py`, `cli.py`: `ArmConfig`, `RunConfig`, `build_arm` |
 | Robot and synthetic odometry | `sim/mujoco_arm.py`: `ArmParams`, `step`, `_integrate_odometry` |
-| Frames and evidence geometry | `robot.py`; `control/arm_body.py`: `_links`, `footprint`, `posture`, `reset_pose` |
-| Probing / exploration | `control/arm_behaviors.py`: `fan`, `Sweep`, `DriveTo`; `control/arm_navigator.py`: `_stop`, `_run` |
+| Frames and evidence geometry | `robot.py`; `darkmapper/robots/arm/body.py`: `_links`, `footprint`, `posture`, `reset_pose` |
+| Probing / exploration | `darkmapper/robots/arm/behaviors.py`: `fan`, `Sweep`, `DriveTo`; `darkmapper/robots/arm/navigator.py`: `_stop`, `_run` |
 | Local evidence / descriptors | `mapping/local_node.py`; `perception/local_maps.py`, `hull.py`, `skeleton.py` |
 | Odometry integration | `mapping/map_user.py`: `odometryDelta`, `newNode`, `forceUpdate`; `mapping/bayes_mapper.py`: `loadNewNode`, `integrateNode` |
 | Particle priors and fits | `estimation/particle_filter.py`: `displaceParticle`, `ODOM_LOCALIZE_LIMIT`; `estimation/pose_particles.py` |
@@ -134,7 +134,7 @@ Prioritize these checks when relevant to the agreed question:
 
 ### 5. Use tests according to what they assert
 
-Inspect `tests/sim/test_mujoco_arm.py`, `tests/control/test_arm.py` and `tests/test_scenario.py` for robot motion, contact behavior, frames, front/back coverage, two-stop odometry and side-branch scenarios.
+Inspect `tests/sim/test_mujoco_arm.py`, `tests/robots/test_arm.py` and `tests/test_scenario.py` for robot motion, contact behavior, frames, front/back coverage, two-stop odometry and side-branch scenarios.
 
 A test's existence is not a passing run. Record revision, configuration, seed, commands and outcomes whenever tests are actually executed. The side-branch scenario accepts a second path at any saved stop and notes later merging: it is not proof of persistent topology or final-map accuracy. Conversely, merging itself is not a defect: accepted dissertation §8.2.6, pp. 151–152, intentionally merges skeletons. Evaluate whether distinct routes and valid connections are preserved, not whether every intermediate branch identifier survives.
 

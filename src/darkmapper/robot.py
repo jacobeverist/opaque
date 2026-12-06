@@ -1,14 +1,14 @@
 """The robot body as the mapper reads it.
 
 ``LocalNode``, ``MapUser`` and ``RerunLog`` take a ``Body`` instead of reading the probe and the
-pose estimator. ``darkmapper.control.snake_body.SnakeBody`` implements it for the snake.
+pose estimator. ``darkmapper.robots.snake.body.SnakeBody`` implements it for the snake.
 Poses are ``[x, y, angle]``; node-frame values are relative to the body's root at ``origin``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 Pose = list[float]
 Quad = list[list[float]]
@@ -31,6 +31,7 @@ class Observation:
     gnd_pose: Pose | None = None  # simulator root pose; evaluation only
 
 
+@runtime_checkable
 class Body(Protocol):
     root_node: int  # recorded in the node state; the snake's insertion joint
     seg_length: float  # footprint and obstacle sizes
@@ -68,6 +69,7 @@ class Body(Protocol):
         ...
 
 
+@runtime_checkable
 class GroundTruth(Protocol):
     """What the simulator knows and the robot does not: the evaluation channel. Plots, rerun
     logging, saved state and the fixture recorder read it; the mapper's estimates never do."""
@@ -83,3 +85,7 @@ class GroundTruth(Protocol):
     def walls(self) -> list:
         """The wall polylines."""
         ...
+
+
+class RunFinished(Exception):
+    """Raised when the map has more than max_poses nodes; ends the run (darkmapper.cli.run)."""

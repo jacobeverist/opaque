@@ -3,15 +3,15 @@ from copy import copy, deepcopy
 from math import fabs, pi, sqrt
 from typing import Any
 
-from darkmapper.control.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
-from darkmapper.control.behaviors.back_concertina_curve import BackConcertinaCurve
-from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.fast_local_curve_fit import FastLocalCurveFit
-from darkmapper.control.behaviors.front_anchor_fit import FrontAnchorFit
-from darkmapper.control.behaviors.global_curve_fit import GlobalCurveFit
-from darkmapper.control.behaviors.global_curve_slide import GlobalCurveSlide
-from darkmapper.control.behaviors.hold_transition import HoldTransition
-from darkmapper.control.behaviors.voronoi_fit import VoronoiFit
+from darkmapper.robots.snake.behaviors.adaptive_anchor_curve import AdaptiveAnchorCurve
+from darkmapper.robots.snake.behaviors.back_concertina_curve import BackConcertinaCurve
+from darkmapper.robots.snake.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.fast_local_curve_fit import FastLocalCurveFit
+from darkmapper.robots.snake.behaviors.front_anchor_fit import FrontAnchorFit
+from darkmapper.robots.snake.behaviors.global_curve_fit import GlobalCurveFit
+from darkmapper.robots.snake.behaviors.global_curve_slide import GlobalCurveSlide
+from darkmapper.robots.snake.behaviors.hold_transition import HoldTransition
+from darkmapper.robots.snake.behaviors.voronoi_fit import VoronoiFit
 
 logger = logging.getLogger(__name__)
 

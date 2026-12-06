@@ -3,8 +3,8 @@ from copy import copy
 from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any
 
-from darkmapper.control.snake_probe import MuJoCoSnakeProbe
 from darkmapper.geometry.chain import ChainFrames
+from darkmapper.robots.snake.snake_probe import MuJoCoSnakeProbe
 
 logger = logging.getLogger(__name__)
 

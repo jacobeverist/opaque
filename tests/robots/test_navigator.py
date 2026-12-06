@@ -1,7 +1,7 @@
 """Navigator state machine: every state has its handler method."""
 
-from darkmapper.control.navigator import NavState, PathState
-from darkmapper.control.navigator import TestNavigation as Navigator
+from darkmapper.robots.snake.navigator import NavState, PathState
+from darkmapper.robots.snake.navigator import TestNavigation as Navigator
 
 
 def test_every_state_has_a_handler():

@@ -2,8 +2,8 @@ from copy import copy
 from math import pi
 from typing import Any
 
-from darkmapper.control.behaviors.behavior import Behavior
-from darkmapper.control.behaviors.global_curve_fit import GlobalCurveFit
+from darkmapper.robots.snake.behaviors.behavior import Behavior
+from darkmapper.robots.snake.behaviors.global_curve_fit import GlobalCurveFit
 
 
 class GlobalCurveSlide(Behavior):
