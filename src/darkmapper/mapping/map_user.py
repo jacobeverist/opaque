@@ -1,3 +1,4 @@
+import logging
 import pickle as pickle
 from copy import deepcopy
 from math import cos, fabs, sin, sqrt
@@ -17,16 +18,16 @@ from .local_node import LocalNode, computeHullAxis
 from .spline_fit import SplineFit
 from .stable_pose import StablePose
 
-# from math import *
+logger = logging.getLogger(__name__)
+
 
 # Map Space Parameters
 PIXELSIZE = 0.05
 MAPSIZE = 40.0
-# MAPSIZE = 20.0
 
 
 class MapUser:
-    def __init__(self, probe, contacts, isStable=False, args=None):
+    def __init__(self, probe, contacts, isStable=False, args: Any = None):
 
         #
         self.isStable = isStable
@@ -36,7 +37,6 @@ class MapUser:
 
         self.args = args
 
-        # self.mapAlgorithm = PoseGraph(self.probe, self.contacts)
         self.mapAlgorithm = BayesMapper.BayesMapper(self.probe.getWalls(), args=self.args)
 
         # LocalNode once the first node pair exists (0 before)
@@ -67,7 +67,7 @@ class MapUser:
         segWidth = self.probe.segWidth
         segLength = self.probe.segLength
 
-        print("segWidth, segLength:", segWidth, segLength)
+        logger.debug("%s %s %s", "segWidth, segLength:", segWidth, segLength)
 
         walls = self.probe.getWalls()
 
@@ -81,14 +81,12 @@ class MapUser:
             pylab.plot(xP, yP, color="k", alpha=0.5)
 
         for i in range(0, 40):
-            # pose = self.probe.getActualJointPose(i)
             pose = self.probe.getActualSegPose(i)
             xTotal = pose[0]
             zTotal = pose[1]
-            # totalAngle = pose[2] - pi
             totalAngle = pose[2]
 
-            print("pose", i, pose)
+            logger.debug("%s %s %s", "pose", i, pose)
 
             p1 = [
                 xTotal + 0.5 * segLength * cos(totalAngle) - 0.5 * segWidth * sin(totalAngle),
@@ -131,20 +129,12 @@ class MapUser:
             # add a rectangle
             polygon = mpatches.Polygon(xy, closed=True, color="k", alpha=0.2)
             pylab.gca().add_patch(polygon)
-            # pylab.plot(xP,yP, color='k', alpha=0.5)
 
-        # rootPose = self.contacts.getAverageSegPose(19)
         rootPose = self.contacts.getAveragePose(19)
         mapHyps = self.mapAlgorithm.mapHyps
 
         for _hypID, mapHyp in mapHyps.items():
-            # if len(mapHyp.nodePoses) > 0:
             if True:
-                # rootPose = mapHyp.getNodeRawPose(len(mapHyp.nodePoses)-1)
-
-                # xTotal = 0.0
-                # zTotal = 0.0
-                # totalAngle = 0.0
                 xTotal = rootPose[0]
                 zTotal = rootPose[1]
                 totalAngle = rootPose[2]
@@ -194,14 +184,9 @@ class MapUser:
                     # add a rectangle
                     polygon = mpatches.Polygon(xy, closed=True, color="b", alpha=0.2)
                     pylab.gca().add_patch(polygon)
-                    # pylab.plot(xP,yP, color='k', alpha=0.5)
-                    # actualConfig.append([i, [p4,p3,p2,p1], self.contacts.initMask[i]])
 
                 joints = list(range(19, self.probe.numSegs - 1))
 
-                # xTotal = 0.0
-                # zTotal = 0.0
-                # totalAngle = 0.0
                 xTotal = rootPose[0]
                 zTotal = rootPose[1]
                 totalAngle = rootPose[2]
@@ -245,8 +230,6 @@ class MapUser:
                     # add a rectangle
                     polygon = mpatches.Polygon(xy, closed=True, color="b", alpha=0.2)
                     pylab.gca().add_patch(polygon)
-                    # pylab.plot(xP,yP, color='k', alpha=0.5)
-                    # actualConfig.append([i, [p4,p3,p2,p1], self.contacts.initMask[i]])
 
                     if i < self.probe.numSegs - 2:
                         totalAngle = totalAngle - self.probe.getServo(i + 1)
@@ -303,7 +286,6 @@ class MapUser:
                 xP.append(p[0])
                 yP.append(p[1])
 
-            # pylab.plot(xP,yP, color='r', alpha=0.5, zorder=2)
             pylab.plot(xP, yP, color="r", linewidth=2, zorder=2)
 
         if len(goalPoint) > 0:
@@ -337,37 +319,9 @@ class MapUser:
         if activeHypID is not None:
             pass
 
-            # print "activeHypID:", activeHypID, mapHyps[activeHypID].pathClasses.keys()
-
-            # allSplices, terminals, junctions = mapHyps[activeHypID].getAllSplices()
-
-            # for k, result in allSplices.iteritems():
-            # 	for sPath in result:
-            # 		#path = sPath['path']
-            # 		path = sPath['skelPath']
-
-            # 		xP = []
-            # 		yP = []
-            # 		for p in path:
-            # 			xP.append(p[0])
-            # 			yP.append(p[1])
-            # 		pylab.plot(xP,yP, color='g', zorder=1)
-
-            # for k,trimPath in mapHyps[activeHypID].trimmedPaths.iteritems():
-            # 	print "path has", len(trimPath), "points"
-            # 	xP = []
-            # 	yP = []
-            # 	for p in trimPath:
-            # 		xP.append(p[0])
-            # 		yP.append(p[1])
-
-            # 	pylab.plot(xP,yP, color = 'g', alpha=0.7)
-
         if run_output.plots:
             pylab.gca().invert_yaxis()
             pylab.axis("equal")
-            # pylab.xlim(-4.0,2.0)
-            # pylab.ylim(-2.0,2.0)
             pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
         self.navPlotCount += 1
 
@@ -389,8 +343,6 @@ class MapUser:
     @property
     def numNodes(self):
         return self.mapAlgorithm.numNodes
-
-        # return self.mapAlgorithm.localNodes
 
     def newNode(self, faceDir, travelDir):
 
@@ -430,14 +382,8 @@ class MapUser:
             )
             self.backNode = self.currNode
 
-        # self.mapAlgorithm.addNode(self.currNode)
-
         self.stablePose.reset()
         self.stablePose.setNode(self.currNode)
-
-        # if self.mapAlgorithm.numNodes > 100:
-        # 	print "max number of nodes reached, returning"
-        # 	raise
 
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
@@ -447,16 +393,11 @@ class MapUser:
         self.foreNode.setPartnerNodeID(self.backNode.nodeID)
         self.backNode.setPartnerNodeID(self.foreNode.nodeID)
 
-        # node1.setPartnerNodeID(self.numNodes-2)
-        # node2.setPartnerNodeID(self.numNodes-1)
-
-        # self.mapAlgorithm.pairLastTwo()
-
     def synch(self):
 
         self.currNode.synch()
 
-        print("LocalNode Synched")
+        logger.debug("LocalNode Synched")
 
         self.isDirty = False
 
@@ -495,8 +436,6 @@ class MapUser:
                 estPose0 = mapHyp.getNodePose(nodeID - 2)
                 estPose2 = self.foreNode.getGlobalGPACPose()
 
-                # estPose0 = mapHyp.getNodePose(nodeID-2)
-                # estPose2 = mapHyp.getNodePose(nodeID)
                 newPose2 = getStepGuess(poseData, nodeID - 2, nodeID, estPose0, estPose2, direction)
 
                 self.foreNode.setGPACPose(newPose2)
@@ -525,7 +464,6 @@ class MapUser:
                 estPose2 = self.foreNode.getGlobalGPACPose()
                 estPose3 = self.backNode.getGlobalGPACPose()
 
-                # estPose3 = mapHyp.getNodePose(nodeID)
                 supportLine = mapHyp.paths[0]
                 newPose3 = getInPlaceGuess(
                     poseData, foreNodeID, backNodeID, estPose2, estPose3, supportLine, direction
@@ -567,7 +505,6 @@ class MapUser:
             return mapHyps[activeHypID]
 
         else:
-            # return first
             for _hypID, mapHyp in mapHyps.items():
                 return mapHyp
 
@@ -581,36 +518,30 @@ class MapUser:
         mapHyps = self.mapAlgorithm.mapHyps
 
         if activeHypID is not None:
-            # return active
-            print("return active:", nodeID)
+            logger.debug("%s %s", "return active:", nodeID)
             estPose1 = mapHyps[activeHypID].getNodeRawPose(nodeID)
 
             return estPose1
 
         else:
-            # return first
-            print("return first:", nodeID)
+            logger.debug("%s %s", "return first:", nodeID)
             for _hypID, mapHyp in mapHyps.items():
                 if len(mapHyp.nodePoses) > self.numNodes:
                     return mapHyp.getNodeRawPose(nodeID)
 
-        print("return currNode.getEstPose():", nodeID)
+        logger.debug("%s %s", "return currNode.getEstPose():", nodeID)
         return self.currNode.getEstPose()
 
     def isDestReached(self, dest, wayPath, foreAvg=0.0, backAvg=0.0):
-        # dest = self.localWayPoints[0]
 
         # - get splice of wayPath
 
         # - get GPAC of pose
         nodeID = self.numNodes - 1
-        # hull1, medial1 = computeHullAxis(nodeID, self.nodeHash[nodeID], tailCutOff = False)
 
-        # hull2, medial2 = computeHullAxis(nodeID, node2, tailCutOff = False)
         self.mapAlgorithm.poseData.aHulls[nodeID]
         medial1 = self.mapAlgorithm.poseData.medialAxes[nodeID]
 
-        # estPose1 = self.nodeHash[nodeID].getGlobalGPACPose()
         estPose1 = self.mapAlgorithm.mapHyps[self.mapAlgorithm.activeHypID].getNodePose(nodeID)
 
         poseOrigin = Pose(estPose1)
@@ -669,10 +600,16 @@ class MapUser:
             # objective achieved!
             destReached = True
 
-        print("isDestReached:", destReached, frontMag, backMag, foreAvg, backAvg, goalDist)
-
-        # if destReached:
-        # 	goalDist = 0.0
+        logger.debug(
+            "%s %s %s %s %s %s %s",
+            "isDestReached:",
+            destReached,
+            frontMag,
+            backMag,
+            foreAvg,
+            backAvg,
+            goalDist,
+        )
 
         return destReached, goalDist
 
@@ -739,21 +676,21 @@ class MapUser:
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
 
-            print("selectNextDestination for hyp", hypID)
-            print("terms:", terms)
-            print("termsVisited:", termsVisited)
+            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
+            logger.debug("%s %s", "terms:", terms)
+            logger.debug("%s %s", "termsVisited:", termsVisited)
 
             for key, val in terms.items():
                 allTerms[key] = val
                 allTermsVisited[key] = termsVisited[key]
                 termToHypID[key] = hypID
 
-        print("allTerms:", allTerms)
-        print("allTermsVisited:", allTermsVisited)
+        logger.debug("%s %s", "allTerms:", allTerms)
+        logger.debug("%s %s", "allTermsVisited:", allTermsVisited)
 
         for k, term in allTerms.items():
             if not allTermsVisited[k]:
-                print("selecting term", k, "for hyp ID", termToHypID[k])
+                logger.debug("%s %s %s %s", "selecting term", k, "for hyp ID", termToHypID[k])
 
                 self.mapAlgorithm.activeHypID = termToHypID[k]
                 return term, k
@@ -792,9 +729,9 @@ class MapUser:
             terms = mapHyp.getPathTerms()
             termsVisited = mapHyp.getPathTermsVisited()
 
-            print("selectNextDestination for hyp", hypID)
-            print("terms:", terms)
-            print("termsVisited:", termsVisited)
+            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
+            logger.debug("%s %s", "terms:", terms)
+            logger.debug("%s %s", "termsVisited:", termsVisited)
 
             for key, val in terms.items():
                 allTerms[key] = val

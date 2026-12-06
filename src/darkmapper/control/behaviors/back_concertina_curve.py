@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import fabs, pi, sin, sqrt
 
@@ -5,6 +6,8 @@ import pylab
 from numpy import arange
 
 from darkmapper import output as run_output
+
+logger = logging.getLogger(__name__)
 
 """
 Class for dynamic adaptation anchoring to unknown wall contours with varying widths.
@@ -57,15 +60,9 @@ class BackConcertinaCurve:
         self.peakAmp = [0.0 for i in range(40)]
 
         self.ampSpacing = 2 * pi / self.initFreq / 2.0
-        # self.ampSpacing *= 2.0
         self.numPeaks = 2
 
         self.peakSpacings = [self.ampSpacing for i in range(40)]
-
-        # self.peakSpacings[0] = 3.0 * self.ampSpacing/2.0
-        # self.peakSpacings[3] = self.ampSpacing * 2.0
-        # self.peakSpacings[4] = self.ampSpacing * 2.0
-        # self.peakSpacings[5] = self.ampSpacing * 2.0
 
         # peak inflection points, spaced at every cross over the x-axis
         self.infPoints = []
@@ -86,12 +83,10 @@ class BackConcertinaCurve:
 
         self.x_len = self.infPoints[-1]
 
-        # varZ = -self.peakAmp[0]
         varZ = 0.0
 
         p2 = [self.x_len, pA[1] + varZ]
 
-        # self.tail_len = 3.0
         self.tail_len = 0.0
 
         followLen = self.tail_len - self.head_len
@@ -107,8 +102,6 @@ class BackConcertinaCurve:
     def getHeadLength(self):
         return self.head_len
 
-        # print self.control
-
     def setTailLength(self, length):
 
         self.tail_len = length
@@ -121,7 +114,6 @@ class BackConcertinaCurve:
 
             self.x_len = self.infPoints[-1]
 
-            # varZ = -self.peakAmp[0]
             varZ = 0.0
             p2 = [self.x_len, pA[1] + varZ]
 
@@ -152,7 +144,6 @@ class BackConcertinaCurve:
         self.peakAmp[index] = amplitude
 
         if True:
-            # if index == 0 or index >= self.numPeaks:
             self.control["p1"]
             pA = self.control["pA"]
             p2 = self.control["p2"]
@@ -160,7 +151,6 @@ class BackConcertinaCurve:
 
             self.x_len = self.infPoints[-1]
 
-            # varZ = -self.peakAmp[0]
             varZ = 0.0
 
             p2 = [self.x_len, pA[1] + varZ]
@@ -173,8 +163,6 @@ class BackConcertinaCurve:
 
             self.control["p2"] = p2
             self.control["p3"] = p3
-
-        # print "infPoints =", self.infPoints
 
     def getPeakWidth(self, index):
         return self.peakSpacings[index]
@@ -252,8 +240,6 @@ class BackConcertinaCurve:
         p2 = self.control["p2"]
         p3 = self.control["p3"]
 
-        # print self.control
-
         # Hypothesis 1: closest point on the cosine curve
         # evenly sample the cosine curve to find the closest point
         # newSamples = arange(0.0,self.x_len + self.sampleResolution, self.sampleResolution)
@@ -304,7 +290,6 @@ class BackConcertinaCurve:
 
         elif point[0] > p2[0] and point[0] < p3[0]:
             min2 = fabs(point[1] - p2[1])
-            # min2 = fabs(point[1])
             curvePoint2 = [point[0], p2[1]]
 
         elif point[0] >= p3[0]:
@@ -312,7 +297,7 @@ class BackConcertinaCurve:
             curvePoint2 = p3
 
         else:
-            print("points not in expected configuration")
+            logger.debug("points not in expected configuration")
             raise
 
         # Hypothesis 3: closest point on the leading edge
@@ -329,7 +314,7 @@ class BackConcertinaCurve:
             curvePoint3 = pA
 
         else:
-            print("points not in expected configuration")
+            logger.debug("points not in expected configuration")
             raise
 
         min = 0.0

@@ -1,31 +1,29 @@
 """Branch and junction computation for a map hypothesis (moved from MapState; each function takes the MapState as ``mapState``)."""
 
+import logging
 from copy import deepcopy
 from math import fabs, pi, sqrt
 
 import pylab
 
 from darkmapper import output as run_output
-
-# from MapProcess import selectLocalCommonOrigin, selectCommonOrigin
 from darkmapper.mapping.branches import batchJointBranch
 from darkmapper.mapping.constants import JOINT_DIST
-from darkmapper.mapping.functions import diffAngle, logFunction
+from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.paths import addPath
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses, getSkeletonPath
 from darkmapper.mapping.spline_fit import SplineFit
 
+logger = logging.getLogger(__name__)
 
-@logFunction
+
 def resetBranches(mapState):
 
     mapState.branchArcBins = {}
     mapState.jointBranchEvaluations = {}
 
     parentPathIDs = mapState.getParentHash()
-
-    # mapState.DIV_LEN = 0.2
 
     allPathIDs = mapState.getPathIDs()
 
@@ -46,7 +44,6 @@ def resetBranches(mapState):
     for pathID in allPathIDs:
         if mapState.pathClasses[pathID]["parentID"] is not None:
             parentPathID = parentPathIDs[pathID]
-            # pathSpline = SplineFit(mapState.localPaths[parentPathID])
             pathSpline = SplineFit(mapState.controlCurves[parentPathID])
 
             totalDist = pathSpline.dist_u(1.0)
@@ -69,7 +66,6 @@ def resetBranches(mapState):
             mapState.branchArcDists[pathID] = []
 
             parentPathID = parentPathIDs[pathID]
-            # pathSpline = SplineFit(mapState.localPaths[parentPathID])
             pathSpline = SplineFit(mapState.controlCurves[parentPathID])
 
             totalDist = pathSpline.dist_u(1.0)
@@ -96,7 +92,6 @@ def resetBranches(mapState):
     mapState.jointBranchEvaluations = {}
 
 
-@logFunction
 def batchPrecomputeBranches(mapState, jointComboControlSets):
     # precompute the evaluation for branches and cache result
     # each branch point is the max likelihood of each pose particle
@@ -128,8 +123,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
         tipPoints[pathID] = mapState.pathClasses[pathID]["tipPoint_L"]
         localPathSegsByID[pathID] = mapState.localLeaf2LeafPathJunctions[pathID]["localSegments"]
         localTermsByID[pathID] = mapState.localLeaf2LeafPathJunctions[pathID]["leafTerms"]
-        # mapState.localTerms[pathID] = mapState.localLeaf2LeafPathJunctions[pathID]["leafTerms"]
-        # mapState.localSegments[pathID] = mapState.localLeaf2LeafPathJunctions[pathID]["localSegments"]
 
     parentPathIDs = mapState.getParentHash()
 
@@ -148,7 +141,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
             thisControlPoses[pathID] = cPose
             thisArcDists[pathID] = arcDist
 
-        # mapState.localLandmarks
         jointBranchJobs.append(
             (
                 localPathSegsByID,
@@ -170,7 +162,7 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
         # junctionPoses, mapState.localLandmarks, parentPathIDs, thisArcDists,
         # len(mapState.nodePoses)-1, mapState.hypothesisID ))
 
-    print(len(jointBranchJobs), "total branch jobs")
+    logger.debug("%s %s", len(jointBranchJobs), "total branch jobs")
     jointResults = batchJointBranch(jointBranchJobs)
 
     """
@@ -270,9 +262,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
             pylab.clf()
 
             for arcTuple, branchResult in mapState.jointBranchEvaluations.items():
-                # modJuncPose = result["modJuncPose"]
-                # modControlPose = result["modControlPose"]
-
                 controlPoses_L = branchResult["controlSet"]
                 controlPoses_G = computeGlobalControlPoses(controlPoses_L, parentPathIDs)
 
@@ -281,8 +270,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
                 allSplices = []
                 splices_G = branchResult["splices_G"]
                 allSplices = splices_G
-                # for pathID in branchPathIDs:
-                # 	allSplices += splices_G[pathID]
 
                 for path in allSplices:
                     xP = []
@@ -292,15 +279,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
                         yP.append(p[1])
 
                     pylab.plot(xP, yP, color="k", zorder=9, alpha=0.10)
-
-                # for k,path in mapState.trimmedPaths.iteritems():
-                # 	xP = []
-                # 	yP = []
-                # 	for p in path:
-                # 		xP.append(p[0])
-                # 		yP.append(p[1])
-
-                # 	pylab.plot(xP,yP, color = mapState.colors[k], linewidth=4)
 
                 xC = []
                 yC = []
@@ -322,47 +300,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
                 pylab.scatter(xB, yB, color="y", zorder=8)
                 pylab.scatter(xC, yC, color="k", zorder=8)
 
-                """
-
-				pathID = result["pathID"]
-				matchCount = result["matchCount"]
-				lastCost = result["lastCost"]
-				probVal = result["initProb"]
-				junctionDetails = mapState.localLeaf2LeafPathJunctions[pathID]
-				localPathSegs = junctionDetails["localSegments"]
-
-				xP = []
-				yP = []
-				termPaths = result["termPaths"]
-				for p1, p2 in termPaths:
-					xP.append(p1[0])
-					yP.append(p1[1])
-					xP.append(p2[0])
-					yP.append(p2[1])
-				pylab.scatter(xP, yP, color='r', zorder=8)
-
-
-				offsetOrigin1 = Pose(modControlPose)
-
-				for k in range(len(localPathSegs)):
-					localSeg = localPathSegs[k]
-					xP1 = []
-					yP1 = []
-					for p in localSeg:
-						p1 = offsetOrigin1.convertLocalOffsetToGlobal(p)
-						xP1.append(p1[0])
-						yP1.append(p1[1])
-
-					#pylab.plot(xP1,yP1,color='k', zorder=9, alpha=0.5)
-					#if maxCost > 0:
-					if maxMatchCount > 0:
-						#pylab.plot(xP1,yP1,color='k', zorder=9, alpha=probVal/maxProb)
-						#pylab.plot(xP1,yP1,color='k', zorder=9, alpha=lastCost/maxCost)
-						pylab.plot(xP1,yP1,color='k', zorder=9, alpha=float(matchCount)/float(maxMatchCount))
-					else:
-						pylab.plot(xP1,yP1,color='k', zorder=9, alpha=0.10)
-				"""
-
             pylab.title("nodeID: %d hyp: %d" % (len(mapState.nodePoses), mapState.hypothesisID))
             pylab.savefig(
                 "all_branch_plot_%04u_%02u_%04u.png"
@@ -371,16 +308,23 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
         mapState.tempCount += 1
 
 
-@logFunction
 def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
 
-    print("checkUniqueBranch(", parentPathID, ",", nodeID1, ",", depAngle, ",", depPoint, ")")
-
-    # foreTerm1 = frontInterior1 and frontExist1
-    # foreTerm2 = frontInterior2 and frontExist2
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s",
+        "checkUniqueBranch(",
+        parentPathID,
+        ",",
+        nodeID1,
+        ",",
+        depAngle,
+        ",",
+        depPoint,
+        ")",
+    )
 
     if depPoint == 0:
-        print("REJECT, no departure point!", nodeID1, depPoint)
+        logger.debug("%s %s %s", "REJECT, no departure point!", nodeID1, depPoint)
         return False, -1
 
     # check cartesian distance to similar junction points from parent path
@@ -412,7 +356,7 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
                 neighborCount += 1
 
     if neighborCount >= 2:
-        print("REJECT, too many neighbors", nodeID1, neighborCount, depPoint)
+        logger.debug("%s %s %s %s", "REJECT, too many neighbors", nodeID1, neighborCount, depPoint)
         return False, parentPathID
 
     # check over all spatial landmarks to determine if we are close to a junction
@@ -437,9 +381,9 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
                 minLandDist = landmarkDist
                 minLandmark = point_G
 
-    # if minLandDist >= 0.5:
     if minLandDist >= 1.0:
-        print(
+        logger.debug(
+            "%s %s %s %s %s %s",
             "REJECT, proposed branch point is not close enough to a spatial landmark",
             nodeID1,
             minLandDist,
@@ -459,7 +403,6 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
     return True, -1
 
 
-@logFunction
 def determineBranchPair2(
     mapState,
     nodeID1,
@@ -495,7 +438,8 @@ def determineBranchPair2(
     dirFlag specifies which node we want to check branches on.	We do not want to branch with the anchored end of a probe sweep
     """
 
-    print(
+    logger.debug(
+        "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
         mapState.hypothesisID,
         "determineBranchPair(",
         nodeID1,
@@ -563,7 +507,7 @@ def determineBranchPair2(
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
 
-                print("foreA")
+                logger.debug("foreA")
 
             if isUnique1 and not isUnique2:
                 if dirFlag == 0:
@@ -625,7 +569,7 @@ def determineBranchPair2(
 
                     pathBranchIDs[1] = newPathID2
 
-                print("foreB")
+                logger.debug("foreB")
 
             if isUnique1 and not isUnique2:
                 if dirFlag == 0:
@@ -674,7 +618,7 @@ def determineBranchPair2(
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
 
-                print("foreC")
+                logger.debug("foreC")
 
             else:
                 if dirFlag == 0:
@@ -691,7 +635,7 @@ def determineBranchPair2(
 
                     pathBranchIDs[0] = newPathID
 
-                print("foreD")
+                logger.debug("foreD")
 
     elif foreTerm2 and not foreTerm1:
         if isUnique2:
@@ -706,7 +650,7 @@ def determineBranchPair2(
                 newPathID = addPath(
                     mapState, branchNodeID, poseOrigin.convertGlobalPoseToLocal(junctionAug)
                 )
-                print("foreE")
+                logger.debug("foreE")
 
                 pathBranchIDs[0] = newPathID
                 pathBranchIDs[1] = newPathID
@@ -726,8 +670,6 @@ def determineBranchPair2(
 
                     pathBranchIDs[1] = newPathID
 
-                print("foreF")
-
-    # return isBranch, pathBranchIDs, isNew, mapState.shootIDs
+                logger.debug("foreF")
 
     return mapState.shootIDs, pathBranchIDs

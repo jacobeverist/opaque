@@ -16,10 +16,8 @@ class PokeWalls(Behavior):
 
         self.contacts = contacts
 
-        # self.MIN = 6
         self.MAX = 10
         self.MIN = 6
-        # self.MAX = 16
 
         self.topJoint = self.MIN
 
@@ -28,7 +26,6 @@ class PokeWalls(Behavior):
         self.curl = Curl(robotParam, self.contacts, self.direction)
 
         self.updateCurl()
-        # self.curl.setTimerAliasing(10)
         self.curl.setTopJoint(self.topJoint)
 
         self.doneCount = 0
@@ -61,8 +58,6 @@ class PokeWalls(Behavior):
         return self.isInit
 
     def updateCurl(self):
-        # print "setting direction", val
-        # self.direction = val
 
         if self.direction:
             self.curl.setTopJoint(self.topJoint)
@@ -149,7 +144,6 @@ class PokeWalls(Behavior):
         if finalDone:
             self.hasTransitioned = False
             self.curlErrors = self.curl.highestErrors
-            # print "curl errors:", self.curl.highestErrors
             self.curl.reset()
             self.isInit = False
 

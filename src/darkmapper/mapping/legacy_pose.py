@@ -1,3 +1,4 @@
+import logging
 from copy import copy
 from math import acos, asin, cos, fabs, sin, sqrt
 
@@ -5,11 +6,12 @@ from numpy import array, dot, transpose
 
 from .functions import normalizeAngle
 
+logger = logging.getLogger(__name__)
+
 
 class Pose:
     def __init__(self, pose=None):
 
-        # print "pose:", repr(pose)
         if pose is None:
             pose = [0.0, 0.0, 0.0]
         self.setEstPose(pose)
@@ -33,10 +35,10 @@ class Pose:
             else:
                 self.vecAng = 0.0
         except Exception:
-            print("Pose angle fail, dist =", self.dist, "estPose =", self.estPose)
+            logger.debug(
+                "%s %s %s %s", "Pose angle fail, dist =", self.dist, "estPose =", self.estPose
+            )
             self.vecAng = 0.0
-
-        # print "vecAng:", repr(self.vecAng)
 
         self.backR = array(
             [[cos(self.vecAng), sin(self.vecAng)], [-sin(self.vecAng), cos(self.vecAng)]]
@@ -52,8 +54,6 @@ class Pose:
             ]
         )
 
-        # print "R:", repr(self.R)
-
     def doInverse(self, offset):
 
         invOffset = [0.0, 0.0, 0.0]
@@ -63,22 +63,16 @@ class Pose:
         transVec = dot(offsetR, finalVec)
 
         transVec = -transVec
-        # print transVec
-        # print -transVec
 
         invOffset[0] = transVec[0, 0]
         invOffset[1] = transVec[1, 0]
         invOffset[2] = -offset[2]
-
-        # print invOffset
 
         return invOffset
 
     def convertLocalOffsetToGlobal(self, offset):
 
         globalEst = [0.0, 0.0, 0.0]
-
-        # print "converting offset:", offset
 
         finalVec = array([[offset[0]], [offset[1]]])
         transVec = dot(transpose(self.R), finalVec)

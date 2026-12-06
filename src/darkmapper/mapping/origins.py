@@ -1,19 +1,18 @@
 """Common origin of two paths: the point where their alignment is computed (moved from branches)."""
 
+import logging
 import math
 from operator import itemgetter
 
-from .functions import (
-    logFunction,
-)
 from .legacy_pose import Pose
 from .skeleton_paths import (
     computePathAngleVariance,
 )
 from .spline_fit import SplineFit
 
+logger = logging.getLogger(__name__)
 
-@logFunction
+
 def selectCommonOrigin(globalPath1, globalPath2):
     # FIXME:  change function so that it always returns a common pair, biasing towards it's
     # current location
@@ -37,7 +36,9 @@ def selectCommonOrigin(globalPath1, globalPath2):
     pathRail1 = int(len(globalSamples1) / 20.0)
     pathRail2 = int(len(globalSamples2) / 20.0)
 
-    print("rails:", len(globalSamples1), len(globalSamples2), pathRail1, pathRail2)
+    logger.debug(
+        "%s %s %s %s %s", "rails:", len(globalSamples1), len(globalSamples2), pathRail1, pathRail2
+    )
 
     for i in range(pathRail1, len(globalSamples1) - pathRail1):
         pG = globalSamples1[i]
@@ -102,7 +103,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
     if minDistThresh > maxDistThresh:
         maxDistThresh = minDistThresh
 
-    print("minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
+    logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
 
     if len(allPairs) == 0:
         raise
@@ -122,7 +123,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
         # sort by lowest angular variance
         closestPairs = sorted(closestPairs, key=itemgetter(5, 6))
 
-        print(len(closestPairs), "closest pairs for dist", minDistThresh)
+        logger.debug("%s %s %s", len(closestPairs), "closest pairs for dist", minDistThresh)
 
         if len(closestPairs) > 0:
             originU2 = globalSpline2.findU(globalSamples2[closestPairs[0][1]])
@@ -141,7 +142,6 @@ def selectCommonOrigin(globalPath1, globalPath2):
     return u1, u2, cPoint1, cPoint2
 
 
-@logFunction
 def selectLocalCommonOrigin(globalPath, medial1, estPose1):
 
     poseOrigin = Pose(estPose1)
@@ -149,12 +149,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     # FIXME:  change function so that it always returns a common pair, biasing towards it's
     # current location
     # alternately, make a new function that gives the option to enforce locality to common pair
-
-    # globalMedial = []
-    # for p in medial1:
-    # 	globalMedial.append(poseOrigin.convertLocalToGlobal(p))
-
-    # medialSpline1 = SplineFit(globalMedial, smooth=0.1)
 
     globalSpline = SplineFit(globalPath, smooth=0.1)
     medialSpline1 = SplineFit(medial1, smooth=0.1)
@@ -178,7 +172,14 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     pathRail = int(len(globalSamples) / 20.0)
     medialRail = int(len(globalMedialSamples) / 20.0)
 
-    print("rails:", len(globalSamples), len(globalMedialSamples), pathRail, medialRail)
+    logger.debug(
+        "%s %s %s %s %s",
+        "rails:",
+        len(globalSamples),
+        len(globalMedialSamples),
+        pathRail,
+        medialRail,
+    )
 
     for i in range(pathRail, len(globalSamples) - pathRail):
         pG = globalSamples[i]
@@ -192,8 +193,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 minDist = dist
                 minJ = j
 
-        # poseDist = math.sqrt((pG[0]-estPose1[0])**2 + (pG[1]-estPose1[1])**2)
-        # if poseDist < 0.3:
         if True:
             allPairs.append(
                 (
@@ -207,9 +206,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 )
             )
 
-        # if minDist < 0.1:
-        # closestPairs.append((i,minJ,minDist,globalVar[i][0],medialVar[minJ][0],globalVar[i][1],medialVar[minJ][1]))
-
     for j in range(medialRail, len(globalMedialSamples) - medialRail):
         pM = globalMedialSamples[j]
         minDist = 1e100
@@ -222,9 +218,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 minDist = dist
                 minI = i
 
-        # pG = globalSamples[minI]
-        # poseDist = math.sqrt((pG[0]-estPose1[0])**2 + (pG[1]-estPose1[1])**2)
-        # if poseDist < 0.3:
         if True:
             allPairs.append(
                 (
@@ -238,9 +231,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 )
             )
 
-        # if minDist < 0.1:
-        # closestPairs.append((minI,j,minDist,globalVar[minI][0],medialVar[j][0],globalVar[minI][1],medialVar[j][1]))
-
     # remove duplicates
     allPairs = list(set(allPairs))
 
@@ -253,7 +243,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     if minDistThresh > maxDistThresh:
         maxDistThresh = minDistThresh
 
-    print("minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
+    logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
 
     if len(allPairs) == 0:
         raise
@@ -270,7 +260,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
         # sort by lowest angular variance
         closestPairs = sorted(closestPairs, key=itemgetter(5, 6))
 
-        print(len(closestPairs), "closest pairs for dist", minDistThresh)
+        logger.debug("%s %s %s", len(closestPairs), "closest pairs for dist", minDistThresh)
 
         if len(closestPairs) > 0:
             originU2 = medialSpline1.findU(medialSamples[closestPairs[0][1]])

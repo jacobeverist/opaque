@@ -145,13 +145,13 @@ See `CLAUDE.md` for developer notes.
 
 ## Testing
 
-`uv run pytest` (about 20 s): unit and fixture tests, the probe and behaviors in the junction map (`tests/control`), and `darkmapper run --max-poses 3` (`tests/test_scenario.py`).
+`uv run pytest` (about 20 s): unit and fixture tests, the probe and behaviors in the junction map (`tests/control`), and `darkmapper run --max-poses 3` in-process (`tests/test_scenario.py`).
 
 ## Known Limitations
 
 - **Visualization**: the legacy code runs headless; the new `darkmapper` package will use the MuJoCo viewer and rerun.io (see `doc/refactor-plan.md`).
 - **Ported geometry**: the alpha shape and medial axis are Python ports of the CGAL and OpenCV versions. The alpha shape returns the longest boundary loop when the alpha shape has several; the C++ version traced only the loop through its first vertex. Results may differ from the dissertation runs at the pixel level.
-- **Runtime coverage**: The smoke test covers startup, movement and single-pose data processing. Full multi-pose runs have only been exercised for the first few poses; later stages may still hit Python 2/3 differences.
+- **Runtime coverage**: bounded runs cover 12 nodes on the junction map and path following on the dead-end map (`src/darkmapper/data/short_dead_end.txt`). Branching has not been reached in a bounded run and may still hit Python 2/3 differences.
 
 ## Citation
 

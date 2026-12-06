@@ -64,7 +64,6 @@ class AnchorTransition(Behavior):
             # set target and initial poses
             self.transition.setInit(initState)
             self.transition.setTarget(targetState)
-            # self.transition.resetTime(200)
             self.transition.resetTime(10)
 
             # first steps
@@ -80,7 +79,6 @@ class AnchorTransition(Behavior):
         if self.isDone:
             self.count += 1
 
-        # if self.count > 300:
         if self.count > 10:
             self.count = 0
             self.isDone = False

@@ -200,6 +200,17 @@ Each item was checked with seeded fixtures (`tools/record_fixtures.py`, `tools/c
 7. Names and types: the pyright exclude list gives the reason and error count per module. Reading the errors found two bugs: `getMultiDeparturePoint` returned 13 instead of 15 fields for an empty path, and `MapState.copy` wrote a misspelled counter. The snake_case renames were not done: the moved modules keep their legacy names (see CLAUDE.md).
 8. Particles as arrays: not done. Particle steps take 21.7 s of the 57.5 s 12-node run, and that time is in the per-particle ICP jobs (displacement 17.0 s, localization 4.7 s), not in the particle containers.
 
+### After the cleanup: branch `refactor/next`
+
+Each item was checked with seeded fixtures against the previous commit: the 4-node run, and 10 poses on the dead-end map for items touching mapping or navigation. All are identical.
+
+1. Short maps: `tools/make_test_maps.py` writes `src/darkmapper/data/short_dead_end.txt`, a tube that closes about 1 m past the probe head; `record_fixtures.py` takes `--map`. On it the navigator plans and follows a path within 10 poses, which found three Python 3 errors (fmin args as a list, a missing `drawPoints`, numpy 2 scalar conversion in the behaviors' `SplineFit`), now fixed. A T-junction map did not reach the branch within 10 poses and was dropped, so branching is still not exercised.
+2. Particle displacement: closest-point searches in numba, the enclosing circle from the farthest pair, and vectorized spline sampling. One displacement batch runs 3.5x faster in one process; in the dead-end run displacement went from 21.5 s to 10.2 s and the run from 73.5 s to 61.6 s.
+3. Logging: 470 prints are `logger.debug` calls; `-v` shows them. A default run prints a few lines; the trace goes to `run.log` with `-v`.
+4. Dead code: 5,334 lines removed in 47 files (commented-out code, the `logFunction` decorator, unreachable `jerkState` branches, 18 unreferenced functions). The AST of each file, without non-docstring strings, was compared before and after removing comments.
+5. Types: 15 of the 20 excluded modules are type checked (276 errors to 23). Two bugs: `MapState.copy` read `subsumedTerms`, which is never set, so copying a hypothesis raised `AttributeError` (the scenario test now copies one), and `displaceParticle` returned `None` for node 0.
+6. Long functions split into stage functions in the same module: `computeShootSkeleton` 816 to 230 lines (ten `_shoot_*` stages; the spline smoothing it ran twice is one function), `globalPathToNodeOverlapICP2` 581 to 114 (setup, iteration loop, two plot stages), `overlapICP` 354 to 115 (setup, matching, plot, optimization; its two plot copies are one function). An `if False:` plot block, three unused assignments and a 70-line string of old code went with them. The seeded 10-pose dead-end run calls the three functions 17, 880 and 366 times, and its fixtures are identical. Not split: `localizePoseParticles` (893 lines), `displaceParticle` (502) and `getMultiDeparturePoint` (489), which were not in the plan.
+
 ## Risks
 
 - `shoots.py` and `MapState.py` mix several responsibilities with shared mutable state. Splitting them needs the Phase 2 fixtures in place first.

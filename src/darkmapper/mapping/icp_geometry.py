@@ -3,6 +3,9 @@
 import math
 from copy import copy
 
+import numpy as np
+from numba import njit
+
 from . import functions
 from .legacy_pose import Pose
 
@@ -81,65 +84,6 @@ def dispOffset(p, offset):
     return p_off
 
 
-def disp(ai, bi, T):
-
-    temp = T * ai
-    result = bi - temp
-
-    result[2] = 1.0
-
-    return result
-
-
-def computeMatchError(offset, a, b, Ca, Cb):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    ax = a[0]
-    ay = a[1]
-
-    bx = b[0]
-    by = b[1]
-
-    tx = ax * math.cos(theta) - ay * math.sin(theta) + xd
-    ty = ax * math.sin(theta) + ay * math.cos(theta) + yd
-    dx = bx - tx
-    dy = by - ty
-
-    r11 = math.cos(theta)
-    r12 = -math.sin(theta)
-    r21 = math.sin(theta)
-    r22 = r11
-
-    c11 = Ca[0][0]
-    c12 = Ca[0][1]
-    c21 = Ca[1][0]
-    c22 = Ca[1][1]
-
-    b11 = Cb[0][0]
-    b12 = Cb[0][1]
-    b21 = Cb[1][0]
-    b22 = Cb[1][1]
-
-    res11 = b11 + r11 * (c11 * r11 + c12 * r12) + r12 * (c21 * r11 + c22 * r12)
-    res12 = b12 + r11 * (c11 * r21 + c12 * r22) + r12 * (c21 * r21 + c22 * r22)
-    res21 = b21 + r21 * (c11 * r11 + c12 * r12) + r22 * (c21 * r11 + c22 * r12)
-    res22 = b22 + r21 * (c11 * r21 + c12 * r22) + r22 * (c21 * r21 + c22 * r22)
-
-    resDet = res22 * res11 - res12 * res21
-
-    q11 = res22 / resDet
-    q12 = -res12 / resDet
-    q21 = -res21 / resDet
-    q22 = res11 / resDet
-
-    errVal = dx * (dx * q11 + dy * q12) + dy * (dx * q21 + dy * q22)
-
-    return errVal
-
-
 def computeVectorCovariance(vec, x_var, y_var):
 
     c11 = x_var
@@ -182,19 +126,17 @@ def findClosestPointInA(a_trans, b):
 
         dist = math.sqrt((p[0] - b[0]) ** 2 + (p[1] - b[1]) ** 2)
         if dist < minDist:
-            minPoint = copy(p)
+            minPoint = p
             minDist = dist
             min_i = i
 
     if minPoint is not None:
-        return minPoint, min_i, minDist
+        return copy(minPoint), min_i, minDist
     else:
         raise
 
 
 def findClosestPointWithAngle(points1, pnt, angleThresh):
-
-    # print "findClosestPointWithAngle:", len(points1), pnt, angleThresh
 
     ax = pnt[0]
     ay = pnt[1]
@@ -212,12 +154,12 @@ def findClosestPointWithAngle(points1, pnt, angleThresh):
         if angleThresh > angDiff or (math.pi - angleThresh) < angDiff:
             dist = math.sqrt((p[0] - ax) ** 2 + (p[1] - ay) ** 2)
             if dist < minDist:
-                minPoint = copy(p)
+                minPoint = p
                 minDist = dist
                 minI = i
 
     if minPoint is not None:
-        return minPoint, minI, minDist
+        return copy(minPoint), minI, minDist
     else:
         raise
 
@@ -241,11 +183,11 @@ def findClosestPointInB(b_data, a, offset):
     for p in b_data:
         dist = math.sqrt((p[0] - a_off[0]) ** 2 + (p[1] - a_off[1]) ** 2)
         if dist < minDist:
-            minPoint = copy(p)
+            minPoint = p
             minDist = dist
 
     if minPoint is not None:
-        return minPoint, minDist
+        return copy(minPoint), minDist
     else:
         raise
 
@@ -275,23 +217,48 @@ def isInCircle(p, radius, center):
     return False
 
 
+@njit(cache=True)
+def closest_index(xs, ys, bx, by):
+    """Index and distance of the point (xs[i], ys[i]) closest to (bx, by): the first of equal
+    minima, with findClosestPointInA's arithmetic. -1 for no points."""
+    min_dist = 1e100
+    min_i = -1
+    for i in range(xs.shape[0]):
+        dist = math.sqrt((xs[i] - bx) ** 2 + (ys[i] - by) ** 2)
+        if dist < min_dist:
+            min_dist = dist
+            min_i = i
+    return min_i, min_dist
+
+
+@njit(cache=True)
+def _farthest_pair(xs, ys):
+    max_a = 0.0
+    i1 = -1
+    i2 = -1
+    for i in range(xs.shape[0]):
+        for j in range(i + 1, xs.shape[0]):
+            dist = math.sqrt((xs[i] - xs[j]) ** 2 + (ys[i] - ys[j]) ** 2)
+            if dist > max_a:
+                max_a = dist
+                i1 = i
+                i2 = j
+    return max_a, i1, i2
+
+
+def xy_arrays(points):
+    """x and y of points ([x, y, ...]) as float arrays, for closest_index."""
+    return np.array([p[0] for p in points], dtype=np.float64), np.array(
+        [p[1] for p in points], dtype=np.float64
+    )
+
+
 def computeEnclosingCircle(a_data):
 
-    maxA = 0.0
-    a_p1 = []
-    a_p2 = []
-    for i in range(len(a_data)):
-        p1 = a_data[i]
-
-        for j in range(i + 1, len(a_data)):
-            p2 = a_data[j]
-
-            dist = math.sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
-
-            if dist > maxA:
-                maxA = dist
-                a_p1 = copy(p1)
-                a_p2 = copy(p2)
+    maxA, i1, i2 = _farthest_pair(*xy_arrays(a_data))
+    # all points equal: the legacy code then indexed an empty list
+    a_p1 = a_data[i1] if i1 >= 0 else []
+    a_p2 = a_data[i2] if i2 >= 0 else []
 
     radiusA = maxA / 2.0
 

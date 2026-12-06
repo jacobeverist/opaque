@@ -1,18 +1,21 @@
+import logging
 from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
+from typing import Any
 
 from darkmapper.control.behaviors.behavior import Behavior
+
+logger = logging.getLogger(__name__)
 
 globalNodeCount = 0
 
 
 class GlobalCurveFit(Behavior):
-    def __init__(self, robotParam, contacts, curve=0, localNode=0):
+    def __init__(self, robotParam, contacts, curve: Any = 0, localNode=0):
         global globalNodeCount
 
         Behavior.__init__(self, robotParam)
 
-        # print "setting currNode =", localNode
         self.currNode = localNode
         self.contacts = contacts
         self.numSegs = robotParam["numSegs"]
@@ -42,13 +45,13 @@ class GlobalCurveFit(Behavior):
         self.curve = curve
         self.computePathDirection()
 
-        print("globalCurveFit Behavior direction =", self.direction)
+        logger.debug("%s %s", "globalCurveFit Behavior direction =", self.direction)
 
     def setBoundaries(self, startNode, endNode):
         self.startNode = startNode
         self.endNode = endNode
 
-        print("setting boundaries:", self.startNode, self.endNode)
+        logger.debug("%s %s %s", "setting boundaries:", self.startNode, self.endNode)
 
     # perform a continuous transition to a continuous fit
     def step(self, probeState):
@@ -56,8 +59,6 @@ class GlobalCurveFit(Behavior):
 
         if not self.isStep():
             return False
-
-        # self.clearDraw()
 
         self.resetJoints()
 
@@ -73,8 +74,6 @@ class GlobalCurveFit(Behavior):
         # 2. middle section active (1x-3x)
         # 3. back half active (2x-38)
 
-        # print self.startNode, self.endNode
-
         if self.startNode == -1 or self.endNode == -1:
             return False
 
@@ -84,10 +83,10 @@ class GlobalCurveFit(Behavior):
             or self.endNode < 0
             or self.endNode >= (self.numJoints)
         ):
-            print("Nodes out of bounds for fitBody:", self.startNode, self.endNode)
+            logger.debug(
+                "%s %s %s", "Nodes out of bounds for fitBody:", self.startNode, self.endNode
+            )
             raise
-
-        # self.direction = False
 
         self.closePoints = []
         finalAngles = []
@@ -98,18 +97,10 @@ class GlobalCurveFit(Behavior):
         tAngle = acos(tVec[0])
         if asin(tVec[1]) < 0:
             tAngle = -tAngle
-        # print "tPoint:", tPoint, "tVec:", tVec, "tAngle:", tAngle
-
-        # tVec = [cos(math.pi/2), sin(math.pi/2)]
-        # tAngle = acos(tVec[0])
-        # if asin(tVec[1]) < 0:
-        # 	tAngle = -tAngle
-        # print "tPoint:", tPoint, "tVec:", tVec, "tAngle:", tAngle
 
         # now we need to determine which segments are active
         # start from the inner segment and work to the 0th segment
         if self.startNode == 0:
-            # segments = range(0,self.endNode+1)
             segments = list(range(0, self.endNode + 1))
             segments.reverse()
             segmentOrder = -1
@@ -132,13 +123,8 @@ class GlobalCurveFit(Behavior):
                 segments = list(range(self.startNode + 1, self.endNode + 2))
                 segmentOrder = 1
 
-        # print "global curve fit segments:", segments
-
-        # origin = self.probe.getActualSegPose(segments[0])
         origin = self.contacts.getAverageSegPose(segments[0])
-        # origin = self.contacts.getSegPose(segments[0])
 
-        # origin = self.probe.getActualSegPose(segments[0])
         xTotal = origin[0]
         yTotal = origin[1]
         totalAngle = origin[2]
@@ -154,14 +140,6 @@ class GlobalCurveFit(Behavior):
             totalAngle += stateJoints[segments[0] - 1]
 
         totalVec = [cos(totalAngle), sin(totalAngle)]
-
-        """
-		if self.currNode != 0:
-			onSegPose = Pose(self.contacts.getAveragePose(self.currNode.rootNode))
-			onSegActPose = Pose( self.probe.getActualJointPose(self.currNode.rootNode))
-		"""
-
-        # self.draw()
 
         # compute the change in joint angle for every consecutive joint
         for i in segments:
@@ -227,11 +205,6 @@ class GlobalCurveFit(Behavior):
                 if asin(locVec[1]) < 0:
                     ang2 = -ang2
 
-                # newQuat = ogre.Quaternion(-ogre.Radian(ang1), ogre.Vector3().UNIT_Y)
-                # self.vecNode1.setOrientation(newQuat)
-                # newQuat = ogre.Quaternion(-ogre.Radian(ang2), ogre.Vector3().UNIT_Y)
-                # self.vecNode2.setOrientation(newQuat)
-
                 # position = ogre.Vector3(xTotal +
                 # (self.segLength/2)*cos(ang1),0.0,yTotal +
                 # (self.segLength/2)*sin(ang1))
@@ -260,8 +233,6 @@ class GlobalCurveFit(Behavior):
             desMag = sqrt(desVec[0] ** 2 + desVec[1] ** 2)
             desVec = [desVec[0] / desMag, desVec[1] / desMag]
 
-            # print self.direction, i, "orientVec:", orientVec, "locVec:", locVec, "desVec:", desVec
-
             # Compute the required rotation from current orientation to desired
             # orientation (totalVec, desVec)
 
@@ -284,22 +255,17 @@ class GlobalCurveFit(Behavior):
             if asin(desRotVec[1]) < 0:
                 desAngle = -desAngle
 
-            # k = 0.1
             k = 0.5
             if segmentOrder == -1:
                 angle = cmdJoints[i]
             else:
                 angle = cmdJoints[i - 1]
 
-            # angle = stateJoints[i]
             if segmentOrder == -1:
                 finalAngle = k * desAngle + (1 - k) * angle
             else:
                 finalAngle = -k * desAngle + (1 - k) * angle
-                # finalAngle = k*desAngle + (1-k)*angle
 
-            # print "setting", i, "to", finalAngle*180.0/pi
-            # self.probe.setServo(i, finalAngle*180.0/pi)
             if segmentOrder == -1:
                 self.setJoint(i, finalAngle * 180.0 / pi)
             else:
@@ -331,7 +297,7 @@ class GlobalCurveFit(Behavior):
         return False
 
     def getPathDirection(self):
-        print("returning GlobalCurveFit direction:", self.direction)
+        logger.debug("%s %s", "returning GlobalCurveFit direction:", self.direction)
         return self.direction
 
     def computePathDirection(self):
@@ -344,15 +310,12 @@ class GlobalCurveFit(Behavior):
         vecSum2 = [0.0, 0.0]
 
         for j in joints:
-            # origin = self.contacts.getClosestPose(j)
             origin = self.contacts.getAveragePose(j)
-            # origin = self.probe.getActualJointPose(j)
             poseVec = [cos(origin[2]), sin(origin[2])]
             vecSum1[0] += poseVec[0]
             vecSum1[1] += poseVec[1]
 
             dist, linePoint, orientVec = self.curve.findClosestPoint([origin[0], origin[1]])
-            # print dist, linePoint, orientVec
             vecSum2[0] += orientVec[0]
             vecSum2[1] += orientVec[1]
 
@@ -382,16 +345,9 @@ class GlobalCurveFit(Behavior):
         if asin(vecSum2[1]) < 0:
             ang2 *= -1
 
-        # print "snake orientation:", ang1
-        # print "PATH DIRECTION:", ang2
-
         # forward, path along ascending joints
         if fabs(ang2) < pi / 2:
             self.direction = True
         # backward, path along descending joints
         else:
             self.direction = False
-
-        # self.direction = False
-
-        # print "globalCurveFit direction =", self.direction

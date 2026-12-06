@@ -22,7 +22,7 @@ uv run pytest tests/control
 .venv/bin/darkmapper run --max-poses 10
 ```
 
-Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.toml` with the settings used, node and map state JSON files and per-node PNG maps. Debug plots and pickled mapper snapshots (`map_*.obj`) are written only with `--plots`.
+Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.toml` with the settings used, node and map state JSON files, per-node PNG maps and `run.log`. Debug plots and pickled mapper snapshots (`map_*.obj`) are written only with `--plots`.
 
 ### Command-Line Arguments
 
@@ -34,6 +34,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
 - `--start-offset <float>`: probe start displacement (default 0.0)
 - `--out <dir>`: run directory
+- `-v` / `--verbose`: log the mapping and control trace (DEBUG); the default level is INFO, a few lines per run. Modules log through `logging.getLogger(__name__)`; `darkmapper.output.setup_logging` sends records to stdout and `run.log` and is the pool worker initializer (`DARKMAPPER_LOG_LEVEL` carries the level).
 - `--plots`: write the debug plots and mapper snapshots (`darkmapper.output.plots`; the `DARKMAPPER_PLOTS` environment variable carries it to the pool workers)
 - `--viewer` (live MuJoCo viewer; on macOS run with `.venv/bin/mjpython -m darkmapper.cli run --viewer`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--record-every N` (offscreen video, default every 4th frame = real time); `src/darkmapper/viz/mujoco_view.py`
 - `--rerun spawn` or `--rerun run.rrd`: rerun.io logging (`src/darkmapper/viz/rerun_log.py`). `world/` holds ground truth (walls, actual posture); `map/` holds the map frame (estimated posture, node poses, paths, particles, per-node hull and medial axis).
@@ -128,7 +129,7 @@ Dependencies are in `pyproject.toml` (`uv sync`).
 **Migration Status:**
 - `2to3` conversion of `src/` (2025).
 - All 235 non-vendored `.py` files compile on Python 3.13.
-- `darkmapper run` runs through the first few poses (`tests/test_scenario.py`); later stages have not been exercised and may hit further Python 2/3 differences.
+- `darkmapper run` runs 12 nodes on the junction map (`--max-poses 10`). On `src/darkmapper/data/short_dead_end.txt` (written by `tools/make_test_maps.py`) the probe reaches the dead end within 10 poses and the navigator plans and follows a path. Branching (`MapState.copy`, junctions, path merging) has not been reached in a bounded run and may hit further Python 2/3 differences.
 
 Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for these when a new runtime error appears):
 - Mixed tabs/spaces: expand leading whitespace at 8 columns (Python 2 tab width), not 4.
@@ -171,9 +172,9 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
-Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` runs `darkmapper run --max-poses 3`, `tests/control` drives the probe).
+Check changes with the tests; do not run long simulations to verify a change: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run pytest` (about 20 s; `tests/test_scenario.py` calls `darkmapper.cli.run_main` for `--max-poses 3` in-process and copies the map hypothesis, `tests/control` drives the probe).
 
-`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap). The refactor plan is in `doc/refactor-plan.md`.
+`tests/fixtures/*.npz` and `perception.pkl.gz` are reference data recorded from the legacy code (posture sequence, per-node hull/medial axis/local maps/features, ICP calls, map state after 4 nodes; per-node map events and perception outputs). `perception.pkl.gz` was recorded before `LocalNode` delegated to `darkmapper.perception`; re-recording it now records the port, not the legacy code. Particle motion draws are random unless `DARKMAPPER_SEED` is set; `record_fixtures.py` sets it to 0, so two recordings from the same code are identical. To check that a change leaves a bounded run unchanged, record before and after and run `.venv/bin/python tools/compare_fixtures.py <before> <after>`. Regenerate with `.venv/bin/python tools/record_fixtures.py` (runs `darkmapper.cli` with `max_poses=3` in a temp dir, about 20 s, 180 s cap; `--max-poses N` and `--map ABS_PATH` record other bounded runs, e.g. 10 poses on the dead-end map, about 60 s). The refactor plan is in `doc/refactor-plan.md`.
 
 
 ## Documentation
@@ -189,5 +190,5 @@ Dissertation materials: `doc/Dissertation/`
 - MAX_NODES in TestNavigation is set to 60 (configurable: 60/100/300)
 - Default recursion limit is 10000 for deep mapping computations
 - `random` is seeded with 0 in `navigator.py`; `DARKMAPPER_SEED` seeds the particle draws
-- Runtime coverage is the tests plus the first few poses of `darkmapper run` (see Migration Status)
+- Runtime coverage is the tests plus bounded runs of `darkmapper run` (see Migration Status)
 - This project is the experimental code used in my PhD dissertation.   The goal of this project is to map confined environments when all sensors have failed.  Instead it uses proprioception and movement of the robot's body to explore, map, and navigate the environment.  This code was written before I understood how structure a python project and manage dependencies.  I put many of the libraries within the repo as zip files, tarballs, or auto-installers.  Most of the development was done in Windows so a lot of the build instructions expect that Visual Studio C++ is available.  The docs/ directory contains the dissertation, research papers, and presentations as part of my PhD studies.  The vendored libraries (formerly in ciba/) were removed; the `legacy-py3` git tag has the tree before removal.  All code is in `src/darkmapper`; `darkmapper run` is the entry point. The `legacy-final` git tag has the tree before `src/opaque`, `startSim.py` and the smoke test were removed.

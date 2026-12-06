@@ -1,29 +1,30 @@
+import logging
 from math import fabs
 from operator import itemgetter
 
 from darkmapper.estimation.pose_particles import initializePoseParticles
 
-from .functions import diffAngle, logFunction
+from .functions import diffAngle
 from .legacy_pose import Pose
 from .splices import getMultiDeparturePoint, orientPathLean
 from .spline_fit import SplineFit
 
+logger = logging.getLogger(__name__)
 
-@logFunction
+
 def generateMap(mapHyp):
 
     mapHyp.generatePaths()
     # TRIM THE RAW PATHS TO ONLY EXTRUDE FROM THEIR BRANCHING POINT
 
 
-@logFunction
 def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
 
     # IF THIS IS THE FIRST NODES IN THE FIRST PATH, JUST ADD THEM AS DEFAULT, DO NOTHING
     isFirst = False
     for pID, mapHyp in hypSet.items():
         if len(mapHyp.paths[0]) == 0:
-            print("this is first nodes, just add them already!")
+            logger.debug("this is first nodes, just add them already!")
             isFirst = True
 
     if isFirst:
@@ -78,7 +79,6 @@ def addToPaths2(shootIDs, particleIDs, hypSet, nodeID1, nodeID2):
     return shootIDs, particleIDs, hypSet
 
 
-@logFunction
 def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
@@ -104,7 +104,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
         # GET THE ORDERED LIST OF OVERLAPPING PATHS FOR EACH NODE
 
         memberShootIDs1 = mapHyp.memberShootIDs1
-        print("memberShootIDs1:", memberShootIDs1)
+        logger.debug("%s %s", "memberShootIDs1:", memberShootIDs1)
 
         isNewID = False
         for shootID in memberShootIDs1:
@@ -157,7 +157,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
                 mapHyp.addNode(nodeID1, shootID)
 
         memberShootIDs2 = mapHyp.memberShootIDs2
-        print("memberShootIDs2:", memberShootIDs2)
+        logger.debug("%s %s", "memberShootIDs2:", memberShootIDs2)
 
         isNewID = False
         for shootID in memberShootIDs2:
@@ -219,7 +219,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
         # 	#raise
 
 
-@logFunction
 def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
@@ -247,8 +246,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         allSplices = mapHyp.getAllSplices2()
         resultSet1 = []
         resultSet2 = []
-
-        # for sPath in allSplices:
 
         for k in range(len(allSplices)):
             sPath = allSplices[k]
@@ -282,8 +279,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
                 plotIter=True,
             )
 
-            # mapHyp.departureResultSet2 = resultArgs2
-
             (
                 departurePoint1,
                 depAngle1,
@@ -314,10 +309,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         resultSet1 = sorted(resultSet1, key=itemgetter(12), reverse=True)
         resultSet2 = sorted(resultSet2, key=itemgetter(13), reverse=False)
         resultSet2 = sorted(resultSet2, key=itemgetter(12), reverse=True)
-
-        # print "getOrderedOverlappingPaths() sorted node", nodeID1, ":"
-        # for result in resultSet1:
-        # 	print result[15], result[12], result[13]
 
         # FIXME:  temporary forced result
         if len(resultSet1) > 1:
@@ -385,7 +376,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         mapHyp.memberShootIDs2 = sPath2["memberShootIDs"]
 
 
-@logFunction
 def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     # 60 degree threshold
     ANG_THRESH = 1.047
@@ -446,20 +436,20 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         depAngles2 = [depAngle1, depAngle2]
         contig2 = (contigFrac, overlapSum)
 
-        print("F node departures", nodeID1, ":", departures1)
-        print("F node departures", nodeID2, ":", departures2)
-        print("F node  interiors", nodeID1, ":", interiors1)
-        print("F node  interiors", nodeID2, ":", interiors2)
-        print("F node contiguity", nodeID1, ":", contig1)
-        print("F node contiguity", nodeID2, ":", contig2)
-        print("F node depPoints", nodeID1, ":", depPoints1)
-        print("F node depPoints", nodeID2, ":", depPoints2)
-        print("F node distances", nodeID1, ":", distances1)
-        print("F node distances", nodeID2, ":", distances2)
-        print("F node depAngles", nodeID1, ":", depAngles1)
-        print("F node depAngles", nodeID2, ":", depAngles2)
-        print("F node contig", nodeID1, ":", contig1)
-        print("F node contig", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "F node departures", nodeID1, ":", departures1)
+        logger.debug("%s %s %s %s", "F node departures", nodeID2, ":", departures2)
+        logger.debug("%s %s %s %s", "F node  interiors", nodeID1, ":", interiors1)
+        logger.debug("%s %s %s %s", "F node  interiors", nodeID2, ":", interiors2)
+        logger.debug("%s %s %s %s", "F node contiguity", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "F node contiguity", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "F node depPoints", nodeID1, ":", depPoints1)
+        logger.debug("%s %s %s %s", "F node depPoints", nodeID2, ":", depPoints2)
+        logger.debug("%s %s %s %s", "F node distances", nodeID1, ":", distances1)
+        logger.debug("%s %s %s %s", "F node distances", nodeID2, ":", distances2)
+        logger.debug("%s %s %s %s", "F node depAngles", nodeID1, ":", depAngles1)
+        logger.debug("%s %s %s %s", "F node depAngles", nodeID2, ":", depAngles2)
+        logger.debug("%s %s %s %s", "F node contig", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "F node contig", nodeID2, ":", contig2)
 
         # new junction finding logic
         # if terminal departures for each medial axis are None or exterior, than we stay
@@ -493,7 +483,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         elif not isFront1 and isFront2:
             dirFlag = 1
         else:
-            print(isFront1, isFront2)
+            logger.debug("%s %s", isFront1, isFront2)
             raise
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
@@ -518,7 +508,8 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         if hasLandmark1 or hasLandmark2:
             hasSpatialFeature = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -528,7 +519,8 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
         else:
             hasSpatialFeature = False
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -618,16 +610,11 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
                     if dirFlag == 1:
                         isBranched = True
 
-        # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
             # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
-
-            # newMapHyp = mapHyp.copy(particleIDs)
-            # newHyps[particleIDs] = newMapHyp
-            # newHyps[particleIDs].isNotBranched = False
 
             # in case current hypothesis has already branched, this ensures that
             # topology is regenerated when branching
@@ -636,8 +623,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
             # particleIDs += 1
-
-            # branchHyp = newMapHyp
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,
@@ -667,7 +652,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     return hypSet, shootIDs, particleIDs
 
 
-@logFunction
 def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
     # 60 degree threshold
     ANG_THRESH = 1.047
@@ -728,20 +712,20 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         depAngles2 = [depAngle1, depAngle2]
         contig2 = (contigFrac, overlapSum)
 
-        print("B node departures", nodeID1, ":", departures1)
-        print("B node departures", nodeID2, ":", departures2)
-        print("B node  interiors", nodeID1, ":", interiors1)
-        print("B node  interiors", nodeID2, ":", interiors2)
-        print("B node contiguity", nodeID1, ":", contig1)
-        print("B node contiguity", nodeID2, ":", contig2)
-        print("B node depPoints", nodeID1, ":", depPoints1)
-        print("B node depPoints", nodeID2, ":", depPoints2)
-        print("B node distances", nodeID1, ":", distances1)
-        print("B node distances", nodeID2, ":", distances2)
-        print("B node depAngles", nodeID1, ":", depAngles1)
-        print("B node depAngles", nodeID2, ":", depAngles2)
-        print("B node contig", nodeID1, ":", contig1)
-        print("B node contig", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "B node departures", nodeID1, ":", departures1)
+        logger.debug("%s %s %s %s", "B node departures", nodeID2, ":", departures2)
+        logger.debug("%s %s %s %s", "B node  interiors", nodeID1, ":", interiors1)
+        logger.debug("%s %s %s %s", "B node  interiors", nodeID2, ":", interiors2)
+        logger.debug("%s %s %s %s", "B node contiguity", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "B node contiguity", nodeID2, ":", contig2)
+        logger.debug("%s %s %s %s", "B node depPoints", nodeID1, ":", depPoints1)
+        logger.debug("%s %s %s %s", "B node depPoints", nodeID2, ":", depPoints2)
+        logger.debug("%s %s %s %s", "B node distances", nodeID1, ":", distances1)
+        logger.debug("%s %s %s %s", "B node distances", nodeID2, ":", distances2)
+        logger.debug("%s %s %s %s", "B node depAngles", nodeID1, ":", depAngles1)
+        logger.debug("%s %s %s %s", "B node depAngles", nodeID2, ":", depAngles2)
+        logger.debug("%s %s %s %s", "B node contig", nodeID1, ":", contig1)
+        logger.debug("%s %s %s %s", "B node contig", nodeID2, ":", contig2)
 
         backExist1 = departures1[1]
         backInterior1 = interiors1[1]
@@ -766,7 +750,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         elif not isFront1 and isFront2:
             dirFlag = 0
         else:
-            print(isFront1, isFront2)
+            logger.debug("%s %s", isFront1, isFront2)
             raise
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
@@ -791,7 +775,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         if hasLandmark1 or hasLandmark2:
             hasSpatialFeature = True
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -801,7 +786,8 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
         else:
             hasSpatialFeature = False
-            print(
+            logger.debug(
+                "%s %s %s %s %s %s",
                 "current pair",
                 nodeID1,
                 nodeID2,
@@ -883,26 +869,17 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
                     if dirFlag == 1:
                         isBranched = True
 
-        # if isUnique1 or isUnique2:
         branchHyp = mapHyp
         if isBranched:
             # create a new map state where a branch decision is not made
             mapHyp.isNodeBranching[nodeID1] = True
             mapHyp.isNodeBranching[nodeID2] = True
 
-            # newMapHyp = mapHyp.copy(particleIDs)
-            # newHyps[particleIDs] = newMapHyp
-            # newHyps[particleIDs].isNotBranched = False
-
             # in case current hypothesis has already branched, this ensures that
             # topology is regenerated when branching
             hypSet[pID].isNotBranched = False
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
-
-            # particleIDs += 1
-
-            # branchHyp = newMapHyp
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,

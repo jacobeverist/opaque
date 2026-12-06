@@ -58,6 +58,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
     parser.add_argument("--max-poses", type=int, default=3, help="stop after this many nodes (+1)")
+    parser.add_argument("--map", default="", help="wall map file (default: the junction map)")
     opts = parser.parse_args()
     out = opts.out.resolve()
 
@@ -89,7 +90,7 @@ def main() -> None:
     gen_icp.overlapICP_GPU2 = recording_icp
     perception_inputs = _record_perception_inputs()
 
-    probe, _navigator, _walls = cli.build(RunConfig(max_poses=opts.max_poses))
+    probe, _navigator, _walls = cli.build(RunConfig(max_poses=opts.max_poses, map_file=opts.map))
 
     samples: dict[str, list[np.ndarray]] = {
         "frame": [],

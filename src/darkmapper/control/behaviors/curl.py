@@ -21,13 +21,6 @@ class Curl(Behavior):
 
         self.contacts = contacts
 
-        # self.stabilityX = ValueStability(1e-7, 10)
-        # self.stabilityY = ValueStability(1e-7, 10)
-        # self.stabilityX = ValueStability(1e-5, 10)
-        # self.stabilityY = ValueStability(1e-5, 10)
-        # self.stabilityX = ValueStability(1e-4, 10)
-        # self.stabilityY = ValueStability(1e-4, 10)
-
         self.stabilityX = ValueStability(1e-3, 10)
         self.stabilityY = ValueStability(1e-3, 10)
 
@@ -119,12 +112,10 @@ class Curl(Behavior):
             # first steps
             isDone = self.transition.step(probeState)
 
-            # print "transitioning"
             resJoints = self.transition.getJoints()
             self.mergeJoints([resJoints])
 
             if isDone:
-                # print "Curl Transition done"
                 self.isTransitioning = False
 
             return False
@@ -134,7 +125,6 @@ class Curl(Behavior):
             segLength = self.robotParam["segLength"]
 
             if self.direction:
-                # pose = self.contacts.getAveragePose(-1)
                 pose = self.contacts.getAveragePose(0)
 
                 pose[2] = pose[2] + stateJoints[0]
@@ -144,7 +134,6 @@ class Curl(Behavior):
                 pose[2] = self.normalizeAngle(pose[2])
 
             else:
-                # pose = self.contacts.getAveragePose(39)
                 pose = self.contacts.getAveragePose(38)
 
                 pose[0] = pose[0] + segLength * cos(pose[2])
@@ -155,9 +144,6 @@ class Curl(Behavior):
 
             self.stabilityX.getVar()
             self.stabilityY.getVar()
-
-            # print "variances =", varX, varY, self.stabilityX.isStable(),
-            # self.stabilityY.isStable()
 
             if self.stabilityX.isStable() and self.stabilityY.isStable():
                 diff = [pose[0] - self.lastPose[0], pose[1] - self.lastPose[1]]
@@ -200,7 +186,6 @@ class Curl(Behavior):
                         if fabs(errors[i]) > maxError:
                             maxError = fabs(errors[i])
 
-                # print "highest error:", maxError
                 self.highestErrors.append(maxError)
 
             else:
@@ -219,14 +204,12 @@ class Curl(Behavior):
                     self.poseIndex += 1
 
                 self.val = seq[self.poseIndex]
-                # self.val += 25
             else:
                 if self.poseIndex == 4:
                     self.poseIndex -= 2
                 else:
                     self.poseIndex -= 1
                 self.val = seq[self.poseIndex]
-                # self.val += -25
 
             if self.poseIndex >= 4:
                 self.up = False
@@ -263,11 +246,7 @@ class Curl(Behavior):
                 if initState[i] is not None:
                     errSum += fabs(initState[i] - targetState[i])
 
-            # transTime = int(4*errSum)
-            # transTime = int(errSum)
             transTime = int(errSum / 4.0)
-            # transTime = int(errSum/16.0)
-            # print "Curl transitions =", transTime
 
             # set target and initial poses
             self.transition.setInit(initState)

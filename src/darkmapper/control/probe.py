@@ -1,12 +1,12 @@
-# import ogre.renderer.OGRE as ogre
-# import ogre.physics.OgreOde as OgreOde
-# from Servo import Servo
+import logging
 from copy import copy
 from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any
 
 from darkmapper.control.snake_probe import MuJoCoSnakeProbe
 from darkmapper.geometry.chain import ChainFrames
+
+logger = logging.getLogger(__name__)
 
 STD_WEIGHT = 1.11
 
@@ -17,19 +17,15 @@ class MuJoCoProbe:
         # joint frames of the current posture, computed on the first getJointPose of a frame
         self.chainFrames = None
 
-        print("initial quaternion:", angQuat)
-        print("initial starting position:", pos)
+        logger.debug("%s %s", "initial quaternion:", angQuat)
+        logger.debug("%s %s", "initial starting position:", pos)
 
         # angQuat and pos use the frame of the former Bullet probe: Y up, map (x, y) on (x, z)
         self.sim_snake = MuJoCoSnakeProbe(
             angQuat, pos, numSegs, segLength, segHeight, segWidth, friction
         )
-        # self.sim_snake.frameStarted()
-
-        # self.transform.setJoints(self.joints)
 
         self.timer = 0.000
-        # self._world.setCollisionListener(self)
 
         # control program for the snake probe
         self.control: Any = None
@@ -75,24 +71,14 @@ class MuJoCoProbe:
 
         pass
 
-        """
-		if isAnchor:
-			body = self._bodies[20]
-			body.setMass(self.anchorMass)
-		else:
-			body = self._bodies[20]
-			body.setMass(self.normalMass)
-		"""
-
     def setWalls(self, walls):
         self.walls = walls
 
-        print("creating walls:")
-        print(walls)
+        logger.debug("creating walls:")
+        logger.debug("%s", walls)
         for pnts in walls:
-            print("wall: ", pnts)
+            logger.debug("%s %s", "wall: ", pnts)
             self.sim_snake.addWall(pnts)
-            # self.sim_snake.createWall(pnts)
 
         self.sim_snake.createWalls()
 
@@ -108,7 +94,6 @@ class MuJoCoProbe:
     def frameStarted(self):
 
         self.timer += 1.0 / 60.0
-        # self.timer += 0.001
 
         self.isStateChanged = True
         self.probeState = {}
@@ -199,7 +184,6 @@ class MuJoCoProbe:
         raise
 
     def setJointTorque(self, i, torque):
-        # self.sim_snake.setJointTorque(i, 0.0005)
         self.sim_snake.setJointTorque(i, torque)
 
     def getJointTorque(self, i):
@@ -208,16 +192,11 @@ class MuJoCoProbe:
     def setServo(self, i, angle):
 
         self.sim_snake.setServo(i, angle * pi / 180.0)
-        # self._joints[i].go_to(ogre.Math.AngleUnitsToRadians(angle))
 
     def getActualSegPose(self, i, phi=0.0):
 
         currPos = self.sim_snake.getGlobalPosition(i)
         quat_vars = self.sim_snake.getGlobalOrientation(i)
-        # x = quat_vars[3]
-        # y = quat_vars[0]
-        # z = quat_vars[1]
-        # w = quat_vars[2]
         x = quat_vars[0]
         y = quat_vars[1]
         z = quat_vars[2]
@@ -227,12 +206,9 @@ class MuJoCoProbe:
         currVec, currAngle = self.quatToAngleAxis(angQuat)
 
         if currVec[1] < 0:
-            # pose = [currPos[0], currPos[2], currAngle - pi]
             pose = [currPos[0], currPos[2], currAngle]
         else:
-            # pose = [currPos[0], currPos[2], -currAngle - pi]
             pose = [currPos[0], currPos[2], -currAngle]
-        # pose = [currPos[0], currPos[2], -curAngle]  # angle negated for display reasons
 
         return pose
 
@@ -266,10 +242,6 @@ class MuJoCoProbe:
             currPos = self.sim_snake.getGlobalPosition(i)
             quat_vars = self.sim_snake.getGlobalOrientation(i)
 
-            # x = quat_vars[3]
-            # y = quat_vars[0]
-            # z = quat_vars[1]
-            # w = quat_vars[2]
             x = quat_vars[0]
             y = quat_vars[1]
             z = quat_vars[2]
@@ -277,35 +249,15 @@ class MuJoCoProbe:
             angQuat = [x, y, z, w]
             currVec, currAngle = self.quatToAngleAxis(angQuat)
 
-            # print i, "currPos,quat_vars,currVec,currAngle,segPose:", currPos,
-            # quat_vars, currVec, currAngle, self.getActualSegPose(i)
-
-            # vec = ogre.Vector3(0.0,0.0,0.0)
-            # radAngle = ogre.Radian(0.0)
-            # val = angQuat.ToAngleAxis(radAngle,vec)
-            # curAngle = radAngle.valueRadians()
-            # curAngle = self.normalizeAngle(curAngle)
-
             if currVec[1] < 0:
-                # pose = [currPos[0], currPos[2], currAngle - pi]
-                # pose = [currPos[0], currPos[2], currAngle - pi/2.0]
                 pose = [currPos[0], currPos[2], currAngle]
-                # pose = [currPos[0], currPos[2], -currAngle]
                 pass
             else:
-                # pose = [currPos[0], currPos[2], -currAngle - pi]
-                # pose = [currPos[0], currPos[2], -currAngle - pi/2.0]
                 pose = [currPos[0], currPos[2], -currAngle]
-                # pose = [currPos[0], currPos[2], currAngle]
                 pass
-
-            # pose = [currPos[0], currPos[2], -currAngle]
 
             pose[0] = pose[0] + (self.segLength / 2) * cos(pose[2])
             pose[1] = pose[1] + (self.segLength / 2) * sin(pose[2])
-
-            # print i, "currPos,quat_vars,currVec,currAngle,pose,segPose:", currPos,
-            # quat_vars, currVec, currAngle, pose, self.getActualSegPose(i)
 
             return pose
 
@@ -314,10 +266,6 @@ class MuJoCoProbe:
         currPos = self.sim_snake.getGlobalPosition(i + 1)
         quat_vars = self.sim_snake.getGlobalOrientation(i + 1)
 
-        # x = quat_vars[3]
-        # y = quat_vars[0]
-        # z = quat_vars[1]
-        # w = quat_vars[2]
         x = quat_vars[0]
         y = quat_vars[1]
         z = quat_vars[2]
@@ -325,40 +273,19 @@ class MuJoCoProbe:
         angQuat = [x, y, z, w]
         currVec, currAngle = self.quatToAngleAxis(angQuat)
 
-        # print i, "currVec,currAngle:", currVec, currAngle
-        # print i, "currPos,currVec,currAngle:", currPos, quat_vars, currVec, currAngle
-
-        # vec = ogre.Vector3(0.0,0.0,0.0)
-        # radAngle = ogre.Radian(0.0)
-        # val = angQuat.ToAngleAxis(radAngle,vec)
-        # curAngle = radAngle.valueRadians()
-        # curAngle = self.normalizeAngle(curAngle)
-
-        # print vec, curAngle
-
         # curAngle is negated because the returned angle of the body is upside down wrt to
         # the global frame
         if currVec[1] < 0:
-            # pose = [currPos[0], currPos[2], currAngle - pi]
-            # pose = [currPos[0], currPos[2], currAngle - pi/2.0]
             pose = [currPos[0], currPos[2], currAngle]
-            # pose = [currPos[0], currPos[2], -currAngle]
             pass
         else:
-            # pose = [currPos[0], currPos[2], -currAngle - pi]
-            # pose = [currPos[0], currPos[2], -currAngle - pi/2.0]
             pose = [currPos[0], currPos[2], -currAngle]
-            # pose = [currPos[0], currPos[2], currAngle]
             pass
-
-        # pose = [currPos[0], currPos[2], -currAngle]
 
         # adding constant offset so that we are on the joint
         pose[0] = pose[0] - (self.segLength / 2) * cos(pose[2])
         pose[1] = pose[1] - (self.segLength / 2) * sin(pose[2])
 
-        # print i, "currPos,quat_vars,currVec,currAngle,pose,segPose:", currPos,
-        # quat_vars, currVec, currAngle, pose, self.getActualSegPose(i+1)
         return pose
 
     def getJointPose(self, originPose, originJoint, targetJoint):
@@ -383,12 +310,12 @@ class MuJoCoProbe:
             or originJoint < 0
             or targetJoint < -1
         ):
-            print("ERROR: getJointWRTJointPose joint out of range!")
-            print("Received joint", originJoint, "and", targetJoint, "with pose")
-            print(originPose[0], originPose[1], originPose[2])
+            logger.debug("ERROR: getJointWRTJointPose joint out of range!")
+            logger.debug(
+                "%s %s %s %s %s", "Received joint", originJoint, "and", targetJoint, "with pose"
+            )
+            logger.debug("%s %s %s", originPose[0], originPose[1], originPose[2])
             raise
-
-        # joints = self.getProbeState()
 
         # origin and target are the same, so return origin pose
         if originJoint == targetJoint:
@@ -401,12 +328,6 @@ class MuJoCoProbe:
             xTotal = originPose[0]
             zTotal = originPose[1]
             totalAngle = originPose[2]
-
-            # joints = range(originJoint, targetJoint)
-            # xTotal = xTotal + segLength*cos(totalAngle)
-            # zTotal = zTotal + segLength*sin(totalAngle)
-            # totalAngle = totalAngle - self.probe.getServo(i+1)
-            # totalAngle = normalizeAngle(totalAngle)
 
             #
             for i in range(originJoint + 1, targetJoint + 1):

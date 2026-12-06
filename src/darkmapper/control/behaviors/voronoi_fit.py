@@ -2,8 +2,6 @@ from copy import copy
 from math import floor, sqrt
 
 from darkmapper import output as run_output
-
-# import pylab
 from darkmapper.control.behaviors.spline_fit import SplineFit
 
 
@@ -40,11 +38,6 @@ class VoronoiFit:
 
         sumDist / (len(self.points) - 1)
 
-        # print maxDist, minDist, avgDist
-
-        # self.points.reverse()
-
-        # print "spline fitting:", self.points
         self.curve = SplineFit(self.points, smooth=0.1)
 
         self.draw()
@@ -80,24 +73,6 @@ class VoronoiFit:
     def draw(self):
         if not run_output.plots:
             return
-        """
-        xP = []
-        yP = []
-
-        for p in self.points:
-                xP.append(p[0])
-                yP.append(p[1])
-
-        pylab.clf()
-        pylab.scatter(xP,yP, color='r')
-        self.curve.drawSpline()
-
-        pylab.xlim(-4.5,4.5)
-        pylab.ylim(-4,4)
-
-        pylab.savefig("curveFit.png")
-
-        """
 
     def getU(self, u):
         return self.curve.getU(u)
@@ -107,7 +82,6 @@ class VoronoiFit:
         vecSum = [0.0, 0.0]
         for i in range(5):
             tVec = self.curve.getUVector(0.8 - i * 0.01)
-            # print tVec
             vecSum[0] += tVec[0]
             vecSum[1] += tVec[1]
 
@@ -121,14 +95,5 @@ class VoronoiFit:
         minDist, u, linePoint1 = self.curve.findClosestPoint(point)
 
         vec = self.curve.getUVector(u)
-        # print "u =", u
-        # return minDist, copy(linePoint1), vec
-
-        # p0 = self.curve.getU(u)
-        # p1 = self.curve.getU(u + 0.01)
-
-        # vec = [p1[0]-p0[0],p1[1]-p0[1]]
-        # mag = sqrt(vec[0]**2 + vec[1]**2)
-        # vec = [vec[0]/mag, vec[1]/mag]
 
         return minDist, copy(linePoint1), vec

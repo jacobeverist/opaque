@@ -32,7 +32,6 @@ class StableCurve:
 
         if self.rotated:
             self.rotatedPoints, self.rotAngle = self.horizontalizePosture(points)
-            # print "rotAngle =", self.rotAngle
             for p in self.rotatedPoints:
                 newP.append(p)
         else:
@@ -63,9 +62,6 @@ class StableCurve:
             backArray[0].append(intArray[0][i])
             backArray[1].append(intArray[1][i])
 
-        # print "foreArray:", foreArray
-        # print "backArray:", backArray
-
         # horizontalizePosture() leaves x decreasing; scipy >= 0.15 requires increasing x, so sort
         foreArray = [
             list(a)
@@ -77,10 +73,7 @@ class StableCurve:
         ]
 
         self.foreSpline = scipy.interpolate.UnivariateSpline(foreArray[0], foreArray[1], s=2.5)
-        # print "foreSpline =", self.foreSpline
         self.backSpline = scipy.interpolate.UnivariateSpline(backArray[0], backArray[1], s=2.5)
-
-        # print "backSpline =", self.backSpline
 
     def horizontalizePosture(self, posture):
 
@@ -117,16 +110,12 @@ class StableCurve:
         self.rotateProfile = Pose([0.0, 0.0, angle])
 
         rotatedPosture = []
-        # print "len(posture) =", len(posture)
         for i in range(len(posture)):
             rotatedPosture.append(self.rotateProfile.convertGlobalPoseToLocal(posture[i]))
-            # print "CHECK BOO"
 
         # enforce condition that 0'th node has greater X than -1'th node so we do not have
         # 180 degree errors
         if rotatedPosture[0][0] < rotatedPosture[-1][0]:
-            # print "ROTATING StableCurve by 180 degrees"
-
             # rotate by 180 degrees
             highVarVec = [-highVarVec[0], -highVarVec[1]]
             lowVarVec = [-lowVarVec[0], -lowVarVec[1]]
@@ -140,7 +129,6 @@ class StableCurve:
             rotatedPosture = []
             for i in range(len(posture)):
                 rotatedPosture.append(self.rotateProfile.convertGlobalPoseToLocal(posture[i]))
-                # print "CHECK FOO"
 
         # print "posture:", posture
         # print "rotatedPosture:", rotatedPosture
@@ -150,29 +138,12 @@ class StableCurve:
     def getUniformSamples(self):
         pass
 
-        # x = concatenate((x1, x2))
-        # y = concatenate((y1,y2))
-        # xP = []
-        # yP = []
-        # if self.rotated:
-        #    for i in range(len(x)):
-        #        newPoint = self.rotateProfile.convertLocalToGlobal([x[i],y[i]])
-        #        xP.append(newPoint[0])
-        #        yP.append(newPoint[1])
-
-        #    return xP, yP
-
-        # return x, y
-
     def getPoints(self):
         x1 = linspace(self.rotatedPoints[0][0], self.rotatedPoints[9][0], 20)
         y1 = self.foreSpline(x1)
 
         x2 = linspace(self.rotatedPoints[30][0], self.rotatedPoints[38][0], 20)
         y2 = self.backSpline(x2)
-
-        # print "x1:", x1
-        # print "y1:", y1
 
         newPoints1 = []
         newPoints2 = []
@@ -192,7 +163,6 @@ class StableCurve:
     def getPoses(self):
 
         knots1 = self.foreSpline.get_knots()
-        # print "knots1:", knots1
 
         xMid1 = (knots1[0] + knots1[1]) / 2.0
         yMid1 = self.foreSpline(xMid1)
@@ -221,7 +191,6 @@ class StableCurve:
         pose1 = [newPoint1[0], newPoint1[1], angle]
 
         knots2 = self.backSpline.get_knots()
-        # print "knots2:", knots2
 
         xMid2 = (knots2[0] + knots2[1]) / 2.0
         yMid2 = self.backSpline(xMid2)

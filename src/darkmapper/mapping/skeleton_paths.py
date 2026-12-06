@@ -1,20 +1,20 @@
 """Paths on skeletons: global control poses, splicing skeletons, and the path through a skeleton between two points (moved from skeletons)."""
 
+import logging
 from copy import copy
 from math import floor, sqrt
+from typing import Any
 
 from darkmapper.geometry import graph
 
 from .constants import SPLICE_DIST, VAR_WIDTH
 from .departures import getClosestPairs
-from .functions import (
-    logFunction,
-)
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
+logger = logging.getLogger(__name__)
 
-@logFunction
+
 def computeGlobalControlPoses(controlPoses, parentPathIDs):
 
     pathIDs = list(parentPathIDs.keys())
@@ -45,10 +45,7 @@ def computeGlobalControlPoses(controlPoses, parentPathIDs):
     return finalPoses
 
 
-@logFunction
 def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
-
-    # SPLICE_DIST = 0.05
 
     globalSkeletons = {}
     junctionNodes = {}
@@ -64,7 +61,7 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
         origControlOrigin = Pose(controlPose)
 
         if parentPathID is not None:
-            globalJuncPose = origControlOrigin.convertLocalOffsetToGlobal(juncPose)
+            globalJuncPose: Any = origControlOrigin.convertLocalOffsetToGlobal(juncPose)
         else:
             globalJuncPose = None
 
@@ -123,7 +120,7 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
 
             junctionNodes[pathID] = juncNode
 
-            print("add child junc edge", juncNode, minChildNode, minChildDist)
+            logger.debug("%s %s %s %s", "add child junc edge", juncNode, minChildNode, minChildDist)
             globalSkeletonGraph.add_node(
                 juncNode,
                 attrs=[
@@ -138,11 +135,8 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
         globalSkeletons[pathID] = globalSkeletonGraph
 
     spliceSkeleton = graph.graph()
-    # for k in range(len(globalSkeletons)):
     for k, skel in globalSkeletons.items():
-        # nodes = globalSkeletons[k].nodes()
         edges = skel.edges()
-        # spliceSkeleton.add_nodes(nodes)
 
         for edge in edges:
             globalNodePoint1 = edge[0]
@@ -191,13 +185,12 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                     minParentDist = dist2
                     minParentNode = globalNodePoint2
 
-            print("add parent junc edge", juncNode, minParentNode, minParentDist)
+            logger.debug(
+                "%s %s %s %s", "add parent junc edge", juncNode, minParentNode, minParentDist
+            )
             spliceSkeleton.add_edge(juncNode, minParentNode, wt=minParentDist)
 
     skelIDs = list(globalSkeletons.keys())
-
-    # for j in range(len(globalSkeletons)):
-    # 	for k in range(j, len(globalSkeletons)):
 
     for j in range(len(skelIDs)):
         for k in range(j, len(skelIDs)):
@@ -217,7 +210,6 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                 node2 = nodes2[indices1[m]]
 
                 if dist1 <= SPLICE_DIST:
-                    # print "add_edge(", node1, node2, dist1
                     spliceSkeleton.add_edge(node1, node2, wt=dist1)
 
             for m in range(len(distances2)):
@@ -227,17 +219,15 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
                 node1 = nodes1[indices2[m]]
 
                 if dist2 <= SPLICE_DIST:
-                    # print "add_edge(", node1, node2, dist2
                     spliceSkeleton.add_edge(node2, node1, wt=dist2)
 
     return spliceSkeleton
 
 
-@logFunction
 def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
 
     if len(newPath2) < 2:
-        print(len(newPath2), "not enough points to expand with", newPath2)
+        logger.debug("%s %s %s", len(newPath2), "not enough points to expand with", newPath2)
         raise
 
     max_spacing = 0.08
@@ -246,7 +236,7 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
     # make sure path is greater than 5 points
     while len(newPath3) <= minPoints:
         max_spacing /= 2
-        print("max_spacing =", max_spacing)
+        logger.debug("%s %s", "max_spacing =", max_spacing)
 
         newPath3 = [copy(newPath2[0])]
 
@@ -272,7 +262,6 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
     return newPath3
 
 
-@logFunction
 def getSkeletonPath(skeleton, term1, term2):
 
     minStartDist = 1e100
@@ -309,7 +298,7 @@ def getSkeletonPath(skeleton, term1, term2):
     startNode = minStartNode
     endNode = minEndNode
 
-    print("nodes path from", startNode, "to", endNode)
+    logger.debug("%s %s %s %s", "nodes path from", startNode, "to", endNode)
     shortestSpliceTree, shortestSpliceDist = skeleton.shortest_path(endNode)
     currNode = shortestSpliceTree[startNode]
 

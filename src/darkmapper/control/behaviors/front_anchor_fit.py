@@ -1,6 +1,6 @@
 import math
-from copy import copy
 from math import cos, pi, sin, sqrt
+from typing import Any
 
 from numpy import arange
 
@@ -14,12 +14,6 @@ class FrontAnchorFit(Behavior):
     def __init__(self, robotParam, anterior=True, spliceJoint=19):
         global fastLocalNodeCount
 
-        # self.frontAnchorFit = FrontAnchorFit(self.robotParam, self.direction, self.spliceJoint)
-        # self.frontAnchorFit.setCurve(self.frontCurve)
-        # self.frontAnchorFit.setSpliceJoint(self.spliceJoint)
-
-        # print "creating FrontAnchorFit behavior with spliceJoint", spliceJoint
-
         Behavior.__init__(self, robotParam)
 
         self.numSegs = self.robotParam["numSegs"]
@@ -30,16 +24,16 @@ class FrontAnchorFit(Behavior):
         self.anterior = anterior
 
         if self.anterior:
-            self.startNode = 0
+            self.startNode: Any = 0
             self.endNode = spliceJoint
         else:
             self.startNode = spliceJoint
             self.endNode = self.numJoints - 1
 
-        self.curve = 0
+        self.curve: Any = 0
 
         self.lastPosition = [0.0, 0.0, 0.0]
-        self.lastJoint = 0
+        self.lastJoint: Any = 0
 
     def setSpliceJoint(self, spliceJoint):
 
@@ -65,8 +59,6 @@ class FrontAnchorFit(Behavior):
         # 	return range(self.endNode, self.startNode+1)
         joints = []
 
-        # print self.jointPositions
-        # print self.startNode, self.endNode
         for i in range(self.startNode, self.endNode + 1):
             pos = self.jointPositions[i]
 
@@ -102,8 +94,8 @@ class FrontAnchorFit(Behavior):
         maxU = 0.0
 
         # positions and angles of the joints computed for this step
-        self.jointPositions = [None for i in range(self.numJoints)]
-        self.jointAngles = [None for i in range(self.numJoints)]
+        self.jointPositions: list[Any] = [None for i in range(self.numJoints)]
+        self.jointAngles: list[Any] = [None for i in range(self.numJoints)]
 
         radius = self.segLength
         breakFromFit = False
@@ -174,12 +166,9 @@ class FrontAnchorFit(Behavior):
                         breakFromFit = True
                         break
 
-            # print "crossOvers =", crossOvers
-
             if breakFromFit:
                 break
 
-            # print len(crossOvers), "cross over events on joint", currJoint
             if len(crossOvers) == 0:
                 crossOvers.append([1.0 * pi / 180.0 + localAng, -1.0 * pi / 180.0 + localAng])
 
@@ -206,7 +195,6 @@ class FrontAnchorFit(Behavior):
 
                     pnt = [xTotal, zTotal, totalAngle]
 
-                    # print pnt[0], originPose[0]
                     if pnt[0] > originPose[0]:
                         min, u, curvePoint = self.curve.findClosestPoint(
                             pnt, xNotLessThan=originPose[0]
@@ -251,11 +239,8 @@ class FrontAnchorFit(Behavior):
             else:
                 break
 
-        # print "breakFromFit = ", breakFromFit
-
         # position of last joint iterated through
         self.lastPosition = originPose
-        # self.jointPositions[currJoint]= originPose
 
     def backwardFit(self):
 
@@ -272,7 +257,6 @@ class FrontAnchorFit(Behavior):
 
         # indices
         ind = list(range(minJoint, maxJoint + 1))
-        # print "ind =", ind
 
         maxU = 0.0
 
@@ -288,7 +272,6 @@ class FrontAnchorFit(Behavior):
 
             crossOvers = []
 
-            # print "indexing", currJoint
             self.jointPositions[currJoint] = originPose
 
             samples = []
@@ -354,8 +337,6 @@ class FrontAnchorFit(Behavior):
                         breakFromFit = True
                         break
 
-            # print "crossOvers =", crossOvers
-
             if breakFromFit:
                 break
 
@@ -383,7 +364,6 @@ class FrontAnchorFit(Behavior):
                     xTotal = originPose[0] + self.segLength * cos(totalAngle)
                     zTotal = originPose[1] + self.segLength * sin(totalAngle)
                     pnt = [xTotal, zTotal, totalAngle]
-                    # print pnt[0], originPose[0]
 
                     if pnt[0] > originPose[0]:
                         min, u, curvePoint = self.curve.findClosestPoint(
@@ -391,8 +371,6 @@ class FrontAnchorFit(Behavior):
                         )
                         samples2.append([sampAngle, pnt, min, u, curvePoint])
 
-                        # print min, u, curvePoint, pnt
-                        # print minDist, min
                         if minDist > min:
                             minDist = min
                             candidate = [sampAngle, pnt, min, u, curvePoint]
@@ -438,90 +416,22 @@ class FrontAnchorFit(Behavior):
         # position of last joint iterated through
         self.lastPosition = originPose
 
-    def getPeakError(self):
-
-        stateJoints = self.probeState["joints"]
-
-        cmdPoints = []
-        actPoints = []
-
-        joints = self.getPeakJoints()
-        joints.sort()
-
-        if len(joints) == 0:
-            return 0.0
-
-        minIndex = joints[0]
-
-        if minIndex > 0:
-            origin = self.jointPositions[minIndex - 1]
-        else:
-            minIndex = 1
-            origin = self.jointPositions[minIndex - 1]
-
-        cmdPoints.append(copy(origin))
-        actPoints.append(copy(origin))
-
-        for i in joints:
-            sampAngle = stateJoints[i]
-            totalAngle = origin[2] - sampAngle
-            xTotal = origin[0] + self.segLength * cos(totalAngle)
-            zTotal = origin[1] + self.segLength * sin(totalAngle)
-            pnt = [xTotal, zTotal, totalAngle]
-            origin = pnt
-
-            cmdPoints.append(copy(self.jointPositions[i]))
-            actPoints.append(copy(origin))
-            maxIndex = i
-
-        # add one more joint over the peak
-        sampAngle = stateJoints[maxIndex + 1]
-        totalAngle = origin[2] - sampAngle
-        xTotal = origin[0] + self.segLength * cos(totalAngle)
-        zTotal = origin[1] + self.segLength * sin(totalAngle)
-        pnt = [xTotal, zTotal, totalAngle]
-        origin = pnt
-
-        cmdPoints.append(copy(self.jointPositions[i]))
-        actPoints.append(copy(origin))
-
-        sum = 0.0
-        for i in range(len(cmdPoints)):
-            pC = cmdPoints[i]
-            pA = actPoints[i]
-
-            dist = sqrt((pC[0] - pA[0]) ** 2 + (pC[1] - pA[1]) ** 2)
-
-            sum += dist
-
-        cost = sum / len(cmdPoints)
-
-        return cost
-
     def step(self, probeState):
 
-        # print "caseA"
         Behavior.step(self, probeState)
-
-        # print "caseB"
 
         if not self.isStep():
             return False
-        # print "caseC"
 
         if self.startNode == -1 or self.endNode == -1:
             return False
-        # print "caseD"
 
         self.resetJoints()
 
-        # print self.anterior
         if self.anterior:
             self.forwardFit()
 
         else:
             self.backwardFit()
-
-        # print self.getJoints()
 
         return False
