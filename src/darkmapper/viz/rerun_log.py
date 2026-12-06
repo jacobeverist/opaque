@@ -19,7 +19,8 @@ class RerunLog:
     "spawn" (open the rerun viewer) or a path to write an ``.rrd`` recording."""
 
     def __init__(self, navigator: Any, walls: list, target: str, every: int = 30):
-        """``navigator.body`` is a ``darkmapper.robot.Body``."""
+        """``navigator.body`` is a ``darkmapper.robot.Body``, ``navigator.truth`` its
+        ``darkmapper.robot.GroundTruth``."""
         self.nav = navigator
         self.every = every
         self.frame = 0
@@ -35,9 +36,9 @@ class RerunLog:
         if self.frame % self.every:
             return
         rr.set_time("frame", sequence=self.frame)
-        body = self.nav.body
-        rr.log("world/posture", rr.LineStrips2D([body.actual_posture()], colors=[40, 120, 220]))
-        est = body.est_posture()
+        truth = self.nav.truth
+        rr.log("world/posture", rr.LineStrips2D([truth.posture()], colors=[40, 120, 220]))
+        est = self.nav.body.est_posture()
         if est is not None:
             rr.log("map/posture", rr.LineStrips2D([est], colors=[220, 120, 40]))
         mapper = getattr(self.nav, "mapGraph", None)

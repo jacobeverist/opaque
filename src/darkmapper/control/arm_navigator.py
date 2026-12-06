@@ -21,10 +21,10 @@ from typing import Any
 import numpy as np
 
 from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
-from darkmapper.control.arm_body import ArmBody
+from darkmapper.control.arm_body import ArmBody, ArmGroundTruth
 from darkmapper.control.navigator import RunFinished
 from darkmapper.mapping.map_user import MapUser
-from darkmapper.robot import Observation
+from darkmapper.robot import GroundTruth, Observation
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.nd
 
 
 def observe(
-    arm: Any, body: ArmBody, face: bool, travel_dir: bool
+    arm: Any, body: ArmBody, truth: GroundTruth, face: bool, travel_dir: bool
 ) -> Generator[None, None, Observation]:
     """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
     ``Observation``: the state at the start, a footprint every few frames and one at the end,
@@ -61,7 +61,7 @@ def observe(
         est_pose=body.est_root_pose(),
         posture=body.posture(zero),
         odom_pose=body.odometry_root(),
-        gnd_pose=body.actual_root_pose(),
+        gnd_pose=truth.root_pose(),
     )
 
     def sample() -> None:
@@ -80,7 +80,8 @@ def observe(
 class ArmNavigator:
     def __init__(self, arm: Any, walls: list, cfg: Any):
         self.arm = arm
-        self.body = ArmBody(arm, walls)
+        self.body = ArmBody(arm)
+        self.truth = ArmGroundTruth(arm, self.body, walls)
         self.cfg = cfg
         self.max_poses = cfg.max_poses
         self.mapGraph: Any = None
@@ -100,7 +101,7 @@ class ArmNavigator:
         """Sweep the forward and backward nodes, localize the pair, reset the estimate."""
         m = self.mapGraph
         for face in (True, False):
-            obs = yield from observe(self.arm, self.body, face, travel_dir)
+            obs = yield from observe(self.arm, self.body, self.truth, face, travel_dir)
             m.add_observation(obs)
         m.pairDone()
         m.localizePose()
@@ -112,7 +113,7 @@ class ArmNavigator:
             raise RunFinished()
 
     def _run(self) -> Iterator[None]:
-        self.mapGraph = MapUser(self.body, isStable=False, args=self.cfg)
+        self.mapGraph = MapUser(self.body, self.truth, isStable=False, args=self.cfg)
         yield
         # explore forward until the arm ahead meets a wall
         while True:

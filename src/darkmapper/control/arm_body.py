@@ -45,7 +45,7 @@ def _rect(x0: float, y0: float, a: float, length: float, width: float) -> Quad:
 
 
 class ArmBody:
-    def __init__(self, arm: Any, walls: list):
+    def __init__(self, arm: Any):
         self.arm = arm
         p = arm.params
         self.root_node = 0
@@ -54,7 +54,6 @@ class ArmBody:
         self.reach = p.base_radius + p.num_links * p.link_length  # centre to a straight arm's tip
         self.map_size = self.reach + 2.0
         self.odom_noise = p.odom_noise
-        self._walls = walls
         # estimate = correction composed with the odometry, both as root poses
         self._correction = [0.0, 0.0, 0.0]
 
@@ -81,10 +80,6 @@ class ArmBody:
         # correction such that correction * odom = pose
         inv = Pose(odom).global_pose_to_local([0.0, 0.0, 0.0])
         self._correction = frame.local_offset_to_global(inv)
-
-    def actual_root_pose(self) -> list[float]:
-        x, y, yaw = self.arm.base_pose()
-        return [float(x), float(y), _wrap(float(yaw) + math.pi)]
 
     # body in the node frame ----------------------------------------------------------------
     def posture(self, origin: list[float]) -> list[list[float]]:
@@ -140,9 +135,6 @@ class ArmBody:
         back = est.local_offset_to_global([self.reach, 0.0, 0.0])
         return front, back
 
-    def walls(self) -> list:
-        return self._walls
-
     def stable_pose(self) -> None:
         return None
 
@@ -155,8 +147,24 @@ class ArmBody:
         pts = [frame.local_to_global(list(q)) for q in front[::-1] + back]
         return [[float(p[0]), float(p[1])] for p in pts]
 
-    def actual_posture(self) -> list[list[float]]:
-        return self._chain(self.actual_root_pose())
-
     def est_posture(self) -> list[list[float]] | None:
         return self._chain(self.est_root_pose())
+
+
+class ArmGroundTruth:
+    """``darkmapper.robot.GroundTruth`` for the arm robot, read from the simulator."""
+
+    def __init__(self, arm: Any, body: ArmBody, walls: list):
+        self.arm = arm
+        self.body = body
+        self._walls = walls
+
+    def root_pose(self) -> list[float]:
+        x, y, yaw = self.arm.base_pose()
+        return [float(x), float(y), _wrap(float(yaw) + math.pi)]
+
+    def posture(self) -> list[list[float]]:
+        return self.body._chain(self.root_pose())
+
+    def walls(self) -> list:
+        return self._walls

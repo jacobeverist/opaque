@@ -27,9 +27,6 @@ class SnakeBody:
     def est_root_pose(self) -> list[float]:
         return self.contacts.getAveragePose(self.root_node)
 
-    def actual_root_pose(self) -> list[float]:
-        return self.probe.getActualJointPose(self.root_node)
-
     def posture(self, origin: list[float]) -> list[list[float]]:
         return self.probe.getJointPoses(origin, self.root_node)
 
@@ -45,17 +42,10 @@ class SnakeBody:
         last = self.num_segs - 1
         return self.contacts.getAverageSegPose(0), self.contacts.getAverageSegPose(last)
 
-    def walls(self) -> list:
-        return self.probe.getWalls()
-
     def stable_pose(self) -> Any:
         from darkmapper.mapping.stable_pose import StablePose
 
         return StablePose(self.probe)
-
-    def actual_posture(self) -> list[list[float]]:
-        n = self.probe.getNumJoints()
-        return [self.probe.getActualJointPose(i)[:2] for i in range(n)]
 
     def est_posture(self) -> list[list[float]] | None:
         if self.contacts is None or self.contacts.numRef == 0:
@@ -66,3 +56,21 @@ class SnakeBody:
             return None  # no stable reference node yet after an estimator reset
         n = self.probe.getNumJoints()
         return [self.probe.getJointWRTJointPose(root, self.root_node, i)[:2] for i in range(n)]
+
+
+class SnakeGroundTruth:
+    """``darkmapper.robot.GroundTruth`` for the snake, read from the probe."""
+
+    def __init__(self, probe: Any, root_node: int = 19):
+        self.probe = probe
+        self.root_node = root_node
+
+    def root_pose(self) -> list[float]:
+        return self.probe.getActualJointPose(self.root_node)
+
+    def posture(self) -> list[list[float]]:
+        n = self.probe.getNumJoints()
+        return [self.probe.getActualJointPose(i)[:2] for i in range(n)]
+
+    def walls(self) -> list:
+        return self.probe.getWalls()

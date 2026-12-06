@@ -42,10 +42,6 @@ class Body(Protocol):
         """Estimated global pose of the root."""
         ...
 
-    def actual_root_pose(self) -> Pose:
-        """Simulator pose of the root; evaluation only."""
-        ...
-
     def posture(self, origin: Pose) -> list[Pose]:
         """Body poses in the node frame with the root at ``origin``."""
         ...
@@ -63,18 +59,27 @@ class Body(Protocol):
         """Estimated global poses of the front and back tips."""
         ...
 
-    def walls(self) -> list:
-        """The wall polylines, for plots and saved state."""
-        ...
-
     def stable_pose(self) -> Any:
         """The posture stability monitor ``MapUser.update`` consults, or None."""
         ...
 
-    def actual_posture(self) -> list[list[float]]:
-        """Simulator (x, y) points of the body; visualization only."""
-        ...
-
     def est_posture(self) -> list[list[float]] | None:
         """Estimated global (x, y) points of the body, None before an estimate exists."""
+        ...
+
+
+class GroundTruth(Protocol):
+    """What the simulator knows and the robot does not: the evaluation channel. Plots, rerun
+    logging, saved state and the fixture recorder read it; the mapper's estimates never do."""
+
+    def root_pose(self) -> Pose:
+        """Simulator global pose of the root (the frame of ``Body.est_root_pose``)."""
+        ...
+
+    def posture(self) -> list[list[float]]:
+        """Simulator (x, y) points of the body."""
+        ...
+
+    def walls(self) -> list:
+        """The wall polylines."""
         ...

@@ -34,15 +34,19 @@ def odometryDelta(prevNode, node):
 
 
 class MapUser:
-    def __init__(self, body, isStable=False, args: Any = None):
-        """``body`` is a ``darkmapper.robot.Body``."""
+    def __init__(self, body, truth=None, isStable=False, args: Any = None):
+        """``body`` is a ``darkmapper.robot.Body``; ``truth`` a ``darkmapper.robot.GroundTruth``
+        or None, read only for evaluation: plots, saved state and the nodes' ground-truth
+        poses."""
         self.isStable = isStable
         self.body = body
+        self.truth = truth
         self.stablePose = body.stable_pose()
 
         self.args = args
 
-        self.mapAlgorithm = BayesMapper.BayesMapper(body.walls(), args=self.args)
+        walls = truth.walls() if truth is not None else []
+        self.mapAlgorithm = BayesMapper.BayesMapper(walls, args=self.args)
         self.mapAlgorithm.poseData.odomNoise = body.odom_noise
         # the nodes of the current stop in sweep order (the first is the anchor), and of the
         # previous stop. The current stop stays until the next one starts after localizePose
@@ -74,11 +78,12 @@ class MapUser:
         pylab.clf()
 
         # ground truth (walls, actual posture) in black, the estimated posture in blue
-        for wall in self.body.walls():
-            w = numpy.asarray(wall, dtype=float)
-            pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
-        actual = numpy.asarray(self.body.actual_posture(), dtype=float)
-        pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
+        if self.truth is not None:
+            for wall in self.truth.walls():
+                w = numpy.asarray(wall, dtype=float)
+                pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
+            actual = numpy.asarray(self.truth.posture(), dtype=float)
+            pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
         est = self.body.est_posture()
         if est is not None:
             e = numpy.asarray(est, dtype=float)
@@ -172,6 +177,7 @@ class MapUser:
             useBloom=self.args.bloom,
             useBend=self.args.bend,
             obs=obs,
+            truth=self.truth,
         )
         self.stop.append(self.currNode)
 

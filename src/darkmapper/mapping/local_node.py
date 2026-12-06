@@ -55,10 +55,13 @@ class LocalNode:
         useBloom=True,
         useBend=True,
         obs=None,
+        truth=None,
     ):
         """With ``obs`` (a ``darkmapper.robot.Observation``) the node takes its poses, posture
         and swept footprints and contacts from it; without, it reads ``body`` and is updated
-        while the robot moves (the snake)."""
+        while the robot moves (the snake). ``truth`` (a ``darkmapper.robot.GroundTruth``, or None)
+        gives the ground-truth poses of a node without ``obs``, for evaluation only."""
+        self.truth = truth
         if obs is not None:
             faceDir, travelDir = obs.face, obs.travel_dir
         self.pixelSize = pixelSize
@@ -83,7 +86,7 @@ class LocalNode:
             self.odomPose = obs.odom_pose
         else:
             self.setEstPose(body.est_root_pose())
-            self.setGndPose(body.actual_root_pose())
+            self.setGndPose(truth.root_pose() if truth is not None else [0.0, 0.0, 0.0])
             self.odomPose = None  # the snake has no odometry
         # raw odometry root pose (None without odometry), and the displacement MapUser computes
         self.odomDelta = None
@@ -183,7 +186,8 @@ class LocalNode:
         self.rootPose = stabilized_root_pose(self.localPosture, current)
         self.correctedPosture = self.body.posture(self.rootPose)
         # ground truth, kept for evaluation only
-        self.gndRootPose = Pose(self.gndPose).global_pose_to_local(self.body.actual_root_pose())
+        if self.truth is not None:
+            self.gndRootPose = Pose(self.gndPose).global_pose_to_local(self.truth.root_pose())
 
     def updateCorrectPosture(self):
         self.correctedPosture = self.body.posture(self.rootPose)

@@ -9,7 +9,7 @@ import pytest
 
 from darkmapper import config
 from darkmapper.control.arm_behaviors import DriveTo, Sweep, fan
-from darkmapper.control.arm_body import NUM_POSTURE, ArmBody
+from darkmapper.control.arm_body import NUM_POSTURE, ArmBody, ArmGroundTruth
 from darkmapper.control.arm_navigator import observe
 from darkmapper.mapping.local_node import LocalNode
 from darkmapper.robot import Observation
@@ -21,7 +21,7 @@ START = (1.5, 0.0, 0.0)  # facing the closed end, 1.1 m ahead
 
 def make(start=START) -> tuple[MuJoCoArm, ArmBody]:
     arm = MuJoCoArm(walls=WALLS, start=start)
-    return arm, ArmBody(arm, WALLS)
+    return arm, ArmBody(arm)
 
 
 def run(behavior, frames: int = 5000) -> None:
@@ -78,9 +78,8 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
     zero = [0.0, 0.0, 0.0]
     node = LocalNode(body, 0, 0.05, faceDir=True, useBloom=False, useBend=False)
     # the same sweep recorded as an Observation, added to a second node afterwards
-    obs = Observation(
-        True, True, body.est_root_pose(), body.posture(zero), gnd_pose=body.actual_root_pose()
-    )
+    gnd = ArmGroundTruth(arm, body, WALLS).root_pose()
+    obs = Observation(True, True, body.est_root_pose(), body.posture(zero), gnd_pose=gnd)
 
     def sample() -> None:
         node.update()
@@ -109,7 +108,7 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
 def sweep_stop(arm, mapper) -> None:
     """Forward and backward sweep nodes at one stop, loaded into the mapper."""
     for face in (True, False):
-        mapper.add_observation(finish(observe(arm, mapper.body, face, True)))
+        mapper.add_observation(finish(observe(arm, mapper.body, mapper.truth, face, True)))
     mapper.pairDone()
     mapper.localizePose()
 
@@ -122,7 +121,8 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)  # nodes are saved to the working directory
     monkeypatch.setenv("DARKMAPPER_SEED", "0")
     arm, body = make((1.0, 0.0, 0.0))
-    mapper = MapUser(body, isStable=False, args=RunConfig(num_particles=4))
+    truth = ArmGroundTruth(arm, body, WALLS)
+    mapper = MapUser(body, truth, isStable=False, args=RunConfig(num_particles=4))
     sweep_stop(arm, mapper)
     body.reset_pose(mapper.getMaxPose())
     run(DriveTo(arm, (0.7, 0.0), body.est_base_pose))  # 0.3 m back, away from the closed end
