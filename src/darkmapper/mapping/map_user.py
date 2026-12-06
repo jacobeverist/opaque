@@ -526,7 +526,7 @@ class MapUser:
             for _hypID, mapHyp in mapHyps.items():
                 return mapHyp
 
-        raise
+        raise RuntimeError("getMaxHyp: unexpected state")
 
     def getMaxPose(self):
 

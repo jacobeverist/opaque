@@ -485,7 +485,7 @@ def getSkeletonBranchPoint(
     )
 
     if minBranchPose is None:
-        raise
+        raise RuntimeError("getSkeletonBranchPoint: minBranchPose is None")
 
     return minBranchPose, minIsNoDiverge, minDist, minTipPoint_G
 

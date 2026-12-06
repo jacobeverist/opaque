@@ -3,7 +3,6 @@
 import hashlib
 import logging
 import math
-import os
 import random
 from copy import copy, deepcopy
 from math import acos, cos, sin, sqrt
@@ -13,6 +12,7 @@ import PIL.Image as Image
 import pylab
 
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry import graph
 
 from . import icp_geometry
@@ -31,7 +31,6 @@ from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
 
-alphaPlotCount = 0
 medialCount = 0
 
 
@@ -145,77 +144,26 @@ def extendToHull(path, hull):
 
 def computeSkeletonFromImage(medialPointSoup):
 
-    global alphaPlotCount
     global medialCount
 
     # radius constant for alpha shape algorithm
 
-    # attempt to compute the alpha hull multiple times until it is successful
-    isDone = False
+    # alpha hull of the points with a 1e-6 jitter against degenerate input, retried with new
+    # jitter while it has fewer than 3 vertices
     vertices = []
-    while not isDone:
-        """ add a little bit of noise to each of the points to avoid degenerate
-			conditions in CGAL.  Catch the exception in case of a math domain error """
+    for _ in range(10):
         perturbPoints = []
         for p in medialPointSoup:
             p2 = copy(p)
-
-            isReturned = False
-            while not isReturned:
-                try:
-                    p2[0] += random.gauss(0.0, 0.000001)
-                except Exception:
-                    pass
-                else:
-                    isReturned = True
-
-            isReturned = False
-            while not isReturned:
-                try:
-                    p2[1] += random.gauss(0.0, 0.000001)
-                except Exception:
-                    pass
-                else:
-                    isReturned = True
-
+            p2[0] += random.gauss(0.0, 0.000001)
+            p2[1] += random.gauss(0.0, 0.000001)
             perturbPoints.append(p2)
-
-        try:
-            # the data to be input in text form
-            saveFile = ""
-            saveFile += "ALPHA_RADIUS = " + repr(ALPHA_RADIUS) + "\n"
-            saveFile += "perturbPoints = " + repr(perturbPoints) + "\n"
-
-            # save the input data for debug purposes in case we crash
-            isWritten = False
-            while not isWritten:
-                try:
-                    f = open("doAlphaInput_%08u.txt" % (alphaPlotCount), "w")
-                    f.write(saveFile)
-                    f.close()
-                except Exception:
-                    pass
-                else:
-                    isWritten = True
-
-            # call CGAL alpha shape 2D function with noise-added points
-            vertices = doAlpha(ALPHA_RADIUS, perturbPoints)
-
-            # delete the temporary file since we were successful
-            os.remove("doAlphaInput_%08u.txt" % (alphaPlotCount))
-            alphaPlotCount += 1
-
-            # if the hull doesn't have enough vertices, then we throw an exception, retry again
-            numVert = len(vertices)
-            if numVert <= 2:
-                logger.debug("%s %s %s", "Failed, hull had only", numVert, "vertices")
-                raise
-
-            # success!  Now exit the infinite loop
-            isDone = True
-
-        except Exception:
-            logger.debug("hull has holes!	retrying...")
+        vertices = doAlpha(ALPHA_RADIUS, perturbPoints)
+        if len(vertices) > 2:
+            break
+        logger.debug("%s %s %s", "hull had only", len(vertices), "vertices, retrying")
+    else:
+        raise DegenerateInputError(f"no alpha hull of {len(medialPointSoup)} medial points")
 
     # cut out the repeat vertex
     vertices = vertices[:-1]
@@ -425,7 +373,9 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
         else:
             logger.debug("%s %s %s %s %s", len(path), path[0], path[-1], juncIDs, leafIDs)
-            raise
+            raise RuntimeError(
+                "computePathSegments: not (path[0] in juncIDs and path[-1] in juncIDs)"
+            )
 
     # remove duplicate internal path segments
     savedSegments = []
@@ -569,7 +519,7 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
     logger.debug("%s %s", "nextPath:", nextPath)
     logger.debug("%s %s", "juncIDs:", juncIDs)
     logger.debug("%s %s", "leafIDs:", leafIDs)
-    raise
+    raise RuntimeError("getSegPaths: unexpected state")
     return nextPath
 
 

@@ -124,6 +124,8 @@ def match_pair_indices(
 
 @njit(cache=True, error_model="numpy", fastmath={"contract"})
 def _normalize(a: float) -> float:
+    if not abs(a) < 100.0:  # inf, nan, large: modulo (the loop never ends on inf)
+        return math.pi - (math.pi - a) % (2 * math.pi)
     while a > math.pi:
         a = a - 2 * math.pi
     while a <= -math.pi:

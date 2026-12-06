@@ -852,7 +852,7 @@ def makeMedialOverlapConstraint(
         u2 = medialSpline2.findU(points2[i_2])
 
         if u2 > 0.9 or u2 < 0.1:
-            raise
+            raise RuntimeError("makeMedialOverlapConstraint: u2 > 0.9 or u2 < 0.1")
 
     u1 = originU1
     angGuess = 0.0

@@ -700,10 +700,10 @@ class AverageContacts:
         # 		rootNodes.write(str(nodeID) + " " + str(self.refPoints[i].getGuideNode()) + "\n")
 
     def normalizeAngle(self, angle):
+        if not abs(angle) < 100.0:  # inf, nan, large: modulo (the loop never ends on inf)
+            return pi - (pi - angle) % (2 * pi)
         while angle > pi:
             angle = angle - 2 * pi
-
         while angle <= -pi:
             angle = angle + 2 * pi
-
         return angle

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from scipy.spatial import Delaunay
+from scipy.spatial import Delaunay, QhullError
 
 
 def in_convex_quad(quad: ArrayLike, pts: ArrayLike) -> NDArray[np.bool_]:
@@ -23,7 +23,8 @@ def in_convex_quad(quad: ArrayLike, pts: ArrayLike) -> NDArray[np.bool_]:
 
 
 def alpha_shape(alpha_sq: float, points: ArrayLike) -> NDArray[np.float64]:
-    """Boundary of the 2D alpha shape of ``points`` as a closed (M + 1, 2) loop, or (0, 2).
+    """Boundary of the 2D alpha shape of ``points`` as a closed (M + 1, 2) loop, or (0, 2) when
+    no triangle is kept (fewer than 3 points, collinear or coincident points).
 
     Replaces the CGAL ``alpha2.cpp`` extension. ``alpha_sq`` is CGAL's alpha, a squared radius,
     and the shape is CGAL's default regularized mode: a Delaunay triangle is kept when its squared
@@ -33,7 +34,10 @@ def alpha_shape(alpha_sq: float, points: ArrayLike) -> NDArray[np.float64]:
     pts = np.asarray(points, dtype=float)
     if len(pts) < 3:
         return np.zeros((0, 2))
-    tri = Delaunay(pts)
+    try:
+        tri = Delaunay(pts)
+    except QhullError:  # collinear or coincident points: no triangle
+        return np.zeros((0, 2))
     a, b, c = (pts[tri.simplices[:, k]] for k in range(3))
     la = np.sum((b - c) ** 2, axis=1)
     lb = np.sum((a - c) ** 2, axis=1)

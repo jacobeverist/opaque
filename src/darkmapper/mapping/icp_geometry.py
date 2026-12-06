@@ -6,6 +6,8 @@ from copy import copy
 import numpy as np
 from numba import njit
 
+from darkmapper.errors import DegenerateInputError
+
 from . import functions
 from .legacy_pose import Pose
 
@@ -130,10 +132,9 @@ def findClosestPointInA(a_trans, b):
             minDist = dist
             min_i = i
 
-    if minPoint is not None:
-        return copy(minPoint), min_i, minDist
-    else:
-        raise
+    if minPoint is None:
+        raise DegenerateInputError(f"no closest point among {len(a_trans)} points")
+    return copy(minPoint), min_i, minDist
 
 
 def findClosestPointWithAngle(points1, pnt, angleThresh):
@@ -158,10 +159,10 @@ def findClosestPointWithAngle(points1, pnt, angleThresh):
                 minDist = dist
                 minI = i
 
-    if minPoint is not None:
-        return copy(minPoint), minI, minDist
-    else:
-        raise
+    # no point within the angle: (None, 0, inf), which every distance threshold rejects
+    if minPoint is None:
+        return None, 0, math.inf
+    return copy(minPoint), minI, minDist
 
 
 def findClosestPointInB(b_data, a, offset):
@@ -189,7 +190,7 @@ def findClosestPointInB(b_data, a, offset):
     if minPoint is not None:
         return copy(minPoint), minDist
     else:
-        raise
+        raise RuntimeError("findClosestPointInB: not (minPoint is not None)")
 
 
 def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):

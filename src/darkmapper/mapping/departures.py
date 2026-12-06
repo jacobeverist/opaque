@@ -8,6 +8,7 @@ from numpy import array
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError
 
 from . import icp_geometry
 from .functions import (
@@ -31,7 +32,7 @@ def getSoupDivergence(
     # return exception if we receive an invalid path
     if len(path2) == 0:
         logger.debug("path2 has zero length")
-        raise
+        raise RuntimeError("getSoupDivergence: len(path2) == 0")
 
     pointSoupTree = cKDTree(array(pointSoup))
 
@@ -53,26 +54,21 @@ def getSoupDivergence(
 
     DIST_THRESH = 0.3
 
-    # find the point that first crosses distance threshold
+    if not distances:
+        raise DegenerateInputError("departure check on an empty path")
+
+    # find the point that first crosses distance threshold, else the last point
     currI = 0
-    try:
-        while distances[currI] > DIST_THRESH:
-            currI += 1
-    except Exception:
-        # index out of bounds, back track
-        currI -= 1
+    while currI < len(distances) - 1 and distances[currI] > DIST_THRESH:
+        currI += 1
 
     frontPoint = pointSoup[indices[currI]]
     frontIndex = currI
     frontDist = distances[0]
 
     currI = len(distances) - 1
-    try:
-        while currI >= 0 and distances[currI] > DIST_THRESH:
-            currI -= 1
-    except Exception:
-        # index out of bounds, back track
-        currI += 1
+    while currI >= 0 and distances[currI] > DIST_THRESH:
+        currI -= 1
 
     if currI < 0:
         currI = 0
@@ -214,7 +210,7 @@ def getSimpleSoupDeparture(
     # return exception if we receive an invalid path
     if len(path2) == 0:
         logger.debug("path2 has zero length")
-        raise
+        raise RuntimeError("getSimpleSoupDeparture: len(path2) == 0")
 
     pointSoupTree = cKDTree(array(pointSoup))
 
@@ -236,25 +232,20 @@ def getSimpleSoupDeparture(
 
     DIST_THRESH = 0.1
 
-    # find the point that first crosses distance threshold
+    if not distances:
+        raise DegenerateInputError("departure check on an empty path")
+
+    # find the point that first crosses distance threshold, else the last point
     currI = 0
-    try:
-        while distances[currI] > DIST_THRESH:
-            currI += 1
-    except Exception:
-        # index out of bounds, back track
-        currI -= 1
+    while currI < len(distances) - 1 and distances[currI] > DIST_THRESH:
+        currI += 1
 
     frontPoint = pointSoup[indices[currI]]
     frontIndex = currI
 
     currI = len(distances) - 1
-    try:
-        while currI >= 0 and distances[currI] > DIST_THRESH:
-            currI -= 1
-    except Exception:
-        # index out of bounds, back track
-        currI += 1
+    while currI >= 0 and distances[currI] > DIST_THRESH:
+        currI -= 1
 
     if currI < 0:
         currI = 0
@@ -413,7 +404,7 @@ def getSimpleSoupDeparture(
         return backPose, backNoDiverge, None, pathPoints2[-1]
 
     # no suitable answer, exception
-    raise
+    raise RuntimeError("getSimpleSoupDeparture: unexpected state")
 
     # DEAD CODE
     if juncDist1 < juncDist2:
@@ -434,7 +425,7 @@ def getSimpleSoupDeparture(
             return frontPose
 
     # no suitable answer, exception
-    raise
+    raise RuntimeError("getSimpleSoupDeparture: unexpected state")
 
 
 def getClosestPairs(pathPoints2, pathPoints1):

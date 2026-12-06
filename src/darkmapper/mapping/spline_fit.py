@@ -26,7 +26,7 @@ class SplineFit:
 
         if len(points) <= 1:
             logger.debug("%s %s", "ERROR, not enough points", points)
-            raise
+            raise RuntimeError("__init__: len(points) <= 1")
 
         if len(points) <= 5:
             logger.debug("%s %s", "SplineFit received points:", points)
@@ -479,7 +479,7 @@ class SplineFit:
 
         if u1 < 0.0 or u1 > 1.0:
             logger.debug("%s %s", "ERROR: u =", u1)
-            raise
+            raise RuntimeError("getUVector: u1 < 0.0 or u1 > 1.0")
 
         iterVal = 1.0 - iter
         if u1 >= iterVal:
@@ -543,7 +543,7 @@ class SplineFit:
     def getU(self, u):
         if u < 0.0 or u > 1.0:
             logger.debug("%s %s", "ERROR: u =", u)
-            raise
+            raise RuntimeError("getU: u < 0.0 or u > 1.0")
 
         unew = [u]
         newPoint = scipy.interpolate.splev(unew, self.tck)
@@ -558,7 +558,7 @@ class SplineFit:
         for u in u_set:
             if u < 0.0 or u > 1.0:
                 logger.debug("%s %s", "ERROR: u =", u)
-                raise
+                raise RuntimeError("getUSet: u < 0.0 or u > 1.0")
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
         # zip the points together
@@ -573,7 +573,7 @@ class SplineFit:
         for u in u_set:
             if u < 0.0 or u > 1.0:
                 logger.debug("%s %s", "ERROR: u =", u)
-                raise
+                raise RuntimeError("getUVecSet: u < 0.0 or u > 1.0")
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
 

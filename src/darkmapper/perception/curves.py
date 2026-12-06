@@ -15,6 +15,7 @@ import numpy as np
 import scipy.interpolate
 from numpy.typing import ArrayLike, NDArray
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.perception.posture import horizontal_frame, unit_angle
 
 Array = NDArray[np.float64]
@@ -26,6 +27,8 @@ def _densify(points: Sequence[Sequence[float]]) -> list[list[float]]:
     path: list[list[float]] = []
     while len(path) <= 5:
         max_spacing /= 2
+        if max_spacing < 1e-6:
+            raise DegenerateInputError(f"points too close to densify: {points}")
         path = [list(points[0])]
         for i in range(len(points) - 1):
             p0, p1 = points[i], points[i + 1]
@@ -53,10 +56,10 @@ def uniform_path(points: Sequence[Sequence[float]], max_spacing: float) -> list[
     out: list[list[float]] = []
     for p0, p1 in zip(points[:-1], points[1:], strict=True):
         dist = math.sqrt((p0[0] - p1[0]) ** 2 + (p0[1] - p1[1]) ** 2)
-        vx = (p1[0] - p0[0]) / dist
-        vy = (p1[1] - p0[1]) / dist
         out.append([p0[0], p0[1]])
         if dist > max_spacing:
+            vx = (p1[0] - p0[0]) / dist
+            vy = (p1[1] - p0[1]) / dist
             for j in range(1, int(math.floor(dist / max_spacing)) + 1):
                 out.append([j * max_spacing * vx + p0[0], j * max_spacing * vy + p0[1]])
     if points:
@@ -66,11 +69,16 @@ def uniform_path(points: Sequence[Sequence[float]], max_spacing: float) -> list[
 
 class MedialSpline:
     """``SplineFit(points, smooth, kp)``: duplicate points dropped, coordinates jittered by
-    gauss(0, 1e-4) from a generator seeded with 0, then ``splprep``."""
+    gauss(0, 1e-4) from a generator seeded with 0, then ``splprep``. Fewer than 2 distinct points
+    raise ``DegenerateInputError``."""
 
     def __init__(self, points: Sequence[Sequence[float]], smooth: float = 0.1, kp: int = 5) -> None:
-        if len(points) <= 1:
-            raise ValueError("need at least 2 points")
+        distinct: list[list[float]] = []
+        for p in points:
+            if list(p[:2]) not in distinct:
+                distinct.append(list(p[:2]))
+        if len(distinct) < 2:
+            raise DegenerateInputError(f"need 2 distinct points, got {len(distinct)}")
         if len(points) <= 5:
             points = _densify(points)
         unique: list[Sequence[float]] = []
@@ -83,7 +91,10 @@ class MedialSpline:
         for p in unique:
             xs.append(p[0] + rng.gauss(0.0, 0.0001))
             ys.append(p[1] + rng.gauss(0.0, 0.0001))
-        self.tck, _ = scipy.interpolate.splprep([xs, ys], s=smooth, k=kp)
+        try:
+            self.tck, _ = scipy.interpolate.splprep([xs, ys], s=smooth, k=kp)
+        except (ValueError, TypeError) as err:
+            raise DegenerateInputError(f"spline fit failed on {len(xs)} points: {err}") from err
         x, y = np.asarray(scipy.interpolate.splev(np.arange(0.0, 1.0 + 0.001, 0.001), self.tck))
         seg = np.sqrt((x[1:] - x[:-1]) ** 2 + (y[1:] - y[:-1]) ** 2)
         # cumsum adds left to right like the legacy loop
@@ -158,7 +169,10 @@ class MedialSpline:
         """Parameters from 0 to 1 spaced ``spacing`` apart in arc length."""
         out = [0.0]
         while out[-1] < 1.0:
-            out.append(self.u_of_dist(out[-1], spacing))
+            u = self.u_of_dist(out[-1], spacing)
+            if u <= out[-1]:
+                raise DegenerateInputError(f"arc length table does not advance at u = {u}")
+            out.append(u)
         return out
 
 
@@ -216,4 +230,6 @@ class StableCurve:
 
 def _unit(vx: float, vy: float) -> tuple[float, float]:
     mag = math.sqrt(vx**2 + vy**2)
+    if not mag > 0.0:
+        raise DegenerateInputError("zero-length direction")
     return vx / mag, vy / mag

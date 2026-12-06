@@ -86,7 +86,9 @@ class GlobalCurveFit(Behavior):
             logger.debug(
                 "%s %s %s", "Nodes out of bounds for fitBody:", self.startNode, self.endNode
             )
-            raise
+            raise RuntimeError(
+                "step: self.startNode < 0 or self.startNode >= self.numJoints or self.endNode < 0 or (self.endNode >= self.numJoints)"
+            )
 
         self.closePoints = []
         finalAngles = []

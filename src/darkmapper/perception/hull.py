@@ -11,6 +11,7 @@ import math
 import random
 from collections.abc import Sequence
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.polygons import alpha_shape
 from darkmapper.geometry.pose import Pose
 from darkmapper.perception.curves import uniform_path
@@ -26,16 +27,18 @@ def alpha_hull(points: Sequence[Sequence[float]], radius: float) -> Points:
     """Closed alpha boundary of ``points`` after a 1e-6 jitter against degenerate input.
 
     The jitter is ``random.gauss`` from a generator seeded with 0, drawn per point in order; a
-    boundary with fewer than 3 vertices is retried with the next draws, as the legacy code did.
+    boundary with fewer than 3 vertices is retried with the next draws, as the legacy code did,
+    up to 10 times; then ``DegenerateInputError``.
     """
     rng = random.Random(0)
-    while True:
+    for _ in range(10):
         jittered = [
             [p[0] + rng.gauss(0.0, 0.000001), p[1] + rng.gauss(0.0, 0.000001)] for p in points
         ]
         vertices = alpha_shape(radius, jittered).tolist()
         if len(vertices) > 2:
             return vertices
+    raise DegenerateInputError(f"no alpha hull of {len(points)} points")
 
 
 def uniform_loop(vertices: Sequence[Sequence[float]], max_spacing: float = 0.04) -> Points:
