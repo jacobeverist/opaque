@@ -97,9 +97,10 @@ class ArmNavigator:
         yield from behavior.run()
 
     def _stop(self, travel_dir: bool) -> Iterator[None]:
-        """Sweep the forward and backward nodes, localize the pair, reset the estimate."""
+        """Sweep the arms in ``cfg.arm.faces`` order into the forward and backward nodes,
+        localize the pair, reset the estimate."""
         m = self.mapGraph
-        for face in (True, False):
+        for face in self.cfg.arm.faces:
             obs = yield from observe(self.arm, self.body, self.truth, face, travel_dir)
             m.add_observation(obs)
         m.pairDone()

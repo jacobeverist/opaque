@@ -183,7 +183,13 @@ class MapUser:
 
     def add_observation(self, obs):
         """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
-        pose, as ``newNode`` with the sweep's updates and ``forceUpdate`` do."""
+        pose, as ``newNode`` with the sweep's updates and ``forceUpdate`` do. A later sweep of
+        the same stop with the same face is added to that face's node: the robot does not move
+        during a stop, so it was made in the same frame."""
+        node = self.stopNode(obs.face) if not self._stopDone else 0
+        if node:
+            node.add_sweep(obs)
+            return
         self._addNode(obs.face, obs.travel_dir, obs=obs)
         self._guessPose()
 

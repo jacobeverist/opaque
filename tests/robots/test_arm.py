@@ -104,9 +104,9 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
     assert span.max() > 0.8 and span.min() < 0.6
 
 
-def sweep_stop(arm, mapper) -> None:
-    """Forward and backward sweep nodes at one stop, loaded into the mapper."""
-    for face in (True, False):
+def sweep_stop(arm, mapper, faces=(True, False)) -> None:
+    """Sweep nodes at one stop, loaded into the mapper."""
+    for face in faces:
         mapper.add_observation(finish(observe(arm, mapper.body, mapper.truth, face, True), arm))
     mapper.pairDone()
     mapper.localizePose()
@@ -174,3 +174,27 @@ def test_arms_stay_on_their_side() -> None:
             x = arm.link_poses()[:, 0] - START[0]
             deepest = min(deepest, x[:6].min() if face else -x[6:].max())
         assert deepest > -0.12  # within the base disk
+
+
+@pytest.mark.slow
+def test_repeated_sweep_adds_to_its_node(tmp_path, monkeypatch) -> None:
+    from darkmapper.config import RunConfig
+    from darkmapper.mapping.map_user import MapUser
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DARKMAPPER_SEED", "0")
+    from darkmapper.mapping.local_node import LocalNode
+
+    calls = []
+    add_sweep = LocalNode.add_sweep
+
+    def counting(node, obs):
+        calls.append(node.nodeID)
+        add_sweep(node, obs)
+
+    monkeypatch.setattr(LocalNode, "add_sweep", counting)
+    arm, body = make((1.0, 0.0, 0.0))
+    mapper = MapUser(body, ArmGroundTruth(arm, body, WALLS), args=RunConfig(num_particles=4))
+    sweep_stop(arm, mapper, faces=(True, False, True))
+    assert mapper.mapAlgorithm.poseData.stops == [[0, 1]] and len(mapper.localNodes) == 2
+    assert calls == [0, 1, 0]  # the second front sweep goes into node 0

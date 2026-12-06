@@ -14,6 +14,8 @@ def build(cfg: Any) -> Any:
     from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 
     a = cfg.arm
+    if not a.faces or a.faces[0] is not True or False not in a.faces:
+        raise ValueError(f"arm.faces {a.faces}: must start with true and contain false")
     params = ArmParams(
         base_radius=a.base_radius,
         num_links=a.num_links,

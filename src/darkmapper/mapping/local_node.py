@@ -109,13 +109,18 @@ class LocalNode:
         self.numLeafs = 0
         self._reset()
         if obs is not None:
-            # footprints and contacts are queued separately until synch, so adding them after
-            # the sweep gives the same maps as adding them while it ran
-            for occ, sweep in obs.footprints:
-                self.maps.add_footprint(occ, sweep)
-            for tip in obs.contacts:
-                self.maps.add_contact(*tip)
-            self.dirty = bool(obs.footprints)
+            self.add_sweep(obs)
+
+    def add_sweep(self, obs):
+        """Queue the footprints and contacts of a sweep made in this node's frame. They are
+        queued until synch, so adding them after the sweep gives the same maps as adding them
+        while it ran."""
+        for occ, sweep in obs.footprints:
+            self.maps.add_footprint(occ, sweep)
+        for tip in obs.contacts:
+            self.maps.add_contact(*tip)
+        self.dirty = self.dirty or bool(obs.footprints)
+        self._reset()
 
     def _reset(self):
         # Mark hulls and skeletons stale; isBowtie and isFeatureless persist, as before.
