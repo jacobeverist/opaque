@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from darkmapper import cli, config
 
 
@@ -19,6 +21,7 @@ def test_default_walls_are_closed() -> None:
     assert (walls[-1][0] == walls[0][0]).all() and (walls[-1][1] == walls[0][-1]).all()
 
 
+@pytest.mark.slow
 def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setenv("DARKMAPPER_SEED", "0")
     monkeypatch.chdir(tmp_path)  # restored after the test; main changes into the run directory
@@ -48,6 +51,7 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     assert hyp.copy(1).paths.keys() == hyp.paths.keys()
 
 
+@pytest.mark.slow
 def test_arm_run_maps_the_side_branch(tmp_path: Path, monkeypatch, capsys) -> None:
     """The two-arm robot on the T-junction map for 10 poses (about 35 s) maps the side branch
     as a second path. Later stops move the branch node and merge the paths again (mapper path

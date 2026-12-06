@@ -88,6 +88,7 @@ def sweep_stop(arm, mapper) -> None:
     mapper.localizePose()
 
 
+@pytest.mark.slow
 def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     from darkmapper.config import RunConfig
     from darkmapper.mapping.map_user import MapUser

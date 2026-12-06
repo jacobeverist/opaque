@@ -90,7 +90,6 @@ class FrontAnchorFit(Behavior):
         ind = list(range(minJoint, maxJoint + 1))
         ind.reverse()
 
-        self.numJoints - 1
         maxU = 0.0
 
         # positions and angles of the joints computed for this step
@@ -227,7 +226,7 @@ class FrontAnchorFit(Behavior):
                 maxU = candidates[min_i][3]
 
                 if maxU == 1.0:
-                    currJoint + 1
+                    pass
 
             originPose = newOrigin
 
@@ -398,7 +397,7 @@ class FrontAnchorFit(Behavior):
                 maxU = candidates[min_i][3]
 
                 if maxU == 1.0:
-                    currJoint - 1
+                    pass
 
             originPose = newOrigin
 

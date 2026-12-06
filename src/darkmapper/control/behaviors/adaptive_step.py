@@ -656,54 +656,9 @@ class AdaptiveStep(Behavior):
             # if the anchor is not secure, lets try it again
             err1, err2, err3 = self.computeAnchorErrors()
 
-            if False:
-                # TODO
-                # if the anchor failed, increment the splice joint higher
-
-                # if we've exhausted too many joints, lets just quit with what we have
-                # if self.direction and self.spliceJoint >= 15:
-                # 	self.frontAnchoringDone = True
-                # elif not self.direction and self.spliceJoint <= 23:
-                # 	self.frontAnchoringDone = True
-
-                if self.lastAttempt:
-                    self.frontAnchoringDone = True
-                    logger.debug("ERROR: Quit with error on jerk joints in Front Anchoring")
-
-                else:
-                    if self.direction:
-                        self.spliceJoint += 2
-
-                        if self.spliceJoint >= self.topJoint:
-                            self.spliceJoint = self.topJoint
-                            self.lastAttempt = True
-
-                    else:
-                        self.spliceJoint -= 2
-                        if self.spliceJoint <= self.topJoint:
-                            self.spliceJoint = self.topJoint
-                            self.lastAttempt = True
-
-                    self.mask = [0.0 for i in range(0, 40)]
-                    self.count = 0
-
-                    self.minAmp = 0.0
-                    self.maxAmp = 0.0
-                    self.ampInc = 0.04
-                    self.currPeak = 0
-
-                    self.lastSpliceAngle = 0.0
-                    self.frontAnchorFit = 0
-                    self.frontCurve = 0
-                    self.adaptiveCurve = 0
-                    self.concertinaFit = 0
-
-                    self.computeCurve()
-
-            else:
-                # Front anchoring is done!
-                # we're done with this behavior. go to concertina gait
-                self.frontAnchoringDone = True
+            # Front anchoring is done!
+            # we're done with this behavior. go to concertina gait
+            self.frontAnchoringDone = True
 
             # reset everything to default values
             self.minAmp = 0.0

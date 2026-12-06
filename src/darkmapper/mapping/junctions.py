@@ -2,7 +2,7 @@
 
 import logging
 from copy import deepcopy
-from math import fabs, pi, sqrt
+from math import fabs, sqrt
 
 import pylab
 
@@ -335,7 +335,6 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
 
     # 60 degree threshold
     # ANG_THRESH = 0.523 # pi/6
-    pi / 8
 
     # maximum distance to the parent terminal point before creating a junction point
     # TERM_THRESH = 0.8

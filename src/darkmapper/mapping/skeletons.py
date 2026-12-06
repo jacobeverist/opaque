@@ -523,8 +523,6 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
     allRealSegments = longLeafSegments + realInternalSegments
 
-    smoothLeafSegments + smoothInternalSegments
-
     skeletonGraph = graph.graph()
 
     """ add the leaf and their attached junction points,
