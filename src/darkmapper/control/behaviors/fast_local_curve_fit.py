@@ -134,7 +134,7 @@ class FastLocalCurveFit(Behavior):
                 peakIndex = i
 
         if peakIndex == -1:
-            raise
+            raise RuntimeError("getSolidIndex: peakIndex == -1")
         else:
             return peakIndex
 

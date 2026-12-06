@@ -14,6 +14,7 @@ from typing import Any
 import pylab
 
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError
 from darkmapper.estimation.particle_filter import (
     ODOM_LOCALIZE_LIMIT,
     Particle,
@@ -65,9 +66,17 @@ def initializePoseParticles(mapState):
     numParticles = mapState.poseParticles["numParticles"]
     initDist2 = []
 
-    # create the initial particle distibution
+    if not totalLen > 0.0:
+        raise DegenerateInputError(f"path 0 has length {totalLen}")
+
+    # create the initial particle distibution; past 100 draws per particle (the path is much
+    # shorter than the 0.5 spread, or far from avgDist) draws are clamped onto the path
+    draws = 0
     while len(initDist2) < numParticles:
         hypDist = random.gauss(avgDist, 0.5)
+        draws += 1
+        if draws > 100 * numParticles:
+            hypDist = min(max(hypDist, 1e-9 * totalLen), totalLen)
 
         if hypDist > 0.0 and hypDist <= totalLen:
             hypPoint = pathSpline.getPointOfDist(hypDist)
@@ -242,21 +251,21 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
         # prevPose0, prevPose1, hypPose0, hypPose1, [], staticSplicedPaths0,
         # staticSplicedPaths1, candLandmarks_G, targetNodeLandmarks_N])
         batchJobs.append(
-            [
-                mapState.poseData,
-                part,
-                particleIndex,
-                nodeID1,
-                prevPose0,
-                prevPose1,
-                hypPose0,
-                hypPose1,
-                [],
-                staticSplicedPaths0,
-                [],
-                candLandmarks_G,
-                targetNodeLandmarks_N,
-            ]
+            dict(
+                poseData=mapState.poseData,
+                partObj=part,
+                particleIndex=particleIndex,
+                nodeID3=nodeID1,
+                prevPose0=prevPose0,
+                prevPose1=prevPose1,
+                initPose2=hypPose0,
+                initPose3=hypPose1,
+                supportLine=[],
+                pathSplices2=staticSplicedPaths0,
+                pathSplices3=[],
+                landmarks_G=candLandmarks_G,
+                landmarks_N=targetNodeLandmarks_N,
+            )
         )
 
     logger.debug("%s %s", len(batchJobs), "total displacement jobs")
@@ -347,6 +356,10 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
             maxProb = newProb0
             maxPart = partIndex
 
+    if maxProb == 0.0:
+        logger.warning(
+            "node %d: every displaced particle has weight 0, keeping particle 0", nodeID0
+        )
     logger.debug("%s %s %s", "setting max particle:", maxPart, maxProb)
 
     mapState.currMaxIndex = maxPart
@@ -766,35 +779,35 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             orientedPath0 = orientPathLean(path, globalMedial0)
 
             localizeJobs.append(
-                [
-                    oldMedialP0,
-                    oldMedialU0,
-                    0.0,
-                    oldMedialP1,
-                    oldMedialU1,
-                    0.0,
-                    branchSampleIndex,
-                    spliceCount,
-                    orientedPath0,
-                    medial0_vec,
-                    medial1_vec,
-                    deepcopy(hypPose0),
-                    deepcopy(hypPose1),
-                    prevMedial0_vec,
-                    prevMedial1_vec,
-                    prevHypPose0,
-                    prevHypPose1,
-                    [],
-                    nodeID0,
-                    nodeID1,
-                    particleIndex,
-                    updateCount,
-                    mapState.hypothesisID,
-                    probVal,
-                    landmarks_G,
-                    landmark0_N,
-                    landmark1_N,
-                ]
+                dict(
+                    oldMedialP0=oldMedialP0,
+                    oldMedialU0=oldMedialU0,
+                    angGuess0=0.0,
+                    oldMedialP1=oldMedialP1,
+                    oldMedialU1=oldMedialU1,
+                    angGuess1=0.0,
+                    branchIndex=branchSampleIndex,
+                    spliceIndex=spliceCount,
+                    orientedPath=orientedPath0,
+                    medialAxis0=medial0_vec,
+                    medialAxis1=medial1_vec,
+                    initPose0=deepcopy(hypPose0),
+                    initPose1=deepcopy(hypPose1),
+                    prevMedialAxis0=prevMedial0_vec,
+                    prevMedialAxis1=prevMedial1_vec,
+                    prevPose0=prevHypPose0,
+                    prevPose1=prevHypPose1,
+                    pathIDs=[],
+                    nodeID0=nodeID0,
+                    nodeID1=nodeID1,
+                    particleIndex=particleIndex,
+                    pathPlotCount=updateCount,
+                    hypID=mapState.hypothesisID,
+                    branchProbVal=probVal,
+                    landmarks_G=landmarks_G,
+                    landmark0_N=landmark0_N,
+                    landmark1_N=landmark1_N,
+                )
             )
 
             mapState.pathPlotCount2 += 1
@@ -1220,8 +1233,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         mapState.generatePaths()
 
     else:
-        logger.debug("%s %s", "no maximum particle!", probParticles)
-        raise
+        raise RuntimeError(f"no maximum particle: {probParticles}")
 
     # FIXME:  do we really do nothing here when we tie for maximum?
 
@@ -1232,7 +1244,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
         k = 0
         probSum = probParticles[k]
 
-        while sampVal > probSum:
+        # the last particle absorbs a rounding shortfall in the cumulative sum
+        while sampVal > probSum and k < len(probParticles) - 1:
             k += 1
             probSum += probParticles[k]
 

@@ -22,37 +22,8 @@ logger = logging.getLogger(__name__)
 
 
 def _displace_job(job):
-    (
-        poseData,
-        partObj,
-        particleIndex,
-        nodeID3,
-        prevPose0,
-        prevPose1,
-        initPose2,
-        initPose3,
-        supportLine,
-        pathSplices2,
-        pathSplices3,
-        landmarks_G,
-        landmarks_N,
-    ) = job[:13]
-    result = displaceParticle(
-        poseData,
-        partObj,
-        pathSplices2,
-        pathSplices3,
-        supportLine,
-        nodeID3,
-        initPose2,
-        initPose3,
-        prevPose0,
-        prevPose1,
-        particleIndex,
-        landmarks_G,
-        landmarks_N,
-    )
-    return (particleIndex,) + result
+    """``job`` is the keyword arguments of ``displaceParticle``."""
+    return (job["particleIndex"],) + displaceParticle(**job)
 
 
 def batchDisplaceParticles(displaceJobs):
@@ -460,72 +431,17 @@ def displaceParticle(
 
 
 def _localize_job(job):
-    (
-        oldMedialP0,
-        oldMedialU0,
-        angGuess0,
-        oldMedialP1,
-        oldMedialU1,
-        angGuess1,
-        branchIndex,
-        spliceIndex,
-        orientedPath0,
-        medial0,
-        medial1,
-        initPose0,
-        initPose1,
-        prevMedial0,
-        prevMedial1,
-        prevPose0,
-        prevPose1,
-        pathIDs,
-        nodeID0,
-        nodeID1,
-        particleIndex,
-        updateCount,
-        hypID,
-        branchProbVal,
-        landmarks_G,
-        landmark0_N,
-        landmark1_N,
-    ) = job[:27]
-
-    poseOrigin = Pose(initPose0)
-    globalMedialP0 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP0)
-    globalMedialP1 = poseOrigin.convertLocalOffsetToGlobal(oldMedialP1)
-
-    orientedPathSpline0 = SplineFit(orientedPath0, smooth=0.1)
-    pathU0 = orientedPathSpline0.findU(globalMedialP0)
-    pathU1 = orientedPathSpline0.findU(globalMedialP1)
-
-    params0 = [pathU0, oldMedialU0, angGuess0]
-    params1 = [pathU1, oldMedialU1, angGuess1]
-
-    return multiParticleFitSplice(
-        params0,
-        params1,
-        orientedPath0,
-        medial0,
-        medial1,
-        initPose0,
-        initPose1,
-        prevMedial0,
-        prevMedial1,
-        prevPose0,
-        prevPose1,
-        pathIDs,
-        nodeID0,
-        nodeID1,
-        landmarks_G,
-        landmark0_N,
-        landmark1_N,
-        particleIndex,
-        hypID=hypID,
-        pathPlotCount=updateCount,
-        branchIndex=branchIndex,
-        spliceIndex=spliceIndex,
-        branchProbVal=branchProbVal,
-    )
+    """``job`` is the keyword arguments of ``multiParticleFitSplice`` with the guesses given as
+    the medial points and parameters of the old pose (``oldMedialP0``, ``oldMedialU0``,
+    ``angGuess0`` and the same for 1), which are located on the oriented path here."""
+    job = dict(job)
+    poseOrigin = Pose(job["initPose0"])
+    orientedPathSpline0 = SplineFit(job["orientedPath"], smooth=0.1)
+    for k in ("0", "1"):
+        globalMedialP = poseOrigin.convertLocalOffsetToGlobal(job.pop("oldMedialP" + k))
+        pathU = orientedPathSpline0.findU(globalMedialP)
+        job["initGuess" + k] = [pathU, job.pop("oldMedialU" + k), job.pop("angGuess" + k)]
+    return multiParticleFitSplice(**job)
 
 
 def batchLocalizeParticle(localizeJobs):

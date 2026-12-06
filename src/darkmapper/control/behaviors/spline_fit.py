@@ -41,7 +41,7 @@ class SplineFit:
         # if spline not long enough!
         totalLen = self.length()
         if dist > totalLen:
-            raise
+            raise RuntimeError("getPointOfDist: dist > totalLen")
 
         if dist == totalLen:
             point = self.getU(1.0)
@@ -49,7 +49,7 @@ class SplineFit:
 
         # spline distance should not be negative
         if dist < 0:
-            raise
+            raise RuntimeError("getPointOfDist: dist < 0")
 
         if dist == 0.0:
             point = self.getU(0.0)
@@ -85,7 +85,7 @@ class SplineFit:
         totalDist = 0.0
 
         if u1 >= u2:
-            raise
+            raise RuntimeError("dist: u1 >= u2")
 
         unew = numpy.arange(u1, u2 + iter, iter)
         out = scipy.interpolate.splev(unew, self.tck)
@@ -111,7 +111,7 @@ class SplineFit:
 
         if u1 < 0.0 or u1 > 1.0:
             logger.debug("%s %s", "ERROR: u =", u1)
-            raise
+            raise RuntimeError("getUVector: u1 < 0.0 or u1 > 1.0")
 
         if u1 > 1.0 - iter:
             u1 = u1 - iter
@@ -161,7 +161,7 @@ class SplineFit:
     def getU(self, u):
         if u < 0.0 or u > 1.0:
             logger.debug("%s %s", "ERROR: u =", u)
-            raise
+            raise RuntimeError("getU: u < 0.0 or u > 1.0")
 
         unew = [u]
         newPoint = scipy.interpolate.splev(unew, self.tck)
@@ -172,7 +172,7 @@ class SplineFit:
         for u in u_set:
             if u < 0.0 or u > 1.0:
                 logger.debug("%s %s", "ERROR: u =", u)
-                raise
+                raise RuntimeError("getUSet: u < 0.0 or u > 1.0")
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
         # zip the points together
