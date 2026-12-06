@@ -52,6 +52,8 @@ No compiler is needed. CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cy
 uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 ```
 
+On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+
 ### Running
 
 **Run** (headless; node and map state files and the config used go to `runs/<timestamp>/`; add `--plots` for the debug plots):

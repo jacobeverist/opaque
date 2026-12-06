@@ -126,6 +126,8 @@ Tested on macOS (Apple Silicon) with Python 3.13:
 uv sync --python 3.13                    # darkmapper, mujoco, numba and dev tools
 ```
 
+On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+
 Nothing is compiled. Removed or replaced dependencies:
 - CGAL, OpenCV, python-graph and pca_module: replaced by `darkmapper.geometry` (see Physics and Geometry).
 - `ogre` (Ogre3D 1.x + OIS) and `DrawThings.py`: removed in the prune (phase 1 of `doc/refactor-plan.md`).
