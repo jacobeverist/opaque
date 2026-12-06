@@ -41,11 +41,11 @@ def test_frames_and_reset() -> None:
     body.reset_pose([0.0, 0.0, 0.5])
     assert np.allclose(body.est_root_pose(), [0.0, 0.0, 0.5])
     # the estimate moves with the odometry from the reset pose
-    run(DriveTo(arm, (1.8, 0.0), lambda: list(arm.odometry())))  # tip at 2.7: blocked near 1.7
+    run(DriveTo(arm, (1.8, 0.0), lambda: list(arm.odometry())))  # tip 1.02 ahead: blocked near 1.58
     # the estimate moved by the odometry displacement, turned into the reset frame
     moved = arm.odometry()[0] - 1.5
     x, y, a = body.est_root_pose()
-    assert moved > 0.1
+    assert moved > 0.05
     ex, ey = moved * math.cos(0.5 + math.pi), moved * math.sin(0.5 + math.pi)
     assert math.hypot(x - ex, y - ey) < 0.01
 
@@ -55,10 +55,10 @@ def test_drive_reaches_goal_and_stops_at_dead_end() -> None:
     d = DriveTo(arm, (1.3, 0.0), body.est_base_pose)
     run(d)
     assert d.reached and abs(arm.base_pose()[0] - 1.3) < 0.03
-    # the straight arm ahead (0.9 m from the base centre to the tip) meets the end wall
+    # the straight front arm (1.02 m from the base centre to the tip) meets the end wall
     d = DriveTo(arm, (3.0, 0.0), body.est_base_pose)
     run(d)
-    assert d.blocked and 2.6 - 0.9 - 0.05 < arm.base_pose()[0] < 2.6 - 0.9 + 0.01
+    assert d.blocked and 2.6 - 1.02 - 0.05 < arm.base_pose()[0] < 2.6 - 1.02 + 0.01
 
 
 def test_sweep_makes_a_node_inside_the_tube() -> None:
@@ -115,3 +115,20 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     # 0.18 m for 0.3 m of odometry with seed 0
     gap = np.hypot(*(poses[2] - poses[0])[:2])
     assert 0.1 < gap < 0.35
+
+
+def test_back_arm_sweeps_behind() -> None:
+    """The backward sweep moves only the back arm, behind the base, and ends with it straight."""
+    arm, body = make()
+    node = LocalNode(body, 1, 0.05, faceDir=False, useBloom=False, useBend=False)
+    sweep = Sweep(arm, fan(False), node.update, lambda: node.obstCallBack(False))
+    front = []
+    while not sweep.step():
+        front.append(np.abs(arm.arm_angles()[:6]).max())
+    assert sweep.contacts > 0 and max(front) < 0.1
+    links = arm.link_poses()
+    assert (links[6:, 0] < START[0]).all() and np.abs(links[:, 1]).max() < 0.2
+    assert np.abs(arm.arm_angles()).max() < 0.05
+    # the backward node's hull lies behind the base (the root frame's +x)
+    hull = np.array(node.getBareHull())
+    assert len(hull) > 4 and hull[:, 0].mean() > 0

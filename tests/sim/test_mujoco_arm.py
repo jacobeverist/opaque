@@ -27,12 +27,12 @@ def test_base_reaches_commanded_pose() -> None:
 
 
 def test_arm_stops_at_wall_with_joint_error() -> None:
-    # wall 0.5 m to the left of the base; the arm (0.9 m) swings into it
+    # wall 0.5 m to the left of the base; the front arm (0.9 m) swings into it
     wall = [np.array([[-2.0, 0.5], [2.0, 0.5]])]
     arm = MuJoCoArm(walls=wall)
     free = MuJoCoArm()
     for a in (arm, free):
-        a.set_arm_targets([math.pi / 2, 0, 0, 0, 0, 0])
+        a.set_arm_targets([math.pi / 2, 0, 0, 0, 0, 0] + [0.0] * 6)  # front arm, back straight
         for _ in range(300):
             a.step()
     assert free.arm_errors().max() < 0.05

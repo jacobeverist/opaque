@@ -1,11 +1,15 @@
-"""``darkmapper.robot.Body`` for the base + arm robot (``darkmapper.sim.mujoco_arm``).
+"""``darkmapper.robot.Body`` for the base + two-arm robot (``darkmapper.sim.mujoco_arm``).
 
 Frames follow the snake's so the mapper needs no changes:
 
 - the root is the base centre with its x axis pointing backward (the snake's joint 19 frame has
   the front at -x), so root yaw = base yaw + pi;
 - the posture is 39 points along the base axis from the front (index 0) to the back, spanning
-  the arm's reach, with angle 0 in the root frame, as a straight snake's joint poses;
+  the straight arms from tip to tip, with angle 0 in the root frame, as a straight snake's joint
+  poses;
+- the front arm plays the snake's front half and the back arm its back half: the forward sweep
+  footprint is the front arm's links, the backward one the back arm's, and the tips are the
+  arms' tips;
 - the footprint is the base, as a square, plus one rectangle per arm link.
 
 The estimated pose is the odometry, corrected by ``reset_pose``.
@@ -47,7 +51,7 @@ class ArmBody:
         self.root_node = 0
         self.seg_length = p.link_length
         self.seg_width = p.link_width
-        self.reach = max(p.base_radius, p.num_links * p.link_length)  # arm mounted at the centre
+        self.reach = p.base_radius + p.num_links * p.link_length  # centre to a straight arm's tip
         self.map_size = self.reach + 2.0
         self.has_odometry = True
         self.odom_noise = p.odom_noise
@@ -89,13 +93,18 @@ class ArmBody:
         xs = np.linspace(-self.reach, self.reach, NUM_POSTURE)
         return [frame.local_offset_to_global([float(x), 0.0, 0.0]) for x in xs]
 
-    def _links(self) -> list[tuple[float, float, float]]:
-        """(x, y, heading) of each link's joint in the root frame at the origin."""
-        heading = math.pi  # base forward is -x in the root frame
+    def _links(self, front: bool) -> list[tuple[float, float, float]]:
+        """(x, y, heading) of each link's joint of the front or back arm in the root frame at
+        the origin (base forward is -x)."""
+        p = self.arm.params
+        n = p.num_links
+        angles = self.arm.arm_angles()
+        angles = angles[:n] if front else angles[n:]
+        r = p.base_radius
+        x, y, heading = (-r, 0.0, math.pi) if front else (r, 0.0, 0.0)
         out = []
-        x = y = 0.0
         L = self.seg_length
-        for a in self.arm.arm_angles():
+        for a in angles:
             heading = _wrap(heading + float(a))
             out.append((x, y, heading))
             x, y = x + L * math.cos(heading), y + L * math.sin(heading)
@@ -111,13 +120,18 @@ class ArmBody:
         quads: list[tuple[int, Quad]] = []
         if direction is None:
             quads.append((-1, to_node(_rect(-r, 0.0, 0.0, 2 * r, 2 * r))))
-        for i, (x, y, h) in enumerate(self._links()):
-            quads.append((i, to_node(_rect(x, y, h, self.seg_length, self.seg_width))))
+        n = self.arm.params.num_links
+        for side, front in enumerate((True, False)):
+            if direction is not None and direction != front:
+                continue
+            for j, (x, y, h) in enumerate(self._links(front)):
+                rect = _rect(x, y, h, self.seg_length, self.seg_width)
+                quads.append((side * n + j, to_node(rect)))
         return quads
 
     def tip(self, front: bool) -> tuple[float, float, float]:
-        """(angle, x, y) of the arm tip in the root frame; the arm has one tip."""
-        x, y, h = self._links()[-1]
+        """(angle, x, y) of the front or back arm's tip in the root frame."""
+        x, y, h = self._links(front)[-1]
         L = self.seg_length
         return h, x + L * math.cos(h), y + L * math.sin(h)
 
@@ -135,9 +149,11 @@ class ArmBody:
 
     # visualization -------------------------------------------------------------------------
     def _chain(self, root: list[float]) -> list[list[float]]:
+        """Front tip, front arm joints, back arm joints, back tip."""
         frame = Pose(root)
-        pts = [frame.local_to_global([x, y]) for x, y, _ in self._links()]
-        pts.append(frame.local_to_global(list(self.tip(True)[1:])))
+        front = [(x, y) for x, y, _ in self._links(True)] + [self.tip(True)[1:]]
+        back = [(x, y) for x, y, _ in self._links(False)] + [self.tip(False)[1:]]
+        pts = [frame.local_to_global(list(q)) for q in front[::-1] + back]
         return [[float(p[0]), float(p[1])] for p in pts]
 
     def actual_posture(self) -> list[list[float]]:

@@ -30,18 +30,17 @@ def _reach(a: float, num_links: int) -> list[list[float]]:
 
 
 def fan(direction: bool, step_deg: float = 15.0, num_links: int = 6) -> list[list[float]]:
-    """Arm targets for a sweep over the front half (``direction`` True, -90 to 90 degrees from
-    the base heading) or the back half (270 down to 90). The arm reaches out at each heading
-    until it settles or touches a wall (``_reach``): a straight 0.9 m arm cannot turn inside a
-    tube narrower than its length. It ends straight ahead, the posture ``DriveTo`` drives
-    with."""
-    headings = np.arange(-90.0, 90.0 + 1e-9, step_deg)
-    if not direction:
-        headings = 360.0 - headings  # 270 to 90
+    """Targets for both arms (front joints then back joints) for a sweep with the front arm
+    (``direction`` True) or the back arm, -90 to 90 degrees from the arm's straight heading;
+    the other arm stays straight. The arm reaches out at each heading until it settles or
+    touches a wall (``_reach``): a straight 0.9 m arm cannot turn inside a tube narrower than
+    its length. It ends straight, the posture ``DriveTo`` drives with."""
+    straight = [0.0] * num_links
     targets = []
-    for a in np.radians(headings):
-        targets += _reach(float(a), num_links)
-    return targets + _reach(0.0, num_links)
+    for a in [*np.radians(np.arange(-90.0, 90.0 + 1e-9, step_deg)), 0.0]:
+        for t in _reach(float(a), num_links):
+            targets.append(t + straight if direction else straight + t)
+    return targets
 
 
 class Sweep:
@@ -97,7 +96,7 @@ class Sweep:
 
 
 class DriveTo:
-    """Drive the base to ``goal`` (x, y) in the estimated frame with the arm straight ahead,
+    """Drive the base to ``goal`` (x, y) in the estimated frame with both arms straight,
     holding its yaw or turning it toward ``heading`` (gradually: a straight 0.9 m arm cannot
     turn round in a tube). ``est_pose`` returns
     the base's estimated (x, y, yaw). Ends at the goal (``reached``) or when the base stalls
@@ -117,12 +116,13 @@ class DriveTo:
         self.est_pose = est_pose
         self.speed = speed
         self.tol = tol
-        self.heading = heading  # base yaw to turn to while driving; None holds the yaw
+        # base yaw to turn to while driving; None holds the starting yaw against arm contacts
+        self.heading = est_pose()[2] if heading is None else heading
         self.reached = False
         self.blocked = False
         self._stalled = 0
         self._frames = 0
-        arm.set_arm_targets([0.0] * arm.params.num_links)
+        arm.set_arm_targets([0.0] * arm.params.num_joints)
 
     def step(self) -> bool:
         x, y, yaw = self.est_pose()
@@ -134,9 +134,7 @@ class DriveTo:
             return True
         c, s = math.cos(yaw), math.sin(yaw)
         v = min(self.speed, 2.0 * dist) / dist
-        wz = 0.0
-        if self.heading is not None:
-            wz = 1.0 * ((self.heading - yaw + math.pi) % (2 * math.pi) - math.pi)
+        wz = 3.0 * ((self.heading - yaw + math.pi) % (2 * math.pi) - math.pi)
         self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), wz)
         self.arm.step()
         self._frames += 1

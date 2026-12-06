@@ -67,7 +67,7 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 .venv/bin/darkmapper run --max-poses 10 --record run.mp4 --rerun spawn
 ```
 
-**Robots**: the default robot is a disk base with a 6-joint arm (see Robot Model); `--robot snake` runs the snake. `src/darkmapper/data/short_junction.txt` is a T-junction; in 10 poses the robot maps into its side branch:
+**Robots**: the default robot is a disk base with a front and a back arm (see Robot Model); `--robot snake` runs the snake. `src/darkmapper/data/short_junction.txt` is a T-junction; in 10 poses the robot maps its side branch as a second path:
 ```bash
 .venv/bin/darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
 ```
@@ -106,7 +106,7 @@ The snake robot consists of **~40 segments**, each with:
 - Contact sensors for tactile feedback
 - Simulated with **MuJoCoProbe** on `darkmapper.sim.MuJoCoSnake` (MuJoCo physics)
 
-The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with a planar arm of 6 joints and links 0.15 m long and 0.0375 m wide (0.9 m reach), simulated by `darkmapper.sim.mujoco_arm`. At each stop the arm sweeps the front half into one map node and the back half into another; joint errors above 0.3 rad mark contacts. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
+The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another; joint errors above 0.3 rad mark contacts. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
 
 ### Mapping System
 
