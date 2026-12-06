@@ -91,7 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bloom", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--bend", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--start-offset", type=float, help="probe start displacement (m)")
-    p.add_argument("--robot", dest="robot_type", choices=["snake", "arm"], help="default snake")
+    p.add_argument("--robot", dest="robot_type", choices=["snake", "arm"], help="default arm")
     p.add_argument("--out", type=Path, help="run directory (default runs/<timestamp>)")
     p.add_argument("--viewer", action="store_true", help="live MuJoCo viewer (macOS: mjpython)")
     p.add_argument("--realtime", action="store_true", help="with --viewer, simulated speed")

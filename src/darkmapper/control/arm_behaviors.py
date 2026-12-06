@@ -16,25 +16,38 @@ CONTACT_ERROR = 0.3  # rad of joint error that counts as a contact
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
+STALL_SPEED = 0.002  # rad per frame; slower joints count as stopped
+STALL_FRAMES = 5  # frames stopped with a joint error above CONTACT_ERROR: a contact
+
+
+FOLD = 2.5  # rad; every joint of the folded arm bends this way: a coil within 0.16 m
+
+
+def _reach(a: float, num_links: int) -> list[list[float]]:
+    """Fold into a coil, turn joint 0 to heading ``a``, then straighten one joint at a time from
+    the base, so the rest of the arm stays a small coil while it turns."""
+    return [[a] + [0.0] * k + [FOLD] * (num_links - 1 - k) for k in range(num_links)]
 
 
 def fan(direction: bool, step_deg: float = 15.0, num_links: int = 6) -> list[list[float]]:
-    """Arm targets for a sweep: the straight arm turned through the front half (``direction``
-    True, -90 to 90 degrees from the base heading) or the back half (90 to 270), then the
-    same with the outer joints curled each way, to reach around a bend."""
-    lo = -90.0 if direction else 90.0
-    angles = np.radians(np.arange(lo, lo + 180.0 + 1e-9, step_deg))
+    """Arm targets for a sweep over the front half (``direction`` True, -90 to 90 degrees from
+    the base heading) or the back half (270 down to 90). The arm reaches out at each heading
+    until it settles or touches a wall (``_reach``): a straight 0.9 m arm cannot turn inside a
+    tube narrower than its length. It ends straight ahead, the posture ``DriveTo`` drives
+    with."""
+    headings = np.arange(-90.0, 90.0 + 1e-9, step_deg)
+    if not direction:
+        headings = 360.0 - headings  # 270 to 90
     targets = []
-    for curl in (0.0, 0.35, -0.35):
-        seq = angles if curl >= 0 else angles[::-1]
-        for a in seq:
-            targets.append([float(a)] + [curl] * (num_links - 1))
-    return targets
+    for a in np.radians(headings):
+        targets += _reach(float(a), num_links)
+    return targets + _reach(0.0, num_links)
 
 
 class Sweep:
-    """Move the arm through ``targets``. A target ends when the arm settles, when a joint error
-    passes ``CONTACT_ERROR`` (``on_contact`` is called once for it) or after ``MAX_FRAMES``.
+    """Move the arm through ``targets``. A target ends when the arm settles, when it stops with a
+    joint error above ``CONTACT_ERROR`` (a contact; ``on_contact`` is called once for it) or
+    after ``MAX_FRAMES``.
     ``on_sample`` is called every ``SAMPLE_EVERY`` frames, to add the footprint to a node."""
 
     def __init__(
@@ -51,6 +64,8 @@ class Sweep:
         self.index = 0
         self.frames = 0
         self.contacts = 0
+        self._prev = np.asarray(arm.arm_angles(), dtype=float)
+        self._stalled = 0
         arm.set_base_velocity(0.0, 0.0, 0.0)
         if targets:
             arm.set_arm_targets(targets[0])
@@ -63,7 +78,13 @@ class Sweep:
         if self.frames % SAMPLE_EVERY == 0:
             self.on_sample()
         err = self.arm.arm_errors()
-        contact = err.max() > CONTACT_ERROR and self.frames > 10
+        angles = np.asarray(self.arm.arm_angles(), dtype=float)
+        moving = np.abs(angles - self._prev).max() > STALL_SPEED
+        self._prev = angles
+        # a contact is a joint error left once the arm has stopped; while it moves toward a
+        # new target the error is tracking lag
+        self._stalled = 0 if moving or err.max() <= CONTACT_ERROR else self._stalled + 1
+        contact = self._stalled >= STALL_FRAMES
         if contact:
             self.contacts += 1
             self.on_contact()

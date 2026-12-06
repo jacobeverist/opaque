@@ -40,7 +40,7 @@ class ArmParams:
     base_mass: float = 5.0
     num_links: int = 6
     link_length: float = 0.15
-    link_width: float = 0.15
+    link_width: float = 0.0375
     link_mass: float = 0.2
     joint_limit: float = math.radians(150.0)  # all but the first joint, which turns freely
     max_torque: float = 2.0  # arm joint torque limit (N m)
