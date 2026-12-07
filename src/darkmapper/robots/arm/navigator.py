@@ -1,0 +1,122 @@
+"""The base + two-arm robot as a ``darkmapper.robot.Robot``: a sweep of an arm is an
+observation, a drive of ``STEP`` metres a move. ``darkmapper.explore`` runs the exploration.
+
+``frames`` runs the control up to each simulator step, steps the simulator and yields the joint
+errors; ``darkmapper.cli.run`` iterates it. The behaviors only set commands and read sensors.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Generator, Iterator
+from typing import Any
+
+import numpy as np
+
+from darkmapper.explore import explore
+from darkmapper.robot import GroundTruth, MoveResult, Observation
+from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
+from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
+
+logger = logging.getLogger(__name__)
+
+STEP = 0.3  # m of travel between stops
+
+
+def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.ndarray, float]:
+    """The point ``dist`` along ``path`` from its point nearest ``start``, toward the path's
+    end, and the path heading there. Past the end it continues along the last segment: the end
+    of an arm map path is the edge of what the arm has swept, not of the tube."""
+    i = int(np.argmin(np.hypot(*(path - start).T)))
+    left = dist
+    for j in range(i, len(path) - 1):
+        seg = path[j + 1] - path[j]
+        n = float(np.hypot(*seg))
+        if n > 0 and left <= n:
+            return path[j] + seg * (left / n), math.atan2(seg[1], seg[0])
+        left -= n
+    seg = path[-1] - path[max(len(path) - 2, 0)]
+    a = math.atan2(seg[1], seg[0])
+    return path[-1] + max(left, 0.0) * np.array([math.cos(a), math.sin(a)]), a
+
+
+def observe(
+    arm: Any, body: ArmBody, truth: GroundTruth, face: bool, travel_dir: bool
+) -> Generator[None, None, Observation]:
+    """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
+    ``Observation``: the state at the start, a footprint every few frames and one at the end,
+    and the tip at each contact."""
+    zero = [0.0, 0.0, 0.0]
+    obs = Observation(
+        face=face,
+        travel_dir=travel_dir,
+        est_pose=body.est_root_pose(),
+        posture=body.posture(zero),
+        odom_pose=body.odometry_root(),
+        gnd_pose=truth.root_pose(),
+    )
+
+    def sample() -> None:
+        obs.footprints.append((body.footprint(zero), body.footprint(zero, face)))
+
+    def contact() -> None:
+        obs.contacts.append(body.tip(face))
+
+    yield from Sweep(arm, fan(face), sample, contact).run()
+    sample()
+    return obs
+
+
+class ArmNavigator:
+    """``darkmapper.robot.Robot`` for the base + two-arm robot."""
+
+    def __init__(self, arm: Any, walls: list, cfg: Any):
+        self.arm = arm
+        self.sim = arm  # the MuJoCo model the viewer and recorder show
+        self.camera_body = 0  # the base
+        self.body = ArmBody(arm)
+        self.truth = ArmGroundTruth(arm, self.body, walls)
+        self.cfg = cfg
+        self.faces = list(cfg.arm.faces)
+        self.mapGraph: Any = None
+
+    def frames(self) -> Iterator[np.ndarray]:
+        """One simulator step per item: the control up to the step, the step, then the joint
+        errors. Ends with ``RunFinished``."""
+        for _ in explore(self, self.cfg):
+            self.arm.step()
+            yield self.arm.arm_errors()
+
+    def start(self) -> Iterator[None]:
+        """The odometry starts at zero; nothing to settle."""
+        yield from ()
+
+    def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
+        return (yield from observe(self.arm, self.body, self.truth, face, travel_dir))
+
+    def reset_pose(self, pose: list[float]) -> None:
+        self.body.reset_pose(pose)
+
+    def move_along(self, path: list | None, dest: list | None) -> Generator[None, None, MoveResult]:
+        """Drive ``STEP`` metres ahead (``path`` None), or ``STEP`` metres along ``path`` toward
+        ``dest``, facing along the path or against it, whichever is the smaller turn. Blocked
+        when the base stalls."""
+        x, y, yaw = self.body.est_base_pose()
+        if path is None or dest is None:
+            goal = (x + STEP * math.cos(yaw), y + STEP * math.sin(yaw))
+            drive = DriveTo(self.arm, goal, self.body.est_base_pose)
+        else:
+            pts = np.asarray(path, dtype=float)[:, :2]
+            if np.hypot(*(pts[0] - dest[:2])) < np.hypot(*(pts[-1] - dest[:2])):
+                pts = pts[::-1]  # walk toward the destination
+            point, tangent = point_along(pts, np.array([x, y]), STEP)
+            back = (tangent + math.pi + math.pi) % (2 * math.pi) - math.pi
+            heading = min(
+                (tangent, back), key=lambda h: abs((h - yaw + math.pi) % (2 * math.pi) - math.pi)
+            )
+            goal = (float(point[0]), float(point[1]))
+            drive = DriveTo(self.arm, goal, self.body.est_base_pose, heading=heading)
+        yield from drive.run()
+        logger.info("drive to %s, blocked %s", goal, drive.blocked)
+        return MoveResult(blocked=drive.blocked, travel_dir=True)

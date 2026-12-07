@@ -1,14 +1,18 @@
-"""The robot body as the mapper reads it.
+"""The contract between the shared code (``darkmapper.explore``, mapping, perception) and a
+robot package (``darkmapper.robots.<name>``).
 
-``LocalNode``, ``MapUser`` and ``RerunLog`` take a ``Body`` instead of reading the probe and the
-pose estimator. ``darkmapper.control.snake_body.SnakeBody`` implements it for the snake.
-Poses are ``[x, y, angle]``; node-frame values are relative to the body's root at ``origin``.
+A robot (``Robot``) observes in sweeps (``Observation``) and moves (``MoveResult``); the
+exploration loop hands the observations to the mapper. ``LocalNode``, ``MapUser`` and
+``RerunLog`` read the robot's constants and estimate through its ``Body``; ``GroundTruth`` is the
+simulator's side, for evaluation. Poses are ``[x, y, angle]``; node-frame values are relative to
+the body's root at ``origin``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 Pose = list[float]
 Quad = list[list[float]]
@@ -25,28 +29,32 @@ class Observation:
     posture: list[Pose]  # body poses
     footprints: list[tuple[list, list]] = field(default_factory=list)  # (all, face subset)
     contacts: list[tuple[float, float, float]] = field(default_factory=list)  # tip (angle, x, y)
-    odom_pose: Pose | None = None  # raw odometry root pose; None without odometry
+    # raw odometry root pose. With it the mapper places the stop by odometry (no step or
+    # in-place guesses); None without odometry
+    odom_pose: Pose | None = None
     gnd_pose: Pose | None = None  # simulator root pose; evaluation only
+    # posture at the end of the sweep with the root stabilized; None keeps ``posture``
+    corrected_posture: list[Pose] | None = None
+    probe_error: list[float] = field(default_factory=list)  # per-joint contact errors
+    blocked: bool = False  # the sweep found the way ahead closed
 
 
+@dataclass
+class MoveResult:
+    blocked: bool  # the motion stopped short of its goal
+    travel_dir: bool  # the direction the robot moved in: the next stop's travel direction
+
+
+@runtime_checkable
 class Body(Protocol):
     root_node: int  # recorded in the node state; the snake's insertion joint
     seg_length: float  # footprint and obstacle sizes
     seg_width: float
     map_size: float  # half width of a node's local map (m)
-    has_odometry: bool  # True: node poses come from odometry; no step or in-place guesses
     odom_noise: float  # odometry noise, standard deviation per unit of displacement
 
     def est_root_pose(self) -> Pose:
         """Estimated global pose of the root."""
-        ...
-
-    def odometry_root(self) -> Pose:
-        """Raw odometry pose of the root (only with ``has_odometry``)."""
-        ...
-
-    def actual_root_pose(self) -> Pose:
-        """Simulator pose of the root; evaluation only."""
         ...
 
     def posture(self, origin: Pose) -> list[Pose]:
@@ -66,18 +74,55 @@ class Body(Protocol):
         """Estimated global poses of the front and back tips."""
         ...
 
-    def walls(self) -> list:
-        """The wall polylines, for plots and saved state."""
-        ...
-
-    def stable_pose(self) -> Any:
-        """The posture stability monitor ``MapUser.update`` consults, or None."""
-        ...
-
-    def actual_posture(self) -> list[list[float]]:
-        """Simulator (x, y) points of the body; visualization only."""
-        ...
-
     def est_posture(self) -> list[list[float]] | None:
         """Estimated global (x, y) points of the body, None before an estimate exists."""
+        ...
+
+
+@runtime_checkable
+class GroundTruth(Protocol):
+    """What the simulator knows and the robot does not: the evaluation channel. Plots, rerun
+    logging, saved state and the fixture recorder read it; the mapper's estimates never do."""
+
+    def root_pose(self) -> Pose:
+        """Simulator global pose of the root (the frame of ``Body.est_root_pose``)."""
+        ...
+
+    def posture(self) -> list[list[float]]:
+        """Simulator (x, y) points of the body."""
+        ...
+
+    def walls(self) -> list:
+        """The wall polylines."""
+        ...
+
+
+class RunFinished(Exception):
+    """Raised when the map has more than max_poses nodes; ends the run (darkmapper.cli.run)."""
+
+
+@runtime_checkable
+class Robot(Protocol):
+    """What ``darkmapper.explore.explore`` drives. Each generator sets the commands for one
+    simulator step per yield; the caller steps the simulator between yields."""
+
+    body: Any  # a Body; tests/test_robots.py checks it at run time
+    truth: Any  # a GroundTruth
+    faces: list[bool]  # sweeps per stop, in order; the first is the anchor and must be True
+    mapGraph: Any  # the MapUser, set by explore
+
+    def start(self) -> Iterator[None]:
+        """Settle and start the pose estimate; the map frame is the estimate at the end."""
+        ...
+
+    def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
+        """Sweep the front (``face`` True) or back of the body in place."""
+        ...
+
+    def move_along(self, path: list | None, dest: list | None) -> Generator[None, None, MoveResult]:
+        """One step forward (``path`` None), or one step along ``path`` toward ``dest``."""
+        ...
+
+    def reset_pose(self, pose: Pose) -> None:
+        """Make the pose estimate ``pose``; called at the end of each stop."""
         ...

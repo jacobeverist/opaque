@@ -194,7 +194,9 @@ def updateMaxParticle(mapState, maxIndex):
             mapState.nodePoses[nodeID] = nodePose_G
 
 
-def batchDisplaceParticles(mapState, nodeID0, nodeID1):
+def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
+    """Displace the particles of the stop (``nodeID0``, ``nodeID1``) from the previous stop
+    (``prevNodeIDs``)."""
 
     batchJobs = []
     mapState.getPathIDs()
@@ -225,11 +227,11 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
         hypPose1 = part.pose1
         prevPose0 = part.prevPose0
         prevPose1 = part.prevPose1
-        if mapState.poseData.hasOdometry:
+        if nodeID0 in mapState.poseData.odomDeltas:
             # odometry displaces the mapped pose of the previous pair, not each particle's copy
             # of it (spread along the path when the particles were initialized)
-            prevPose0 = mapState.getNodePose(nodeID0 - 2)
-            prevPose1 = mapState.getNodePose(nodeID1 - 2)
+            prevPose0 = mapState.getNodePose(prevNodeIDs[0])
+            prevPose1 = mapState.getNodePose(prevNodeIDs[1])
 
         # this is a candidate replacement support curve
         # currSplice0 = part.spliceCurve
@@ -255,7 +257,10 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
                 poseData=mapState.poseData,
                 partObj=part,
                 particleIndex=particleIndex,
+                nodeID2=nodeID0,
                 nodeID3=nodeID1,
+                prevNodeID0=prevNodeIDs[0],
+                prevNodeID1=prevNodeIDs[1],
                 prevPose0=prevPose0,
                 prevPose1=prevPose1,
                 initPose2=hypPose0,
@@ -370,7 +375,9 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1):
     mapState.setNodePose(nodeID1, deepcopy(particleDist2[mapState.currMaxIndex].pose1))
 
 
-def localizePoseParticles(mapState, nodeID0, nodeID1):
+def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
+    """Localize the particles of the stop (``nodeID0``, ``nodeID1``); ``prevNodeIDs`` is the
+    previous stop, None at the first."""
 
     poseData = mapState.poseData
 
@@ -394,9 +401,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
     medial0 = poseData.medialAxes[nodeID0]
     medial1 = poseData.medialAxes[nodeID1]
 
-    if nodeID0 - 2 >= 0:
-        prevMedial0 = poseData.medialAxes[nodeID0 - 2]
-        prevMedial1 = poseData.medialAxes[nodeID1 - 2]
+    if prevNodeIDs is not None:
+        prevMedial0 = poseData.medialAxes[prevNodeIDs[0]]
+        prevMedial1 = poseData.medialAxes[prevNodeIDs[1]]
         prevMedialSpline0 = SplineFit(prevMedial0, smooth=0.1)
         prevMedialSpline1 = SplineFit(prevMedial1, smooth=0.1)
         prevMedial0_vec = prevMedialSpline0.getUniformSamples()
@@ -1113,7 +1120,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1):
             fabs(diffAngle(initPose1[2], newPose1[2])),
         )
 
-        if mapState.poseData.hasOdometry:
+        if nodeID0 in mapState.poseData.odomDeltas:
             # the medial fit does not fix the position along a featureless tube: a fit far from
             # the odometry-displaced pose keeps that pose
             shift = sqrt((newPose0[0] - initPose0[0]) ** 2 + (newPose0[1] - initPose0[1]) ** 2)
@@ -1299,8 +1306,7 @@ def drawPoseParticles(mapState):
     logger.debug("%s", pylab.isinteractive())
     pylab.clf()
 
-    nodeID0 = mapState.poseData.numNodes - 2
-    nodeID1 = mapState.poseData.numNodes - 1
+    nodeID0, nodeID1 = mapState.poseData.stops[-1]  # ponytail: two sweeps per stop until N
     medial0 = mapState.poseData.medialAxes[nodeID0]
     medial1 = mapState.poseData.medialAxes[nodeID1]
 

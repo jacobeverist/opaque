@@ -39,6 +39,9 @@ class ArmConfig:
     max_torque: float = 2.0
     odom_noise: float = 0.02
     start: list[float] = field(default_factory=lambda: [1.65, 0.0, 0.0])
+    # sweeps per stop, in order: True the front arm, False the back arm. The first must be the
+    # front arm (the stop's anchor) and both arms must sweep; a repeated arm adds to its node
+    faces: list[bool] = field(default_factory=lambda: [True, False])
 
 
 @dataclass

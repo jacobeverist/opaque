@@ -1,6 +1,6 @@
 """Command line: ``darkmapper run``.
 
-Builds the MuJoCo probe in a wall map, attaches the navigator and steps the simulation until
+Builds the robot (``ROBOTS``) in a wall map and steps the simulation until
 the map has more than ``max_poses`` nodes. Plots and map state files are written into a run
 directory (``runs/<timestamp>/`` by default) together with the config used.
 """
@@ -19,60 +19,28 @@ from typing import Any
 from darkmapper import config as cfg_mod
 from darkmapper import output as run_output
 from darkmapper.config import RunConfig
+from darkmapper.robots import arm, snake
+
+ROBOTS = {"arm": arm.build, "snake": snake.build}
 
 
-def build(cfg: RunConfig) -> tuple[Any, Any, list]:
-    """Probe with the navigator attached, and the walls. Imports the controller lazily: it pulls
-    in matplotlib, which must get its backend first. For the arm robot the navigator is also
-    the probe: ``run`` calls its ``frameStarted``."""
-    if cfg.robot_type == "arm":
-        return build_arm(cfg)
-    from darkmapper.control.navigator import TestNavigation
-    from darkmapper.control.probe import MuJoCoProbe
-    from darkmapper.viz.cmd_draw import CmdDrawThings
-
-    r = cfg.robot
-    pos = [r.pos[0] + cfg.start_offset, r.pos[1], r.pos[2]]
-    probe = MuJoCoProbe(
-        r.quat, pos, r.num_segs, r.seg_length, r.seg_height, r.seg_width, r.max_torque, r.friction
-    )
-    navigator = TestNavigation(probe, CmdDrawThings(probe.robotParam), cfg)
-    probe.addControl(navigator)
-    walls = cfg_mod.load_walls(cfg.map_file)
-    probe.setWalls(walls)
-    return probe, navigator, walls
+def build(cfg: RunConfig) -> Any:
+    """The navigator of ``cfg.robot_type`` in the walls of ``cfg.map_file``. Its ``frames()``
+    steps the simulator; ``body`` and ``truth`` are its ``darkmapper.robot.Body`` and
+    ``GroundTruth``; ``sim`` and ``camera_body`` are for the viewer. The robot packages import
+    the controller lazily: it pulls in matplotlib, which must get its backend first."""
+    return ROBOTS[cfg.robot_type](cfg)
 
 
-def build_arm(cfg: RunConfig) -> tuple[Any, Any, list]:
-    from darkmapper.control.arm_navigator import ArmNavigator
-    from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
-
-    a = cfg.arm
-    params = ArmParams(
-        base_radius=a.base_radius,
-        num_links=a.num_links,
-        link_length=a.link_length,
-        link_width=a.link_width,
-        max_torque=a.max_torque,
-        odom_noise=a.odom_noise,
-    )
-    walls = cfg_mod.load_walls(cfg.map_file)
-    seed = int(os.environ.get("DARKMAPPER_SEED", "0"))
-    start = [a.start[0] + cfg.start_offset, a.start[1], a.start[2]]
-    arm = MuJoCoArm(params, walls, start, seed=seed)
-    navigator = ArmNavigator(arm, walls, cfg)
-    return navigator, navigator, walls
-
-
-def run(probe: Any, visualizers: list) -> None:
-    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes)."""
-    from darkmapper.control.navigator import RunFinished
+def run(navigator: Any, visualizers: list) -> None:
+    """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes).
+    ``navigator.frames()`` steps the simulator once per item and yields the joint errors."""
+    from darkmapper.robot import RunFinished
 
     try:
-        while True:
-            probe.frameStarted()
+        for errors in navigator.frames():
             for vis in visualizers:
-                vis.update(probe.errors)
+                vis.update(errors)
     except RunFinished:
         print("finished: max_poses reached")
     finally:
@@ -91,7 +59,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--bloom", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--bend", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--start-offset", type=float, help="probe start displacement (m)")
-    p.add_argument("--robot", dest="robot_type", choices=["snake", "arm"], help="default arm")
+    p.add_argument("--robot", dest="robot_type", choices=sorted(ROBOTS), help="default arm")
     p.add_argument("--out", type=Path, help="run directory (default runs/<timestamp>)")
     p.add_argument("--viewer", action="store_true", help="live MuJoCo viewer (macOS: mjpython)")
     p.add_argument("--realtime", action="store_true", help="with --viewer, simulated speed")
@@ -122,7 +90,10 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
     }
     if overrides.get("map_file"):
         overrides["map_file"] = str(Path(overrides["map_file"]).resolve())
-    return replace(cfg, **overrides)
+    cfg = replace(cfg, **overrides)
+    if cfg.robot_type not in ROBOTS:
+        raise SystemExit(f"robot_type {cfg.robot_type!r}: not one of {sorted(ROBOTS)}")
+    return cfg
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -154,11 +125,9 @@ def run_main(argv: list[str] | None = None) -> Any:
     run_output.setup_logging(logging.DEBUG if args.verbose else logging.INFO, "run.log")
     print("run directory:", Path.cwd())
 
-    probe, navigator, walls = build(cfg)
+    navigator = build(cfg)
     visualizers: list = []
-    arm = cfg.robot_type == "arm"
-    sim = navigator.arm if arm else probe.sim_snake.sim
-    track = 0 if arm else 9  # camera body: the base, or snake segment 9
+    sim, track = navigator.sim, navigator.camera_body
     if args.viewer:
         from darkmapper.viz import LiveViewer
 
@@ -170,8 +139,8 @@ def run_main(argv: list[str] | None = None) -> Any:
     if rerun:
         from darkmapper.viz.rerun_log import RerunLog
 
-        visualizers.append(RerunLog(navigator, walls, rerun))
-    run(probe, visualizers)
+        visualizers.append(RerunLog(navigator, navigator.truth.walls(), rerun))
+    run(navigator, visualizers)
     return navigator
 
 

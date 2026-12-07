@@ -34,31 +34,31 @@ def odometryDelta(prevNode, node):
 
 
 class MapUser:
-    def __init__(self, body, isStable=False, args: Any = None):
-        """``body`` is a ``darkmapper.robot.Body``."""
-        self.isStable = isStable
+    def __init__(self, body, truth=None, args: Any = None):
+        """``body`` is a ``darkmapper.robot.Body``; ``truth`` a ``darkmapper.robot.GroundTruth``
+        or None, read only for evaluation: plots, saved state and the nodes' ground-truth
+        poses."""
         self.body = body
-        self.stablePose = body.stable_pose()
+        self.truth = truth
 
         self.args = args
 
-        self.mapAlgorithm = BayesMapper.BayesMapper(body.walls(), args=self.args)
+        walls = truth.walls() if truth is not None else []
+        self.mapAlgorithm = BayesMapper.BayesMapper(walls, args=self.args)
         self.mapAlgorithm.poseData.odomNoise = body.odom_noise
-        self.mapAlgorithm.poseData.hasOdometry = body.has_odometry
-        self.prevForeNode: Any = None  # forward node of the previous pair (odometry deltas)
+        # the nodes of the current stop in sweep order (the first is the anchor), and of the
+        # previous stop. The current stop stays until the next one starts after localizePose
+        self.stop: list[Any] = []
+        self.prevStop: list[Any] = []
+        self._stopDone = False
 
-        # LocalNode once the first node pair exists (0 before)
+        # LocalNode once the first node exists (0 before)
         self.currNode: Any = 0
-        self.foreNode: Any = 0
-        self.backNode: Any = 0
         self.localNodes = []
 
         self.pixelSize = PIXELSIZE
 
         self.navPlotCount = 0
-
-        # whether or not the data needs to be synchronized
-        self.isDirty = False
 
     def drawConstraints(self, id=None):
 
@@ -73,11 +73,12 @@ class MapUser:
         pylab.clf()
 
         # ground truth (walls, actual posture) in black, the estimated posture in blue
-        for wall in self.body.walls():
-            w = numpy.asarray(wall, dtype=float)
-            pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
-        actual = numpy.asarray(self.body.actual_posture(), dtype=float)
-        pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
+        if self.truth is not None:
+            for wall in self.truth.walls():
+                w = numpy.asarray(wall, dtype=float)
+                pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
+            actual = numpy.asarray(self.truth.posture(), dtype=float)
+            pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
         est = self.body.est_posture()
         if est is not None:
             e = numpy.asarray(est, dtype=float)
@@ -129,56 +130,55 @@ class MapUser:
             pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
         self.navPlotCount += 1
 
+    def stopNode(self, faceDir) -> Any:
+        """The current stop's first node facing ``faceDir``, 0 when it has none."""
+        return next((n for n in self.stop if n.faceDir == faceDir), 0)
+
+    @property
+    def foreNode(self) -> Any:
+        return self.stopNode(True)
+
+    @property
+    def backNode(self) -> Any:
+        return self.stopNode(False)
+
     def localizePose(self):
-
-        self.foreNode.saveMap()
-        self.backNode.saveMap()
-
-        self.mapAlgorithm.loadNewNode(self.foreNode)
-        self.mapAlgorithm.loadNewNode(self.backNode)
-
-        self.localNodes.append(self.foreNode)
-        self.localNodes.append(self.backNode)
+        """End the stop: load its nodes into the mapper and integrate them as one stop."""
+        for node in self.stop:
+            node.saveMap()
+        nodeIDs = [self.mapAlgorithm.loadNewNode(node) for node in self.stop]
+        self.mapAlgorithm.integrateStop(nodeIDs)
+        self.localNodes.extend(self.stop)
+        self._stopDone = True
         # pickled mapper snapshot for debugging; nothing reads it back
         if run_output.plots:
-            with open("map_%04u.obj" % self.backNode.nodeID, "wb") as output:
+            with open("map_%04u.obj" % nodeIDs[-1], "wb") as output:
                 pickle.dump(self.mapAlgorithm, output, pickle.HIGHEST_PROTOCOL)
 
     @property
     def numNodes(self):
         return self.mapAlgorithm.numNodes
 
-    def _addNode(self, faceDir, travelDir, obs=None):
-        if faceDir:
-            self.prevForeNode = self.foreNode if self.foreNode != 0 else None
-        self.currNode = LocalNode(
-            self.body,
-            self.numNodes if faceDir else self.numNodes + 1,
-            self.pixelSize,
-            stabilizePose=self.isStable,
-            faceDir=faceDir,
-            travelDir=travelDir,
-            useBloom=self.args.bloom,
-            useBend=self.args.bend,
-            obs=obs,
-        )
-        if faceDir:
-            self.foreNode = self.currNode
-        else:
-            self.backNode = self.currNode
-
     def add_observation(self, obs):
         """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
-        pose, as ``newNode`` with the sweep's updates and ``forceUpdate`` do."""
-        self._addNode(obs.face, obs.travel_dir, obs=obs)
+        pose. A later sweep of the same stop with the same face is added to that face's node:
+        the robot does not move during a stop, so it was made in the same frame."""
+        node = self.stopNode(obs.face) if not self._stopDone else 0
+        if node:
+            node.add_sweep(obs)
+            return
+        if self._stopDone:
+            self.prevStop, self.stop, self._stopDone = self.stop, [], False
+        self.currNode = LocalNode(
+            self.body,
+            self.numNodes + len(self.stop),
+            self.pixelSize,
+            obs,
+            useBloom=self.args.bloom,
+            useBend=self.args.bend,
+        )
+        self.stop.append(self.currNode)
         self._guessPose()
-
-    def newNode(self, faceDir, travelDir):
-        """Start a node that the robot updates while it moves (the snake)."""
-        self._addNode(faceDir, travelDir)
-        if self.stablePose is not None:
-            self.stablePose.reset()
-            self.stablePose.setNode(self.currNode)
 
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
@@ -187,23 +187,6 @@ class MapUser:
 
         self.foreNode.setPartnerNodeID(self.backNode.nodeID)
         self.backNode.setPartnerNodeID(self.foreNode.nodeID)
-
-    def synch(self):
-
-        self.currNode.synch()
-
-        logger.debug("LocalNode Synched")
-
-        self.isDirty = False
-
-    def correctPosture(self):
-        self.currNode.updateCorrectPosture()
-
-    def forceUpdate(self, isForward=True):
-        if self.stablePose is not None:
-            self.stablePose.setDirection(isForward)
-        self.currNode.update()
-        self._guessPose()
 
     def _guessPose(self):
         """Pose of the current node from the previous pair: odometry, or the step guess for a
@@ -216,66 +199,59 @@ class MapUser:
         poseData = deepcopy(mapHyp.poseData)
 
         if nodeID > 0:
-            foreNodeID = self.foreNode.nodeID
+            anchor = self.stop[0]
+            self._fillPoseData(poseData, anchor)
 
-            hull1, medial1 = computeHullAxis(foreNodeID, self.foreNode, tailCutOff=False)
-            poseData.aHulls[foreNodeID] = hull1
-            poseData.medialAxes[foreNodeID] = medial1
-            poseData.numLeafs[foreNodeID] = self.foreNode.getNumLeafs()
-            poseData.faceDirs[foreNodeID] = self.foreNode.faceDir
-            poseData.isBowties[foreNodeID] = self.foreNode.isBowtie
-            poseData.medialLongPaths[foreNodeID] = self.foreNode.medialLongPaths
-            poseData.correctedPostures[foreNodeID] = self.foreNode.getStableGPACPosture()
-            poseData.isNodeFeatureless[foreNodeID] = self.foreNode.getIsFeatureless()
-            poseData.frontProbeError[foreNodeID] = self.foreNode.frontProbeError
-            poseData.backProbeError[foreNodeID] = self.foreNode.backProbeError
-            poseData.travelDirs[foreNodeID] = self.foreNode.travelDir
-            poseData.spatialFeatures[foreNodeID] = self.foreNode.spatialFeatures
-
-            if nodeID % 2 == 0 and self.body.has_odometry:
+            if len(self.stop) == 1 and anchor.odomPose is not None:
                 # the estimate is the odometry since the last reset: no step guess
-                self.foreNode.odomDelta = odometryDelta(self.prevForeNode, self.foreNode)
-            elif nodeID % 2 == 0:
-                estPose0 = mapHyp.getNodePose(nodeID - 2)
-                estPose2 = self.foreNode.getGlobalGPACPose()
+                prevAnchor = self.prevStop[0] if self.prevStop else None
+                anchor.odomDelta = odometryDelta(prevAnchor, anchor)
+            elif len(self.stop) == 1:
+                prevID = self.prevStop[0].nodeID
+                estPose0 = mapHyp.getNodePose(prevID)
+                estPose2 = anchor.getGlobalGPACPose()
 
-                newPose2 = getStepGuess(poseData, nodeID - 2, nodeID, estPose0, estPose2, direction)
+                newPose2 = getStepGuess(poseData, prevID, nodeID, estPose0, estPose2, direction)
 
-                self.foreNode.setGPACPose(newPose2)
+                anchor.setGPACPose(newPose2)
 
-            if nodeID % 2 == 1 and self.body.has_odometry:
-                # the base did not move between the two sweeps of a stop
-                self.backNode.setEstPose(self.foreNode.getEstPose())
-            elif nodeID % 2 == 1:
-                foreNodeID = self.foreNode.nodeID
-                backNodeID = self.backNode.nodeID
-
-                hull1, medial1 = computeHullAxis(backNodeID, self.backNode, tailCutOff=False)
-                poseData.aHulls[backNodeID] = hull1
-                poseData.medialAxes[backNodeID] = medial1
-                poseData.numLeafs[backNodeID] = self.backNode.getNumLeafs()
-                poseData.faceDirs[backNodeID] = self.backNode.faceDir
-                poseData.isBowties[backNodeID] = self.backNode.isBowtie
-                poseData.medialLongPaths[backNodeID] = self.backNode.medialLongPaths
-                poseData.correctedPostures[backNodeID] = self.backNode.getStableGPACPosture()
-                poseData.isNodeFeatureless[backNodeID] = self.backNode.getIsFeatureless()
-                poseData.frontProbeError[backNodeID] = self.backNode.frontProbeError
-                poseData.backProbeError[backNodeID] = self.backNode.backProbeError
-                poseData.travelDirs[backNodeID] = self.backNode.travelDir
-                poseData.spatialFeatures[backNodeID] = self.backNode.spatialFeatures
+            node = self.currNode
+            if len(self.stop) > 1 and node.odomPose is not None:
+                # the base did not move between the sweeps of a stop
+                node.setEstPose(anchor.getEstPose())
+            elif len(self.stop) > 1:
+                self._fillPoseData(poseData, node)
 
                 # the guess process gives a meaningful guess for these node's poses
                 # before this, it is meaningless
 
-                estPose2 = self.foreNode.getGlobalGPACPose()
-                estPose3 = self.backNode.getGlobalGPACPose()
+                estPose2 = anchor.getGlobalGPACPose()
+                estPose3 = node.getGlobalGPACPose()
 
                 supportLine = mapHyp.paths[0]
                 newPose3 = getInPlaceGuess(
-                    poseData, foreNodeID, backNodeID, estPose2, estPose3, supportLine, direction
+                    poseData, anchor.nodeID, nodeID, estPose2, estPose3, supportLine, direction
                 )
 
-                self.backNode.setGPACPose(newPose3)
+                node.setGPACPose(newPose3)
+
+    @staticmethod
+    def _fillPoseData(poseData, node):
+        """Copy ``node``'s hull, medial axis and features into ``poseData`` for the guesses."""
+        nodeID = node.nodeID
+        hull1, medial1 = computeHullAxis(nodeID, node, tailCutOff=False)
+        poseData.aHulls[nodeID] = hull1
+        poseData.medialAxes[nodeID] = medial1
+        poseData.numLeafs[nodeID] = node.getNumLeafs()
+        poseData.faceDirs[nodeID] = node.faceDir
+        poseData.isBowties[nodeID] = node.isBowtie
+        poseData.medialLongPaths[nodeID] = node.medialLongPaths
+        poseData.correctedPostures[nodeID] = node.getStableGPACPosture()
+        poseData.isNodeFeatureless[nodeID] = node.getIsFeatureless()
+        poseData.frontProbeError[nodeID] = node.frontProbeError
+        poseData.backProbeError[nodeID] = node.backProbeError
+        poseData.travelDirs[nodeID] = node.travelDir
+        poseData.spatialFeatures[nodeID] = node.spatialFeatures
 
     def getDistanceToPath(self, point, wayPath):
 
@@ -283,18 +259,6 @@ class MapUser:
         minDist, uVal, uPoint = pathSpline.findClosestPoint(point)
 
         return minDist
-
-    def update(self, isForward=True):
-
-        self.isDirty = True
-
-        self.stablePose.setDirection(isForward)
-
-        # if the configuration is a stable pose, the maximum displacement is not exceeded
-        if self.stablePose.isStable():
-            self.currNode.update()
-        else:
-            pass
 
     def getNearestPathPoint(self, originPoint):
 
@@ -470,9 +434,6 @@ class MapUser:
 
     def selectNextDestination(self):
 
-        if self.isDirty:
-            self.synch()
-
         allTerms = {}
         allTermsVisited = {}
         termToHypID = {}
@@ -523,9 +484,6 @@ class MapUser:
 
     def getDestination(self, termID, termPoint):
 
-        if self.isDirty:
-            self.synch()
-
         allTerms = {}
         allTermsVisited = {}
         termToHypID = {}
@@ -572,9 +530,6 @@ class MapUser:
 
         return wayPoints, wayPaths
 
-    def obstCallBack(self, direction):
-        self.currNode.obstCallBack(direction)
-
     def saveLocalMap(self):
         # save the local map
         if self.foreNode != 0:
@@ -586,12 +541,3 @@ class MapUser:
     def saveState(self):
 
         self.mapAlgorithm.saveState()
-
-    def getCurrentNode(self):
-        return self.currNode
-
-    # FIXME:  Perhaps this should be moved to the PokeWalls behavior since this the only thing
-    # that requires it
-
-    def keepStablePose(self):
-        self.stablePose.update()
