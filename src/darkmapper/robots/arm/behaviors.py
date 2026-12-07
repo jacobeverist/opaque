@@ -14,12 +14,15 @@ from typing import Any
 
 import numpy as np
 
+from darkmapper.sim.robot import FRAME_DT
+
 CONTACT_ERROR = 0.3  # rad of joint error that counts as a contact
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
 STALL_SPEED = 0.002  # rad per frame; slower joints count as stopped
 STALL_FRAMES = 5  # frames stopped with a joint error above CONTACT_ERROR: a contact
+DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
 
 
 FOLD = 2.5  # rad; every joint of the folded arm bends this much one way: a coil within 0.16 m
@@ -128,6 +131,11 @@ class DriveTo:
         self.blocked = False
         self._stalled = 0
         self._frames = 0
+        x, y, _ = est_pose()
+        dist = math.hypot(goal[0] - x, goal[1] - y)
+        # the base can keep moving without closing on the goal (sliding along a wall), so the
+        # stall check alone may never end the drive
+        self._max_frames = int((DRIVE_SLACK * dist / speed + 1.0) / FRAME_DT)
         arm.set_arm_targets([0.0] * arm.params.num_joints)
 
     def run(self) -> Iterator[None]:
@@ -146,7 +154,7 @@ class DriveTo:
             yield
             self._frames += 1
             self._stalled = self._stalled + 1 if self.arm.base_speed() < 0.01 else 0
-            if self._frames > 30 and self._stalled > 30:
+            if (self._frames > 30 and self._stalled > 30) or self._frames > self._max_frames:
                 self.blocked = True
                 self.arm.set_base_velocity(0.0, 0.0, 0.0)
                 return

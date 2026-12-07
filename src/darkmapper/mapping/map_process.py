@@ -2,6 +2,7 @@ import logging
 from math import fabs
 from operator import itemgetter
 
+from darkmapper import output as run_output
 from darkmapper.estimation.pose_particles import initializePoseParticles
 
 from .functions import diffAngle
@@ -264,7 +265,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
                 nodeID1,
                 pathPlotCount=k,
                 hypID=mapHyp.hypothesisID,
-                plotIter=True,
+                plotIter=run_output.plots,
             )
 
             resultArgs2 = getMultiDeparturePoint(
@@ -276,7 +277,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
                 nodeID2,
                 pathPlotCount=k,
                 hypID=mapHyp.hypothesisID,
-                plotIter=True,
+                plotIter=run_output.plots,
             )
 
             (

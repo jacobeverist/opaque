@@ -213,7 +213,7 @@ def computeJointBranch(
     branchResult["landmarkCost"] = distSum
     branchResult["landmarks_G"] = landmarks_G
 
-    if True:
+    if run_output.plots:
         pylab.clf()
 
         for pathID in branchPathIDs:

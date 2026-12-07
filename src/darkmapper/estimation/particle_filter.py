@@ -6,6 +6,7 @@ from math import fabs, pi, sqrt
 from operator import itemgetter
 from typing import Any
 
+from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
 from darkmapper.mapping.constants import LANDMARK_THRESH
@@ -554,7 +555,10 @@ def multiParticleFitSplice(
         # currSum = getCurveOverlap(currGlobalMedial0, prevGlobalMedial0, plotIter = True,
         # overlapPlotCount = pathPlotCount*20+particleIndex)
         currSum = getCurveOverlap(
-            currGlobalMedial0, prevGlobalMedial0, plotIter=True, overlapPlotCount=nodeID0
+            currGlobalMedial0,
+            prevGlobalMedial0,
+            plotIter=run_output.plots,
+            overlapPlotCount=nodeID0,
         )
     else:
         currSum = None

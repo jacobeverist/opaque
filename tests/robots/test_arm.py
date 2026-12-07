@@ -3,6 +3,7 @@ tube (walls at y = +-0.2, closed at x = 2.6)."""
 
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -184,3 +185,17 @@ def test_repeated_sweep_adds_to_its_node(tmp_path, monkeypatch) -> None:
     sweep_stop(arm, mapper, faces=(True, False, True))
     assert mapper.mapAlgorithm.poseData.stops == [[0, 1]] and len(mapper.localNodes) == 2
     assert calls == [0, 1, 0]  # the second front sweep goes into node 0
+
+
+def test_drive_to_ends_when_the_base_moves_without_closing_on_the_goal() -> None:
+    """A base that keeps moving but never gets closer (sliding along a wall) is blocked."""
+    arm = SimpleNamespace(
+        params=SimpleNamespace(num_joints=12),
+        set_arm_targets=lambda t: None,
+        set_base_velocity=lambda vx, vy, wz: None,
+        base_speed=lambda: 0.1,
+    )
+    d = DriveTo(arm, (0.3, 0.0), lambda: [0.0, 0.0, 0.0])
+    frames = sum(1 for _ in d.run())
+    assert d.blocked and not d.reached
+    assert frames < 300

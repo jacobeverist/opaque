@@ -7,6 +7,7 @@ from math import sqrt
 
 from numpy import matrix
 
+from darkmapper import output as run_output
 from darkmapper.mapping import gen_icp, icp_geometry
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
@@ -868,7 +869,7 @@ def makeMedialOverlapConstraint(
         [0.0, 0.0],
         [0.0, 0.0],
         inPlace=inPlace,
-        plotIter=True,
+        plotIter=run_output.plots,
         n1=nodeID1,
         n2=nodeID2,
         uRange=uRange,
