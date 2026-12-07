@@ -1,6 +1,6 @@
 import logging
 import pickle as pickle
-from copy import deepcopy
+from copy import copy, deepcopy
 from math import fabs, sqrt
 from typing import Any
 
@@ -17,6 +17,22 @@ from .local_node import LocalNode, computeHullAxis
 from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
+
+# PoseData dicts MapUser._fillPoseData writes
+_FILLED = (
+    "aHulls",
+    "medialAxes",
+    "numLeafs",
+    "faceDirs",
+    "isBowties",
+    "medialLongPaths",
+    "correctedPostures",
+    "isNodeFeatureless",
+    "frontProbeError",
+    "backProbeError",
+    "travelDirs",
+    "spatialFeatures",
+)
 
 
 # Map Space Parameters
@@ -196,7 +212,16 @@ class MapUser:
 
         mapHyp = self.getMaxHyp()
 
-        poseData = deepcopy(mapHyp.poseData)
+        stopNode = self.stop[0] if len(self.stop) == 1 else self.currNode
+        if nodeID > 0 and stopNode.odomPose is None:
+            # the step and in-place guesses read the copy
+            poseData = deepcopy(mapHyp.poseData)
+        else:
+            # odometry: nothing reads the copy, but _fillPoseData still computes the nodes' hulls
+            # and medial axes here, so it fills a cheap copy whose filled dicts are fresh
+            poseData = copy(mapHyp.poseData)
+            for name in _FILLED:
+                setattr(poseData, name, dict(getattr(poseData, name)))
 
         if nodeID > 0:
             anchor = self.stop[0]

@@ -4,7 +4,7 @@
 it ``thick`` times with a 3x3 neighbourhood (interior pixels only), thins it with the C++'s
 two-subiteration thinning and staircase removal, and returns skeleton pixels as 0 and background
 as 255. Each thinning pass marks pixels from the current image and deletes them after the pass,
-as ``deleteCB()`` does, so the passes vectorize without changing the result.
+as ``deleteCB()`` does; ``_thin`` runs the passes in numba.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
+from numba import njit
 from numpy.typing import NDArray
 
 Mask = NDArray[np.bool_]
@@ -53,19 +54,58 @@ def _nb(im: Mask) -> dict[str, Mask]:
     }
 
 
-def _thin_pass(im: Mask, first: bool) -> bool:
-    d = _nb(im)
-    k = sum(v.astype(int) for v in d.values())
-    ring = [d["E"], d["NE"], d["N"], d["NW"], d["W"], d["SW"], d["S"], d["SE"], d["E"]]
-    conn = sum((ring[i] & ~ring[i + 1]).astype(int) for i in range(8))
-    n, s, w, e = d["N"], d["S"], d["W"], d["E"]
-    if first:
-        cond = ~(e & n & w) & ~(n & w & s)
-    else:
-        cond = ~(n & e & s) & ~(e & s & w)
-    mark = im[1:-1, 1:-1] & (k >= 2) & (k <= 6) & (conn == 1) & cond
-    im[1:-1, 1:-1] &= ~mark
-    return bool(mark.any())
+@njit(cache=True)
+def _thin(im: Mask) -> None:
+    """Thin ``im`` in place: subiteration 1, then 2, while subiteration 1 deletes a pixel. Each
+    pass marks pixels from the image before it and deletes them after it."""
+    sx, sy = im.shape
+    mark = np.zeros((sx, sy), dtype=np.bool_)
+    first = True
+    while True:
+        changed = False
+        for i in range(1, sx - 1):
+            for j in range(1, sy - 1):
+                if not im[i, j]:
+                    continue
+                n, s, w, e = im[i - 1, j], im[i + 1, j], im[i, j - 1], im[i, j + 1]
+                nw, ne, sw, se = (
+                    im[i - 1, j - 1],
+                    im[i - 1, j + 1],
+                    im[i + 1, j - 1],
+                    im[i + 1, j + 1],
+                )
+                k = n + s + w + e + nw + ne + sw + se
+                if k < 2 or k > 6:
+                    continue
+                # 0 -> 1 transitions around the ring E, NE, N, NW, W, SW, S, SE, E
+                conn = (
+                    (e and not ne)
+                    + (ne and not n)
+                    + (n and not nw)
+                    + (nw and not w)
+                    + (w and not sw)
+                    + (sw and not s)
+                    + (s and not se)
+                    + (se and not e)
+                )
+                if conn != 1:
+                    continue
+                if first:
+                    ok = not (e and n and w) and not (n and w and s)
+                else:
+                    ok = not (n and e and s) and not (e and s and w)
+                if ok:
+                    mark[i, j] = True
+                    changed = True
+        if changed:
+            for i in range(1, sx - 1):
+                for j in range(1, sy - 1):
+                    if mark[i, j]:
+                        im[i, j] = False
+                        mark[i, j] = False
+        if first and not changed:
+            return
+        first = not first
 
 
 def _stair(im: Mask, north: bool) -> None:
@@ -94,8 +134,7 @@ def skeleton_image(
         for v in _nb(im).values():
             grow |= v
         im[1:-1, 1:-1] = grow
-    while _thin_pass(im, True):
-        _thin_pass(im, False)
+    _thin(im)
     _stair(im, True)
     _stair(im, False)
     out = im.astype(np.uint8)
