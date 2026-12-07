@@ -3,7 +3,9 @@
 Runs ``darkmapper run`` in a subprocess for each map and seed (``DARKMAPPER_SEED``), with a
 timeout per run, and writes ``runs/soak/<timestamp>/summary.json``: per run the map, seed,
 status (ok, error, timeout), node count, wall time, the command to reproduce it, and on a
-failure the traceback and the last log lines. Each run's directory keeps its full output.
+failure the traceback and the last log lines. Each run's directory keeps its full output,
+except that a run that ends ok keeps only its last saved mapper state (``--keep-states``
+keeps them all).
 
     .venv/bin/python tools/soak.py --max-poses 300 --seeds 0 1 2 --timeout 3600
 """
@@ -13,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -24,6 +27,44 @@ MAPS = ["curve_junction.txt", "short_dead_end.txt", "short_junction.txt"]
 TRACEBACK = "Traceback (most recent call last):"
 
 
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Stop a run and its process pool workers.
+
+    Killing only the run left its spawned pool workers running after a timeout, each still
+    using a core, which slowed every later run of the soak.
+    """
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    proc.kill()
+    proc.wait()
+
+
+def prune_states(run_dir: Path) -> None:
+    """Keep only the last stop's saved mapper state of a run that ended well.
+
+    ``stateSave_<stop>.json`` and ``mapStateSave_<hyp>_<stop>.json`` are written at every
+    stop, about 600 MB in a 300-pose run; a failed run keeps them all for debugging.
+    """
+    saves = sorted(run_dir.glob("stateSave_*.json"))
+    if not saves:
+        return
+    last = saves[-1].stem.split("_")[-1]
+    for path in saves[:-1]:
+        path.unlink()
+    for path in run_dir.glob("mapStateSave_*.json"):
+        if path.stem.split("_")[-1] != last:
+            path.unlink()
+
+
 def run_one(map_file: str, seed: int, args: argparse.Namespace, out: Path) -> dict:
     run_dir = out / f"{Path(map_file).stem}_seed{seed}"
     argv = [sys.executable, "-m", "darkmapper.cli", "run", "--map", str(DATA / map_file)]
@@ -32,13 +73,17 @@ def run_one(map_file: str, seed: int, args: argparse.Namespace, out: Path) -> di
     start = time.perf_counter()
     log = out / f"{run_dir.name}.log"
     with log.open("w") as f:
+        # A new process group, so a timeout can stop the run's pool workers with it.
+        proc = subprocess.Popen(
+            argv, env=env, stdout=f, stderr=subprocess.STDOUT, start_new_session=os.name != "nt"
+        )
         try:
-            proc = subprocess.run(
-                argv, env=env, stdout=f, stderr=subprocess.STDOUT, timeout=args.timeout
-            )
-            status = "ok" if proc.returncode == 0 else "error"
+            status = "ok" if proc.wait(timeout=args.timeout) == 0 else "error"
         except subprocess.TimeoutExpired:
+            kill_tree(proc)
             status = "timeout"
+    if status == "ok" and not args.keep_states:
+        prune_states(run_dir)
     lines = log.read_text().splitlines()
     tb = lines[lines.index(TRACEBACK) :] if TRACEBACK in lines else []
     return {
@@ -62,6 +107,11 @@ def main() -> None:
     p.add_argument("--max-poses", type=int, default=300)
     p.add_argument("--timeout", type=float, default=3600.0, help="seconds per run")
     p.add_argument("--robot", default="arm", choices=["arm", "snake"])
+    p.add_argument(
+        "--keep-states",
+        action="store_true",
+        help="keep every stop's saved mapper state of runs that end ok (default: the last only)",
+    )
     default_out = ROOT / "runs" / "soak" / time.strftime("%Y%m%d-%H%M%S")
     p.add_argument("--out", type=Path, default=default_out)
     args = p.parse_args()
