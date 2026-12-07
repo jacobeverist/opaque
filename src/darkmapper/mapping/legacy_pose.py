@@ -2,7 +2,10 @@ import logging
 from copy import copy
 from math import acos, asin, cos, fabs, sin, sqrt
 
+import numpy
 from numpy import array, dot, transpose
+
+from darkmapper.geometry.pose import Pose as GeoPose
 
 from .functions import normalizeAngle
 
@@ -84,6 +87,18 @@ class Pose:
         globalEst[2] = normalizeAngle(self.estPose[2] + offset[2])
 
         return globalEst
+
+    def convertLocalOffsetsToGlobal(self, offsets):
+        """``convertLocalOffsetToGlobal`` of each offset, the positions in one batch (same
+        arithmetic per point, darkmapper.geometry.pose)."""
+        if len(offsets) == 0:
+            return []
+        a = numpy.asarray(offsets, dtype=float)
+        xy = GeoPose(self.estPose).local_to_global(a[:, :2]).tolist()
+        a0 = self.estPose[2]
+        return [
+            [x, y, normalizeAngle(a0 + o)] for (x, y), o in zip(xy, a[:, 2].tolist(), strict=True)
+        ]
 
     def convertGlobalPoseToLocal(self, pose):
         # transform pnt to local coordinates

@@ -1025,17 +1025,10 @@ def _global_icp2_setup(
     poseRoot = Pose([0.0, 0.0, 0.0])
     deOffset = poseRoot.doInverse(toLocalOffset)
 
-    poses_3 = []
     p3Origin = Pose(toLocalOffset)
     p3Restore = Pose(deOffset)
-    for p1 in poses_1:
-        p3 = p3Origin.convertLocalOffsetToGlobal(p1)
-        poses_3.append(p3)
-
-    localPathPoints = []
-    for p1 in globalPoints:
-        p3 = p3Origin.convertLocalOffsetToGlobal(p1)
-        localPathPoints.append(p3)
+    poses_3 = p3Origin.convertLocalOffsetsToGlobal(poses_1)
+    localPathPoints = p3Origin.convertLocalOffsetsToGlobal(globalPoints)
 
     localPathPoints = addGPACVectorCovariance(localPathPoints, high_var=0.05, low_var=0.001)
 
