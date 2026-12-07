@@ -3,6 +3,8 @@ SHARED POSE DATA BETWEEN ALL MAP HYPOTHESES
 
 """
 
+from copy import copy
+
 
 class PoseData:
     def __init__(self):
@@ -28,3 +30,16 @@ class PoseData:
         # stop as placed by odometry; empty for the snake
         self.odomDeltas = {}
         self.odomNoise = 0.0
+
+    def snapshot(self) -> "PoseData":
+        """A copy for a map hypothesis: new dicts and stop list over the same per-node values.
+
+        Each node's entries are written once, when the node is loaded, and are not changed
+        afterwards, so they are shared rather than deep-copied (deep copies made the cost of a
+        node grow with the number of nodes). Code that changes an entry in place must copy it.
+        """
+        new = copy(self)
+        for name, value in vars(self).items():
+            if isinstance(value, (dict, list)):
+                setattr(new, name, copy(value))
+        return new

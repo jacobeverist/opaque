@@ -40,6 +40,8 @@ class BayesMapper:
         self.poseData = PoseData()
 
         self.poseData.numNodes = 0
+        # (field, node ID) -> (entry, its JSON text), for saveState
+        self._jsonCache: dict = {}
 
         # initialize to a single map hypothesis
         self.particleIDs = 0
@@ -276,11 +278,29 @@ class BayesMapper:
             "mapHypIDs": list(self.mapHyps.keys()),
         }
         saveCount = p.numNodes - 1
+        # json.dump's text, but each node's entry is encoded once: entries do not change after
+        # the node is loaded (PoseData.snapshot), so rewriting them every stop was most of the
+        # time of a long run
+        fields = []
+        for name, value in state.items():
+            fields.append("%s: %s" % (json.dumps(name), self._fieldJson(name, value)))
         with open("stateSave_%04u.json" % saveCount, "w") as f:
-            json.dump(state, f, default=to_plain)
+            f.write("{" + ", ".join(fields) + "}")
 
         for k in list(self.mapHyps.keys()):
             self.mapHyps[k].saveState(saveCount)
+
+    def _fieldJson(self, name, value):
+        if not isinstance(value, dict) or not all(type(k) is int or type(k) is str for k in value):
+            return json.dumps(value, default=to_plain)
+        items = []
+        for k, v in value.items():
+            hit = self._jsonCache.get((name, k))
+            if hit is None or hit[0] is not v:
+                hit = (v, json.dumps(v, default=to_plain))
+                self._jsonCache[(name, k)] = hit
+            items.append("%s: %s" % (json.dumps(str(k)), hit[1]))
+        return "{" + ", ".join(items) + "}"
 
     def getNearestPathPoint(self, originPoint):
 
