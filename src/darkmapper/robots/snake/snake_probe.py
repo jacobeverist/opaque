@@ -53,7 +53,7 @@ class MuJoCoSnakeProbe:
         pass
 
     def getServo(self, i):
-        return float(self.sim.joint_angles()[i])
+        return self.sim.joint_angle(i)
 
     def getServoCmd(self, i):
         return float(self.sim.joint_targets()[i])

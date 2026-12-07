@@ -157,6 +157,8 @@ class MuJoCoSnake:
         self._update_drive()
 
     def set_joint_force_limit(self, i: int, impulse: float) -> None:
+        if self._limits[i] == impulse:  # control sets every joint every frame, mostly unchanged
+            return
         self._limits[i] = impulse
         self._update_drive()
 
@@ -189,12 +191,24 @@ class MuJoCoSnake:
         cvel = self.data.cvel[self._bodies]
         root_com = self.data.subtree_com[0]
         r = self.data.xipos[self._bodies] - root_com
-        v = cvel[:, 3:] + np.cross(cvel[:, :3], r)
+        # cvel[:, :3] x r written out as np.cross computes it (a 3-vector np.cross is slow)
+        w = cvel[:, :3]
+        cross = np.column_stack(
+            (
+                w[:, 1] * r[:, 2] - w[:, 2] * r[:, 1],
+                w[:, 2] * r[:, 0] - w[:, 0] * r[:, 2],
+                w[:, 0] * r[:, 1] - w[:, 1] * r[:, 0],
+            )
+        )
+        v = cvel[:, 3:] + cross
         self.data.xfrc_applied[self._bodies, :3] = -self._damp * self._mass[:, None] * v
 
     # state ---------------------------------------------------------------------------------
     def joint_angles(self) -> np.ndarray:
         return self.data.qpos[self._qadr].copy()
+
+    def joint_angle(self, i: int) -> float:
+        return float(self.data.qpos[self._qadr[i]])
 
     def joint_velocities(self) -> np.ndarray:
         return self.data.qvel[self._vadr].copy()
