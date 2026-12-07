@@ -39,6 +39,8 @@ def _pose1(poses_1, u1, numPoses):
 
 
 def _points(pts):
+    if isinstance(pts, numpy.ndarray):
+        return pts
     return numpy.fromiter(chain.from_iterable(map(_xy, pts)), float, 2 * len(pts)).reshape(-1, 2)
 
 
