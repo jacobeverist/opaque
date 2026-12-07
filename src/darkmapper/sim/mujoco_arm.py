@@ -151,7 +151,7 @@ class MuJoCoArm:
         self._bodies = np.concatenate([[self.model.body("base").id], self._links])
         self.data.qpos[self._base_q] = start
         self._base_cmd = np.zeros(3)  # base frame (vx, vy, wz)
-        self._hold: np.ndarray | None = None  # pose held while the command is zero
+        self._hold: tuple[float, float, float] | None = None  # pose held while the command is zero
         self._targets = np.zeros(self.params.num_joints)
         self._rng = np.random.default_rng(seed)
         self._odom = np.array(start, dtype=float)
@@ -168,38 +168,54 @@ class MuJoCoArm:
         self._targets[:] = angles
 
     def step(self) -> None:
-        before = self.base_pose()
+        # scalar arithmetic: this runs every substep, and numpy calls on 3-vectors cost more than
+        # the sums (same operations and order as the array forms, so the results are identical)
+        qpos = self.data.qpos
+        ix, iy, iyaw = (int(i) for i in self._base_q)
+        x0, y0, yaw0 = float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
         n = self.params.num_joints
         self.data.ctrl[3 : 3 + n] = self._targets
+        vx, vy, wz = (float(v) for v in self._base_cmd)
+        holding = vx == 0.0 and vy == 0.0 and wz == 0.0
         for _ in range(SUBSTEPS):
-            if not self._base_cmd.any():
+            yaw = float(qpos[iyaw])
+            if holding:
                 # a zero command holds the pose where the base stopped against arm reactions
                 if self._hold is None:
-                    self._hold = self.base_pose()
-                err = self._hold - self.base_pose()
-                err[2] = _wrap(err[2])
-                self.data.ctrl[:3] = HOLD_GAIN * err
+                    self._hold = (float(qpos[ix]), float(qpos[iy]), _wrap(yaw))
+                hx, hy, hyaw = self._hold
+                self.data.ctrl[:3] = (
+                    HOLD_GAIN * (hx - float(qpos[ix])),
+                    HOLD_GAIN * (hy - float(qpos[iy])),
+                    HOLD_GAIN * _wrap(hyaw - _wrap(yaw)),
+                )
             else:
-                yaw = self.data.qpos[self._base_q[2]]
                 c, s = math.cos(yaw), math.sin(yaw)
-                vx, vy, wz = self._base_cmd
                 self.data.ctrl[:3] = (c * vx - s * vy, s * vx + c * vy, wz)
             mujoco.mj_step(self.model, self.data)
         mujoco.mj_kinematics(self.model, self.data)
-        self._integrate_odometry(before, self.base_pose())
+        self._integrate_odometry(
+            x0, y0, yaw0, float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
+        )
         self.time += FRAME_DT
 
-    def _integrate_odometry(self, before: np.ndarray, after: np.ndarray) -> None:
+    def _integrate_odometry(
+        self, x0: float, y0: float, yaw0: float, x1: float, y1: float, yaw1: float
+    ) -> None:
         # displacement in the base frame at the start of the frame
-        c, s = math.cos(before[2]), math.sin(before[2])
-        dx, dy = after[0] - before[0], after[1] - before[1]
-        d = np.array([c * dx + s * dy, -s * dx + c * dy, _wrap(after[2] - before[2])])
+        c, s = math.cos(yaw0), math.sin(yaw0)
+        dx, dy = x1 - x0, y1 - y0
+        d0, d1, d2 = c * dx + s * dy, -s * dx + c * dy, _wrap(yaw1 - yaw0)
         sigma = self.params.odom_noise
         if sigma > 0.0:
-            d += self._rng.normal(0.0, 1.0, 3) * sigma * np.abs(d)
-        c, s = math.cos(self._odom[2]), math.sin(self._odom[2])
-        self._odom += (c * d[0] - s * d[1], s * d[0] + c * d[1], d[2])
-        self._odom[2] = _wrap(self._odom[2])
+            n0, n1, n2 = self._rng.normal(0.0, 1.0, 3).tolist()
+            d0 += n0 * sigma * abs(d0)
+            d1 += n1 * sigma * abs(d1)
+            d2 += n2 * sigma * abs(d2)
+        o = self._odom
+        c, s = math.cos(float(o[2])), math.sin(float(o[2]))
+        o += (c * d0 - s * d1, s * d0 + c * d1, d2)
+        o[2] = _wrap(float(o[2]))
 
     # state ---------------------------------------------------------------------------------
     def base_pose(self) -> np.ndarray:
