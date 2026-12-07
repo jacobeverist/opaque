@@ -70,10 +70,7 @@ def getMultiDeparturePoint(
 
     points2 = medial2
 
-    points2_offset = []
-    for p in medial2:
-        result = poseOrigin.convertLocalOffsetToGlobal(p)
-        points2_offset.append(result)
+    points2_offset = poseOrigin.convertLocalOffsetsToGlobal(medial2)
 
     # 		val1 = pathVec1[0]*pathVec2[0] + pathVec1[1]*pathVec2[1]
     # 		if val1 > 1.0:
@@ -138,12 +135,12 @@ def getMultiDeparturePoint(
         kdInput.append(p_1[0:2])
     kdTree = KDTree(array(kdInput))
 
+    # one query for all points; per point the same search as a query of that point alone
+    minDists, nearest = (
+        numpy.asarray(v) for v in kdTree.query(array([p[0:2] for p in points2_offset]))
+    )
     for i in range(0, len(points2_offset)):
-        p_2 = points2_offset[i]
-
-        queryPoint = p_2[0:2]
-        minDist, i_1 = kdTree.query(array(queryPoint))
-        p_1 = pathPoints[i_1]
+        minDist, i_1 = minDists[i], nearest[i]
 
         distances.append(minDist)
         indices.append(i_1)
@@ -568,15 +565,15 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
         kdInput_R.append(p_2_R[0:2])
     kdTree_R = KDTree(array(kdInput_R))
 
+    # one query per tree for all points; per point the same search as a query of it alone
+    queryPoints = array([p[0:2] for p in globalRefPath]).reshape(-1, 2)
+    nearest = numpy.asarray(kdTree.query(queryPoints)[1])
+    minDists_R, nearest_R = (numpy.asarray(v) for v in kdTree_R.query(queryPoints))
     for i in range(0, len(globalRefPath)):
         p_1 = globalRefPath[i]
-
-        queryPoint = p_1[0:2]
-        minDist, j = kdTree.query(array(queryPoint))
-        p_2 = globalPath[j]
-
-        minDist, j = kdTree_R.query(array(queryPoint))
-        p_2_R = globalPathReverse[j]
+        p_2 = globalPath[nearest[i]]
+        minDist = minDists_R[i]
+        p_2_R = globalPathReverse[nearest_R[i]]
 
         if minDist < dist_thresh:
             pathVec1 = [cos(p_1[2]), sin(p_1[2])]
