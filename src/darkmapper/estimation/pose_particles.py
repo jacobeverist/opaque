@@ -219,6 +219,9 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
     targetNodeLandmarks_N[nodeID0] = getNodeLandmark(nodeID0, mapState.poseData)
     targetNodeLandmarks_N[nodeID1] = getNodeLandmark(nodeID1, mapState.poseData)
 
+    # a displacement job reads the entries of these four nodes only
+    jobPoseData = mapState.poseData.subset([*prevNodeIDs, nodeID0, nodeID1])
+
     particleDist2 = mapState.poseParticles["snapshots2"][0]
     for particleIndex in range(len(particleDist2)):
         part = particleDist2[particleIndex]
@@ -254,7 +257,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
         # staticSplicedPaths1, candLandmarks_G, targetNodeLandmarks_N])
         batchJobs.append(
             dict(
-                poseData=mapState.poseData,
+                poseData=jobPoseData,
                 partObj=part,
                 particleIndex=particleIndex,
                 nodeID2=nodeID0,

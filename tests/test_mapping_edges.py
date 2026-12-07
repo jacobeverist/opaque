@@ -2,6 +2,8 @@
 
 import json
 import math
+import pickle
+from copy import deepcopy
 
 import numpy as np
 import pytest
@@ -10,7 +12,7 @@ from darkmapper.errors import DegenerateInputError
 from darkmapper.estimation.particle_filter import _displace_job
 from darkmapper.mapping import icp_geometry
 from darkmapper.mapping.bayes_mapper import BayesMapper
-from darkmapper.mapping.pose_data import PoseData
+from darkmapper.mapping.pose_data import FrozenError, FrozenList, PoseData, freeze
 from darkmapper.mapping.skeletons import computeSkeletonFromImage
 from darkmapper.perception.io import to_plain
 
@@ -77,3 +79,29 @@ def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
         }
         written = (tmp_path / f"stateSave_{n:04d}.json").read_text()
         assert written == json.dumps(state, default=to_plain)
+
+
+def test_frozen_entries_refuse_changes_and_copy_to_plain_containers():
+    p = PoseData()
+    p.medialAxes[0] = freeze([[0.0, 1.0], [2.0, 3.0]])
+    p.spatialFeatures[0] = freeze([{"bloomPoint": [1.0, 2.0]}])
+    medial = p.medialAxes[0]
+    with pytest.raises(FrozenError):
+        medial.append([4.0, 5.0])
+    with pytest.raises(FrozenError):
+        medial[0][1] = 9.0
+    with pytest.raises(FrozenError):
+        p.spatialFeatures[0][0]["bloomPoint"] = None
+    assert medial == [[0.0, 1.0], [2.0, 3.0]] and medial + [[4.0]] == [
+        [0.0, 1.0],
+        [2.0, 3.0],
+        [4.0],
+    ]
+    mine = deepcopy(medial)
+    mine[0][1] = 9.0  # a deep copy is the caller's
+    assert type(mine) is list and type(mine[0]) is list and medial[0][1] == 1.0
+    restored = pickle.loads(pickle.dumps(medial))
+    assert restored == medial and type(restored[0]) is FrozenList
+    assert json.dumps(p.spatialFeatures[0]) == json.dumps([{"bloomPoint": [1.0, 2.0]}])
+    sub = p.subset([0])
+    assert sub.medialAxes[0] is medial and p.subset([1]).medialAxes == {}

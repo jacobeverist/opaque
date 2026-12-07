@@ -1,9 +1,73 @@
 """
 SHARED POSE DATA BETWEEN ALL MAP HYPOTHESES
 
+Each node's entries are frozen when the node is loaded (``freeze``): every map hypothesis shares
+them, so a change in place would change them for all. A frozen list or dict raises
+``FrozenError`` on a change in place; ``copy`` and ``deepcopy`` of one give a plain mutable
+container, which belongs to the caller.
 """
 
-from copy import copy
+from copy import copy, deepcopy
+from typing import Any
+
+import numpy as np
+
+
+class FrozenError(TypeError):
+    """A frozen PoseData entry was changed in place: copy it first."""
+
+
+def _refuse(self, *args, **kwargs):
+    raise FrozenError(f"{type(self).__name__} is shared PoseData; copy it before changing it")
+
+
+class FrozenList(list):
+    """A list that cannot be changed in place. Compares, adds, slices, iterates, pickles and
+    encodes to JSON as the list it was made from."""
+
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _refuse
+    append = extend = insert = pop = remove = clear = sort = reverse = _refuse
+
+    def __reduce__(self):
+        return (FrozenList, (list(self),))
+
+    def __copy__(self):
+        return list(self)
+
+    def __deepcopy__(self, memo):
+        return [deepcopy(v, memo) for v in self]
+
+
+class FrozenDict(dict):
+    """A dict that cannot be changed in place; otherwise a dict."""
+
+    __setitem__ = __delitem__ = __ior__ = _refuse
+    update = pop = popitem = clear = setdefault = _refuse
+
+    def __reduce__(self):
+        return (FrozenDict, (dict(self),))
+
+    def __copy__(self):
+        return dict(self)
+
+    def __deepcopy__(self, memo):
+        return {deepcopy(k, memo): deepcopy(v, memo) for k, v in self.items()}
+
+
+def freeze(value: Any) -> Any:
+    """A frozen copy of ``value``: lists and dicts become FrozenList and FrozenDict, numpy arrays
+    read-only copies, all the way down. The original stays the caller's."""
+    if isinstance(value, list):
+        return FrozenList(freeze(v) for v in value)
+    if isinstance(value, dict):
+        return FrozenDict((k, freeze(v)) for k, v in value.items())
+    if isinstance(value, tuple):
+        return tuple(freeze(v) for v in value)
+    if isinstance(value, np.ndarray):
+        a = value.copy()
+        a.flags.writeable = False
+        return a
+    return value
 
 
 class PoseData:
@@ -32,14 +96,21 @@ class PoseData:
         self.odomNoise = 0.0
 
     def snapshot(self) -> "PoseData":
-        """A copy for a map hypothesis: new dicts and stop list over the same per-node values.
-
-        Each node's entries are written once, when the node is loaded, and are not changed
-        afterwards, so they are shared rather than deep-copied (deep copies made the cost of a
-        node grow with the number of nodes). Code that changes an entry in place must copy it.
-        """
+        """A copy for a map hypothesis: new dicts and stop list over the same frozen per-node
+        entries, which are shared rather than deep-copied (deep copies made the cost of a node
+        grow with the number of nodes)."""
         new = copy(self)
         for name, value in vars(self).items():
             if isinstance(value, (dict, list)):
                 setattr(new, name, copy(value))
+        return new
+
+    def subset(self, nodeIDs) -> "PoseData":
+        """A snapshot with only the entries of ``nodeIDs``, for a job that reads only those
+        nodes: a job is pickled to a worker process, and the whole map would grow with it."""
+        new = self.snapshot()
+        keep = set(nodeIDs)
+        for name, value in vars(new).items():
+            if isinstance(value, dict):
+                setattr(new, name, {k: v for k, v in value.items() if k in keep})
         return new
