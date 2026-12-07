@@ -1,11 +1,5 @@
-"""Exploration loop of the base + arm robot.
-
-At each stop the arm sweeps the front half into a forward node and the back half into a
-backward node; the pair is localized and the estimate reset to the map's pose. The robot first
-drives forward ``STEP`` metres per stop until the arm ahead meets a wall, then steps ``STEP``
-metres per stop along map paths toward unvisited path ends (``MapUser.selectNextDestination``);
-an end counts as visited once a drive toward it is blocked. The run ends with ``RunFinished``
-once the map has more than ``max_poses`` nodes.
+"""The base + two-arm robot as a ``darkmapper.robot.Robot``: a sweep of an arm is an
+observation, a drive of ``STEP`` metres a move. ``darkmapper.explore`` runs the exploration.
 
 ``frames`` runs the control up to each simulator step, steps the simulator and yields the joint
 errors; ``darkmapper.cli.run`` iterates it. The behaviors only set commands and read sensors.
@@ -20,8 +14,8 @@ from typing import Any
 
 import numpy as np
 
-from darkmapper.mapping.map_user import MapUser
-from darkmapper.robot import GroundTruth, Observation, RunFinished
+from darkmapper.explore import explore
+from darkmapper.robot import GroundTruth, MoveResult, Observation
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
 
@@ -75,6 +69,8 @@ def observe(
 
 
 class ArmNavigator:
+    """``darkmapper.robot.Robot`` for the base + two-arm robot."""
+
     def __init__(self, arm: Any, walls: list, cfg: Any):
         self.arm = arm
         self.sim = arm  # the MuJoCo model the viewer and recorder show
@@ -82,74 +78,45 @@ class ArmNavigator:
         self.body = ArmBody(arm)
         self.truth = ArmGroundTruth(arm, self.body, walls)
         self.cfg = cfg
-        self.max_poses = cfg.max_poses
+        self.faces = list(cfg.arm.faces)
         self.mapGraph: Any = None
 
     def frames(self) -> Iterator[np.ndarray]:
         """One simulator step per item: the control up to the step, the step, then the joint
         errors. Ends with ``RunFinished``."""
-        for _ in self._run():
+        for _ in explore(self, self.cfg):
             self.arm.step()
             yield self.arm.arm_errors()
 
-    # one simulator step per yield ----------------------------------------------------------
-    def _do(self, behavior: Any) -> Iterator[None]:
-        yield from behavior.run()
+    def start(self) -> Iterator[None]:
+        """The odometry starts at zero; nothing to settle."""
+        yield from ()
 
-    def _stop(self, travel_dir: bool) -> Iterator[None]:
-        """Sweep the arms in ``cfg.arm.faces`` order into the forward and backward nodes,
-        localize the pair, reset the estimate."""
-        m = self.mapGraph
-        for face in self.cfg.arm.faces:
-            obs = yield from observe(self.arm, self.body, self.truth, face, travel_dir)
-            m.add_observation(obs)
-        m.pairDone()
-        m.localizePose()
-        self.body.reset_pose(m.getMaxPose())
-        m.saveLocalMap()
-        m.saveState()
-        logger.info("stop: %d nodes, %d paths", m.numNodes, len(m.getMaxHyp().paths))
-        if m.numNodes > self.max_poses:
-            raise RunFinished()
+    def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
+        return (yield from observe(self.arm, self.body, self.truth, face, travel_dir))
 
-    def _run(self) -> Iterator[None]:
-        self.mapGraph = MapUser(self.body, self.truth, isStable=False, args=self.cfg)
-        # explore forward until the arm ahead meets a wall
-        while True:
-            yield from self._stop(True)
-            x, y, yaw = self.body.est_base_pose()
+    def reset_pose(self, pose: list[float]) -> None:
+        self.body.reset_pose(pose)
+
+    def move_along(self, path: list | None, dest: list | None) -> Generator[None, None, MoveResult]:
+        """Drive ``STEP`` metres ahead (``path`` None), or ``STEP`` metres along ``path`` toward
+        ``dest``, facing along the path or against it, whichever is the smaller turn. Blocked
+        when the base stalls."""
+        x, y, yaw = self.body.est_base_pose()
+        if path is None or dest is None:
             goal = (x + STEP * math.cos(yaw), y + STEP * math.sin(yaw))
             drive = DriveTo(self.arm, goal, self.body.est_base_pose)
-            yield from self._do(drive)
-            if drive.blocked:
-                break
-        # step toward unvisited path ends, a stop after each drive. A path end moves outward as
-        # the map grows; it is visited once a drive toward it is blocked
-        yield from self._stop(True)
-        while True:
-            m = self.mapGraph
-            termPoint, termID = m.selectNextDestination()
-            wayPoints, wayPaths = m.recomputePath(termID, termPoint)
-            dest, path = wayPoints[0], np.asarray(wayPaths[0], dtype=float)[:, :2]
-            x, y, yaw = self.body.est_base_pose()
-            if np.hypot(*(path[0] - dest[:2])) < np.hypot(*(path[-1] - dest[:2])):
-                path = path[::-1]  # walk toward the destination
-            goal, tangent = point_along(path, np.array([x, y]), STEP)
-            # face along the path or against it, whichever is the smaller turn
+        else:
+            pts = np.asarray(path, dtype=float)[:, :2]
+            if np.hypot(*(pts[0] - dest[:2])) < np.hypot(*(pts[-1] - dest[:2])):
+                pts = pts[::-1]  # walk toward the destination
+            point, tangent = point_along(pts, np.array([x, y]), STEP)
             back = (tangent + math.pi + math.pi) % (2 * math.pi) - math.pi
             heading = min(
                 (tangent, back), key=lambda h: abs((h - yaw + math.pi) % (2 * math.pi) - math.pi)
             )
-            goal_xy = (float(goal[0]), float(goal[1]))
-            drive = DriveTo(self.arm, goal_xy, self.body.est_base_pose, heading=heading)
-            yield from self._do(drive)
-            logger.info(
-                "toward end %s at %s: drive to %s, blocked %s",
-                termID,
-                dest[:2],
-                goal_xy,
-                drive.blocked,
-            )
-            if drive.blocked:
-                m.pathTermVisited(termID)
-            yield from self._stop(True)
+            goal = (float(point[0]), float(point[1]))
+            drive = DriveTo(self.arm, goal, self.body.est_base_pose, heading=heading)
+        yield from drive.run()
+        logger.info("drive to %s, blocked %s", goal, drive.blocked)
+        return MoveResult(blocked=drive.blocked, travel_dir=True)

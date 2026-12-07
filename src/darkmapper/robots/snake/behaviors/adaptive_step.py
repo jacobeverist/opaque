@@ -26,12 +26,10 @@ TODO
 
 
 class AdaptiveStep(Behavior):
-    def __init__(self, robotParam, probeState, contacts, mapGraph, direction=True, inversion=1):
+    def __init__(self, robotParam, probeState, contacts, direction=True, inversion=1):
         Behavior.__init__(self, robotParam)
 
         self.probeState = probeState
-        self.mapGraph = mapGraph
-        self.localNode = self.mapGraph.getCurrentNode()
         self.contacts = contacts
         self.frontAnchorFit: Any = 0
         self.concertinaFit: Any = 0
@@ -256,8 +254,6 @@ class AdaptiveStep(Behavior):
         # 1. at each inflection point, find the closest segment and it's point on segment
         # 2. cycle through all 40 segments
         # 3. transform those points to current estimated positions
-
-        self.localNode = self.mapGraph.getCurrentNode()
 
         c_configs = []
 

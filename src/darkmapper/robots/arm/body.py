@@ -135,9 +135,6 @@ class ArmBody:
         back = est.local_offset_to_global([self.reach, 0.0, 0.0])
         return front, back
 
-    def stable_pose(self) -> None:
-        return None
-
     # visualization -------------------------------------------------------------------------
     def _chain(self, root: list[float]) -> list[list[float]]:
         """Front tip, front arm joints, back arm joints, back tip."""

@@ -34,14 +34,12 @@ def odometryDelta(prevNode, node):
 
 
 class MapUser:
-    def __init__(self, body, truth=None, isStable=False, args: Any = None):
+    def __init__(self, body, truth=None, args: Any = None):
         """``body`` is a ``darkmapper.robot.Body``; ``truth`` a ``darkmapper.robot.GroundTruth``
         or None, read only for evaluation: plots, saved state and the nodes' ground-truth
         poses."""
-        self.isStable = isStable
         self.body = body
         self.truth = truth
-        self.stablePose = body.stable_pose()
 
         self.args = args
 
@@ -61,9 +59,6 @@ class MapUser:
         self.pixelSize = PIXELSIZE
 
         self.navPlotCount = 0
-
-        # whether or not the data needs to be synchronized
-        self.isDirty = False
 
     def drawConstraints(self, id=None):
 
@@ -164,41 +159,26 @@ class MapUser:
     def numNodes(self):
         return self.mapAlgorithm.numNodes
 
-    def _addNode(self, faceDir, travelDir, obs=None):
+    def add_observation(self, obs):
+        """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
+        pose. A later sweep of the same stop with the same face is added to that face's node:
+        the robot does not move during a stop, so it was made in the same frame."""
+        node = self.stopNode(obs.face) if not self._stopDone else 0
+        if node:
+            node.add_sweep(obs)
+            return
         if self._stopDone:
             self.prevStop, self.stop, self._stopDone = self.stop, [], False
         self.currNode = LocalNode(
             self.body,
             self.numNodes + len(self.stop),
             self.pixelSize,
-            stabilizePose=self.isStable,
-            faceDir=faceDir,
-            travelDir=travelDir,
+            obs,
             useBloom=self.args.bloom,
             useBend=self.args.bend,
-            obs=obs,
-            truth=self.truth,
         )
         self.stop.append(self.currNode)
-
-    def add_observation(self, obs):
-        """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
-        pose, as ``newNode`` with the sweep's updates and ``forceUpdate`` do. A later sweep of
-        the same stop with the same face is added to that face's node: the robot does not move
-        during a stop, so it was made in the same frame."""
-        node = self.stopNode(obs.face) if not self._stopDone else 0
-        if node:
-            node.add_sweep(obs)
-            return
-        self._addNode(obs.face, obs.travel_dir, obs=obs)
         self._guessPose()
-
-    def newNode(self, faceDir, travelDir):
-        """Start a node that the robot updates while it moves (the snake)."""
-        self._addNode(faceDir, travelDir)
-        if self.stablePose is not None:
-            self.stablePose.reset()
-            self.stablePose.setNode(self.currNode)
 
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
@@ -207,23 +187,6 @@ class MapUser:
 
         self.foreNode.setPartnerNodeID(self.backNode.nodeID)
         self.backNode.setPartnerNodeID(self.foreNode.nodeID)
-
-    def synch(self):
-
-        self.currNode.synch()
-
-        logger.debug("LocalNode Synched")
-
-        self.isDirty = False
-
-    def correctPosture(self):
-        self.currNode.updateCorrectPosture()
-
-    def forceUpdate(self, isForward=True):
-        if self.stablePose is not None:
-            self.stablePose.setDirection(isForward)
-        self.currNode.update()
-        self._guessPose()
 
     def _guessPose(self):
         """Pose of the current node from the previous pair: odometry, or the step guess for a
@@ -296,18 +259,6 @@ class MapUser:
         minDist, uVal, uPoint = pathSpline.findClosestPoint(point)
 
         return minDist
-
-    def update(self, isForward=True):
-
-        self.isDirty = True
-
-        self.stablePose.setDirection(isForward)
-
-        # if the configuration is a stable pose, the maximum displacement is not exceeded
-        if self.stablePose.isStable():
-            self.currNode.update()
-        else:
-            pass
 
     def getNearestPathPoint(self, originPoint):
 
@@ -483,9 +434,6 @@ class MapUser:
 
     def selectNextDestination(self):
 
-        if self.isDirty:
-            self.synch()
-
         allTerms = {}
         allTermsVisited = {}
         termToHypID = {}
@@ -536,9 +484,6 @@ class MapUser:
 
     def getDestination(self, termID, termPoint):
 
-        if self.isDirty:
-            self.synch()
-
         allTerms = {}
         allTermsVisited = {}
         termToHypID = {}
@@ -585,9 +530,6 @@ class MapUser:
 
         return wayPoints, wayPaths
 
-    def obstCallBack(self, direction):
-        self.currNode.obstCallBack(direction)
-
     def saveLocalMap(self):
         # save the local map
         if self.foreNode != 0:
@@ -599,12 +541,3 @@ class MapUser:
     def saveState(self):
 
         self.mapAlgorithm.saveState()
-
-    def getCurrentNode(self):
-        return self.currNode
-
-    # FIXME:  Perhaps this should be moved to the PokeWalls behavior since this the only thing
-    # that requires it
-
-    def keepStablePose(self):
-        self.stablePose.update()

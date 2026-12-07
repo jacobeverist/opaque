@@ -14,10 +14,10 @@ from .functions import normalizeAngle
 
 
 class StablePose:
-    def __init__(self, probe):
+    def __init__(self, probe, root_node=19):
         self.valStabs = [DiffStability(0.05, 1) for i in range(39)]
         self.probe = probe
-        self.node: Any = 0
+        self.rootNode = root_node
         self.direction = True
         self.refPoses = [[0.0, 0.0, 0.0] for i in range(39)]
         self.isStables = [False for i in range(39)]
@@ -107,11 +107,11 @@ class StablePose:
         # compute reference poses
         segLength = self.probe.segLength
 
-        xTotal = self.refPoses[self.node.rootNode][0]
-        zTotal = self.refPoses[self.node.rootNode][1]
-        totalAngle = self.refPoses[self.node.rootNode][2]
+        xTotal = self.refPoses[self.rootNode][0]
+        zTotal = self.refPoses[self.rootNode][1]
+        totalAngle = self.refPoses[self.rootNode][2]
 
-        joints = list(range(-1, self.node.rootNode))
+        joints = list(range(-1, self.rootNode))
         joints.reverse()
 
         for i in joints:
@@ -123,11 +123,11 @@ class StablePose:
 
             self.refPoses[i] = [xTotal, zTotal, totalAngle]
 
-        joints = list(range(self.node.rootNode + 1, self.probe.numSegs - 1))
+        joints = list(range(self.rootNode + 1, self.probe.numSegs - 1))
 
-        xTotal = self.refPoses[self.node.rootNode][0]
-        zTotal = self.refPoses[self.node.rootNode][1]
-        totalAngle = self.refPoses[self.node.rootNode][2]
+        xTotal = self.refPoses[self.rootNode][0]
+        zTotal = self.refPoses[self.rootNode][1]
+        totalAngle = self.refPoses[self.rootNode][2]
 
         for i in joints:
             xTotal = xTotal + segLength * cos(totalAngle)
@@ -151,9 +151,6 @@ class StablePose:
         self.lowIndex = 0
         self.highIndex = 0
 
-    def setNode(self, node):
-        self.node = node
-
         # compute reference poses
         segLength = self.probe.segLength
 
@@ -161,7 +158,7 @@ class StablePose:
         zTotal = 0.0
         totalAngle = 0.0
 
-        joints = list(range(-1, self.node.rootNode))
+        joints = list(range(-1, self.rootNode))
         joints.reverse()
 
         for i in joints:
@@ -173,7 +170,7 @@ class StablePose:
 
             self.refPoses[i] = [xTotal, zTotal, totalAngle]
 
-        joints = list(range(self.node.rootNode + 1, self.probe.numSegs - 1))
+        joints = list(range(self.rootNode + 1, self.probe.numSegs - 1))
 
         xTotal = 0.0
         zTotal = 0.0

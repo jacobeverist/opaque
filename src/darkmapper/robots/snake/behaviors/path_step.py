@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 class PathStep(Behavior):
-    def __init__(self, robotParam, probeState, contacts, mapGraph, inversion=1):
+    def __init__(self, robotParam, probeState, contacts, inversion=1):
         Behavior.__init__(self, robotParam)
 
         logger.debug("creating PathStep")
@@ -34,7 +34,6 @@ class PathStep(Behavior):
         self.maxTorque = self.robotParam["maxTorque"]
         self.probeState = probeState
 
-        self.mapGraph = mapGraph
         self.contacts = contacts
         self.frontAnchorFit: Any = 0
         self.concertinaFit: Any = 0

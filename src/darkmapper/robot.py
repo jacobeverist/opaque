@@ -1,12 +1,16 @@
-"""The robot body as the mapper reads it.
+"""The contract between the shared code (``darkmapper.explore``, mapping, perception) and a
+robot package (``darkmapper.robots.<name>``).
 
-``LocalNode``, ``MapUser`` and ``RerunLog`` take a ``Body`` instead of reading the probe and the
-pose estimator. ``darkmapper.robots.snake.body.SnakeBody`` implements it for the snake.
-Poses are ``[x, y, angle]``; node-frame values are relative to the body's root at ``origin``.
+A robot (``Robot``) observes in sweeps (``Observation``) and moves (``MoveResult``); the
+exploration loop hands the observations to the mapper. ``LocalNode``, ``MapUser`` and
+``RerunLog`` read the robot's constants and estimate through its ``Body``; ``GroundTruth`` is the
+simulator's side, for evaluation. Poses are ``[x, y, angle]``; node-frame values are relative to
+the body's root at ``origin``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -29,6 +33,16 @@ class Observation:
     # in-place guesses); None without odometry
     odom_pose: Pose | None = None
     gnd_pose: Pose | None = None  # simulator root pose; evaluation only
+    # posture at the end of the sweep with the root stabilized; None keeps ``posture``
+    corrected_posture: list[Pose] | None = None
+    probe_error: list[float] = field(default_factory=list)  # per-joint contact errors
+    blocked: bool = False  # the sweep found the way ahead closed
+
+
+@dataclass
+class MoveResult:
+    blocked: bool  # the motion stopped short of its goal
+    travel_dir: bool  # the direction the robot moved in: the next stop's travel direction
 
 
 @runtime_checkable
@@ -60,10 +74,6 @@ class Body(Protocol):
         """Estimated global poses of the front and back tips."""
         ...
 
-    def stable_pose(self) -> Any:
-        """The posture stability monitor ``MapUser.update`` consults, or None."""
-        ...
-
     def est_posture(self) -> list[list[float]] | None:
         """Estimated global (x, y) points of the body, None before an estimate exists."""
         ...
@@ -89,3 +99,30 @@ class GroundTruth(Protocol):
 
 class RunFinished(Exception):
     """Raised when the map has more than max_poses nodes; ends the run (darkmapper.cli.run)."""
+
+
+@runtime_checkable
+class Robot(Protocol):
+    """What ``darkmapper.explore.explore`` drives. Each generator sets the commands for one
+    simulator step per yield; the caller steps the simulator between yields."""
+
+    body: Any  # a Body; tests/test_robots.py checks it at run time
+    truth: Any  # a GroundTruth
+    faces: list[bool]  # sweeps per stop, in order; the first is the anchor and must be True
+    mapGraph: Any  # the MapUser, set by explore
+
+    def start(self) -> Iterator[None]:
+        """Settle and start the pose estimate; the map frame is the estimate at the end."""
+        ...
+
+    def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
+        """Sweep the front (``face`` True) or back of the body in place."""
+        ...
+
+    def move_along(self, path: list | None, dest: list | None) -> Generator[None, None, MoveResult]:
+        """One step forward (``path`` None), or one step along ``path`` toward ``dest``."""
+        ...
+
+    def reset_pose(self, pose: Pose) -> None:
+        """Make the pose estimate ``pose``; called at the end of each stop."""
+        ...

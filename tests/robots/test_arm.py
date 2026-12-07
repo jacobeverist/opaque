@@ -9,7 +9,6 @@ import pytest
 
 from darkmapper import config
 from darkmapper.mapping.local_node import LocalNode
-from darkmapper.robot import Observation
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import NUM_POSTURE, ArmBody, ArmGroundTruth
 from darkmapper.robots.arm.navigator import observe
@@ -74,26 +73,9 @@ def test_drive_reaches_goal_and_stops_at_dead_end() -> None:
 
 def test_sweep_makes_a_node_inside_the_tube() -> None:
     arm, body = make()
-    zero = [0.0, 0.0, 0.0]
-    node = LocalNode(body, 0, 0.05, faceDir=True, useBloom=False, useBend=False)
-    # the same sweep recorded as an Observation, added to a second node afterwards
-    gnd = ArmGroundTruth(arm, body, WALLS).root_pose()
-    obs = Observation(True, True, body.est_root_pose(), body.posture(zero), gnd_pose=gnd)
-
-    def sample() -> None:
-        node.update()
-        obs.footprints.append((body.footprint(zero), body.footprint(zero, True)))
-
-    def contact() -> None:
-        node.obstCallBack(True)
-        obs.contacts.append(body.tip(True))
-
-    sweep = Sweep(arm, fan(True), sample, contact)
-    run(sweep, frames=20000)
-    replayed = LocalNode(body, 0, 0.05, useBloom=False, useBend=False, obs=obs)
-    assert np.array_equal(np.array(replayed.getBareHull()), np.array(node.getBareHull()))
-    assert np.array_equal(replayed.maps.obstacle, node.maps.obstacle)
-    assert sweep.contacts > 0
+    obs = finish(observe(arm, body, ArmGroundTruth(arm, body, WALLS), True, True), arm)
+    node = LocalNode(body, 0, 0.05, useBloom=False, useBend=False, obs=obs)
+    assert obs.contacts and obs.footprints
     # every link joint stayed inside the tube
     assert np.abs(arm.link_poses()[:, 1]).max() < 0.2
     hull = np.array(node.getBareHull())
@@ -121,7 +103,7 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("DARKMAPPER_SEED", "0")
     arm, body = make((1.0, 0.0, 0.0))
     truth = ArmGroundTruth(arm, body, WALLS)
-    mapper = MapUser(body, truth, isStable=False, args=RunConfig(num_particles=4))
+    mapper = MapUser(body, truth, args=RunConfig(num_particles=4))
     sweep_stop(arm, mapper)
     body.reset_pose(mapper.getMaxPose())
     run(DriveTo(arm, (0.7, 0.0), body.est_base_pose))  # 0.3 m back, away from the closed end
@@ -147,13 +129,17 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
 def test_back_arm_sweeps_behind() -> None:
     """The backward sweep moves only the back arm, behind the base, and ends with it straight."""
     arm, body = make()
-    node = LocalNode(body, 1, 0.05, faceDir=False, useBloom=False, useBend=False)
-    sweep = Sweep(arm, fan(False), node.update, lambda: node.obstCallBack(False))
     front = []
+
+    def sample() -> None:
+        front.append(np.abs(arm.arm_angles()[:6]).max())
+
+    obs = finish(observe(arm, body, ArmGroundTruth(arm, body, WALLS), False, True), arm)
+    node = LocalNode(body, 1, 0.05, useBloom=False, useBend=False, obs=obs)
+    sweep = Sweep(arm, fan(False), sample, lambda: None)
     for _ in sweep.run():
         arm.step()
-        front.append(np.abs(arm.arm_angles()[:6]).max())
-    assert sweep.contacts > 0 and max(front) < 0.1
+    assert obs.contacts and max(front) < 0.1
     links = arm.link_poses()
     assert (links[6:, 0] < START[0]).all() and np.abs(links[:, 1]).max() < 0.2
     assert np.abs(arm.arm_angles()).max() < 0.05

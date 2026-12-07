@@ -35,7 +35,7 @@ def build(cfg: RunConfig) -> Any:
 def run(navigator: Any, visualizers: list) -> None:
     """Step until the navigator ends the run (``RunFinished`` after ``max_poses`` nodes).
     ``navigator.frames()`` steps the simulator once per item and yields the joint errors."""
-    from darkmapper.robots.snake.navigator import RunFinished
+    from darkmapper.robot import RunFinished
 
     try:
         for errors in navigator.frames():

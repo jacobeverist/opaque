@@ -10,8 +10,10 @@ inside a temporary directory, then writes:
     tests/fixtures/icp.npz               inputs and outputs of gen_icp.overlapICP_GPU2 calls
     tests/fixtures/map_state.npz         per map hypothesis: paths, parent links, node poses,
                                          particle poses, weights, splices and member paths
-    tests/fixtures/perception.pkl.gz     per node, map events and perception outputs (snake only:
-                                         the events replay through the snake's joint chain)
+
+tests/fixtures/perception.pkl.gz (per node, map events and perception outputs) was recorded by
+an earlier version of this tool, from the snake's per-frame node updates, which no longer exist;
+the perception tests replay it as it is.
 
 Usage (about 20 s, 180 s cap):
 
@@ -29,10 +31,7 @@ sets a longer run (10 takes about a minute); the time limit grows with it.
 from __future__ import annotations
 
 import argparse
-import copy
-import gzip
 import os
-import pickle
 import signal
 import sys
 import tempfile
@@ -98,7 +97,6 @@ def main() -> None:
         return result, hist
 
     gen_icp.overlapICP_GPU2 = recording_icp
-    perception_inputs = _record_perception_inputs()
 
     navigator = cli.build(
         RunConfig(max_poses=opts.max_poses, map_file=map_file, robot_type=opts.robot)
@@ -197,8 +195,6 @@ def main() -> None:
         state[h + "particle_splice"] = np.array([repr(p.spliceName) for p in particles])
         state[h + "particle_paths"] = np.array([repr(p.memberPaths) for p in particles])
     np.savez_compressed(out / "map_state.npz", **state)
-    if opts.robot == "snake":
-        _write_perception(out, map_user, perception_inputs)
 
     print(
         f"wrote fixtures to {out}: {len(node_ids)} nodes, {len(icp_calls)} ICP calls, "
@@ -260,118 +256,6 @@ def _record_postures(
     probe.frameStarted = recording_frame
     info = {"seg_length": np.asarray(probe.segLength), "num_segs": np.asarray(probe.numSegs)}
     return samples, frame_count, info
-
-
-def _record_perception_inputs() -> dict[int, list[tuple[str, Any]]]:
-    """Record, per node, the ordered map events: occupancy updates, contacts, synchs, plots.
-    Keyed by the node's maps object: a node can be replaced by a new one with the same ID."""
-    from darkmapper.mapping.local_node import LocalNode
-    from darkmapper.perception.local_maps import LocalMaps
-
-    events: dict[int, list[tuple[str, Any]]] = {}
-
-    orig_update = LocalNode.update
-
-    def joints(body: Any) -> list[float]:
-        # the snake's servo angles; the arm's joint angles (not replayable by LocalMaps)
-        values = body._servos() if hasattr(body, "_servos") else body.arm.arm_angles()
-        return [float(v) for v in values]
-
-    def update(self: Any) -> None:
-        # stabilizeRootPose, run inside update, reads this posture
-        posture = self.body.posture([0.0, 0.0, 0.0])
-        orig_update(self)
-        data = {
-            "servos": joints(self.body),
-            "root_pose": list(map(float, self.rootPose)),
-            "root_node": int(self.rootNode),
-            "posture": posture,
-        }
-        events.setdefault(id(self.maps), []).append(("occ", data))
-
-    orig_contact = LocalNode.obstCallBack
-
-    def contact(self: Any, direction: bool) -> None:
-        data = {
-            "servos": joints(self.body),
-            "root_node": int(self.rootNode),
-            "is_front": bool(direction),
-        }
-        events.setdefault(id(self.maps), []).append(("contact", data))
-        orig_contact(self, direction)
-
-    orig_synch = LocalMaps.synch
-
-    def synch(self: Any) -> None:
-        events.setdefault(id(self), []).append(("synch", None))
-        orig_synch(self)
-
-    orig_plot = LocalMaps.plot_obstacles
-
-    def plot(self: Any) -> None:
-        events.setdefault(id(self), []).append(("plot", None))
-        orig_plot(self)
-
-    LocalNode.update = update  # type: ignore[method-assign]
-    LocalNode.obstCallBack = contact  # type: ignore[method-assign]
-    LocalMaps.synch = synch  # type: ignore[method-assign]
-    LocalMaps.plot_obstacles = plot  # type: ignore[method-assign]
-    return events
-
-
-def _write_perception(out: Path, map_user: Any, inputs: dict[int, list[tuple[str, Any]]]) -> None:
-    """perception.pkl.gz: per node, map update inputs and every perception output."""
-    from darkmapper.mapping.local_node import computeHullAxis
-
-    nodes = {}
-    for node in map_user.localNodes:
-        if node.isDirty():
-            node.synch()
-        # the saved maps include polygons plotted by saveMap after the last synch
-        node.maps.plot_obstacles()
-        hull_gpac, medial_gpac = computeHullAxis(node.nodeID, node, tailCutOff=False)
-        rec = {
-            "events": inputs.get(id(node.maps), []),
-            "params": {
-                "pixel_size": node.pixelSize,
-                "map_size": node.mapSize,
-                "seg_length": node.body.seg_length,
-                "seg_width": node.body.seg_width,
-                "num_segs": len(node.localPosture) + 1,
-                "face_dir": bool(node.faceDir),
-                "travel_dir": bool(node.travelDir),
-                "use_bloom": bool(node.useBloom),
-                "use_bend": bool(node.useBend),
-                "stabilize_pose": bool(node.stabilizePose),
-                "root_node": int(node.rootNode),
-            },
-            "occ_map": np.asarray(node.maps.occ, np.uint8),
-            "sweep_map": np.asarray(node.maps.sweep, np.uint8),
-            "boundary_map": np.asarray(node.maps.boundary, np.uint8),
-            "obstacle_map": np.asarray(node.maps.obstacle, np.uint8),
-            "a_vert": copy.deepcopy(node.a_vert),
-            "c_vert": copy.deepcopy(node.c_vert),
-            "local_posture": copy.deepcopy(node.localPosture),
-            "corrected_posture": copy.deepcopy(node.correctedPosture),
-            "root_pose": list(node.rootPose),
-            "local_gpac_pose": list(node.getLocalGPACPose()),
-            "gpac_posture": copy.deepcopy(node.getGPACPosture()),
-            "stable_gpac_posture": copy.deepcopy(node.getStableGPACPosture()),
-            "long_paths": copy.deepcopy(node.longPaths),
-            "medial_long_paths": copy.deepcopy(node.medialLongPaths),
-            "medial_tail_cuts": copy.deepcopy(node.medialTailCuts),
-            "long_medial_widths": copy.deepcopy(node.longMedialWidths),
-            "bowtie_values": copy.deepcopy(node.bowtieValues),
-            "spatial_features": copy.deepcopy(node.spatialFeatures),
-            "num_leafs": node.getNumLeafs(),
-            "is_bowtie": bool(node.isBowtie),
-            "is_featureless": node.getIsFeatureless(),
-            "hull_gpac": copy.deepcopy(hull_gpac),
-            "medial_gpac": copy.deepcopy(medial_gpac),
-        }
-        nodes[node.nodeID] = rec
-    with gzip.open(out / "perception.pkl.gz", "wb") as f:
-        pickle.dump(nodes, f, protocol=4)
 
 
 if __name__ == "__main__":

@@ -42,11 +42,6 @@ class SnakeBody:
         last = self.num_segs - 1
         return self.contacts.getAverageSegPose(0), self.contacts.getAverageSegPose(last)
 
-    def stable_pose(self) -> Any:
-        from darkmapper.mapping.stable_pose import StablePose
-
-        return StablePose(self.probe)
-
     def est_posture(self) -> list[list[float]] | None:
         if self.contacts is None or self.contacts.numRef == 0:
             return None
