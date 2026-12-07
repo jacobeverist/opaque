@@ -123,7 +123,7 @@ class MapState:
 
     def __init__(self, poseData, hypothesisID, args=None):
         # raw sensor data products
-        self.poseData = deepcopy(poseData)
+        self.poseData = poseData.snapshot()
 
         # pose particles for different combinations of poses and branch points
         # self.numPoseParticles = 100
@@ -299,7 +299,7 @@ class MapState:
                         part.junctionData[pathID]["localNodePoses"][nodeID] = newPose
 
     def updatePoseData(self, poseData):
-        self.poseData = deepcopy(poseData)
+        self.poseData = poseData.snapshot()
         logger.debug("%s %s %s", "updated poseData:", poseData.numNodes, self.poseData.numNodes)
 
     def copy(self, hypothesisID):
