@@ -44,6 +44,7 @@ from copy import copy
 from typing import Any
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pylab
 import scipy
 import scipy.linalg
@@ -72,6 +73,30 @@ logger = logging.getLogger(__name__)
 
 numIterations = 0
 globalPlotCount = 0
+
+_U_SET = [i * 0.01 for i in range(100)]
+_SPLINES: dict[tuple, tuple] = {}
+
+
+def _spline_samples(path, medial: bool) -> tuple:
+    """Spline of ``path`` and what ``_global_icp2_setup`` samples from it, which depend only on
+    the path: its poses at ``_U_SET``, its uniform samples (with point-to-line covariances for
+    the medial axis) and their x, y. A particle batch fits the same few paths and medial axes
+    many times, so they are kept per process. Callers must not modify them."""
+    a = np.asarray(path, dtype=float)
+    key = (medial, a.shape, a.tobytes())
+    hit = _SPLINES.get(key)
+    if hit is None:
+        if len(_SPLINES) >= 256:  # one batch uses a few dozen
+            _SPLINES.clear()
+        spline = SplineFit(path, smooth=0.1)
+        poses = spline.getUVecSet(_U_SET)
+        samples = spline.getUniformSamples()
+        if medial:
+            samples = addGPACVectorCovariance(samples, high_var=0.05, low_var=0.001)
+        hit = (spline, poses, samples, [[p[0], p[1]] for p in samples])
+        _SPLINES[key] = hit
+    return hit
 
 
 # displace the point by the offset plus modify it's covariance
@@ -952,8 +977,8 @@ def _global_icp2_setup(
     currU = u3
     currAng = initGuess[2]
 
-    globalSpline = SplineFit(globalPath, smooth=0.1)
-    medialSpline = SplineFit(medialPoints, smooth=0.1)
+    globalSpline, poses_1, globalPoints, globalPoly = _spline_samples(globalPath, False)
+    medialSpline, poses_2, points, medialPoly = _spline_samples(medialPoints, True)
 
     uHigh = globalSpline.getUOfDist(u3, arcLimit, distIter=0.001)
     uLow = globalSpline.getUOfDist(u3, -arcLimit, distIter=0.001)
@@ -976,10 +1001,6 @@ def _global_icp2_setup(
         currU,
         currAng,
     )
-
-    uSet = [i * 0.01 for i in range(100)]
-    poses_1 = globalSpline.getUVecSet(uSet)
-    poses_2 = medialSpline.getUVecSet(uSet)
 
     if u1 >= 1.0:
         pose1 = poses_1[-1]
@@ -1011,7 +1032,6 @@ def _global_icp2_setup(
         p3 = p3Origin.convertLocalOffsetToGlobal(p1)
         poses_3.append(p3)
 
-    globalPoints = globalSpline.getUniformSamples()
     localPathPoints = []
     for p1 in globalPoints:
         p3 = p3Origin.convertLocalOffsetToGlobal(p1)
@@ -1043,18 +1063,6 @@ def _global_icp2_setup(
     # sample a series of points from the medial curves
     # augment points with point-to-line covariances
     # treat the points with the point-to-line constraint
-    points = addGPACVectorCovariance(medialSpline.getUniformSamples(), high_var=0.05, low_var=0.001)
-
-    # transform pose 2 by initial offset guess
-    # transform the new pose
-
-    globalPoly = []
-    for p in globalPoints:
-        globalPoly.append([p[0], p[1]])
-
-    medialPoly = []
-    for p in points:
-        medialPoly.append([p[0], p[1]])
     return (
         u1,
         u2,
@@ -1203,17 +1211,16 @@ def _global_icp2_iterate(
     """Run the ICP iterations until the cost converges."""
     global numIterations
     global globalPlotCount
+    px = np.array([p[0] for p in localPathPoints], dtype=float)
+    py = np.array([p[1] for p in localPathPoints], dtype=float)
+    c_poses_2 = [item for sublist in poses_2 for item in sublist]
+    c_poses_3 = [item for sublist in poses_3 for item in sublist]
     while True:
-        # find the matching pairs
-        match_pairs = []
-
-        # transform the target Hull with the latest offset
-        localPathPoints_offset = []
-        for p in localPathPoints:
-            result = dispPoint(p, currPose)
-            localPathPoints_offset.append(result)
-
-        match_pairs = matchPairs(localPathPoints, localPathPoints_offset, points, minMatchDist)
+        # transform the path points with the latest offset; matchPairs reads only their x, y
+        # (dispPoint's arithmetic, without the covariance)
+        c, s = math.cos(currPose[2]), math.sin(currPose[2])
+        offset_xy = np.column_stack((px * c - py * s + currPose[0], px * s + py * c + currPose[1]))
+        match_pairs = matchPairs(localPathPoints, offset_xy, points, minMatchDist)
 
         flatMatchPairs = []
         for pair in match_pairs:
@@ -1234,8 +1241,6 @@ def _global_icp2_iterate(
             flatMatchPairs.append(C2[0][1])
             flatMatchPairs.append(C2[1][0])
             flatMatchPairs.append(C2[1][1])
-        c_poses_2 = [item for sublist in poses_2 for item in sublist]
-        c_poses_3 = [item for sublist in poses_3 for item in sublist]
 
         newParam, newCost = nelminICP.ICPmin(
             flatMatchPairs,
