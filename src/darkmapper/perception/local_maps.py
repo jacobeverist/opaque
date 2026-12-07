@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
+from numba import njit
 from numpy.typing import NDArray
 
 from darkmapper.geometry.polygons import in_convex_quad
@@ -85,6 +86,35 @@ def fill_quad(
     if where is not None:
         mask &= where[y0:y1, x0:x1] == value
     image[y0:y1, x0:x1][mask] = value
+
+
+@njit(cache=True)
+def _fill_quads(
+    image: Image, quads: NDArray[np.float64], div_pix: float, pixel_size: float, value: int
+) -> None:
+    """``fill_quad`` without ``where`` for each quad of ``quads`` (K, 4, 2), same arithmetic."""
+    n = image.shape[0]
+    centre = n // 2 + 1
+    half = pixel_size / 2.0
+    for k in range(quads.shape[0]):
+        q = quads[k]
+        low_x = int(math.floor(q[:, 0].min() * div_pix)) + centre
+        low_y = int(math.floor(q[:, 1].min() * div_pix)) + centre
+        high_x = int(math.floor(q[:, 0].max() * div_pix)) + centre
+        high_y = int(math.floor(q[:, 1].max() * div_pix)) + centre
+        for j in range(max(low_y, 0), min(high_y + 1, n)):
+            py = (j - n // 2 - 1) * half + half
+            for i in range(max(low_x, 0), min(high_x + 1, n)):
+                px = (i - n // 2 - 1) * half + half
+                inside = True
+                for e in range(4):
+                    ax, ay = q[e, 0], q[e, 1]
+                    bx, by = q[(e + 1) % 4, 0], q[(e + 1) % 4, 1]
+                    if (bx - ax) * (py - ay) - (px - ax) * (by - ay) < 0:
+                        inside = False
+                        break
+                if inside:
+                    image[j, i] = value
 
 
 def free_space_quads(
@@ -232,9 +262,12 @@ class LocalMaps:
 
     def build(self) -> None:
         for image, rects in ((self.occ, self._occ_rects), (self.sweep, self._sweep_rects)):
-            for snapshot in rects:
-                for _, quad in snapshot:
-                    fill_quad(image, quad, self.grid)
+            # every quad sets the same value, so order does not matter and repeats (the base and
+            # the held arm, unchanged across a stop's samples) are drawn once
+            unique = {tuple(map(tuple, quad[:4])) for snapshot in rects for _, quad in snapshot}
+            if unique:
+                g = self.grid
+                _fill_quads(image, np.array(list(unique)), g.div_pix, g.pixel_size, FREE)
             rects.clear()
 
     def synch(self) -> None:

@@ -105,23 +105,22 @@ class ArmBody:
         return out
 
     def footprint(self, origin: list[float], direction: bool | None = None) -> list:
-        frame = Pose(origin)
-
-        def to_node(q: Quad) -> Quad:
-            return [list(frame.local_to_global(p)) for p in q]
-
         r = self.arm.params.base_radius
-        quads: list[tuple[int, Quad]] = []
+        ids: list[int] = []
+        rects: list[Quad] = []
         if direction is None:
-            quads.append((-1, to_node(_rect(-r, 0.0, 0.0, 2 * r, 2 * r))))
+            ids.append(-1)
+            rects.append(_rect(-r, 0.0, 0.0, 2 * r, 2 * r))
         n = self.arm.params.num_links
         for side, front in enumerate((True, False)):
             if direction is not None and direction != front:
                 continue
             for j, (x, y, h) in enumerate(self._links(front)):
-                rect = _rect(x, y, h, self.seg_length, self.seg_width)
-                quads.append((side * n + j, to_node(rect)))
-        return quads
+                ids.append(side * n + j)
+                rects.append(_rect(x, y, h, self.seg_length, self.seg_width))
+        # one transform for every corner; elementwise, so each point is as if done alone
+        pts = Pose(origin).local_to_global(np.array(rects).reshape(-1, 2))
+        return list(zip(ids, pts.reshape(-1, 4, 2).tolist(), strict=True))
 
     def tip(self, front: bool) -> tuple[float, float, float]:
         """(angle, x, y) of the front or back arm's tip in the root frame."""
