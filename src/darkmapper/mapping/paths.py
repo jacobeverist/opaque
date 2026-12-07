@@ -61,7 +61,7 @@ def generatePaths(mapState):
             mapState.hypothesisID,
             mapState.colors[pathID],
             mapState.topCount,
-            plotIter=True,
+            plotIter=run_output.plots,
         )
 
         mapState.localLeaf2LeafPathJunctions[pathID] = localResults[0]
@@ -165,7 +165,7 @@ def generatePaths(mapState):
         mapState.rootPoint = rootPath[len(rootPath) - 1]
 
     # don't care about return values, are stored as object member variable
-    computeAllSplices2(mapState, plotIter=True)
+    computeAllSplices2(mapState, plotIter=run_output.plots)
 
     mapState.controlCurves = {}
     for pathID in pathIDs:

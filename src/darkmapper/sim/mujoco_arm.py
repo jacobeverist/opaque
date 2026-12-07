@@ -170,10 +170,8 @@ class MuJoCoArm:
     def step(self) -> None:
         before = self.base_pose()
         n = self.params.num_joints
+        self.data.ctrl[3 : 3 + n] = self._targets
         for _ in range(SUBSTEPS):
-            yaw = self.data.qpos[self._base_q[2]]
-            c, s = math.cos(yaw), math.sin(yaw)
-            vx, vy, wz = self._base_cmd
             if not self._base_cmd.any():
                 # a zero command holds the pose where the base stopped against arm reactions
                 if self._hold is None:
@@ -182,8 +180,10 @@ class MuJoCoArm:
                 err[2] = _wrap(err[2])
                 self.data.ctrl[:3] = HOLD_GAIN * err
             else:
+                yaw = self.data.qpos[self._base_q[2]]
+                c, s = math.cos(yaw), math.sin(yaw)
+                vx, vy, wz = self._base_cmd
                 self.data.ctrl[:3] = (c * vx - s * vy, s * vx + c * vy, wz)
-            self.data.ctrl[3 : 3 + n] = self._targets
             mujoco.mj_step(self.model, self.data)
         mujoco.mj_kinematics(self.model, self.data)
         self._integrate_odometry(before, self.base_pose())
@@ -204,7 +204,7 @@ class MuJoCoArm:
     # state ---------------------------------------------------------------------------------
     def base_pose(self) -> np.ndarray:
         """Actual (x, y, yaw) of the base; evaluation and visualization only."""
-        q = self.data.qpos[self._base_q].copy()
+        q = self.data.qpos[self._base_q]  # fancy indexing copies
         q[2] = _wrap(q[2])
         return q
 

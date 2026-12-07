@@ -57,8 +57,12 @@ def observe(
         gnd_pose=truth.root_pose(),
     )
 
+    n = arm.params.num_links
+    lo = 0 if face else n  # link ids of the swept arm in the full footprint
+
     def sample() -> None:
-        obs.footprints.append((body.footprint(zero), body.footprint(zero, face)))
+        full = body.footprint(zero)
+        obs.footprints.append((full, [q for q in full if lo <= q[0] < lo + n]))
 
     def contact() -> None:
         obs.contacts.append(body.tip(face))
