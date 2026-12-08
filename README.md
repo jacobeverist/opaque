@@ -36,58 +36,100 @@ The system uses a **physics-based simulator** (MuJoCo; Bullet in the original wo
 
 ## Quick Start
 
-### Prerequisites
+The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13 and is tested on macOS (Apple Silicon) and Windows 10. Nothing is compiled: no C++ compiler or Visual Studio is needed. Physics runs on MuJoCo (`mujoco` from PyPI; the Bullet wrapper was removed, see the `legacy-py3` tag). CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cython modules were replaced by numpy and numba code in `src/darkmapper/geometry/`, and Ogre3D visualization by the MuJoCo viewer (`--viewer`, `--record`).
 
-The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13 on macOS (Apple Silicon) and Windows 10; see macOS and Windows below for the differences.
+[uv](https://docs.astral.sh/uv/) installs Python 3.13 and the dependencies into `.venv` in the repository, and `uv run` runs a program from it, so most commands below are the same on both systems.
 
-- Python 3.13 and [uv](https://docs.astral.sh/uv/) (on Windows: `winget install astral-sh.uv`)
+### 1. Install the tools
 
-Physics runs on MuJoCo (`mujoco` from PyPI); the Bullet wrapper was removed (see the `legacy-py3` tag).
-
-No compiler is needed. CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cython modules were replaced:
-
-- Geometry (joint chain poses, stability windows, ICP, alpha shapes, medial axis, graphs, principal axes) is in `src/darkmapper/geometry/`, in numpy and numba.
-- Ogre3D visualization was replaced by the MuJoCo viewer (`--viewer`, `--record`).
-
-### Setup
+**macOS**
 
 ```bash
-uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
+xcode-select --install                             # git, if not installed already
+curl -LsSf https://astral.sh/uv/install.sh | sh    # uv (or: brew install uv)
 ```
 
-On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+For the live viewer, also install Python 3.13 from [python.org](https://www.python.org/downloads/macos/) (the framework build; see step 2).
 
-### macOS and Windows
+**Windows** (PowerShell)
 
-The commands below are for macOS. On Windows:
-
-- The venv's programs are in `.venv\Scripts\` (`.venv\Scripts\darkmapper.exe`, `.venv\Scripts\python.exe`), not `.venv/bin/`.
-- `tools/check.sh` and the pre-commit hook run in Git Bash. Without `uv` on the PATH, `check.sh` runs ruff, pyright and pytest from the venv.
-- The viewer runs with the plain interpreter (`darkmapper run --viewer`); `mjpython` is only needed on macOS. This has not been tried on Windows yet.
-- `tools/record_fixtures.py` has no 180 s time limit (Windows has no `SIGALRM`).
-- Floats can differ in the last bit from macOS, and the differences grow over a run. The committed fixtures were recorded on macOS. To see whether a change alters results, record fixtures before and after on the same machine.
-- Each run starts a process pool with one worker per core. On a 24 GB machine, three runs at once ended with `BrokenProcessPool`, so run long runs one at a time.
-- Measured on an 8-core Windows machine: `tools/check.sh --fast` about 50 s, the full test suite about 100 s, a 300-pose arm run 12 to 21 minutes.
-
-`CLAUDE.md` (macOS and Windows) has the full list.
-
-### Running
-
-**Run** (headless; node and map state files and the config used go to `runs/<timestamp>/`; add `--plots` for the debug plots):
-```bash
-.venv/bin/darkmapper run --max-poses 10
+```powershell
+winget install Git.Git          # git, and Git Bash for tools/*.sh
+winget install astral-sh.uv     # uv
 ```
 
-**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error; on macOS the viewer needs `mjpython`. `--record run.mp4` writes a video instead, for headless runs. `--rerun spawn` (or `--rerun run.rrd`) logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io.
+Open a new terminal afterwards, so that `git` and `uv` are on the PATH.
+
+**Linux**: install git and uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`) and follow the macOS steps without `mjpython`. Not tested.
+
+### 2. Get the code and build the environment
+
+Same on both systems (Terminal on macOS; PowerShell or Git Bash on Windows):
+
 ```bash
+git clone https://github.com/jacobeverist/opaque.git
+cd opaque
+uv sync --python 3.13     # .venv with darkmapper, mujoco, numba and the dev tools
+```
+
+`uv sync` downloads Python 3.13 if it is missing. Run it again after pulling changes to `pyproject.toml`.
+
+macOS viewer only: `mjpython` fails on uv's own Python builds (`Library not loaded: @executable_path/../lib/libpython3.13.dylib`), so build the venv on the python.org framework Python instead:
+
+```bash
+uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+# to rebuild an existing venv: uv venv --clear --python <that path>, then uv sync
+```
+
+### 3. Run a simulation
+
+A run is headless: the node and map state files, per-node PNG maps, `run.log` and the settings used go to `runs/<timestamp>/` (or `--out DIR`). These work on both systems:
+
+```bash
+uv run darkmapper run --max-poses 10                     # the arm robot in the default map
+uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
+uv run darkmapper run --robot ideal --map src/darkmapper/data/short_junction.txt --max-poses 10
+uv run darkmapper run --robot snake --max-poses 4
+uv run darkmapper run --max-poses 10 --record run.mp4    # offscreen video
+uv run darkmapper run --max-poses 10 --rerun spawn       # rerun.io viewer
+```
+
+`short_junction.txt` is a T-junction; in 10 poses the arm robot maps its side branch as a second path. The default robot is a disk base with a front and a back arm, `--robot ideal` the same robot with an ideal sensing arm, `--robot snake` the dissertation's snake (see Robot Model). `--plots` adds the debug plots. Without `uv run`, the programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows (`.venv/bin/darkmapper`, `.venv\Scripts\darkmapper.exe`).
+
+**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error (`--realtime` runs it at simulated speed).
+
+```bash
+# macOS: the viewer needs mjpython (and the framework-Python venv of step 2)
 .venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer
-.venv/bin/darkmapper run --max-poses 10 --record run.mp4 --rerun spawn
 ```
 
-**Robots**: the default robot is a disk base with a front and a back arm (see Robot Model); `--robot snake` runs the snake. `src/darkmapper/data/short_junction.txt` is a T-junction; in 10 poses the robot maps its side branch as a second path:
-```bash
-.venv/bin/darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
+```powershell
+# Windows: the plain interpreter
+uv run darkmapper run --max-poses 10 --viewer
 ```
+
+`--rerun` logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io (`--rerun spawn` opens the viewer, `--rerun run.rrd` writes a file).
+
+### 4. Check a change
+
+```bash
+tools/check.sh --fast     # ruff, format, pyright, tests not marked slow
+tools/check.sh            # everything
+git config core.hooksPath .githooks    # once per clone: the fast checks before each commit
+```
+
+On Windows run `tools/check.sh` in Git Bash (`sh tools/check.sh --fast`); the hook runs there too. Without uv on the PATH, `check.sh` runs the tools from the venv. Measured times: about 20 s and 70 s on the Mac, 50 s and 2 minutes on an 8-core Windows machine.
+
+### Differences between macOS and Windows
+
+- **Viewer**: `mjpython` on macOS, the plain interpreter on Windows (above).
+- **Paths**: the venv's programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows; `uv run` hides the difference.
+- **Results**: floats can differ in the last bit between the two, and the difference grows over a run. The committed fixtures were recorded on macOS; to see whether a change alters results, record fixtures before and after on the same machine (`tools/record_fixtures.py`, `tools/compare_fixtures.py`). On Windows `record_fixtures.py` has no 180 s time limit (no `SIGALRM`).
+- **Memory**: each run starts a process pool with one worker per core. On a 24 GB Windows machine three runs at once ended with `BrokenProcessPool` (exit code 3); run long runs one at a time.
+- **Speed**: a 300-pose arm run takes 12 to 21 minutes on the 8-core Windows machine; the Mac is faster.
+- **Line endings**: git on Windows checks files out with CRLF and warns "LF will be replaced by CRLF"; the warnings are harmless.
+
+`CLAUDE.md` (Development Workflow, macOS and Windows) has the details.
 
 ### Command-Line Options
 

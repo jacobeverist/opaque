@@ -131,25 +131,35 @@ The default map is `src/darkmapper/data/curve_junction.txt` (points carry 4 valu
 
 ### Setup
 
-Tested on macOS (Apple Silicon) and Windows 10 with Python 3.13 (see macOS and Windows below):
+Tested on macOS (Apple Silicon) and Windows 10 with Python 3.13 (see macOS and Windows below). Nothing is compiled; uv installs Python 3.13 and the dependencies into `.venv`.
+
+Install the tools:
+- macOS: `xcode-select --install` (git), `curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`; for the viewer, Python 3.13 from python.org (below).
+- Windows (PowerShell): `winget install Git.Git` (git and Git Bash), `winget install astral-sh.uv`; open a new terminal so both are on the PATH.
+
+Build, the same on both (Terminal, PowerShell or Git Bash):
 
 ```bash
+git clone https://github.com/jacobeverist/opaque.git
+cd opaque
 uv sync --python 3.13                    # darkmapper, mujoco, numba and dev tools
 ```
+
+Run: `uv run darkmapper run ...` on both (the `.venv/bin/darkmapper` commands in this file are `.venv\Scripts\darkmapper.exe` on Windows). Viewer: `.venv/bin/mjpython -m darkmapper.cli run --viewer` on macOS, `uv run darkmapper run --viewer` on Windows.
 
 On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
 
 ### macOS and Windows
 
-The code runs on both; the commands in this file are written for macOS (`.venv/bin/...`). Tested on an Apple Silicon Mac and on a Windows 10 machine with 8 cores and 24 GB (Python 3.13.18 from uv, mujoco 4.1, numpy 2.5, numba 0.68).
+The code runs on both; the commands in this file are written for macOS (`.venv/bin/...`). Tested on an Apple Silicon Mac and on a Windows 10 machine with 8 cores and 24 GB (Python 3.13.18 from uv, mujoco 4.1, numpy 2.5, numba 0.68). On Windows `uv run darkmapper run` was checked for the arm, ideal and snake robots, `--record` and `--viewer`, and `tools/check.sh` in Git Bash with and without uv.
 
 | | macOS | Windows |
 |---|---|---|
 | Venv tools | `.venv/bin/darkmapper`, `.venv/bin/python` | `.venv/Scripts/darkmapper.exe`, `.venv/Scripts/python.exe` |
 | Shell for `tools/*.sh` and `.githooks` | any POSIX shell | Git Bash (`git config core.hooksPath .githooks` works there too); PowerShell for the rest |
-| `uv` | on PATH | may be missing (`winget install astral-sh.uv`); `tools/check.sh` then runs the venv's tools directly |
-| pyright outside `check.sh` | `uv run pyright` | `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe` (otherwise it picks the system Python) |
-| Viewer | `mjpython`, on the python.org framework Python (above) | `darkmapper run --viewer` with the plain interpreter (`mjpython` is macOS only); not yet tried |
+| `uv` | installer script or Homebrew | `winget install astral-sh.uv` (on the PATH in terminals opened afterwards); without it `tools/check.sh` runs the venv's tools directly |
+| pyright outside `check.sh` | `uv run pyright` | `uv run pyright`; without uv, `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe` (otherwise it picks the system Python) |
+| Viewer | `mjpython`, on the python.org framework Python (above) | `uv run darkmapper run --viewer` with the plain interpreter (`mjpython` is macOS only); works |
 | `record_fixtures.py` 180 s cap | `SIGALRM` | none (no `SIGALRM`) |
 | Pool workers | spawned | spawned (no fork on Windows): job functions must be module-level on both |
 | Soak timeout kill | process group | `taskkill /T` (the run and its pool workers) |
