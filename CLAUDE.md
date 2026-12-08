@@ -255,7 +255,7 @@ Long runs: `tools/soak.py` runs `darkmapper run` per map and seed with a timeout
 ## Documentation
 
 High-level algorithm description: `doc/algorithm.txt`
-Analysis studies (arm and snake), with proposed experiments X1–X8 (none implemented): `doc/analysis/README.md`; code in `tools/analysis/`, excluded from ruff, with its own dependencies (`uv pip install pandas openpyxl requests`). The project skill `proprioceptive-mapping-research` (`.claude/skills/`) is the guide for research questions about the mapper.
+Analysis studies (arm and snake), with proposed experiments X1–X8 (none implemented): `doc/analysis/README.md`; code in `tools/analysis/`, excluded from ruff, with its own dependencies (`uv pip install pandas openpyxl requests`). The project skill `proprioceptive-mapping-research` (`.claude/skills/`) is the guide for research questions about the mapper. `.claude/skills/` also has three of rerun's agent skills, copied unchanged from `rerun-io/rerun` `skills/` at commit `12a59fc11a0f` (December 2026): `rerun-blueprint` (viewer layout), `rerun-docs` (where rerun's docs and snippets are) and `rerun-robot-model` (`rerun.mjcf.MjcfTree`, a MuJoCo model with forward kinematics). They follow rerun's `main`, newer than the installed 0.45: `rr.Viewer.spawn`, which the blueprint skill's screenshot loop uses, is not in 0.45. They refer to the viewer MCP tools and to rerun skills not copied here (`rerun-data-model`, `rerun-chunk-processing`).
 Research papers: `doc/*.pdf`
 Dissertation materials: `doc/Dissertation/`
 
