@@ -29,7 +29,8 @@ globalPlotCount = 0
 
 
 def _joint_branch_job(job):
-    return computeJointBranch(*job[:12])
+    """``job`` is the keyword arguments of ``computeJointBranch``."""
+    return computeJointBranch(**job)
 
 
 def batchJointBranch(branchJobs):
