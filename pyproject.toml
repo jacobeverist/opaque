@@ -16,6 +16,7 @@ dependencies = [
     "imageio>=2.34",
     "imageio-ffmpeg>=0.5",
     "numba>=0.61",
+    "py-trees>=2.6.0",
 ]
 
 [dependency-groups]
