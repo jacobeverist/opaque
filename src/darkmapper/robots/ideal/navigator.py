@@ -8,7 +8,7 @@ import math
 from collections.abc import Generator
 from typing import Any
 
-from darkmapper.robot import Observation
+from darkmapper.robot import Observation, Piece
 from darkmapper.robots.arm.navigator import ArmNavigator
 from darkmapper.robots.ideal.sensor import free_region, sense
 
@@ -40,10 +40,8 @@ class IdealNavigator(ArmNavigator):
         r = self.arm.params.base_radius
         mount, heading = ((-r, 0.0), math.pi) if face else ((r, 0.0), 0.0)
         reach = sense(self.free, self.truth.root_pose(), mount, heading, self.arm_reach)
-        n = self.arm.params.num_links
-        lo = 0 if face else n
-        own = body.footprint(zero)
-        cells = [(lo, q) for q in reach.quads()]
-        obs.footprints.append((own + cells, [q for q in own if lo <= q[0] < lo + n] + cells))
+        part = "front" if face else "back"
+        cells = [Piece(part, -1, q) for q in reach.quads()]
+        obs.footprints.append((body.footprint(zero) + cells, body.footprint(zero, face) + cells))
         obs.contacts.extend(reach.contacts)
         return obs

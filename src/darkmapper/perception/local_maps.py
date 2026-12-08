@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 
 from darkmapper.geometry.polygons import in_convex_quad
 from darkmapper.geometry.pose import legacy_normalize
+from darkmapper.robot import Piece
 
 UNKNOWN = 127
 FREE = 255
@@ -125,7 +126,7 @@ def free_space_quads(
     seg_width: float,
     direction: bool | None = None,
     sweep_segs: int = SWEEP_SEGS,
-) -> list[tuple[int, Quad]]:
+) -> list[Piece]:
     """Footprint of each segment in the node's local frame (``computeStabilizedFreeSpace``).
 
     ``servos`` are the joint angles; segments are walked out from ``root_node`` at ``root_pose``.
@@ -134,7 +135,7 @@ def free_space_quads(
     """
     num_segs = len(servos) + 1
     w = 0.5 * seg_width
-    out: list[tuple[int, Quad]] = []
+    out: list[Piece] = []
 
     def quad(x: float, z: float, a: float) -> Quad:
         c, s = math.cos(a), math.sin(a)
@@ -147,7 +148,7 @@ def free_space_quads(
     x, z, a = root_pose[0], root_pose[1], root_pose[2]
     for i in range(root_node - 1, -2, -1):
         a = legacy_normalize(a + servos[i + 1])
-        out.append((i, quad(x, z, a)))
+        out.append(Piece("segment", i, quad(x, z, a)))
         x = x - seg_length * math.cos(a)
         z = z - seg_length * math.sin(a)
 
@@ -155,11 +156,11 @@ def free_space_quads(
     for i in range(root_node, num_segs - 1):
         x = x + seg_length * math.cos(a)
         z = z + seg_length * math.sin(a)
-        out.append((i, quad(x, z, a)))
+        out.append(Piece("segment", i, quad(x, z, a)))
         if i < num_segs - 2:
             a = legacy_normalize(a - servos[i + 1])
 
-    out.sort(key=lambda r: r[0])
+    out.sort(key=lambda r: r.item)
     if direction is True:
         out = out[:sweep_segs]
     elif direction is False:
@@ -230,8 +231,8 @@ class LocalMaps:
     sweep: Image = field(init=False)
     boundary: Image = field(init=False)
     obstacle: Image = field(init=False)
-    _occ_rects: list[list[tuple[int, Quad]]] = field(default_factory=list, init=False)
-    _sweep_rects: list[list[tuple[int, Quad]]] = field(default_factory=list, init=False)
+    _occ_rects: list[list[Piece]] = field(default_factory=list, init=False)
+    _sweep_rects: list[list[Piece]] = field(default_factory=list, init=False)
     _obstacles: list[Quad] = field(default_factory=list, init=False)
 
     def __post_init__(self) -> None:
@@ -247,7 +248,7 @@ class LocalMaps:
             free_space_quads(*args), free_space_quads(*args, direction=self.face_dir)
         )
 
-    def add_footprint(self, occ: list[tuple[int, Quad]], sweep: list[tuple[int, Quad]]) -> None:
+    def add_footprint(self, occ: list[Piece], sweep: list[Piece]) -> None:
         """Queue occupied rectangles for the occupancy map and the sweep map."""
         self._occ_rects.append(occ)
         self._sweep_rects.append(sweep)
@@ -264,7 +265,7 @@ class LocalMaps:
         for image, rects in ((self.occ, self._occ_rects), (self.sweep, self._sweep_rects)):
             # every quad sets the same value, so order does not matter and repeats (the base and
             # the held arm, unchanged across a stop's samples) are drawn once
-            unique = {tuple(map(tuple, quad[:4])) for snapshot in rects for _, quad in snapshot}
+            unique = {tuple(map(tuple, piece.quad[:4])) for snapshot in rects for piece in snapshot}
             if unique:
                 g = self.grid
                 _fill_quads(image, np.array(list(unique)), g.div_pix, g.pixel_size, FREE)

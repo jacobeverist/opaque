@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from darkmapper.geometry.pose import Pose
-from darkmapper.perception.local_maps import Quad
+from darkmapper.robot import Piece, Quad
 
 NUM_POSTURE = 39
 
@@ -106,17 +106,16 @@ class ArmBody:
 
     def footprint(self, origin: list[float], direction: bool | None = None) -> list:
         r = self.arm.params.base_radius
-        pieces: list[tuple[int, Quad]] = []
+        pieces: list[Piece] = []
         if direction is None:
-            pieces.append((-1, _rect(-r, 0.0, 0.0, 2 * r, 2 * r)))
-        n = self.arm.params.num_links
-        for side, front in enumerate((True, False)):
+            pieces.append(Piece("base", 0, _rect(-r, 0.0, 0.0, 2 * r, 2 * r)))
+        for part, front in (("front", True), ("back", False)):
             if direction is not None and direction != front:
                 continue
             for j, (x, y, h) in enumerate(self._links(front)):
-                pieces.append((side * n + j, _rect(x, y, h, self.seg_length, self.seg_width)))
-        pts = Pose(origin).local_points_to_global([p for _, quad in pieces for p in quad])
-        return [(pid, pts[4 * k : 4 * k + 4]) for k, (pid, _) in enumerate(pieces)]
+                pieces.append(Piece(part, j, _rect(x, y, h, self.seg_length, self.seg_width)))
+        pts = Pose(origin).local_points_to_global([p for piece in pieces for p in piece.quad])
+        return [Piece(pc.part, pc.item, pts[4 * k : 4 * k + 4]) for k, pc in enumerate(pieces)]
 
     def tip(self, front: bool) -> tuple[float, float, float]:
         """(angle, x, y) of the front or back arm's tip in the root frame."""
