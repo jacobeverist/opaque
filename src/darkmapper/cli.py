@@ -29,9 +29,9 @@ from darkmapper import config as cfg_mod
 from darkmapper import fallbacks
 from darkmapper import output as run_output
 from darkmapper.config import RunConfig
-from darkmapper.robots import arm, ideal, snake
+from darkmapper.robots import arm, ideal, longarm, snake
 
-ROBOTS = {"arm": arm.build, "ideal": ideal.build, "snake": snake.build}
+ROBOTS = {"arm": arm.build, "ideal": ideal.build, "longarm": longarm.build, "snake": snake.build}
 
 logger = logging.getLogger(__name__)
 

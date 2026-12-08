@@ -16,12 +16,15 @@ def build(cfg: Any) -> Any:
     return ArmNavigator(arm, walls, cfg)
 
 
-def make_arm(cfg: Any) -> tuple[Any, list]:
-    """The ``MuJoCoArm`` of ``cfg.arm`` at its start pose in the walls of ``cfg.map_file``, and
-    the walls; the ideal-sensor robot (``darkmapper.robots.ideal``) uses it too."""
+def make_arm(cfg: Any, a: Any = None) -> tuple[Any, list]:
+    """The ``MuJoCoArm`` of ``a`` (an ``ArmConfig``, default ``cfg.arm``) at its start pose in the
+    walls of ``cfg.map_file``, and the walls; the ideal-sensor and long-link robots
+    (``darkmapper.robots.ideal``, ``darkmapper.robots.longarm``) use it too."""
     from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 
-    a = cfg.arm
+    a = cfg.arm if a is None else a
+    if a.num_links < 1:
+        raise ValueError(f"num_links {a.num_links}: must be at least 1")
     if not a.faces or a.faces[0] is not True or False not in a.faces:
         raise ValueError(f"arm.faces {a.faces}: must start with true and contain false")
     params = ArmParams(

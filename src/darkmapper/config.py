@@ -45,6 +45,16 @@ class ArmConfig:
 
 
 @dataclass
+class LongArmConfig(ArmConfig):
+    """The arm robot with a few long links per arm (``darkmapper.robots.longarm``): 2 links of
+    0.45 m reach as far as the arm robot's 6 links of 0.15 m with a third of the joints."""
+
+    num_links: int = 2
+    link_length: float = 0.45
+    link_width: float = 0.05
+
+
+@dataclass
 class RunConfig:
     max_poses: int = 300
     num_particles: int = 40
@@ -53,21 +63,24 @@ class RunConfig:
     start_offset: float = 0.0
     # wall file; empty means the junction map shipped in darkmapper/data
     map_file: str = ""
-    # "arm", "ideal" (the arm robot with ideal sweeps, its settings in [arm]) or "snake"
+    # "arm", "ideal" (the arm robot with ideal sweeps, its settings in [arm]), "longarm" (its
+    # settings in [longarm]) or "snake"
     robot_type: str = "arm"
     robot: RobotConfig = field(default_factory=RobotConfig)
     arm: ArmConfig = field(default_factory=ArmConfig)
+    longarm: LongArmConfig = field(default_factory=LongArmConfig)
 
 
 def load(path: str | Path) -> RunConfig:
     data = tomllib.loads(Path(path).read_text())
     robot = RobotConfig(**data.pop("robot", {}))
     arm = ArmConfig(**data.pop("arm", {}))
+    longarm = LongArmConfig(**data.pop("longarm", {}))
     known = {f.name for f in fields(RunConfig)}
     unknown = set(data) - known
     if unknown:
         raise ValueError(f"unknown config keys: {sorted(unknown)}")
-    return RunConfig(**data, robot=robot, arm=arm)
+    return RunConfig(**data, robot=robot, arm=arm, longarm=longarm)
 
 
 def to_toml(cfg: RunConfig) -> str:
@@ -81,11 +94,10 @@ def to_toml(cfg: RunConfig) -> str:
         return repr(v)
 
     d = asdict(cfg)
-    robot = d.pop("robot")
-    arm = d.pop("arm")
+    tables = {name: d.pop(name) for name in ("robot", "arm", "longarm")}
     lines = [f"{k} = {value(v)}" for k, v in d.items()]
-    lines += ["", "[robot]"] + [f"{k} = {value(v)}" for k, v in robot.items()]
-    lines += ["", "[arm]"] + [f"{k} = {value(v)}" for k, v in arm.items()]
+    for name, table in tables.items():
+        lines += ["", f"[{name}]"] + [f"{k} = {value(v)}" for k, v in table.items()]
     return "\n".join(lines) + "\n"
 
 
