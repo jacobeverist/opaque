@@ -37,7 +37,7 @@ def _reach(a: float, num_links: int) -> list[list[float]]:
     return [[a] + [0.0] * k + [bend] * (num_links - 1 - k) for k in range(num_links)]
 
 
-def fan(direction: bool, step_deg: float = 15.0, num_links: int = 6) -> list[list[float]]:
+def fan(direction: bool, num_links: int, step_deg: float = 15.0) -> list[list[float]]:
     """Targets for both arms (front joints then back joints) for a sweep with the front arm
     (``direction`` True) or the back arm, -90 to 90 degrees from the arm's straight heading;
     the other arm stays straight. The arm reaches out at each heading until it settles or

@@ -48,7 +48,12 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     assert (tmp_path / "run.rrd").stat().st_size > 10_000
     # a hypothesis is copied when the map branches, which this run does not reach
     hyp = next(iter(navigator.mapGraph.mapAlgorithm.mapHyps.values()))
-    assert hyp.copy(1).paths.keys() == hyp.paths.keys()
+    child = hyp.copy(1)
+    assert child.paths.keys() == hyp.paths.keys()
+    assert child.shootIDs == hyp.shootIDs
+    particles = child.poseParticles["snapshots2"][0]
+    assert particles and all(p.mapStateID == 1 for p in particles)
+    assert all(p.mapStateID == hyp.hypothesisID for p in hyp.poseParticles["snapshots2"][0])
 
 
 @pytest.mark.slow

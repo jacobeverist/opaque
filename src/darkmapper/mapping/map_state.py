@@ -313,9 +313,7 @@ class MapState:
 
         newObj.poseParticles = deepcopy(self.poseParticles)
 
-        newObj.poseParticles["updateCount"]
-        particleDist2 = deepcopy(newObj.poseParticles["snapshots2"][0])
-        for part in particleDist2:
+        for part in newObj.poseParticles["snapshots2"][0]:
             part.mapStateID = hypothesisID
 
         newObj.parentParticle = self.hypothesisID
@@ -390,6 +388,14 @@ class MapState:
         newObj.subsumedTerms_L = deepcopy(self.subsumedTerms_L)
 
         newObj.branchDiverges = deepcopy(self.branchDiverges)
+        newObj.branchDivergeCount = deepcopy(self.branchDivergeCount)
+
+        newObj.shootIDs = self.shootIDs
+        newObj.currMaxIndex = self.currMaxIndex
+        newObj.isChanged = self.isChanged
+        newObj.isNoLocalize = self.isNoLocalize
+        newObj.isNotBranched = self.isNotBranched
+        newObj.mapOverlapSum = self.mapOverlapSum
 
         return newObj
 

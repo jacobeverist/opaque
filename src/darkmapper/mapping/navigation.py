@@ -82,9 +82,8 @@ def computeNavigationPath(mapState, startPose, endPose):
     if spliceIndex[0] < spliceIndex[1]:
         return splicedPaths[minSplicePathID]
     else:
-        path = splicedPaths[minSplicePathID]
-        path.reverse()
-        return path
+        # a reversed copy: the path is the cached splice in mapState.allSplices2
+        return splicedPaths[minSplicePathID][::-1]
 
 
 def computeEval(mapState):

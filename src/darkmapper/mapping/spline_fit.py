@@ -3,7 +3,6 @@ import random
 from collections import OrderedDict
 from copy import copy
 from math import ceil, cos, floor, sin, sqrt
-from random import gauss
 from typing import Any
 
 import numpy
@@ -18,8 +17,8 @@ from .functions import diffAngle
 
 logger = logging.getLogger(__name__)
 
-# The state of each fit by input: a fit seeds random with 0, so equal inputs give equal
-# fits. Instances of one input share their state, so precompute and getUniformSamples
+# The state of each fit by input: a fit draws from its own random.Random(0), so equal inputs
+# give equal fits. Instances of one input share their state, so precompute and getUniformSamples
 # run once per input. ponytail: LRU of 256 per process, raise it if misses show.
 _FITS: OrderedDict = OrderedDict()
 _FITS_MAX = 256
@@ -34,9 +33,8 @@ class SplineFit:
             self.__dict__ = state
             return
 
-        rState = random.getstate()
-
-        random.seed(0)
+        # its own generator, so the global one is untouched when a degenerate input raises
+        rng = random.Random(0)
 
         if len(points) <= 1:
             logger.debug("%s %s", "ERROR, not enough points", points)
@@ -105,8 +103,8 @@ class SplineFit:
 
         # perturb the points to prevent degeneracies
         for p in newP:
-            intArray[0].append(p[0] + gauss(0.0, 0.0001))
-            intArray[1].append(p[1] + gauss(0.0, 0.0001))
+            intArray[0].append(p[0] + rng.gauss(0.0, 0.0001))
+            intArray[1].append(p[1] + rng.gauss(0.0, 0.0001))
 
         # performing spline fit
         try:
@@ -121,8 +119,6 @@ class SplineFit:
         self.denseAngles = []
         self.denseTree: Any = None
         self.samples = {}
-
-        random.setstate(rState)
 
         _FITS[key] = self.__dict__
         if len(_FITS) > _FITS_MAX:

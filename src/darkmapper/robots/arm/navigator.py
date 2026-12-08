@@ -67,7 +67,7 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    yield from Sweep(arm, fan(face), sample, contact).run()
+    yield from Sweep(arm, fan(face, num_links=n), sample, contact).run()
     sample()
     return obs
 
