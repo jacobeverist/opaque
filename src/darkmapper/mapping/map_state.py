@@ -5,8 +5,6 @@ from copy import copy, deepcopy
 from math import isfinite, sqrt
 from typing import Any
 
-import pylab
-
 from darkmapper import fallbacks
 from darkmapper.errors import InvariantError
 from darkmapper.mapping import junctions as _junctions
@@ -18,9 +16,6 @@ from .legacy_pose import Pose
 from .skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
-
-
-pylab.ioff()
 
 
 # 1) probability that a path is the same as another path
@@ -226,19 +221,10 @@ class MapState:
         for _i in range(1000):
             self.colors.append((random.random(), random.random(), random.random()))
 
-        # plot counts
-        self.alphaPlotCount = 0
-        self.medialCount = 0
+        # counters
         self.topCount = 0
-        self.spliceCount = 0
         self.multiDepCount = 0
-        self.overlapPlotCount = 0
-        self.tempCount = 0
-        self.pathPlotCount = 0
-        self.pathPlotCount2 = 0
-        self.overlapPlotCount2 = 0
         self.medialSoupCount = 0
-        self.posePlotCount = 0
 
     def getNodePose(self, nodeID):
         return copy(self.nodePoses[nodeID])

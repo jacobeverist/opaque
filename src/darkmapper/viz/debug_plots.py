@@ -7,8 +7,10 @@ per-name counter, relative to the working directory (the run directory).
 
 import logging
 from collections import defaultdict
+from copy import deepcopy
 from typing import Any
 
+import matplotlib.pyplot as plt
 import numpy
 import pylab
 
@@ -466,3 +468,247 @@ def overlap_icp_gpu2(
     fig1.savefig(f"ICP_plot_{n1:06d}_{n2:06d}_{next_count('ICP_plot'):06d}.png")
     pylab.clf()
     pylab.figure(1)
+
+
+def plot_walls(walls, axes) -> None:
+    for wall in walls:
+        axes.plot([p[0] for p in wall], [p[1] for p in wall], linewidth=2, color="g", zorder=0)
+
+
+def path_and_hull(mapper, mapState):
+    # 1) plot the pose of local splines and postures
+    # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
+    # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
+    # 4) plot the trimmed path
+
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
+    fig.set_size_inches(16, 12)
+    fig.tight_layout(pad=4.0)
+
+    ax1.set_xlim(-10, 10)
+    ax1.set_aspect("equal")
+
+    poses = []
+    for i in range(mapper.poseData.numNodes):
+        poses.append(mapState.getNodePose(i))
+
+    for i in range(mapper.poseData.numNodes):
+        hull = mapper.poseData.nodes[i].aHull
+        currPose = mapState.getNodePose(i)
+
+        posture1 = mapper.poseData.nodes[i].correctedPosture
+
+        posture_trans = []
+        for p in posture1:
+            posture_trans.append(dispOffset(p, currPose))
+
+        hull_trans = []
+        for p in hull:
+            hull_trans.append(dispOffset(p, currPose))
+
+        xP = []
+        yP = []
+        for p in posture_trans:
+            xP.append(p[0])
+            yP.append(p[1])
+        ax1.plot(xP, yP, color="b")
+
+        xP = []
+        yP = []
+        for p in hull_trans:
+            xP.append(p[0])
+            yP.append(p[1])
+        ax2.plot(xP, yP, color="b")
+
+    xP = []
+    yP = []
+    for pose in poses:
+        xP.append(pose[0])
+        yP.append(pose[1])
+    ax1.scatter(xP, yP, color="k", linewidth=1, zorder=10)
+
+    ax1.set_title(f"{mapper.poseData.numNodes} Poses")
+    ax2.set_title(f"{mapper.poseData.numNodes} Poses")
+
+    # plot 3
+
+    pathIDs = mapState.getPathIDs()
+
+    allNodes = []
+    for k in pathIDs:
+        nodeSet = mapState.getNodes(k)
+        allNodes += list(nodeSet)
+
+    allNodes.sort()
+
+    highestNodeID = allNodes[-1] if allNodes else -1  # names the plot file only
+
+    # convert the controlPose to coordinates local to the parent frame
+    parentPathIDs = mapState.getParentHash()
+
+    # control state of maximum likelihood particle determine's location of shoot frame
+    controlPoses = mapState.getControlPoses()
+    globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
+
+    for k in pathIDs:
+        shootControlPose_G = globalControlPoses_G[k]
+        currFrame = Pose(shootControlPose_G)
+
+        for path in mapState.localLeaf2LeafPathJunctions[k]["longPaths"]:
+            xP = []
+            yP = []
+            for p in path:
+                p1 = currFrame.convertLocalToGlobal(p)
+                xP.append(p1[0])
+                yP.append(p1[1])
+
+            ax3.plot(xP, yP, color=mapper.colors[k], linewidth=4)
+
+        nodeSet = mapState.getNodes(k)
+
+        logger.debug("%s %s %s %s", "drawing pathID", k, "for nodes:", nodeSet)
+
+        xP = []
+        yP = []
+        for p in mapState.hulls[k]:
+            xP.append(p[0])
+            yP.append(p[1])
+
+        ax3.plot(xP, yP, color=mapper.colors[k], linewidth=1)
+
+    for k in pathIDs:
+        globJuncPose = mapState.getGlobalJunctionPose(k)
+        if globJuncPose is not None:
+            ax3.scatter(
+                [
+                    globJuncPose[0],
+                ],
+                [
+                    globJuncPose[1],
+                ],
+                color="k",
+                zorder=10,
+            )
+
+    plot_walls(mapper.walls, ax1)
+    plot_walls(mapper.walls, ax2)
+    plot_walls(mapper.walls, ax3)
+    plot_walls(mapper.walls, ax4)
+
+    ax1.set_title("Pose Robot Static Postures")
+    ax2.set_title("Pose Alpha Shapes")
+    ax3.set_title("Pose Union Medial Axes")
+    ax4.set_title("Trimmed Paths")
+
+    fig.suptitle(
+        f"paths: {mapState.getPathIDs()!r}, nodeID: {highestNodeID}",
+        fontsize=18,
+        y=0.99,
+    )
+    plt.savefig(f"quadPath_{highestNodeID:04d}_{mapState.hypothesisID:04d}.png")
+    plt.clf()
+    plt.close()
+
+
+def pose_particles(mapState) -> None:
+    """The particles' medial axes of the last stop's two nodes (red and blue), the control curves
+    of the branches (yellow), the mapped paths, landmarks, control poses and terminals, and the
+    nodes' medial axes at their mapped poses (black)."""
+    particleDist2 = mapState.poseParticles["snapshots2"][0]
+    allPathIDs = mapState.getPathIDs()
+
+    pylab.clf()
+
+    nodeID0, nodeID1 = mapState.poseData.stops[-1]  # ponytail: two sweeps per stop until N
+    medial0 = mapState.poseData.nodes[nodeID0].medialAxis
+    medial1 = mapState.poseData.nodes[nodeID1].medialAxis
+
+    for part in particleDist2:
+        poseOrigin0 = Pose(part.pose0)
+        xP = []
+        yP = []
+        for p in medial0:
+            p1 = poseOrigin0.convertLocalToGlobal(p)
+            xP.append(p1[0])
+            yP.append(p1[1])
+        pylab.plot(xP, yP, color="r", alpha=0.05, zorder=7)
+
+        controlPoses_L = {}
+        for pathID in allPathIDs:
+            controlPoses_L[pathID] = deepcopy(part.junctionData[pathID]["controlPose"])
+
+        controlPoses_G = computeGlobalControlPoses(controlPoses_L, mapState.getParentHash())
+
+        for pathID in allPathIDs:
+            if pathID != 0:
+                parentPathID = mapState.pathClasses[pathID]["parentID"]
+                currFrame = Pose(controlPoses_G[parentPathID])
+
+                xP = []
+                yP = []
+                for p in mapState.controlCurves[pathID]:
+                    p1 = currFrame.convertLocalToGlobal(p)
+                    xP.append(p1[0])
+                    yP.append(p1[1])
+
+                pylab.plot(xP, yP, color="y", alpha=0.9, zorder=13)
+
+        poseOrigin1 = Pose(part.pose1)
+        xP = []
+        yP = []
+        for p in medial1:
+            p1 = poseOrigin1.convertLocalToGlobal(p)
+            xP.append(p1[0])
+            yP.append(p1[1])
+        pylab.plot(xP, yP, color="b", alpha=0.05, zorder=7)
+
+    controlPoses_G = computeGlobalControlPoses(mapState.getControlPoses(), mapState.getParentHash())
+
+    for k, segs in mapState.globalSegments.items():
+        for seg in segs:
+            pylab.plot(
+                [p[0] for p in seg], [p[1] for p in seg], color=mapState.colors[k], linewidth=4
+            )
+
+    xP = []
+    yP = []
+    for pathID in allPathIDs:
+        currFrame = Pose(controlPoses_G[pathID])
+        for point_L, _pointThresh, _pointName in mapState.localLandmarks[pathID]:
+            point_G = currFrame.convertLocalToGlobal(point_L)
+            xP.append(point_G[0])
+            yP.append(point_G[1])
+
+    if len(xP) > 0:
+        pylab.scatter(xP, yP, color="k", linewidth=1, zorder=9, alpha=0.9)
+
+    xP = [controlPoses_G[pathID][0] for pathID in allPathIDs]
+    yP = [controlPoses_G[pathID][1] for pathID in allPathIDs]
+    if len(xP) > 0:
+        pylab.scatter(xP, yP, color="r", linewidth=1, zorder=10, alpha=0.9)
+
+    xP = []
+    yP = []
+    for pathID in allPathIDs:
+        for term in mapState.globalTerms[pathID]:
+            xP.append(term[0])
+            yP.append(term[1])
+    if len(xP) > 0:
+        pylab.scatter(xP, yP, color="g", linewidth=1, zorder=11, alpha=0.9)
+
+    for nodeID in (nodeID0, nodeID1):
+        poseOrigin = Pose(mapState.getNodePose(nodeID))
+        xP = []
+        yP = []
+        for p in mapState.poseData.nodes[nodeID].medialAxis:
+            p1 = poseOrigin.convertLocalToGlobal(p)
+            xP.append(p1[0])
+            yP.append(p1[1])
+        pylab.plot(xP, yP, color="k", zorder=10, linewidth=1)
+
+    hypID = mapState.hypothesisID
+    pylab.axis("equal")
+    pylab.title(f"nodeIDs {nodeID0} {nodeID1} hypID {hypID}")
+    nameStr = f"moveEstimate2_{hypID:04d}_{next_count('moveEstimate2', hypID):04d}.png"
+    pylab.savefig(nameStr)
+    logger.debug("saving %s", nameStr)

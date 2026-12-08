@@ -10,8 +10,6 @@ from itertools import product
 from math import fabs, floor, pi, sqrt
 from typing import Any
 
-import pylab
-
 from darkmapper import fallbacks
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
@@ -30,6 +28,7 @@ from darkmapper.mapping.pool import JobFailed
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
+from darkmapper.viz import debug_plots
 
 logger = logging.getLogger(__name__)
 
@@ -779,7 +778,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 )
             )
 
-            mapState.pathPlotCount2 += 1
             spliceCount += 1
 
         allSplicedPaths += thisSplicedPaths
@@ -1102,7 +1100,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     mapState.poseParticles["snapshots2"][0] = newParticleDist2
     numParticles = mapState.poseParticles["numParticles"]
 
-    drawPoseParticles(mapState)
+    if run_output.plots:
+        debug_plots.pose_particles(mapState)
 
     # now resample the particles
     particleDist2 = mapState.poseParticles["snapshots2"][0]
@@ -1210,199 +1209,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     mapState.poseParticles["updateCount"] = updateCount
     mapState.poseParticles["snapshots2"][0] = resampledParticles2
 
-    drawPoseParticles(mapState)
+    if run_output.plots:
+        debug_plots.pose_particles(mapState)
 
     return
-
-
-def drawPoseParticles(mapState):
-
-    if not run_output.plots:
-        return
-    particleDist2 = mapState.poseParticles["snapshots2"][0]
-
-    localPathSets = {}
-
-    allPathIDs = mapState.getPathIDs()
-    for pathID in allPathIDs:
-        if pathID != 0:
-            junctionDetails = mapState.localLeaf2LeafPathJunctions[pathID]
-
-            origJuncPose = copy(mapState.pathClasses[pathID]["globalJunctionPose"])
-            origJuncPose[2] = 0.0
-            Pose(origJuncPose)
-
-            localPathSegs = junctionDetails["localSegments"]
-
-            localPathSets[pathID] = localPathSegs
-
-    pylab.ioff()
-    logger.debug("%s", pylab.isinteractive())
-    pylab.clf()
-
-    nodeID0, nodeID1 = mapState.poseData.stops[-1]  # ponytail: two sweeps per stop until N
-    medial0 = mapState.poseData.nodes[nodeID0].medialAxis
-    medial1 = mapState.poseData.nodes[nodeID1].medialAxis
-
-    hypPointsX_0 = []
-    hypPointsY_0 = []
-    hypPointsX_1 = []
-    hypPointsY_1 = []
-    for part in particleDist2:
-        hypPose0 = part.pose0
-        hypPose1 = part.pose1
-        hypPointsX_0.append(hypPose0[0])
-        hypPointsY_0.append(hypPose0[1])
-        hypPointsX_1.append(hypPose1[0])
-        hypPointsY_1.append(hypPose1[1])
-
-        poseOrigin0 = Pose(hypPose0)
-
-        xP = []
-        yP = []
-        for p in medial0:
-            p1 = poseOrigin0.convertLocalToGlobal(p)
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        pylab.plot(xP, yP, color="r", alpha=0.05, zorder=7)
-
-        allPathIDs = mapState.getPathIDs()
-        branchPathIDs = copy(allPathIDs)
-        branchPathIDs.remove(0)
-        branchPathIDs.sort()
-
-        controlPoses_L = {}
-        for pathID in allPathIDs:
-            controlPoses_L[pathID] = deepcopy(part.junctionData[pathID]["controlPose"])
-
-        controlPoses_G = computeGlobalControlPoses(controlPoses_L, mapState.getParentHash())
-
-        junctionPoses = {}
-        for pathID in allPathIDs:
-            if pathID != 0:
-                junctionPoses[pathID] = mapState.pathClasses[pathID]["globalJunctionPose"]
-
-        for pathID in allPathIDs:
-            xP = []
-            yP = []
-
-            if pathID != 0:
-                parentPathID = mapState.pathClasses[pathID]["parentID"]
-                currFrame = Pose(controlPoses_G[parentPathID])
-
-                controlCurve = mapState.controlCurves[pathID]
-
-                for p in controlCurve:
-                    p1 = currFrame.convertLocalToGlobal(p)
-                    xP.append(p1[0])
-                    yP.append(p1[1])
-
-                pylab.plot(xP, yP, color="y", alpha=0.9, zorder=13)
-                # = getSkeletonPath(parentSkeleton, parentTerm1, parentTerm2)
-
-        xP = []
-        yP = []
-        for pathID in allPathIDs:
-            if pathID != 0:
-                modPose0 = deepcopy(controlPoses_G[pathID])
-                xP.append(modPose0[0])
-                yP.append(modPose0[1])
-
-        poseOrigin1 = Pose(hypPose1)
-
-        xP = []
-        yP = []
-        for p in medial1:
-            p1 = poseOrigin1.convertLocalToGlobal(p)
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        pylab.plot(xP, yP, color="b", alpha=0.05, zorder=7)
-
-    controlPoses_G = computeGlobalControlPoses(mapState.getControlPoses(), mapState.getParentHash())
-
-    for k, segs in mapState.globalSegments.items():
-        for seg in segs:
-            xP = []
-            yP = []
-            for p in seg:
-                xP.append(p[0])
-                yP.append(p[1])
-            pylab.plot(xP, yP, color=mapState.colors[k], linewidth=4)
-
-    xP = []
-    yP = []
-    for pathID in allPathIDs:
-        currFrame = Pose(controlPoses_G[pathID])
-        for point_L, _pointThresh, _pointName in mapState.localLandmarks[pathID]:
-            point_G = currFrame.convertLocalToGlobal(point_L)
-
-            xP.append(point_G[0])
-            yP.append(point_G[1])
-
-    if len(xP) > 0:
-        pylab.scatter(xP, yP, color="k", linewidth=1, zorder=9, alpha=0.9)
-
-    xP = []
-    yP = []
-    for pathID in allPathIDs:
-        pose_G = controlPoses_G[pathID]
-        xP.append(pose_G[0])
-        yP.append(pose_G[1])
-
-    if len(xP) > 0:
-        pylab.scatter(xP, yP, color="r", linewidth=1, zorder=10, alpha=0.9)
-
-    xP = []
-    yP = []
-    for pathID in allPathIDs:
-        terms = mapState.globalTerms[pathID]
-        for term in terms:
-            xP.append(term[0])
-            yP.append(term[1])
-
-    if len(xP) > 0:
-        pylab.scatter(xP, yP, color="g", linewidth=1, zorder=11, alpha=0.9)
-
-    junctionPoses = {}
-    for pathID in allPathIDs:
-        if pathID != 0:
-            junctionPoses[pathID] = mapState.pathClasses[pathID]["globalJunctionPose"]
-
-    pose0 = mapState.getNodePose(nodeID0)
-    pose1 = mapState.getNodePose(nodeID1)
-    medial0 = mapState.poseData.nodes[nodeID0].medialAxis
-    medial1 = mapState.poseData.nodes[nodeID1].medialAxis
-
-    poseOrigin0 = Pose(pose0)
-    poseOrigin1 = Pose(pose1)
-
-    xP = []
-    yP = []
-    for p in medial0:
-        p1 = poseOrigin0.convertLocalToGlobal(p)
-        xP.append(p1[0])
-        yP.append(p1[1])
-    pylab.plot(xP, yP, color="k", zorder=10, linewidth=1)
-
-    xP = []
-    yP = []
-    for p in medial1:
-        p1 = poseOrigin1.convertLocalToGlobal(p)
-        xP.append(p1[0])
-        yP.append(p1[1])
-    if run_output.plots:
-        pylab.plot(xP, yP, color="k", zorder=10, linewidth=1)
-
-        pylab.axis("equal")
-        pylab.title("nodeIDs %d %d hypID %d" % (nodeID0, nodeID1, mapState.hypothesisID))
-
-        pylab.savefig(
-            "moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount)
-        )
-    logger.debug(
-        "%s", "moveEstimate2_%04u_%04u.png" % (mapState.hypothesisID, mapState.posePlotCount)
-    )
-
-    mapState.posePlotCount += 1

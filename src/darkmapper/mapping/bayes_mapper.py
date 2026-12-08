@@ -2,12 +2,9 @@ import json
 import logging
 import random
 import time
-from copy import copy, deepcopy
+from copy import deepcopy
 from math import pi
-from typing import Any
 
-import matplotlib.pyplot as plt
-import pylab
 from numpy import matrix
 
 from darkmapper import fallbacks
@@ -15,18 +12,14 @@ from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError, NoSolutionError
 from darkmapper.estimation.pose_particles import (
     batchDisplaceParticles,
-    drawPoseParticles,
     localizePoseParticles,
 )
 from darkmapper.perception.io import to_plain
+from darkmapper.viz import debug_plots
 
-from . import icp_geometry
-from .functions import printStack
-from .legacy_pose import Pose
 from .map_process import addToPaths2
 from .map_state import MapState
 from .pose_data import SAVED_NAMES, PoseData, freeze, nodeData
-from .skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
 
@@ -76,14 +69,9 @@ class BayesMapper:
 
         self.shootIDs = 1
 
-        self.pathDrawCount = 0
-        self.pathPlotCount = 0
-        self.statePlotCount = 0
         self.trimCount = 0
         self.multiDepCount = 0
         self.profCount = 0
-
-        self.tempCount = 0
 
         self.colors = []
         self.colors.append([0, 0, 255])
@@ -170,7 +158,8 @@ class BayesMapper:
                 prevNodeIDs,
             )
 
-            drawPoseParticles(mapState)
+            if run_output.plots:
+                debug_plots.pose_particles(mapState)
             time2 = time.time()
             logger.debug("%s %s", "TIME displace =", time2 - time1)
 
@@ -183,7 +172,8 @@ class BayesMapper:
 
         time1 = time.time()
         self.shootIDs = addToPaths2(self.shootIDs, mapState, nodeID1, nodeID2)
-        drawPoseParticles(mapState)
+        if run_output.plots:
+            debug_plots.pose_particles(mapState)
         time2 = time.time()
         logger.debug("%s %s", "TIME addToPaths =", time2 - time1)
 
@@ -215,7 +205,8 @@ class BayesMapper:
                 if divergeCount >= 2:
                     mapState.mergePath(pathID)
                     mapState.generatePaths()
-                    drawPoseParticles(mapState)
+                    if run_output.plots:
+                        debug_plots.pose_particles(mapState)
                     break
             isSubsumed = False
             for val in list(mapState.branchDivergeCount.values()):
@@ -225,7 +216,8 @@ class BayesMapper:
         if fallbacks.strict():
             mapState.checkInvariants(nodeIDs)
 
-        self.drawPathAndHull2(mapState)
+        if run_output.plots:
+            debug_plots.path_and_hull(self, mapState)
 
     def saveState(self):
         """Write ``stateSave_<node>.json`` and ``mapStateSave_<id>_<node>.json`` into the cwd."""
@@ -269,211 +261,3 @@ class BayesMapper:
 
     def computeNavigationPath(self, startPose, endPose):
         return self.mapState.computeNavigationPath(startPose, endPose)
-
-    def plotEnv(self, axes: Any = 0):
-
-        if not run_output.plots:
-            return
-        walls = self.walls
-
-        if axes == 0:
-            for wall in walls:
-                xP = []
-                yP = []
-                for i in range(len(wall)):
-                    p = copy(wall[i])
-                    xP.append(p[0])
-                    yP.append(p[1])
-
-                pylab.plot(xP, yP, linewidth=2, color="g", zorder=0)
-
-        else:
-            for wall in walls:
-                xP = []
-                yP = []
-                for i in range(len(wall)):
-                    p = copy(wall[i])
-                    xP.append(p[0])
-                    yP.append(p[1])
-
-                axes.plot(xP, yP, linewidth=2, color="g", zorder=0)
-
-    def drawPathAndHull2(self, mapState):
-        # 1) plot the pose of local splines and postures
-        # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
-        # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
-        # 4) plot the trimmed path
-
-        if not run_output.plots:
-            return
-        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, sharex=True, sharey=True)
-        fig.set_size_inches(16, 12)
-        fig.tight_layout(pad=4.0)
-
-        ax1.set_xlim(-10, 10)
-        ax1.set_aspect("equal")
-
-        poses = []
-        for i in range(self.poseData.numNodes):
-            poses.append(mapState.getNodePose(i))
-
-        for i in range(self.poseData.numNodes):
-            hull = self.poseData.nodes[i].aHull
-            currPose = mapState.getNodePose(i)
-
-            Pose(currPose)
-            posture1 = self.poseData.nodes[i].correctedPosture
-
-            posture_trans = []
-            for p in posture1:
-                posture_trans.append(icp_geometry.dispOffset(p, currPose))
-
-            hull_trans = []
-            for p in hull:
-                hull_trans.append(icp_geometry.dispOffset(p, currPose))
-
-            xP = []
-            yP = []
-            for p in posture_trans:
-                xP.append(p[0])
-                yP.append(p[1])
-            ax1.plot(xP, yP, color="b")
-
-            xP = []
-            yP = []
-            for p in hull_trans:
-                xP.append(p[0])
-                yP.append(p[1])
-            ax2.plot(xP, yP, color="b")
-
-        xP = []
-        yP = []
-        for pose in poses:
-            xP.append(pose[0])
-            yP.append(pose[1])
-        ax1.scatter(xP, yP, color="k", linewidth=1, zorder=10)
-
-        ax1.set_title("%d Poses" % self.poseData.numNodes)
-        ax2.set_title("%d Poses" % self.poseData.numNodes)
-
-        # plot 3
-
-        pathIDs = mapState.getPathIDs()
-
-        allNodes = []
-        for k in pathIDs:
-            nodeSet = mapState.getNodes(k)
-            allNodes += copy(nodeSet)
-
-        allNodes.sort()
-
-        highestNodeID = allNodes[-1] if allNodes else -1  # names the plot file only
-
-        """
-
-		xP = []
-		yP = []
-		for p in vertices:
-			xP.append(p[0])
-			yP.append(p[1])
-		pylab.plot(xP,yP, color='r')
-
-		sizes = []
-		for path in longPaths:
-			sizes.append(len(path))
-
-		bufStr1 = ""
-		for dist in juncDists:
-			if dist != None:
-				bufStr1 += "%1.2f " % dist
-
-
-		bufStr2 = ""
-		for juncAngs in juncAngSet:
-			for angs in juncAngs:
-				if angs != None:
-					bufStr2 += "%1.2f %1.2f " % (angs[0],angs[1])
-
-		pylab.axis("equal")
-		pylab.title("Path %d %s %s %s" % (pathID, sizes,bufStr1,bufStr2))
-		pylab.savefig("medialOut2_%04u.png" % self.topCount)
-		print "saving medialOut2_%04u.png" % self.topCount
-		self.topCount += 1
-		"""
-
-        # convert the controlPose to coordinates local to the parent frame
-        parentPathIDs = mapState.getParentHash()
-
-        # control state of maximum likelihood particle determine's location of shoot frame
-        controlPoses = mapState.getControlPoses()
-        globalControlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
-
-        for k in pathIDs:
-            shootControlPose_G = globalControlPoses_G[k]
-            currFrame = Pose(shootControlPose_G)
-
-            for path in mapState.localLeaf2LeafPathJunctions[k]["longPaths"]:
-                xP = []
-                yP = []
-                for p in path:
-                    p1 = currFrame.convertLocalToGlobal(p)
-                    xP.append(p1[0])
-                    yP.append(p1[1])
-
-                ax3.plot(xP, yP, color=self.colors[k], linewidth=4)
-
-            nodeSet = mapState.getNodes(k)
-
-            logger.debug("%s %s %s %s", "drawing pathID", k, "for nodes:", nodeSet)
-
-            xP = []
-            yP = []
-            for p in mapState.hulls[k]:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            ax3.plot(xP, yP, color=self.colors[k], linewidth=1)
-
-        for k in pathIDs:
-            globJuncPose = mapState.getGlobalJunctionPose(k)
-            if globJuncPose is not None:
-                ax3.scatter(
-                    [
-                        globJuncPose[0],
-                    ],
-                    [
-                        globJuncPose[1],
-                    ],
-                    color="k",
-                    zorder=10,
-                )
-
-        self.plotEnv(ax1)
-        self.plotEnv(ax2)
-        self.plotEnv(ax3)
-        self.plotEnv(ax4)
-
-        logger.debug("%s %s", "quadPath:", self.pathDrawCount)
-        printStack()
-
-        if run_output.plots:
-            ax1.set_title("Pose Robot Static Postures")
-            ax2.set_title("Pose Alpha Shapes")
-            ax3.set_title("Pose Union Medial Axes")
-            ax4.set_title("Trimmed Paths")
-
-            fig.suptitle(
-                "paths: %s, nodeID: %d"
-                % (
-                    repr(mapState.getPathIDs()),
-                    highestNodeID,
-                ),
-                fontsize=18,
-                y=0.99,
-            )
-            plt.savefig("quadPath_%04u_%04u.png" % (highestNodeID, mapState.hypothesisID))
-
-        plt.clf()
-        plt.close()
-
-        self.pathDrawCount += 1
