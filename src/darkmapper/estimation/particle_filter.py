@@ -2,9 +2,8 @@ import logging
 import os
 import random
 from copy import deepcopy
-from math import fabs, pi, sqrt
-from operator import itemgetter
-from typing import Any
+from math import pi, sqrt
+from typing import Any, NamedTuple
 
 from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
@@ -14,7 +13,12 @@ from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.origins import selectLocalCommonOrigin
 from darkmapper.mapping.pool import map_jobs
-from darkmapper.mapping.splices import getCurveOverlap, getMultiDeparturePoint, orientPath
+from darkmapper.mapping.splices import (
+    Departure,
+    getCurveOverlap,
+    getMultiDeparturePoint,
+    orientPath,
+)
 from darkmapper.mapping.spline_fit import SplineFit
 
 ODOM_LOCALIZE_LIMIT = 0.05  # m; largest map fit correction of an odometry pose
@@ -33,9 +37,59 @@ def odom_guard(fit: list, odom: list) -> list:
 logger = logging.getLogger(__name__)
 
 
+class SpliceMove(NamedTuple):
+    """A node's fit to one splice in ``displaceParticle``."""
+
+    pose: Any
+    cost: float
+    matchCount: int
+    ang: float
+    departure: Departure
+    splice: Any
+    prob: float
+
+
+class DisplaceResult(NamedTuple):
+    """A particle's displaced pair of poses and their fit probabilities."""
+
+    particleIndex: int
+    pose0: Any
+    pose1: Any
+    prob0: float
+    prob1: float
+
+
+class NodeFit(NamedTuple):
+    """One node's fit to a splice in ``multiParticleFitSplice``."""
+
+    icpDist: float  # distance the fit moved the node from its initial pose
+    pose: Any
+    cost: float
+    matchCount: int
+    ang: float
+    u: float
+    departure: Departure
+    isExist: bool  # the node extends past either end of the splice
+
+
+class LocalizeResult(NamedTuple):
+    """A particle's fit of its node pair to one splice (``multiParticleFitSplice``)."""
+
+    particleIndex: int
+    fit0: NodeFit
+    fit1: NodeFit
+    utilVal: float
+    branchIndex: Any
+    spliceIndex: int
+    initPose0: Any
+    initPose1: Any
+    overlapSum: Any  # curve overlap with the previous pose, None without one
+    landmarkSum: float
+
+
 def _displace_job(job):
     """``job`` is the keyword arguments of ``displaceParticle``."""
-    return (job["particleIndex"],) + displaceParticle(**job)
+    return DisplaceResult(job["particleIndex"], *displaceParticle(**job))
 
 
 def batchDisplaceParticles(displaceJobs):
@@ -320,15 +374,10 @@ def displaceParticle(
         )
         multiDepCount += 1
 
-        # results1.append(result+(k,))
-        # (departurePoint1, angle1, isInterior1, isExist1, dist1,
-        # maxFront, departurePoint2, angle2, isInterior2, isExist2, dist2,
-        # maxBack, contigFrac, overlapSum, angDiff2 )
-
-        contigFrac_2 = result2[12]
-        contigFrac_3 = result3[12]
-        overlapSum2 = result2[13]
-        overlapSum3 = result3[13]
+        contigFrac_2 = result2.contigFrac
+        contigFrac_3 = result3.contigFrac
+        overlapSum2 = result2.overlapSum
+        overlapSum3 = result3.overlapSum
 
         angDiff2 = abs(diffAngle(pose2[2], resultPose2[2]))
         angDiff3 = abs(diffAngle(pose3[2], resultPose3[2]))
@@ -350,28 +399,24 @@ def displaceParticle(
         # NOTE:  added minimum threshold to angle difference
         # NOTE:  guess pose is now the inter-nodal estimate instead of path-based estimate
         if angDiff2 < 0.5:
-            # resultMoves2.append((resultPose2,lastCost2,matchCount2,fabs(currAng2))
-            # + result2)
             resultMoves2.append(
-                (resultPose2, lastCost2, matchCount2, fabs(0.0))
-                + result2
-                + (orientedSplicePath, newProb2)
+                SpliceMove(
+                    resultPose2, lastCost2, matchCount2, 0.0, result2, orientedSplicePath, newProb2
+                )
             )
         if angDiff3 < 0.5:
-            # resultMoves3.append((resultPose3,lastCost3,matchCount3,fabs(currAng3))
-            # + result3)
             resultMoves3.append(
-                (resultPose3, lastCost3, matchCount3, fabs(0.0))
-                + result3
-                + (orientedSplicePath, newProb3)
+                SpliceMove(
+                    resultPose3, lastCost3, matchCount3, 0.0, result3, orientedSplicePath, newProb3
+                )
             )
 
     # sort by angDiff follwed by contigFrac
-    resultMoves2 = sorted(resultMoves2, key=itemgetter(18))
-    resultMoves2 = sorted(resultMoves2, key=itemgetter(16), reverse=True)
+    resultMoves2 = sorted(resultMoves2, key=lambda m: m.departure.angDiff2)
+    resultMoves2 = sorted(resultMoves2, key=lambda m: m.departure.contigFrac, reverse=True)
 
-    resultMoves3 = sorted(resultMoves3, key=itemgetter(18))
-    resultMoves3 = sorted(resultMoves3, key=itemgetter(16), reverse=True)
+    resultMoves3 = sorted(resultMoves3, key=lambda m: m.departure.angDiff2)
+    resultMoves3 = sorted(resultMoves3, key=lambda m: m.departure.contigFrac, reverse=True)
 
     logger.debug("resultMoves2:")
     for res in resultMoves2:
@@ -386,18 +431,18 @@ def displaceParticle(
     # select the best pose for each node
     # record the splice used for the fit
     if len(resultMoves2) > 0:
-        currPose2 = resultMoves2[0][0]
-        currSplice2 = resultMoves2[0][19]
-        currProb2 = resultMoves2[0][20]
+        currPose2 = resultMoves2[0].pose
+        currSplice2 = resultMoves2[0].splice
+        currProb2 = resultMoves2[0].prob
 
     else:
         logger.debug("%s %s %s", "node", nodeID2, "not movePathed because no valid pose")
         currProb2 = 0.0
 
     if len(resultMoves3) > 0:
-        currPose3 = resultMoves3[0][0]
-        currSplice3 = resultMoves3[0][19]
-        currProb3 = resultMoves3[0][20]
+        currPose3 = resultMoves3[0].pose
+        currSplice3 = resultMoves3[0].splice
+        currProb3 = resultMoves3[0].prob
 
     else:
         logger.debug("%s %s %s", "node", nodeID, "not movePathed because no valid pose")
@@ -537,13 +582,13 @@ def multiParticleFitSplice(
     # resultArgs = ([0.0, 0.0],  0.0, False, False, 0.0, 0.0, [0.0, 0.0], 0.0, False, False,
     # 0.0, 0.0, 1.0, 0.0, 0.0)
 
-    isExist1_0 = resultArgs0[3]
-    isExist2_0 = resultArgs0[9]
-    contigFrac0 = resultArgs0[12]
+    isExist1_0 = resultArgs0.isExist1
+    isExist2_0 = resultArgs0.isExist2
+    contigFrac0 = resultArgs0.contigFrac
 
-    isExist1_1 = resultArgs1[3]
-    isExist2_1 = resultArgs1[9]
-    contigFrac1 = resultArgs1[12]
+    isExist1_1 = resultArgs1.isExist1
+    isExist2_1 = resultArgs1.isExist2
+    contigFrac1 = resultArgs1.contigFrac
 
     currPoseOrigin = Pose(resultPose0)
     prevPoseOrigin = Pose(prevPose0)
@@ -570,8 +615,6 @@ def multiParticleFitSplice(
     else:
         currSum = None
 
-    # departurePoint1, angle1, isInterior1, isExist1, dist1, maxFront, departurePoint2,
-    # angle2, isInterior2, isExist2, dist2, maxBack, contigFrac, overlapSum, angDiff2
     icpDist0 = sqrt((resultPose0[0] - initPose0[0]) ** 2 + (resultPose0[1] - initPose0[1]) ** 2)
     icpDist1 = sqrt((resultPose1[0] - initPose1[0]) ** 2 + (resultPose1[1] - initPose1[1]) ** 2)
 
@@ -641,14 +684,35 @@ def multiParticleFitSplice(
                 # else:
                 # 	poseSum += dist1*dist1
 
-    return (
-        (particleIndex, icpDist0, resultPose0, lastCost0, matchCount0, currAng0, currU0)
-        + resultArgs0
-        + (isExist1_0 or isExist2_0,)
-        + (icpDist1, resultPose1, lastCost1, matchCount1, currAng1, currU1)
-        + resultArgs1
-        + (isExist1_1 or isExist2_1,)
-        + (utilVal0, branchIndex, spliceIndex, initPose0, initPose1, currSum, poseSum)
+    return LocalizeResult(
+        particleIndex,
+        NodeFit(
+            icpDist0,
+            resultPose0,
+            lastCost0,
+            matchCount0,
+            currAng0,
+            currU0,
+            resultArgs0,
+            isExist1_0 or isExist2_0,
+        ),
+        NodeFit(
+            icpDist1,
+            resultPose1,
+            lastCost1,
+            matchCount1,
+            currAng1,
+            currU1,
+            resultArgs1,
+            isExist1_1 or isExist2_1,
+        ),
+        utilVal0,
+        branchIndex,
+        spliceIndex,
+        initPose0,
+        initPose1,
+        currSum,
+        poseSum,
     )
 
 

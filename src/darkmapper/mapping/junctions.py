@@ -144,25 +144,21 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
             thisArcDists[pathID] = arcDist
 
         jointBranchJobs.append(
-            (
-                localPathSegsByID,
-                localTermsByID,
-                mapState.localPaths,
-                localSkeletons,
-                thisControlPoses,
-                tipPoints,
-                junctionPoses,
-                mapState.localLandmarks,
-                parentPathIDs,
-                thisArcDists,
-                len(mapState.nodePoses) - 1,
-                mapState.hypothesisID,
+            dict(
+                localPathSegsByID=localPathSegsByID,
+                localTerms=localTermsByID,
+                localPaths=mapState.localPaths,
+                localSkeletons=localSkeletons,
+                controlPoses=thisControlPoses,
+                tipPoints=tipPoints,
+                junctionPoses=junctionPoses,
+                landmarks=mapState.localLandmarks,
+                parentPathIDs=parentPathIDs,
+                arcDists=thisArcDists,
+                numNodes=len(mapState.nodePoses) - 1,
+                hypothesisID=mapState.hypothesisID,
             )
         )
-        # jointBranchJobs.append((localPathSegsByID, localTermsByID,
-        # mapState.controlCurves, localSkeletons, thisControlPoses, tipPoints,
-        # junctionPoses, mapState.localLandmarks, parentPathIDs, thisArcDists,
-        # len(mapState.nodePoses)-1, mapState.hypothesisID ))
 
     logger.debug("%s %s", len(jointBranchJobs), "total branch jobs")
     jointResults = [r for r in batchJointBranch(jointBranchJobs) if not isinstance(r, JobFailed)]
