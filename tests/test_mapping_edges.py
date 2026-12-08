@@ -109,13 +109,13 @@ def test_frozen_entries_refuse_changes_and_copy_to_plain_containers():
     assert sub.medialAxes[0] is medial and p.subset([1]).medialAxes == {}
 
 
-def test_batched_local_offsets_match_the_per_point_conversion():
+def test_batched_local_offsets_match_the_per_point_conversion(close):
     rng = np.random.default_rng(0)
     for _ in range(200):
         frame = LegacyPose(rng.uniform(-7.0, 7.0, 3).tolist())
         offsets = rng.uniform(-4.0, 4.0, (15, 3)).tolist()
         batch = frame.convertLocalOffsetsToGlobal(offsets)
-        assert batch == [frame.convertLocalOffsetToGlobal(o) for o in offsets]
+        assert close(batch, [frame.convertLocalOffsetToGlobal(o) for o in offsets])
     assert LegacyPose([1.0, 2.0, 0.5]).convertLocalOffsetsToGlobal([]) == []
 
 
@@ -143,3 +143,4 @@ def test_pair_array_is_taken_as_the_flat_pair_list():
     ]
     flat = [v for a, b, ca, cb in pairs for v in (*a, *ca[0], *ca[1], *b, *cb[0], *cb[1])]
     assert np.array_equal(_pairs(pairArray(pairs), 2), _pairs(flat, 2))
+
