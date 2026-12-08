@@ -386,9 +386,6 @@ def makeMultiJunctionMedialOverlapConstraint(
 
         return [localOffset[0], localOffset[1], localOffset[2]]
 
-    poseData.aHulls[nodeID1]
-    poseData.aHulls[nodeID2]
-
     originProfile = Pose(estPose1)
     diffOffset = originProfile.convertGlobalPoseToLocal(estPose2)
 
@@ -783,9 +780,6 @@ def makeMedialOverlapConstraint(
 
     # print "recomputing hulls and medial axis"
     # compute the medial axis for each pose
-
-    poseData.correctedPostures[nodeID1]
-    poseData.correctedPostures[nodeID2]
 
     medial1 = poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]

@@ -701,9 +701,6 @@ class AdaptiveStep(Behavior):
 
     def doBackConcertina(self):
 
-        self.probeState["joints"]
-        self.probeState["cmdJoints"]
-
         self.transDone = False
 
         # compute the maximum error of the joints in the current peak

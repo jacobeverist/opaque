@@ -589,8 +589,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         for nodeID in nodeSet:
             logger.debug("%s %s %s", "pathID,nodeID", pathID, nodeID)
 
-            mapState.nodeLandmarks[pathID][nodeID]
-
             nodePose_L = mapState.pathClasses[pathID]["localNodePoses"][nodeID]
             Pose(nodePose_L)
 
@@ -694,7 +692,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 maxDist = maxTuple[kIndex]
 
                 # compute the rails of the branch point distribution
-                maxDist + mapState.DIV_LEN * floor(mapState.NUM_BRANCHES / 2.0)
                 arcLow = maxDist - mapState.DIV_LEN * floor(mapState.NUM_BRANCHES / 2.0)
 
                 # compute the sample points for the branch point distribution
@@ -944,8 +941,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             ):
                 logger.debug("reject because change in pose angle is too different")
                 isReject = True
-            else:
-                pass
 
             normLandmarkSum = 0.0
             normAngDiff = pi - fabs(diffAngle(initPose0[2], newPose0[2]))
@@ -1297,7 +1292,6 @@ def drawPoseParticles(mapState):
 
     if not run_output.plots:
         return
-    mapState.poseParticles["updateCount"]
     particleDist2 = mapState.poseParticles["snapshots2"][0]
 
     localPathSets = {}

@@ -88,7 +88,6 @@ def getInitSkeletonBranchPoint(
     for pathID in pathIDs:
         skel = localSkeletons[pathID]
         controlPose = globalControlPoses[pathID]
-        parentShootIDs[pathID]
 
         origControlOrigin = Pose(controlPose)
 

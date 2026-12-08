@@ -224,7 +224,6 @@ def computeAllSplices2(mapState, plotIter=False):
     for currK1 in range(len(currKeys)):
         pathID1 = currKeys[currK1]
         mapState.branchDivergeCount[pathID1] = 0
-        mapState.globalSegments[pathID1]
 
         terms_L = mapState.localTerms[pathID1]
 
@@ -297,7 +296,6 @@ def computeAllSplices2(mapState, plotIter=False):
             for termUUID, termData in prevTermsData.items():
                 termShootID = termData["frameID"]
                 prevTermPoint = termData["term_L"]
-                termData["isVisited"]
 
                 if termShootID in allPathIDs:
                     termFrame = Pose(controlPoses_G[termShootID])
@@ -621,7 +619,6 @@ def addNode(mapState, nodeID, pathID):
     else:
         logger.debug("%s %s %s %s", "node", nodeID, "already present in path", pathID)
 
-    mapState.poseParticles["updateCount"]
     particleDist = mapState.poseParticles["snapshots2"][0]
 
     for p in particleDist:
@@ -704,10 +701,6 @@ def mergePath(mapState, pathID):
     # if the root shoot, return after doing nothing
     if mergeTargetPathID is None:
         return
-
-    # reparent the direct children of the merged shoot
-    childPathIDs = mapState.getChildHash()
-    childPathIDs[pathID]
 
     nodeSet = deepcopy(mapState.pathClasses[pathID]["nodeSet"])
 
@@ -1005,7 +998,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     mapState.pathIDs += 1
     mapState.shootIDs += 1
 
-    mapState.poseParticles["updateCount"]
     particleDist2 = mapState.poseParticles["snapshots2"][0]
 
     # FIXME:  Full path spline instead of just relevant section.  Does this always work?

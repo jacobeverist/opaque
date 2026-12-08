@@ -123,13 +123,11 @@ def displaceParticle(
     estPose2 = initPose2
     estPose3 = initPose3
 
-    nodeID1 = prevNodeID1
     nodeID0 = prevNodeID0
 
     nodeID = nodeID3
 
     medial0 = poseData.medialAxes[nodeID0]
-    poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
     medial3 = poseData.medialAxes[nodeID3]
 
@@ -297,9 +295,6 @@ def displaceParticle(
 
         logger.debug("%s %s %s", "u0,u1:", u0, u1)
         logger.debug("%s %s", "len(distPoints):", len(currPathSpline.distPoints))
-
-        currPathSpline.distPoints[int(u0 * 1000)]
-        currPathSpline.distPoints[int(u1 * 1000)]
 
         # 3) step distance along the path in direction of travel
 
@@ -659,9 +654,6 @@ def multiParticleFitSplice(
         threshG = landmarks_G[i][1]
 
         if landmark0_G is not None:
-            if threshG > thresh0:
-                pass
-
             dist0 = sqrt((p1[0] - landmark0_G[0][0]) ** 2 + (p1[1] - landmark0_G[0][1]) ** 2)
             if dist0 < LANDMARK_THRESH:
                 poseSum += sqrt(dist0 * dist0 / (threshG * threshG + thresh0 * thresh0))
@@ -672,9 +664,6 @@ def multiParticleFitSplice(
                 # 	poseSum += dist0*dist0
 
         if landmark1_G is not None:
-            if threshG > thresh1:
-                pass
-
             dist1 = sqrt((p1[0] - landmark1_G[0][0]) ** 2 + (p1[1] - landmark1_G[0][1]) ** 2)
             if dist1 < LANDMARK_THRESH:
                 poseSum += sqrt(dist1 * dist1 / (threshG * threshG + thresh1 * thresh1))

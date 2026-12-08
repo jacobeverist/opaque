@@ -200,9 +200,6 @@ def computeJointBranch(
             thresh2 = landmarks_G[j][1]
             dist = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
-            if thresh2 > thresh1:
-                pass
-
             if dist < LANDMARK_THRESH:
                 distSum += sqrt(dist * dist / (thresh1 * thresh1 + thresh2 * thresh2))
 
@@ -361,7 +358,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
     for currK1 in range(len(currKeys)):
         pathID1 = currKeys[currK1]
         branchDivergeCount[pathID1] = 0
-        globalSegments[pathID1]
 
         terms_L = localTerms[pathID1]
 

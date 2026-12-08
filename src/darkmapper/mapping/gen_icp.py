@@ -187,8 +187,6 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
     for pair in match_pairs:
         a = pair[0]
         b = pair[1]
-        pair[2]
-        pair[3]
 
         ax = a[0]
         ay = a[1]

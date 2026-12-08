@@ -181,7 +181,6 @@ class BayesMapper:
                         particle = mapHyp.poseParticles["snapshots2"][0][k]
 
                         controlPoseDist = particle.junctionData[pathID]["controlPoseDist"]
-                        particle.junctionData[pathID]["branchPoseDist"]
 
                         logger.debug(
                             "%s %s %s %s %s",

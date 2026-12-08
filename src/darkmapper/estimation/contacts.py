@@ -573,8 +573,6 @@ class AverageContacts:
                         # self.createEdges(newNode)
 
         # save the gray map every 5 frames
-        if self.count % 100 == 0:
-            pass
 
     def setTimeThresh(self, thresh):
         self.timeThresh = thresh

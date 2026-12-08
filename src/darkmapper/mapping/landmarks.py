@@ -76,9 +76,6 @@ def computeConsistency(landmarks_G):
             p2 = landmarks_G[j][0]
             thresh2 = landmarks_G[j][1]
 
-            if thresh2 > thresh1:
-                pass
-
             dist0 = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
             if dist0 < LANDMARK_THRESH:

@@ -143,7 +143,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
             isAdded1 = False
             for result in resultSet1:
-                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
@@ -201,7 +200,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
             isAdded2 = False
             for result in resultSet2:
-                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
@@ -252,7 +250,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         for k in range(len(allSplices)):
             sPath = allSplices[k]
             path = sPath["skelPath"]
-            sPath["termPath"]
             memberShootIDs = sPath["memberShootIDs"]
 
             orientedSplice = orientPathLean(path, globalMedial1)

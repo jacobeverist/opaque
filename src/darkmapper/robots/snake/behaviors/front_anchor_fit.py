@@ -226,9 +226,6 @@ class FrontAnchorFit(Behavior):
             if candidates[min_i][3] >= maxU:
                 maxU = candidates[min_i][3]
 
-                if maxU == 1.0:
-                    pass
-
             originPose = newOrigin
 
             # 5. kinematically update the frame of reference for the next joint and go
@@ -396,9 +393,6 @@ class FrontAnchorFit(Behavior):
             # determine if we've reached the end of the curve
             if candidates[min_i][3] >= maxU:
                 maxU = candidates[min_i][3]
-
-                if maxU == 1.0:
-                    pass
 
             originPose = newOrigin
 

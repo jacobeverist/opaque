@@ -721,7 +721,6 @@ class PathStep(Behavior):
         self.count += 1
         isDone = False
 
-        self.probeState["joints"]
         torques = self.probeState["torques"]
 
         self.torques = []
@@ -896,8 +895,6 @@ class PathStep(Behavior):
             else:
                 for p in range(self.frontAnchorFit.lastJoint, self.numJoints):
                     joints[p] = joints2[p]
-
-        self.robotParam["segLength"]
 
         # Set the joints
         if self.refDone:

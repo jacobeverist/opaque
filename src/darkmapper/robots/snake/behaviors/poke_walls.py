@@ -125,8 +125,6 @@ class PokeWalls(Behavior):
             if self.curl.getSlipError() < 0.07:
                 # temporarily disabling the obstacle detection callback for speed
                 self.obstContact(self.direction)
-            else:
-                pass
 
             if self.topJoint > self.MAX:
                 self.reverse = True

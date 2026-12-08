@@ -122,7 +122,6 @@ class MapUser:
                 zorder=3,
             )
 
-        activeHypID = self.mapAlgorithm.activeHypID
         mapHyps = self.mapAlgorithm.mapHyps
 
         for _hypID, mapHyp in mapHyps.items():
@@ -137,9 +136,6 @@ class MapUser:
                         xP.append(p[0])
                         yP.append(p[1])
                     pylab.plot(xP, yP, color="g", linewidth=2, zorder=1)
-
-        if activeHypID is not None:
-            pass
 
         if run_output.plots:
             pylab.gca().invert_yaxis()
@@ -335,7 +331,6 @@ class MapUser:
         # - get GPAC of pose
         nodeID = self.numNodes - 1
 
-        self.mapAlgorithm.poseData.aHulls[nodeID]
         medial1 = self.mapAlgorithm.poseData.medialAxes[nodeID]
 
         estPose1 = self.mapAlgorithm.mapHyps[self.mapAlgorithm.activeHypID].getNodePose(nodeID)
