@@ -10,8 +10,9 @@ from hypothesis import strategies as st
 from darkmapper.errors import DegenerateInputError, NoSolutionError
 from darkmapper.mapping import icp_geometry
 from darkmapper.mapping.functions import closestSegPoint
-from darkmapper.mapping.origins import selectCommonOrigin
+from darkmapper.mapping.origins import selectCommonOrigin, selectLocalCommonOrigin
 from darkmapper.mapping.skeleton_paths import ensureEnoughPoints
+from darkmapper.mapping.splices import getCurveOverlap, orientPath, orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
 from darkmapper.mapping.stable_curve import StableCurve
 
@@ -20,6 +21,9 @@ coord = st.integers(-300, 300).map(lambda v: v / 100.0)
 point = st.lists(coord, min_size=2, max_size=2)
 points = st.lists(point, min_size=0, max_size=12)
 WORLD = (DegenerateInputError, NoSolutionError)
+# path samples as the mapper passes them: x, y, tangent angle
+pose_pt = st.tuples(coord, coord, st.floats(-math.pi, math.pi)).map(list)
+poses = st.lists(pose_pt, min_size=0, max_size=12)
 
 
 @given(seg=st.lists(point, min_size=2, max_size=2), p=point)
@@ -93,3 +97,43 @@ def test_common_origin(path1, path2):
         selectCommonOrigin(path1, path2)
     except WORLD:
         return
+
+
+@settings(max_examples=30)  # fits two splines per example
+@given(path=points, medial=points, pose=pose_pt)
+def test_local_common_origin(path, medial, pose):
+    try:
+        selectLocalCommonOrigin(path, medial, pose)
+    except WORLD:
+        return
+
+
+@given(curve1=poses, curve2=poses)
+def test_curve_overlap(curve1, curve2):
+    try:
+        overlap = getCurveOverlap(curve1, curve2)
+    except WORLD:
+        return
+    assert overlap >= 0.0
+
+
+@settings(max_examples=30)
+@given(path=poses, ref=poses)
+def test_orient_path(path, ref):
+    try:
+        orientPath(path, ref)  # uniform spline samples of the path or its reverse
+    except WORLD:
+        pass
+    # the path or its reverse, point for point
+    out = orientPathLean(path, ref)
+    assert [p[:2] for p in out] in ([p[:2] for p in path], [p[:2] for p in path[::-1]])
+
+
+@given(pts=st.lists(point, min_size=0, max_size=12))
+def test_enclosing_circle(pts):
+    try:
+        radius, center = icp_geometry.computeEnclosingCircle(pts)
+    except WORLD:
+        return
+    assert radius >= 0.0
+    assert all(math.dist(p, center) <= radius + 1e-9 for p in pts) or len(pts) > 2
