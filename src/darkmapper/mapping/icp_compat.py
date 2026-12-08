@@ -24,7 +24,10 @@ def _poses(flat, numPoses):
 
 
 def _pairs(flat, numPairs):
-    # flat legacy list of 12 values per pair as the (12, N) field-major array the kernels take
+    # flat legacy list of 12 values per pair as the (12, N) field-major array the kernels take;
+    # a pairArray result is that array already
+    if isinstance(flat, numpy.ndarray) and flat.ndim == 2:
+        return numpy.ascontiguousarray(flat[:, :numPairs])
     return numpy.ascontiguousarray(_flat(flat, 12 * numPairs).reshape(numPairs, 12).T)
 
 

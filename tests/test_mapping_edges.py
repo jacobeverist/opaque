@@ -12,6 +12,7 @@ from darkmapper.errors import DegenerateInputError
 from darkmapper.estimation.particle_filter import _displace_job
 from darkmapper.mapping import icp_geometry
 from darkmapper.mapping.bayes_mapper import BayesMapper
+from darkmapper.mapping.icp_compat import _pairs, pairArray
 from darkmapper.mapping.legacy_pose import Pose as LegacyPose
 from darkmapper.mapping.pose_data import FrozenError, FrozenList, PoseData, freeze
 from darkmapper.mapping.skeletons import computeSkeletonFromImage
@@ -116,3 +117,29 @@ def test_batched_local_offsets_match_the_per_point_conversion():
         batch = frame.convertLocalOffsetsToGlobal(offsets)
         assert batch == [frame.convertLocalOffsetToGlobal(o) for o in offsets]
     assert LegacyPose([1.0, 2.0, 0.5]).convertLocalOffsetsToGlobal([]) == []
+
+
+def test_closest_points_with_angle_match_the_per_point_search():
+    rng = np.random.default_rng(3)
+    for t in range(300):
+        # coarse coordinates in every third case make equal distances (first index wins)
+        scale = 0.25 if t % 3 == 0 else None
+        xy1 = rng.uniform(-3.0, 3.0, (rng.integers(0, 40), 2))
+        xy2 = rng.uniform(-3.0, 3.0, (rng.integers(1, 40), 2))
+        if scale:
+            xy1, xy2 = np.round(xy1 / scale) * scale, np.round(xy2 / scale) * scale
+        a = np.column_stack([xy1, rng.uniform(-9.0, 9.0, len(xy1))]).tolist()
+        b = np.column_stack([xy2, rng.uniform(-9.0, 9.0, len(xy2))]).tolist()
+        idx, dist = icp_geometry.closestPointsWithAngle(a, b, math.pi / 8)
+        for k, p in enumerate(b):
+            _, i, d = icp_geometry.findClosestPointWithAngle(a, p, math.pi / 8)
+            assert (idx[k], dist[k]) == (i, d)
+
+
+def test_pair_array_is_taken_as_the_flat_pair_list():
+    pairs = [
+        [[1.0, 2.0], [3.0, 4.0], [[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.6], [0.7, 0.8]]],
+        [[5.0, 6.0], [7.0, 8.0], [[1.1, 1.2], [1.3, 1.4]], [[1.5, 1.6], [1.7, 1.8]]],
+    ]
+    flat = [v for a, b, ca, cb in pairs for v in (*a, *ca[0], *ca[1], *b, *cb[0], *cb[1])]
+    assert np.array_equal(_pairs(pairArray(pairs), 2), _pairs(flat, 2))

@@ -54,7 +54,7 @@ from darkmapper import output as run_output
 
 from . import functions
 from . import icp_compat as nelminICP
-from .icp_compat import matchErrors, matchPairs, shapeCostC
+from .icp_compat import matchErrors, matchPairs, pairArray, shapeCostC
 from .icp_geometry import (
     addGPACVectorCovariance,
     closest_index,
@@ -815,25 +815,8 @@ def overlapICP_GPU2(
                     # covariance of the A point
                     match_pairs.append([points2[i_2], points1[i], C2, C1])
 
-        flatMatchPairs = []
-        for pair in match_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-            C1 = pair[2]
-            C2 = pair[3]
-
-            flatMatchPairs.append(p1[0])
-            flatMatchPairs.append(p1[1])
-            flatMatchPairs.append(C1[0][0])
-            flatMatchPairs.append(C1[0][1])
-            flatMatchPairs.append(C1[1][0])
-            flatMatchPairs.append(C1[1][1])
-            flatMatchPairs.append(p2[0])
-            flatMatchPairs.append(p2[1])
-            flatMatchPairs.append(C2[0][0])
-            flatMatchPairs.append(C2[0][1])
-            flatMatchPairs.append(C2[1][0])
-            flatMatchPairs.append(C2[1][1])
+        # the 12 fields of each pair (a, Ca, b, Cb) as the (12, N) array ICPmin takes
+        flatMatchPairs = pairArray(match_pairs)
         c_poses_1 = [item for sublist in poses_1 for item in sublist]
         c_poses_2 = [item for sublist in poses_2 for item in sublist]
         newParam, newCost = nelminICP.ICPmin(
@@ -1215,25 +1198,8 @@ def _global_icp2_iterate(
         offset_xy = np.column_stack((px * c - py * s + currPose[0], px * s + py * c + currPose[1]))
         match_pairs = matchPairs(localPathPoints, offset_xy, points, minMatchDist)
 
-        flatMatchPairs = []
-        for pair in match_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-            C1 = pair[2]
-            C2 = pair[3]
-
-            flatMatchPairs.append(p1[0])
-            flatMatchPairs.append(p1[1])
-            flatMatchPairs.append(C1[0][0])
-            flatMatchPairs.append(C1[0][1])
-            flatMatchPairs.append(C1[1][0])
-            flatMatchPairs.append(C1[1][1])
-            flatMatchPairs.append(p2[0])
-            flatMatchPairs.append(p2[1])
-            flatMatchPairs.append(C2[0][0])
-            flatMatchPairs.append(C2[0][1])
-            flatMatchPairs.append(C2[1][0])
-            flatMatchPairs.append(C2[1][1])
+        # the 12 fields of each pair (a, Ca, b, Cb) as the (12, N) array ICPmin takes
+        flatMatchPairs = pairArray(match_pairs)
 
         newParam, newCost = nelminICP.ICPmin(
             flatMatchPairs,
