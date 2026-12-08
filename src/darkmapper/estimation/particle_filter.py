@@ -105,10 +105,8 @@ def batchDisplaceParticles(displaceJobs):
 
 def displaceParticle(
     poseData,
-    partObj,
-    pathSplices2,
-    pathSplices3,
-    supportLine,
+    hypID,
+    splicePaths,
     nodeID2,
     nodeID3,
     prevNodeID0,
@@ -148,8 +146,6 @@ def displaceParticle(
     currPose3 = estPose3
     currProb2 = 0.0
     currProb3 = 0.0
-
-    splicePaths = pathSplices2 + pathSplices3
 
     odomDelta = poseData.odomDeltas.get(nodeID2)
     odomPose2 = None  # the odometry-displaced pose, when there is one
@@ -337,7 +333,7 @@ def displaceParticle(
             resultPose2,
             [],
             nodeID2,
-            hypID=partObj.mapStateID,
+            hypID=hypID,
             pathPlotCount=0,
             particleIndex=particleIndex,
             spliceIndex=spliceIndex,
@@ -351,7 +347,7 @@ def displaceParticle(
             resultPose3,
             [],
             nodeID,
-            hypID=partObj.mapStateID,
+            hypID=hypID,
             pathPlotCount=0,
             particleIndex=particleIndex,
             spliceIndex=spliceIndex,

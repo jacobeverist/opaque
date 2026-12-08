@@ -227,6 +227,9 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
     # a displacement job reads the entries of these four nodes only
     jobPoseData = mapState.poseData.subset([*prevNodeIDs, nodeID0, nodeID1])
 
+    # the splices are the same for every particle
+    splicePaths = [sPath["skelPath"] for sPath in mapState.getAllSplices2()]
+
     particleDist2 = mapState.poseParticles["snapshots2"][0]
     for particleIndex in range(len(particleDist2)):
         part = particleDist2[particleIndex]
@@ -241,23 +244,10 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
             prevPose0 = mapState.getNodePose(prevNodeIDs[0])
             prevPose1 = mapState.getNodePose(prevNodeIDs[1])
 
-        # this is a candidate replacement support curve
-
-        staticSplicedPaths0 = []
-        staticSplicedPaths1 = []
-        sPaths0 = mapState.getAllSplices2()
-        sPaths1 = mapState.getAllSplices2()
-        for sPath in sPaths0:
-            staticSplicedPaths0.append(sPath["skelPath"])
-        for sPath in sPaths1:
-            staticSplicedPaths1.append(sPath["skelPath"])
-        # staticSplicedPaths0, spliceTerms0, staticSplicePathIDs0 =
-        # staticSplicedPaths1, spliceTerms1, staticSplicePathIDs1 =
-
         batchJobs.append(
             dict(
                 poseData=jobPoseData,
-                partObj=part,
+                hypID=part.mapStateID,
                 particleIndex=particleIndex,
                 nodeID2=nodeID0,
                 nodeID3=nodeID1,
@@ -267,9 +257,7 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
                 prevPose1=prevPose1,
                 initPose2=hypPose0,
                 initPose3=hypPose1,
-                supportLine=[],
-                pathSplices2=staticSplicedPaths0,
-                pathSplices3=[],
+                splicePaths=splicePaths,
                 landmarks_G=candLandmarks_G,
                 landmarks_N=targetNodeLandmarks_N,
             )
