@@ -33,7 +33,8 @@ def _joint_branch_job(job):
 
 
 def batchJointBranch(branchJobs):
-    return map_jobs(_joint_branch_job, branchJobs)
+    """Results in job order; a ``JobFailed`` for a branch candidate that found no answer."""
+    return map_jobs(_joint_branch_job, branchJobs, failed_kind="branch_candidate")
 
 
 def computeJointBranch(

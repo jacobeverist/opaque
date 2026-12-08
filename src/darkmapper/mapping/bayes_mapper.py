@@ -2,7 +2,7 @@ import json
 import logging
 import random
 import time
-from copy import copy
+from copy import copy, deepcopy
 from math import pi, sqrt
 from typing import Any
 
@@ -10,7 +10,9 @@ import matplotlib.pyplot as plt
 import pylab
 from numpy import matrix
 
+from darkmapper import fallbacks
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError, NoSolutionError
 from darkmapper.estimation.pose_particles import (
     batchDisplaceParticles,
     drawPoseParticles,
@@ -28,6 +30,33 @@ from .pose_data import PoseData, freeze
 from .skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
+
+# what a pose step of a stop (particle displacement, localization) changes in a map hypothesis
+POSE_STEP_STATE = (
+    "poseParticles",
+    "nodePoses",
+    "nodeRawPoses",
+    "pathClasses",
+    "currMaxIndex",
+    "isNoLocalize",
+)
+
+
+def pose_step(mapHyp, nodeIDs, step, fn, *args):
+    """Run a pose step of a stop, ``fn(mapHyp, *args)``. If it finds no answer or its input is
+    degenerate, the stop keeps the poses it had before the step: the hypothesis's particles,
+    node poses and paths are restored (``stop_pose_kept``; strict mode raises). A bug is not
+    caught."""
+    saved = {name: deepcopy(getattr(mapHyp, name)) for name in POSE_STEP_STATE}
+    try:
+        fn(mapHyp, *args)
+    except (NoSolutionError, DegenerateInputError) as err:
+        fallbacks.fallback(
+            "stop_pose_kept", err, nodeIDs[0], f"{step} found no answer: poses from before it kept"
+        )
+        for name, value in saved.items():
+            setattr(mapHyp, name, value)
+        mapHyp.generatePaths()
 
 
 class BayesMapper:
@@ -185,7 +214,15 @@ class BayesMapper:
             # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT FROM THE PREVIOUS STOP
             for pID, currHyp in hypSet.items():
                 time1 = time.time()
-                batchDisplaceParticles(currHyp, nodeID1, nodeID2, prevNodeIDs)
+                pose_step(
+                    currHyp,
+                    nodeIDs,
+                    "displacement",
+                    batchDisplaceParticles,
+                    nodeID1,
+                    nodeID2,
+                    prevNodeIDs,
+                )
 
                 drawPoseParticles(currHyp)
                 time2 = time.time()
@@ -213,7 +250,15 @@ class BayesMapper:
         for pID, mapHyp in hypSet.items():
             time1 = time.time()
 
-            localizePoseParticles(mapHyp, nodeID1, nodeID2, prevNodeIDs)
+            pose_step(
+                mapHyp,
+                nodeIDs,
+                "localization",
+                localizePoseParticles,
+                nodeID1,
+                nodeID2,
+                prevNodeIDs,
+            )
 
             time2 = time.time()
 

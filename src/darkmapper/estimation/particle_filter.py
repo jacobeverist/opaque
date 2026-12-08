@@ -39,7 +39,8 @@ def _displace_job(job):
 
 
 def batchDisplaceParticles(displaceJobs):
-    return map_jobs(_displace_job, displaceJobs)
+    """Results in job order; a ``JobFailed`` for a particle whose displacement found no answer."""
+    return map_jobs(_displace_job, displaceJobs, failed_kind="particle_displacement")
 
 
 def displaceParticle(
@@ -445,7 +446,8 @@ def _localize_job(job):
 
 
 def batchLocalizeParticle(localizeJobs):
-    return map_jobs(_localize_job, localizeJobs)
+    """Results in job order; a ``JobFailed`` for a splice fit that found no answer."""
+    return map_jobs(_localize_job, localizeJobs, failed_kind="particle_localization")
 
 
 def multiParticleFitSplice(
