@@ -1,0 +1,76 @@
+"""The arm's motions (``Sweep``, ``DriveTo``) as skills (``darkmapper.skills``), for the arm and
+long-link robots and the ideal robot's drive."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+
+from darkmapper.robots.arm.behaviors import DriveTo, Sweep
+from darkmapper.skills import Check, Outcome, Skill
+
+
+def _finite(arm: Any) -> Check:
+    def check() -> str | None:
+        if not np.isfinite(arm.arm_angles()).all():
+            return "arm angles not finite"
+        if not np.isfinite(arm.odometry()).all():
+            return "odometry not finite"
+        return None
+
+    return check
+
+
+def _stop_base(arm: Any) -> Callable[[], None]:
+    return lambda: arm.set_base_velocity(0.0, 0.0, 0.0)
+
+
+def sweep(
+    arm: Any,
+    targets: list[list[float]],
+    on_sample: Callable[[], None],
+    on_contact: Callable[[], None],
+) -> Skill:
+    """``Sweep`` as a skill. Precondition: one or more targets, one angle per arm joint."""
+    n = arm.params.num_joints
+
+    def pre() -> str | None:
+        if not targets:
+            return "no targets"
+        if any(len(t) != n for t in targets):
+            return f"a target without {n} angles"
+        return None
+
+    return Skill(
+        "sweep",
+        lambda: Sweep(arm, targets, on_sample, on_contact),
+        success=[Outcome.DONE],
+        pre=pre,
+        invariant=_finite(arm),
+        halt=_stop_base(arm),
+    )
+
+
+def drive_to(
+    arm: Any, goal: tuple[float, float], est_pose: Callable[[], list[float]], **kw: Any
+) -> Skill:
+    """``DriveTo`` as a skill: ``SUCCESS`` when it reaches the goal, ``FAILURE`` (outcome
+    ``STALLED`` or ``TIMEOUT``) when blocked. Precondition: a finite goal and pose estimate."""
+
+    def pre() -> str | None:
+        if not np.isfinite(goal).all():
+            return f"goal {goal} not finite"
+        if not np.isfinite(est_pose()).all():
+            return "pose estimate not finite"
+        return None
+
+    return Skill(
+        "drive_to",
+        lambda: DriveTo(arm, goal, est_pose, **kw),
+        success=[Outcome.REACHED],
+        pre=pre,
+        invariant=_finite(arm),
+        halt=_stop_base(arm),
+    )

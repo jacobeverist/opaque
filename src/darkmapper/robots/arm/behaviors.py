@@ -9,19 +9,19 @@ snake's ``Behavior`` base class describes a joint chain the arm does not have.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Callable, Iterator
 from typing import Any
 
 import numpy as np
 
+from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
 from darkmapper.sim.robot import FRAME_DT
+from darkmapper.skills import Outcome
 
-CONTACT_ERROR = 0.3  # rad of joint error that counts as a contact
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
-STALL_SPEED = 0.002  # rad per frame; slower joints count as stopped
-STALL_FRAMES = 5  # frames stopped with a joint error above CONTACT_ERROR: a contact
 DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
 
 
@@ -53,9 +53,10 @@ def fan(direction: bool, num_links: int, step_deg: float = 15.0) -> list[list[fl
 
 class Sweep:
     """Move the arm through ``targets``. A target ends when the arm settles, when it stops with a
-    joint error above ``CONTACT_ERROR`` (a contact; ``on_contact`` is called once for it) or
-    after ``MAX_FRAMES``.
-    ``on_sample`` is called every ``SAMPLE_EVERY`` frames, to add the footprint to a node."""
+    joint error above ``detectors.CONTACT_ERROR`` (a contact, from ``JointContactDetector``;
+    ``on_contact`` is called once for it) or after ``MAX_FRAMES``; ``ends`` counts the targets
+    by ``Outcome``. ``on_sample`` is called every ``SAMPLE_EVERY`` frames, to add the footprint
+    to a node."""
 
     def __init__(
         self,
@@ -71,8 +72,10 @@ class Sweep:
         self.index = 0
         self.frames = 0
         self.contacts = 0
-        self._prev = np.asarray(arm.arm_angles(), dtype=float)
-        self._stalled = 0
+        self.ends: Counter[Outcome] = Counter()
+        self.outcome: Outcome | None = None
+        self.last_end: Outcome | None = None  # how the last target ended
+        self.detector = JointContactDetector(arm.arm_angles())
         arm.set_base_velocity(0.0, 0.0, 0.0)
         if targets:
             arm.set_arm_targets(targets[0])
@@ -81,23 +84,27 @@ class Sweep:
         while self.index < len(self.targets):
             yield
             self._after_step()
+        self.outcome = Outcome.DONE
 
     def _after_step(self) -> None:
         self.frames += 1
         if self.frames % SAMPLE_EVERY == 0:
             self.on_sample()
         err = self.arm.arm_errors()
-        angles = np.asarray(self.arm.arm_angles(), dtype=float)
-        moving = np.abs(angles - self._prev).max() > STALL_SPEED
-        self._prev = angles
-        # a contact is a joint error left once the arm has stopped; while it moves toward a
-        # new target the error is tracking lag
-        self._stalled = 0 if moving or err.max() <= CONTACT_ERROR else self._stalled + 1
-        contact = self._stalled >= STALL_FRAMES
+        contact = self.detector.update(self.arm.arm_angles(), err)
         if contact:
             self.contacts += 1
             self.on_contact()
-        if contact or err.max() < SETTLE_ERROR or self.frames >= MAX_FRAMES:
+            end = Outcome.CONTACT
+        elif err.max() < SETTLE_ERROR:
+            end = Outcome.SETTLED
+        elif self.frames >= MAX_FRAMES:
+            end = Outcome.TIMEOUT
+        else:
+            end = None
+        if end is not None:
+            self.ends[end] += 1
+            self.last_end = end
             self.index += 1
             self.frames = 0
             if self.index < len(self.targets):
@@ -109,7 +116,8 @@ class DriveTo:
     holding its yaw or turning it toward ``heading`` (gradually: a straight 0.9 m arm cannot
     turn round in a tube). ``est_pose`` returns
     the base's estimated (x, y, yaw). Ends at the goal (``reached``) or when the base stalls
-    against a wall (``blocked``)."""
+    against a wall (``blocked``, ``BaseStallDetector``) or takes too long (``blocked``);
+    ``outcome`` says which."""
 
     def __init__(
         self,
@@ -129,7 +137,8 @@ class DriveTo:
         self.heading = est_pose()[2] if heading is None else heading
         self.reached = False
         self.blocked = False
-        self._stalled = 0
+        self.outcome: Outcome | None = None
+        self.detector = BaseStallDetector()
         self._frames = 0
         x, y, _ = est_pose()
         dist = math.hypot(goal[0] - x, goal[1] - y)
@@ -145,6 +154,7 @@ class DriveTo:
             dist = math.hypot(dx, dy)
             if dist < self.tol:
                 self.reached = True
+                self.outcome = Outcome.REACHED
                 self.arm.set_base_velocity(0.0, 0.0, 0.0)
                 return
             c, s = math.cos(yaw), math.sin(yaw)
@@ -153,8 +163,9 @@ class DriveTo:
             self.arm.set_base_velocity(v * (c * dx + s * dy), v * (-s * dx + c * dy), wz)
             yield
             self._frames += 1
-            self._stalled = self._stalled + 1 if self.arm.base_speed() < 0.01 else 0
-            if (self._frames > 30 and self._stalled > 30) or self._frames > self._max_frames:
+            stalled = self.detector.update(self.arm.base_speed())
+            if stalled or self._frames > self._max_frames:
                 self.blocked = True
+                self.outcome = Outcome.STALLED if stalled else Outcome.TIMEOUT
                 self.arm.set_base_velocity(0.0, 0.0, 0.0)
                 return

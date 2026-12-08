@@ -242,6 +242,19 @@ class MuJoCoArm:
         v = self.data.qvel[self._base_v]
         return float(math.hypot(v[0], v[1]))
 
+    def link_wall_contacts(self) -> set[int]:
+        """Indices of the arm links touching a wall; evaluation only (labels for the contact
+        detector, ``tools/contact_pr.py``)."""
+        m, d = self.model, self.data
+        link = {int(b): i for i, b in enumerate(self._links)}
+        touching = set()
+        for c in d.contact[: d.ncon]:
+            b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            for b, other in ((b1, c.geom2), (b2, c.geom1)):
+                if b in link and m.geom_contype[other] == 1:
+                    touching.add(link[b])
+        return touching
+
     def link_poses(self) -> np.ndarray:
         """Actual (x, y, heading) of each link's joint."""
         pos = self.data.xpos[self._links]

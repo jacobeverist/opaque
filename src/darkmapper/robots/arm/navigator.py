@@ -16,8 +16,10 @@ import numpy as np
 
 from darkmapper.explore import explore
 from darkmapper.robot import GroundTruth, MoveResult, Observation
-from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
+from darkmapper.robots.arm import skills
+from darkmapper.robots.arm.behaviors import fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
+from darkmapper.skills import Outcome, run
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +69,9 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    yield from Sweep(arm, fan(face, num_links=n), sample, contact).run()
+    skill = skills.sweep(arm, fan(face, num_links=n), sample, contact)
+    yield from run(skill)
+    logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
     sample()
     return obs
 
@@ -110,7 +114,7 @@ class ArmNavigator:
         x, y, yaw = self.body.est_base_pose()
         if path is None or dest is None:
             goal = (x + STEP * math.cos(yaw), y + STEP * math.sin(yaw))
-            drive = DriveTo(self.arm, goal, self.body.est_base_pose)
+            drive = skills.drive_to(self.arm, goal, self.body.est_base_pose)
         else:
             pts = np.asarray(path, dtype=float)[:, :2]
             if np.hypot(*(pts[0] - dest[:2])) < np.hypot(*(pts[-1] - dest[:2])):
@@ -121,7 +125,8 @@ class ArmNavigator:
                 (tangent, back), key=lambda h: abs((h - yaw + math.pi) % (2 * math.pi) - math.pi)
             )
             goal = (float(point[0]), float(point[1]))
-            drive = DriveTo(self.arm, goal, self.body.est_base_pose, heading=heading)
-        yield from drive.run()
-        logger.info("drive to %s, blocked %s", goal, drive.blocked)
-        return MoveResult(blocked=drive.blocked, travel_dir=True)
+            drive = skills.drive_to(self.arm, goal, self.body.est_base_pose, heading=heading)
+        yield from run(drive)
+        assert drive.outcome is not None
+        logger.info("drive to %s: %s", goal, drive.outcome.value)
+        return MoveResult(blocked=drive.outcome is not Outcome.REACHED, travel_dir=True)
