@@ -110,6 +110,7 @@ class Robot(Protocol):
     truth: Any  # a GroundTruth
     faces: list[bool]  # sweeps per stop, in order; the first is the anchor and must be True
     mapGraph: Any  # the MapUser, set by explore
+    tree: Any  # the exploration tree (py_trees), set by explore
 
     def start(self) -> Iterator[None]:
         """Settle and start the pose estimate; the map frame is the estimate at the end."""

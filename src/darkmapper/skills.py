@@ -19,6 +19,12 @@ depend on the machine.
 
 The skills of each robot: ``darkmapper.robots.arm.skills`` (arm, longarm; the ideal robot's
 drive) and ``darkmapper.robots.snake.skills``.
+
+Nested skills: a motion can run skills of its own (``run``), as the exploration tree's leaves
+(``darkmapper.explore``) run the robot's sweeps and drives. ``run`` adds such a skill to the
+``children`` of the skill whose motion runs it, for the duration of that skill's run, so the
+tree's display (``py_trees.display``) and ``iterate()`` show what is running inside a leaf.
+The parent does not tick them; ``run`` does.
 """
 
 from __future__ import annotations
@@ -34,6 +40,9 @@ from py_trees.common import Status
 from darkmapper.errors import InvariantError
 
 logger = logging.getLogger(__name__)
+
+# the skills whose motion is advancing, innermost last: the parent of a skill ``run`` starts
+_running: list[Skill] = []
 
 Check = Callable[[], str | None]
 
@@ -91,6 +100,7 @@ class Skill(py_trees.behaviour.Behaviour):
 
     def initialise(self) -> None:
         self.motion, self._run, self.outcome = None, None, None
+        self.children = []  # the skills the previous run of the motion ran
 
     def update(self) -> Status:
         if self._run is None:
@@ -104,10 +114,13 @@ class Skill(py_trees.behaviour.Behaviour):
             return self._end(Outcome.INVARIANT_VIOLATED, reason)
         else:
             run = self._run
+        _running.append(self)
         try:
             next(run)
         except StopIteration:
             return self._end(self.motion.outcome, "")
+        finally:
+            _running.pop()
         return Status.RUNNING
 
     def terminate(self, new_status: Status) -> None:
@@ -136,7 +149,10 @@ def tick(root: py_trees.behaviour.Behaviour) -> Iterator[None]:
 
 def run(skill: Skill) -> Iterator[None]:
     """Tick ``skill`` to its end, one simulator step per yield; ``InvariantError`` when its
-    contract fails."""
+    contract fails. Inside another skill's motion, ``skill`` becomes one of its children."""
+    if _running:
+        skill.parent = _running[-1]
+        _running[-1].children.append(skill)
     yield from tick(skill)
     if skill.outcome in BROKEN:
         raise InvariantError(f"{skill.name}: {skill.feedback_message}")

@@ -69,7 +69,9 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    skill = skills.sweep(arm, fan(face, num_links=n), sample, contact)
+    skill = skills.sweep(
+        arm, fan(face, num_links=n), sample, contact, name="sweep front" if face else "sweep back"
+    )
     yield from run(skill)
     logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
     sample()
@@ -89,6 +91,7 @@ class ArmNavigator:
         self.cfg = cfg
         self.faces = list((cfg.arm if arm_cfg is None else arm_cfg).faces)
         self.mapGraph: Any = None
+        self.tree: Any = None
 
     def frames(self) -> Iterator[np.ndarray]:
         """One simulator step per item: the control up to the step, the step, then the joint

@@ -52,6 +52,7 @@ class SnakeNavigator:
         self.numJoints = self.robotParam["numJoints"]
         self.faces = [True, False]
         self.mapGraph: Any = None
+        self.tree: Any = None
 
         # the probe has not moved yet: its placement defines the estimator's frame
         self.insertionPose = probe.getActualJointPose(19)
