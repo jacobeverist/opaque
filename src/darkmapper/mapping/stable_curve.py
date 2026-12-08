@@ -7,6 +7,7 @@ import scipy
 import scipy.interpolate
 from numpy import linspace
 
+from darkmapper.errors import InvariantError
 from darkmapper.geometry.pca import principal_axes
 
 from .legacy_pose import Pose
@@ -43,15 +44,8 @@ class StableCurve:
 
         # perturb the points to prevent degeneracies
         for p in newP:
-            try:
-                intArray[0].append(p[0] + gauss(0.0, 0.0001))
-            except Exception:
-                intArray[0].append(p[0])
-
-            try:
-                intArray[1].append(p[1] + gauss(0.0, 0.0001))
-            except Exception:
-                intArray[1].append(p[1])
+            intArray[0].append(p[0] + gauss(0.0, 0.0001))
+            intArray[1].append(p[1] + gauss(0.0, 0.0001))
 
         foreArray = [[], []]
         backArray = [[], []]
@@ -91,14 +85,10 @@ class StableCurve:
         # NOTE:  seems to create opposing colinear vectors if data is colinear, not
         # orthogonal vectors
 
-        try:
-            loadings = principal_axes(cov_a)
-
-        except Exception:
-            raise
+        loadings = principal_axes(cov_a)
 
         if len(loadings) < 2:
-            raise RuntimeError("horizontalizePosture: len(loadings) < 2")
+            raise InvariantError("horizontalizePosture: len(loadings) < 2")
 
         highVarVec = loadings[0]
         lowVarVec = loadings[1]

@@ -8,6 +8,7 @@ import numpy
 import pylab
 
 from darkmapper import output as run_output
+from darkmapper.errors import InvariantError
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.geometry.pose import Pose as GeoPose
 
@@ -303,7 +304,7 @@ class MapUser:
             for _hypID, mapHyp in mapHyps.items():
                 return mapHyp
 
-        raise RuntimeError("getMaxHyp: unexpected state")
+        raise InvariantError("getMaxHyp: unexpected state")
 
     def getMaxPose(self):
 

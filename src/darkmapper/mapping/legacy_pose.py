@@ -37,7 +37,7 @@ class Pose:
                     self.vecAng = -self.vecAng
             else:
                 self.vecAng = 0.0
-        except Exception:
+        except ValueError:  # acos/asin domain from rounding
             logger.debug(
                 "%s %s %s %s", "Pose angle fail, dist =", self.dist, "estPose =", self.estPose
             )

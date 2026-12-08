@@ -3,6 +3,7 @@ from copy import copy
 from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any
 
+from darkmapper.errors import InvariantError
 from darkmapper.geometry.chain import ChainFrames
 from darkmapper.robots.snake.snake_probe import MuJoCoSnakeProbe
 
@@ -176,12 +177,12 @@ class MuJoCoProbe:
     def getServo(self, index):
         if index < self.numSegs:
             return self.sim_snake.getServo(index)
-        raise RuntimeError("getServo: unexpected state")
+        raise InvariantError("getServo: unexpected state")
 
     def getServoCmd(self, index):
         if index < self.numSegs:
             return self.sim_snake.getServoCmd(index)
-        raise RuntimeError("getServoCmd: unexpected state")
+        raise InvariantError("getServoCmd: unexpected state")
 
     def setJointTorque(self, i, torque):
         self.sim_snake.setJointTorque(i, torque)
@@ -315,7 +316,7 @@ class MuJoCoProbe:
                 "%s %s %s %s %s", "Received joint", originJoint, "and", targetJoint, "with pose"
             )
             logger.debug("%s %s %s", originPose[0], originPose[1], originPose[2])
-            raise RuntimeError(
+            raise InvariantError(
                 "getJointWRTJointPose: originJoint >= self.numSegs - 1 or targetJoint >= self.numSegs or originJoint < 0 or (targetJoint < -1)"
             )
 

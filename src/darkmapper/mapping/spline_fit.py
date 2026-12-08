@@ -11,6 +11,7 @@ from numpy import append, array
 from scipy.spatial import KDTree
 
 from darkmapper import output as run_output
+from darkmapper.errors import DegenerateInputError, InvariantError
 
 from .functions import diffAngle
 
@@ -26,7 +27,10 @@ class SplineFit:
 
         if len(points) <= 1:
             logger.debug("%s %s", "ERROR, not enough points", points)
-            raise RuntimeError("__init__: len(points) <= 1")
+            raise DegenerateInputError("__init__: len(points) <= 1")
+        if all(p[0] == points[0][0] and p[1] == points[0][1] for p in points):
+            # the subdivision below would loop forever on a curve of zero length
+            raise DegenerateInputError(f"SplineFit: {len(points)} coincident points")
 
         if len(points) <= 5:
             logger.debug("%s %s", "SplineFit received points:", points)
@@ -88,23 +92,15 @@ class SplineFit:
 
         # perturb the points to prevent degeneracies
         for p in newP:
-            try:
-                intArray[0].append(p[0] + gauss(0.0, 0.0001))
-            except Exception:
-                intArray[0].append(p[0])
-
-            try:
-                intArray[1].append(p[1] + gauss(0.0, 0.0001))
-            except Exception:
-                intArray[1].append(p[1])
+            intArray[0].append(p[0] + gauss(0.0, 0.0001))
+            intArray[1].append(p[1] + gauss(0.0, 0.0001))
 
         # performing spline fit
         try:
             self.tck, self.u = scipy.interpolate.splprep(intArray, s=self.smoothNess, k=self.kp)
-        except Exception:
+        except (ValueError, TypeError) as err:  # too few or coincident points for the fit
             logger.debug("%s %s", "points:", points)
-            logger.debug("%s %s", "intArray:", intArray)
-            raise
+            raise DegenerateInputError(f"spline fit of {len(newP)} points: {err}") from err
 
         # precomputed points
         self.densePoints = []
@@ -267,6 +263,7 @@ class SplineFit:
                     bestDiff = 1e100
                     bestIndex = int(startU * 1000.0)
                     initDist = self.distPoints[bestIndex]
+                    currDist = 0.0
 
                     logger.debug("%s %s %s", "bestIndex, initDist =", bestIndex, initDist)
 
@@ -381,6 +378,7 @@ class SplineFit:
 
         lo = 0
         hi = len(self.distPoints)
+        mid = 0
 
         while lo < hi:
             mid = (lo + hi) // 2
@@ -479,7 +477,7 @@ class SplineFit:
 
         if u1 < 0.0 or u1 > 1.0:
             logger.debug("%s %s", "ERROR: u =", u1)
-            raise RuntimeError("getUVector: u1 < 0.0 or u1 > 1.0")
+            raise InvariantError("getUVector: u1 < 0.0 or u1 > 1.0")
 
         iterVal = 1.0 - iter
         if u1 >= iterVal:
@@ -489,18 +487,12 @@ class SplineFit:
         # 	print "u1 not changed", u1
 
         unew1 = [u1]
-        newPoint1 = scipy.interpolate.splev(unew1, self.tck)
+        point1 = numpy.asarray(scipy.interpolate.splev(unew1, self.tck))
         unew2 = [u1 + iter]
-        newPoint2 = scipy.interpolate.splev(unew2, self.tck)
+        point2 = numpy.asarray(scipy.interpolate.splev(unew2, self.tck))
 
-        try:
-            newPoint1 = [newPoint1[0][0], newPoint1[1][0]]
-        except Exception:
-            pass
-        try:
-            newPoint2 = [newPoint2[0][0], newPoint2[1][0]]
-        except Exception:
-            pass
+        newPoint1 = [point1[0][0], point1[1][0]]
+        newPoint2 = [point2[0][0], point2[1][0]]
 
         # tangent vector
         vec = [newPoint2[0] - newPoint1[0], newPoint2[1] - newPoint1[1]]
@@ -543,22 +535,17 @@ class SplineFit:
     def getU(self, u):
         if u < 0.0 or u > 1.0:
             logger.debug("%s %s", "ERROR: u =", u)
-            raise RuntimeError("getU: u < 0.0 or u > 1.0")
+            raise InvariantError("getU: u < 0.0 or u > 1.0")
 
         unew = [u]
         newPoint = scipy.interpolate.splev(unew, self.tck)
-        try:
-            newPoint = [newPoint[0][0], newPoint[1][0]]
-        except Exception:
-            pass
-
-        return newPoint
+        return [newPoint[0][0], newPoint[1][0]]
 
     def getUSet(self, u_set):
         for u in u_set:
             if u < 0.0 or u > 1.0:
                 logger.debug("%s %s", "ERROR: u =", u)
-                raise RuntimeError("getUSet: u < 0.0 or u > 1.0")
+                raise InvariantError("getUSet: u < 0.0 or u > 1.0")
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
         # zip the points together
@@ -573,7 +560,7 @@ class SplineFit:
         for u in u_set:
             if u < 0.0 or u > 1.0:
                 logger.debug("%s %s", "ERROR: u =", u)
-                raise RuntimeError("getUVecSet: u < 0.0 or u > 1.0")
+                raise InvariantError("getUVecSet: u < 0.0 or u > 1.0")
 
         newPoints = scipy.interpolate.splev(u_set, self.tck)
 
@@ -582,8 +569,8 @@ class SplineFit:
         iter = 0.01
         u = numpy.asarray(u_set, dtype=float)
         u = numpy.where(u > 1.0 - iter, u - iter, u)
-        x1, y1 = scipy.interpolate.splev(u, self.tck)
-        x2, y2 = scipy.interpolate.splev(u + iter, self.tck)
+        x1, y1 = numpy.asarray(scipy.interpolate.splev(u, self.tck))
+        x2, y2 = numpy.asarray(scipy.interpolate.splev(u + iter, self.tck))
         dx = x2 - x1
         dy = y2 - y1
         mag = numpy.sqrt(dx**2 + dy**2)

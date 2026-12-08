@@ -6,6 +6,7 @@ from math import acos, floor, pi, sqrt
 import numpy
 from PIL import Image
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.polygons import alpha_shape
 from darkmapper.geometry.skeleton import skeleton_image
 
@@ -52,7 +53,7 @@ def findClosestPoint(a_trans, b):
     if minPoint is not None:
         return minPoint, min_i, minDist
     else:
-        raise RuntimeError("findClosestPoint: not (minPoint is not None)")
+        raise DegenerateInputError("findClosestPoint: not (minPoint is not None)")
 
 
 def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
@@ -273,11 +274,8 @@ def closestSegPoint(seg, tPoint):
 
         return b, resultP
 
-    except Exception:
-        # find the point on a segment that is closest to "tPoint"
-        logger.debug("%s %s %s %s", "failed finding closest point of seg", seg, "to tPoint", tPoint)
-
-        raise
+    except ZeroDivisionError as err:
+        raise DegenerateInputError(f"closestSegPoint: zero-length segment {seg}") from err
 
 
 def doAlpha(radius, points):

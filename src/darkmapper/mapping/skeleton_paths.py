@@ -5,6 +5,7 @@ from copy import copy
 from math import floor, sqrt
 from typing import Any
 
+from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry import graph
 
 from .constants import SPLICE_DIST, VAR_WIDTH
@@ -224,11 +225,13 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
     return spliceSkeleton
 
 
-def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
+def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5) -> list[list[float]]:
 
+    # a repeated point is a zero-length step: no direction to subdivide along
+    newPath2 = [p for i, p in enumerate(newPath2) if i == 0 or p[:2] != newPath2[i - 1][:2]]
     if len(newPath2) < 2:
         logger.debug("%s %s %s", len(newPath2), "not enough points to expand with", newPath2)
-        raise RuntimeError("ensureEnoughPoints: len(newPath2) < 2")
+        raise DegenerateInputError("ensureEnoughPoints: len(newPath2) < 2")
 
     max_spacing = 0.08
     newPath3 = []
@@ -254,6 +257,8 @@ def ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5):
                 numCount = int(floor(dist / max_spacing))
 
                 for j in range(1, numCount + 1):
+                    if j * max_spacing >= dist - 1e-9:
+                        break  # p1 itself, appended below
                     newP = [j * max_spacing * vec[0] + p0[0], j * max_spacing * vec[1] + p0[1]]
                     newPath3.append(newP)
 

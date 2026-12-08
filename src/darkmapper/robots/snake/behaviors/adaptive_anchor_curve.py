@@ -6,6 +6,7 @@ import pylab
 from numpy import arange
 
 from darkmapper import output as run_output
+from darkmapper.errors import InvariantError, NoSolutionError
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ class AdaptiveAnchorCurve:
                 p2 = self.controlA["p2"]
                 return [x_samp, p2[1]]
             else:
-                raise RuntimeError("computeX: not (x_samp < self.ampSpacing + self.segLength)")
+                raise NoSolutionError("computeX: not (x_samp < self.ampSpacing + self.segLength)")
 
         # point is on the anchor curve
         adapAmp = self.peakAmp[0]
@@ -184,7 +185,7 @@ class AdaptiveAnchorCurve:
 
         else:
             logger.debug("points not in expected configuration")
-            raise RuntimeError("findClosestPoint: not (point[0] >= p2[0])")
+            raise InvariantError("findClosestPoint: not (point[0] >= p2[0])")
 
         min = 0.0
         pnt = []

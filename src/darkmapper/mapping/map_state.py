@@ -7,6 +7,7 @@ from typing import Any
 
 import pylab
 
+from darkmapper import fallbacks
 from darkmapper.mapping import junctions as _junctions
 from darkmapper.mapping import navigation as _navigation
 from darkmapper.mapping import paths as _paths
@@ -451,7 +452,7 @@ class MapState:
 
         try:
             globJuncPose = self.pathClasses[pathID]["globalJunctionPose"]
-        except Exception:
+        except KeyError:  # not set yet: from the branch node
             branchNodeID = self.pathClasses[pathID]["branchNodeID"]
 
             if branchNodeID is None:
@@ -548,12 +549,11 @@ class MapState:
 
     def pathTermVisited(self, termID):
 
-        try:
-            self.pathTermsVisited[termID]
-        except Exception:
-            pass
-        else:
+        if termID in self.pathTermsVisited:
             self.pathTermsVisited[termID] = True
+        else:
+            # the path ends were renumbered (generatePaths) since the destination was chosen
+            fallbacks.event("unknown_path_term", detail=f"path end {termID} not in the map")
 
             self.pathTermsData[termID]["isVisited"] = True
 

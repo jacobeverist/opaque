@@ -32,7 +32,7 @@ def test_video_recorder(tmp_path: Path) -> None:
     m = MuJoCoSnake(walls=WALLS)
     try:
         rec = VideoRecorder(m, tmp_path / "run.gif", every=4, size=(120, 160))
-    except Exception as exc:  # no OpenGL context (e.g. CI without EGL/OSMesa)
+    except Exception as exc:  # noqa: BLE001  no OpenGL context; the error type varies by backend
         pytest.skip(f"offscreen rendering unavailable: {exc}")
     m.set_joint_targets(np.radians([30.0 * math.sin(i * 0.4) for i in range(39)]))
     for _ in range(20):

@@ -3,6 +3,7 @@ from math import fabs
 from operator import itemgetter
 
 from darkmapper import output as run_output
+from darkmapper.errors import InvariantError
 from darkmapper.estimation.pose_particles import initializePoseParticles
 
 from .functions import diffAngle
@@ -485,7 +486,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             dirFlag = 1
         else:
             logger.debug("%s %s", isFront1, isFront2)
-            raise RuntimeError("checkForeBranch2: not (not isFront1 and isFront2)")
+            raise InvariantError("checkForeBranch2: not (not isFront1 and isFront2)")
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
         sF2 = poseData.spatialFeatures[nodeID2][0]
@@ -752,7 +753,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             dirFlag = 0
         else:
             logger.debug("%s %s", isFront1, isFront2)
-            raise RuntimeError("checkBackBranch2: not (not isFront1 and isFront2)")
+            raise InvariantError("checkBackBranch2: not (not isFront1 and isFront2)")
 
         sF1 = poseData.spatialFeatures[nodeID1][0]
         sF2 = poseData.spatialFeatures[nodeID2][0]

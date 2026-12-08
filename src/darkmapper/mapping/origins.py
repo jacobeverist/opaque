@@ -4,6 +4,8 @@ import logging
 import math
 from operator import itemgetter
 
+from darkmapper.errors import DegenerateInputError
+
 from .legacy_pose import Pose
 from .skeleton_paths import (
     computePathAngleVariance,
@@ -52,7 +54,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
                 minDist = dist
                 minJ = j
 
-        if True:
+        if minJ >= 0:  # a match inside the end margins (none when a curve is too short)
             allPairs.append(
                 (
                     i,
@@ -77,7 +79,7 @@ def selectCommonOrigin(globalPath1, globalPath2):
                 minDist = dist
                 minI = i
 
-        if True:
+        if minI >= 0:  # a match inside the end margins (none when a curve is too short)
             allPairs.append(
                 (
                     minI,
@@ -94,6 +96,9 @@ def selectCommonOrigin(globalPath1, globalPath2):
     allPairs = list(set(allPairs))
 
     # sorty by match distance
+    if not allPairs:
+        raise DegenerateInputError("selectCommonOrigin: curves too short to match")
+
     allPairs = sorted(allPairs, key=itemgetter(2))
 
     maxDistThresh = allPairs[-1][2]
@@ -104,9 +109,6 @@ def selectCommonOrigin(globalPath1, globalPath2):
         maxDistThresh = minDistThresh
 
     logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
-
-    if len(allPairs) == 0:
-        raise RuntimeError("selectCommonOrigin: len(allPairs) == 0")
 
     originU2 = 0.5
     originU1 = 0.5
@@ -193,7 +195,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 minDist = dist
                 minJ = j
 
-        if True:
+        if minJ >= 0:  # a match inside the end margins (none when a curve is too short)
             allPairs.append(
                 (
                     i,
@@ -218,7 +220,7 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                 minDist = dist
                 minI = i
 
-        if True:
+        if minI >= 0:  # a match inside the end margins (none when a curve is too short)
             allPairs.append(
                 (
                     minI,
@@ -234,6 +236,9 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     # remove duplicates
     allPairs = list(set(allPairs))
 
+    if not allPairs:
+        raise DegenerateInputError("selectLocalCommonOrigin: curves too short to match")
+
     allPairs = sorted(allPairs, key=itemgetter(2))
 
     maxDistThresh = allPairs[-1][2]
@@ -244,9 +249,6 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
         maxDistThresh = minDistThresh
 
     logger.debug("%s %s %s", "minDistThresh,maxDistThresh =", allPairs[0][2], allPairs[-1][2])
-
-    if len(allPairs) == 0:
-        raise RuntimeError("selectLocalCommonOrigin: len(allPairs) == 0")
 
     originU2 = 0.5
     originU1 = 0.5

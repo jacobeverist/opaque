@@ -7,6 +7,8 @@ import pylab
 from numpy import array
 from scipy.spatial import KDTree
 
+from darkmapper import fallbacks
+from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
 from darkmapper.geometry import graph
 
 from . import icp_geometry
@@ -430,7 +432,7 @@ def getSkeletonBranchPoint(
                 plotIter=plotIter,
                 hypothesisID=hypothesisID,
                 numNodes=nodeID,
-                pathID=arcDist,
+                pathID=int(arcDist),
             )
             logger.debug(
                 "%s %s %s %s %s %s %s",
@@ -445,6 +447,8 @@ def getSkeletonBranchPoint(
 
             # dist = sqrt((branchPose_G[0]-globalJunctionPose[0])**2 +
             # (branchPose_G[1]-globalJunctionPose[1])**2)
+            if tipDist is None:
+                raise InvariantError("trimBranch: departure without a tip distance")
             dist = tipDist
 
             if dist < minDist:
@@ -463,15 +467,19 @@ def getSkeletonBranchPoint(
                         plotIter=plotIter,
                         hypothesisID=hypothesisID,
                         numNodes=nodeID,
-                        pathID=arcDist,
+                        pathID=int(arcDist),
                     )
                     logger.debug("%s %s %s %s", "returned", k, frontNoDiverge, backNoDiverge)
                     minIsNoDiverge = frontNoDiverge and backNoDiverge
-                except Exception:
+                except (DegenerateInputError, NoSolutionError) as err:
+                    fallbacks.fallback(
+                        "branch_divergence", err, nodeID, "taking the branch as not diverging"
+                    )
                     minIsNoDiverge = True
 
-        except Exception:
-            branchPose_G = None
+        except (DegenerateInputError, NoSolutionError) as err:
+            # this segment has no departure point; the others may
+            logger.debug("segment %s: no departure (%s)", k, err)
 
     logger.debug(
         "%s %s %s %s %s %s %s",
@@ -485,7 +493,7 @@ def getSkeletonBranchPoint(
     )
 
     if minBranchPose is None:
-        raise RuntimeError("getSkeletonBranchPoint: minBranchPose is None")
+        raise NoSolutionError("getSkeletonBranchPoint: minBranchPose is None")
 
     return minBranchPose, minIsNoDiverge, minDist, minTipPoint_G
 
@@ -532,7 +540,8 @@ def trimBranch(
             nodeID=nodeID,
             arcDist=arcDist,
         )
-    except Exception:
+    except (DegenerateInputError, NoSolutionError) as err:
+        fallbacks.fallback("branch_point", err, nodeID, "retrying with any departure angle")
         branchPose_G, isNoDiverge, tipDist, branchTipPoint_G = getSkeletonBranchPoint(
             oldTipPoint_G,
             oldBranchPose_G,

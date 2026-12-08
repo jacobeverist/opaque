@@ -15,11 +15,11 @@ import pylab
 
 from darkmapper import fallbacks
 from darkmapper import output as run_output
-from darkmapper.errors import DegenerateInputError
+from darkmapper.errors import DegenerateInputError, InvariantError
 from darkmapper.estimation.particle_filter import (
-    ODOM_LOCALIZE_LIMIT,
     Particle,
     batchLocalizeParticle,
+    odom_guard,
 )
 from darkmapper.estimation.particle_filter import batchDisplaceParticles as batchDisplaceJobs
 from darkmapper.mapping.constants import JOINT_DIST
@@ -636,7 +636,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
 
         splices_G = branchResult["splices_G"]
         for splice in splices_G:
-            maxSplicedPaths.append((arcTuple, normLandmark, splice, None, candLandmarks_G))
+            maxSplicedPaths.append((maxTuple, normLandmark, splice, None, candLandmarks_G))
 
     for particleIndex in range(len(particleDist2)):
         # probDist = []
@@ -740,8 +740,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 exemptNodes=[nodeID0, nodeID1],
             )
 
-            logger.debug("%s %s", len(splices_G), "splices")
             splices_G = branchResult["splices_G"]
+            logger.debug("%s %s", len(splices_G), "splices")
             for splice in splices_G:
                 # thisSplicedPaths.append((arcTuple,
                 # normMatchCount*normLandmark, splice, None, []))
@@ -1012,7 +1012,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 int(isInterior2_1),
                 branchIndex,
                 poseLandmarkSum,
-                len(landmarks_G),
+                len(allSplicedPaths[spliceIndex][4]),
                 normAngDiff,
             )
 
@@ -1045,10 +1045,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     filteredParticles = []
     probResults = {}
     for res in sortedResults:
-        try:
-            probResults[res[0]]
-        except Exception:
-            probResults[res[0]] = []
+        probResults.setdefault(res[0], [])
 
         utilVal = res[45]
         probResults[res[0]].append(utilVal)
@@ -1129,9 +1126,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         if nodeID0 in mapState.poseData.odomDeltas:
             # the medial fit does not fix the position along a featureless tube: a fit far from
             # the odometry-displaced pose keeps that pose
-            shift = sqrt((newPose0[0] - initPose0[0]) ** 2 + (newPose0[1] - initPose0[1]) ** 2)
-            if shift > ODOM_LOCALIZE_LIMIT:
-                newPose0 = initPose0
+            newPose0 = odom_guard(newPose0, initPose0)
             newPose1 = newPose0  # the pair's nodes were taken at one base pose
 
         particleObj = particleDist2[particleIndex].copy()
@@ -1246,7 +1241,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         mapState.generatePaths()
 
     else:
-        raise RuntimeError(f"no maximum particle: {probParticles}")
+        raise InvariantError(f"no maximum particle: {probParticles}")
 
     # FIXME:  do we really do nothing here when we tie for maximum?
 

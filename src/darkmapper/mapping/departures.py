@@ -8,7 +8,7 @@ from numpy import array
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 
 from darkmapper import output as run_output
-from darkmapper.errors import DegenerateInputError
+from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
 
 from . import icp_geometry
 from .functions import (
@@ -32,7 +32,7 @@ def getSoupDivergence(
     # return exception if we receive an invalid path
     if len(path2) == 0:
         logger.debug("path2 has zero length")
-        raise RuntimeError("getSoupDivergence: len(path2) == 0")
+        raise DegenerateInputError("getSoupDivergence: len(path2) == 0")
 
     pointSoupTree = cKDTree(array(pointSoup))
 
@@ -210,7 +210,7 @@ def getSimpleSoupDeparture(
     # return exception if we receive an invalid path
     if len(path2) == 0:
         logger.debug("path2 has zero length")
-        raise RuntimeError("getSimpleSoupDeparture: len(path2) == 0")
+        raise DegenerateInputError("getSimpleSoupDeparture: len(path2) == 0")
 
     pointSoupTree = cKDTree(array(pointSoup))
 
@@ -404,7 +404,7 @@ def getSimpleSoupDeparture(
         return backPose, backNoDiverge, None, pathPoints2[-1]
 
     # no suitable answer, exception
-    raise RuntimeError("getSimpleSoupDeparture: unexpected state")
+    raise NoSolutionError("getSimpleSoupDeparture: unexpected state")
 
     # DEAD CODE
     if juncDist1 < juncDist2:
@@ -425,7 +425,7 @@ def getSimpleSoupDeparture(
             return frontPose
 
     # no suitable answer, exception
-    raise RuntimeError("getSimpleSoupDeparture: unexpected state")
+    raise InvariantError("getSimpleSoupDeparture: unexpected state")
 
 
 def getClosestPairs(pathPoints2, pathPoints1):
