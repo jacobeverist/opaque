@@ -53,7 +53,7 @@ class RunConfig:
     start_offset: float = 0.0
     # wall file; empty means the junction map shipped in darkmapper/data
     map_file: str = ""
-    # "snake" or "arm"
+    # "arm", "ideal" (the arm robot with ideal sweeps, its settings in [arm]) or "snake"
     robot_type: str = "arm"
     robot: RobotConfig = field(default_factory=RobotConfig)
     arm: ArmConfig = field(default_factory=ArmConfig)

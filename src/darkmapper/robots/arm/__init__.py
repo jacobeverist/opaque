@@ -11,6 +11,14 @@ from darkmapper import config as cfg_mod
 
 def build(cfg: Any) -> Any:
     from darkmapper.robots.arm.navigator import ArmNavigator
+
+    arm, walls = make_arm(cfg)
+    return ArmNavigator(arm, walls, cfg)
+
+
+def make_arm(cfg: Any) -> tuple[Any, list]:
+    """The ``MuJoCoArm`` of ``cfg.arm`` at its start pose in the walls of ``cfg.map_file``, and
+    the walls; the ideal-sensor robot (``darkmapper.robots.ideal``) uses it too."""
     from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 
     a = cfg.arm
@@ -27,5 +35,4 @@ def build(cfg: Any) -> Any:
     walls = cfg_mod.load_walls(cfg.map_file)
     seed = int(os.environ.get("DARKMAPPER_SEED", "0"))
     start = [a.start[0] + cfg.start_offset, a.start[1], a.start[2]]
-    arm = MuJoCoArm(params, walls, start, seed=seed)
-    return ArmNavigator(arm, walls, cfg)
+    return MuJoCoArm(params, walls, start, seed=seed), walls
