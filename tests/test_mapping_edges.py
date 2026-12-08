@@ -4,6 +4,7 @@ import json
 import math
 import pickle
 from copy import deepcopy
+from dataclasses import FrozenInstanceError
 
 import numpy as np
 import pytest
@@ -14,7 +15,7 @@ from darkmapper.mapping import icp_geometry, paths
 from darkmapper.mapping.bayes_mapper import BayesMapper
 from darkmapper.mapping.icp_compat import _pairs, pairArray
 from darkmapper.mapping.legacy_pose import Pose as LegacyPose
-from darkmapper.mapping.pose_data import FrozenError, FrozenList, PoseData, freeze
+from darkmapper.mapping.pose_data import FrozenError, FrozenList, NodeData, PoseData, freeze
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.skeletons import computeSkeletonFromImage
 from darkmapper.mapping.spline_fit import SplineFit
@@ -41,15 +42,33 @@ def test_job_with_a_misnamed_field_fails_at_the_call():
         _displace_job({"particleIndex": 0, "nodeID": 3})
 
 
+def _node(**fields):
+    values = dict(
+        aHull=[],
+        medialAxis=[],
+        numLeafs=0,
+        faceDir=True,
+        isBowtie=False,
+        medialLongPaths=[],
+        correctedPosture=[],
+        isFeatureless=False,
+        frontProbeError=[],
+        backProbeError=[],
+        travelDir=True,
+        spatialFeatures=[],
+    )
+    return NodeData(**{**values, **fields})
+
+
 def test_pose_data_snapshot_shares_entries_but_not_containers():
     p = PoseData()
-    p.medialAxes[0] = [[0.0, 0.0], [1.0, 0.0]]
+    p.nodes[0] = _node(medialAxis=[[0.0, 0.0], [1.0, 0.0]])
     p.stops.append([0, 1])
     s = p.snapshot()
-    assert s.medialAxes[0] is p.medialAxes[0]
-    s.medialAxes[1] = [[2.0, 0.0]]
+    assert s.nodes[0] is p.nodes[0]
+    s.nodes[1] = _node(medialAxis=[[2.0, 0.0]])
     s.stops.append([2, 3])
-    assert 1 not in p.medialAxes and p.stops == [[0, 1]]
+    assert 1 not in p.nodes and p.stops == [[0, 1]]
 
 
 def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
@@ -58,27 +77,29 @@ def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
     p = b.poseData
     for n in range(3):
         p.numNodes += 1
-        p.medialAxes[n] = [[float(n), np.float64(0.5)], [1.0, 2.0]]
-        p.aHulls[n] = np.array([[0.0, 1.0], [2.0, 3.0]])
-        p.faceDirs[n] = n % 2 == 0
-        p.spatialFeatures[n] = [{"bloomPoint": None, "inflectionPoint": [1.0, 2.0]}]
+        p.nodes[n] = _node(
+            medialAxis=[[float(n), np.float64(0.5)], [1.0, 2.0]],
+            aHull=np.array([[0.0, 1.0], [2.0, 3.0]]),
+            faceDir=n % 2 == 0,
+            spatialFeatures=[{"bloomPoint": None, "inflectionPoint": [1.0, 2.0]}],
+        )
         b.saveState()
         state = {
             "walls": b.walls,
             "numNodes": p.numNodes,
             "particleIDs": 1,
-            "medialAxes": p.medialAxes,
-            "aHulls": p.aHulls,
-            "isBowties": p.isBowties,
-            "faceDirs": p.faceDirs,
-            "medialLongPaths": p.medialLongPaths,
-            "numLeafs": p.numLeafs,
-            "correctedPostures": p.correctedPostures,
-            "isNodeFeatureless": p.isNodeFeatureless,
-            "frontProbeError": p.frontProbeError,
-            "backProbeError": p.backProbeError,
-            "travelDirs": p.travelDirs,
-            "spatialFeatures": p.spatialFeatures,
+            "medialAxes": {k: v.medialAxis for k, v in p.nodes.items()},
+            "aHulls": {k: v.aHull for k, v in p.nodes.items()},
+            "isBowties": {k: v.isBowtie for k, v in p.nodes.items()},
+            "faceDirs": {k: v.faceDir for k, v in p.nodes.items()},
+            "medialLongPaths": {k: v.medialLongPaths for k, v in p.nodes.items()},
+            "numLeafs": {k: v.numLeafs for k, v in p.nodes.items()},
+            "correctedPostures": {k: v.correctedPosture for k, v in p.nodes.items()},
+            "isNodeFeatureless": {k: v.isFeatureless for k, v in p.nodes.items()},
+            "frontProbeError": {k: v.frontProbeError for k, v in p.nodes.items()},
+            "backProbeError": {k: v.backProbeError for k, v in p.nodes.items()},
+            "travelDirs": {k: v.travelDir for k, v in p.nodes.items()},
+            "spatialFeatures": {k: v.spatialFeatures for k, v in p.nodes.items()},
             "mapHypIDs": [0],
         }
         written = (tmp_path / f"stateSave_{n:04d}.json").read_text()
@@ -87,15 +108,19 @@ def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
 
 def test_frozen_entries_refuse_changes_and_copy_to_plain_containers():
     p = PoseData()
-    p.medialAxes[0] = freeze([[0.0, 1.0], [2.0, 3.0]])
-    p.spatialFeatures[0] = freeze([{"bloomPoint": [1.0, 2.0]}])
-    medial = p.medialAxes[0]
+    p.nodes[0] = _node(
+        medialAxis=freeze([[0.0, 1.0], [2.0, 3.0]]),
+        spatialFeatures=freeze([{"bloomPoint": [1.0, 2.0]}]),
+    )
+    medial = p.nodes[0].medialAxis
     with pytest.raises(FrozenError):
         medial.append([4.0, 5.0])
     with pytest.raises(FrozenError):
         medial[0][1] = 9.0
     with pytest.raises(FrozenError):
-        p.spatialFeatures[0][0]["bloomPoint"] = None
+        p.nodes[0].spatialFeatures[0]["bloomPoint"] = None
+    with pytest.raises(FrozenInstanceError):
+        p.nodes[0].medialAxis = []  # pyright: ignore[reportAttributeAccessIssue]
     assert medial == [[0.0, 1.0], [2.0, 3.0]] and medial + [[4.0]] == [
         [0.0, 1.0],
         [2.0, 3.0],
@@ -106,9 +131,9 @@ def test_frozen_entries_refuse_changes_and_copy_to_plain_containers():
     assert type(mine) is list and type(mine[0]) is list and medial[0][1] == 1.0
     restored = pickle.loads(pickle.dumps(medial))
     assert restored == medial and type(restored[0]) is FrozenList
-    assert json.dumps(p.spatialFeatures[0]) == json.dumps([{"bloomPoint": [1.0, 2.0]}])
+    assert json.dumps(p.nodes[0].spatialFeatures) == json.dumps([{"bloomPoint": [1.0, 2.0]}])
     sub = p.subset([0])
-    assert sub.medialAxes[0] is medial and p.subset([1]).medialAxes == {}
+    assert sub.nodes[0].medialAxis is medial and p.subset([1]).nodes == {}
 
 
 def test_batched_local_offsets_match_the_per_point_conversion(close):

@@ -23,10 +23,9 @@ from darkmapper.perception.io import to_plain
 from . import icp_geometry
 from .functions import printStack
 from .legacy_pose import Pose
-from .local_node import computeHullAxis
 from .map_process import addToPaths2
 from .map_state import MapState
-from .pose_data import PoseData, freeze
+from .pose_data import SAVED_NAMES, PoseData, freeze, nodeData
 from .skeleton_paths import computeGlobalControlPoses
 
 logger = logging.getLogger(__name__)
@@ -77,19 +76,6 @@ class BayesMapper:
 
         self.shootIDs = 1
 
-        self.poseData.medialAxes = {}
-        self.poseData.aHulls = {}
-        self.poseData.isBowties = {}
-        self.poseData.faceDirs = {}
-        self.poseData.travelDirs = {}
-        self.poseData.medialLongPaths = {}
-        self.poseData.numLeafs = {}
-        self.poseData.correctedPostures = {}
-        self.poseData.isNodeFeatureless = {}
-        self.poseData.frontProbeError = {}
-        self.poseData.backProbeError = {}
-        self.poseData.spatialFeatures = {}
-
         self.pathDrawCount = 0
         self.pathPlotCount = 0
         self.statePlotCount = 0
@@ -135,20 +121,8 @@ class BayesMapper:
         logger.debug("%s", self.poseData.numNodes)
 
         # frozen copies: every hypothesis shares them, and the node keeps its own data
-        hull1, medial1 = computeHullAxis(nodeID, newNode, tailCutOff=False)
         p = self.poseData
-        p.aHulls[nodeID] = freeze(hull1)
-        p.medialAxes[nodeID] = freeze(medial1)
-        p.numLeafs[nodeID] = newNode.getNumLeafs()
-        p.faceDirs[nodeID] = newNode.faceDir
-        p.isBowties[nodeID] = newNode.isBowtie
-        p.medialLongPaths[nodeID] = freeze(newNode.medialLongPaths)
-        p.correctedPostures[nodeID] = freeze(newNode.getStableGPACPosture())
-        p.isNodeFeatureless[nodeID] = newNode.getIsFeatureless()
-        p.frontProbeError[nodeID] = freeze(newNode.frontProbeError)
-        p.backProbeError[nodeID] = freeze(newNode.backProbeError)
-        p.travelDirs[nodeID] = newNode.travelDir
-        p.spatialFeatures[nodeID] = freeze(newNode.spatialFeatures)
+        p.nodes[nodeID] = nodeData(newNode, frozen=True)
         if newNode.odomPose is not None and newNode.faceDir:
             # a stop placed by odometry; the first stop's delta is None
             p.odomDeltas[nodeID] = freeze(newNode.odomDelta)
@@ -260,18 +234,10 @@ class BayesMapper:
             "walls": self.walls,
             "numNodes": p.numNodes,
             "particleIDs": 1,
-            "medialAxes": p.medialAxes,
-            "aHulls": p.aHulls,
-            "isBowties": p.isBowties,
-            "faceDirs": p.faceDirs,
-            "medialLongPaths": p.medialLongPaths,
-            "numLeafs": p.numLeafs,
-            "correctedPostures": p.correctedPostures,
-            "isNodeFeatureless": p.isNodeFeatureless,
-            "frontProbeError": p.frontProbeError,
-            "backProbeError": p.backProbeError,
-            "travelDirs": p.travelDirs,
-            "spatialFeatures": p.spatialFeatures,
+            **{
+                saved: {k: getattr(n, attr) for k, n in p.nodes.items()}
+                for attr, saved in SAVED_NAMES.items()
+            },
             "mapHypIDs": [0],
         }
         saveCount = p.numNodes - 1
@@ -352,11 +318,11 @@ class BayesMapper:
             poses.append(mapState.getNodePose(i))
 
         for i in range(self.poseData.numNodes):
-            hull = self.poseData.aHulls[i]
+            hull = self.poseData.nodes[i].aHull
             currPose = mapState.getNodePose(i)
 
             Pose(currPose)
-            posture1 = self.poseData.correctedPostures[i]
+            posture1 = self.poseData.nodes[i].correctedPosture
 
             posture_trans = []
             for p in posture1:

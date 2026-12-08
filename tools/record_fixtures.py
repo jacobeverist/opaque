@@ -139,9 +139,9 @@ def main() -> None:
         # alpha hull in the node's local frame; hull, medial axis and posture in the GPAC frame
         # are the values BayesMapper.loadNewNode stores in poseData and the mapper uses
         nodes[k + "hull_local"] = _arr(node.getAlphaBoundary(), 2)
-        nodes[k + "hull_gpac"] = _arr(pose_data.aHulls[node.nodeID], 2)
-        nodes[k + "medial_gpac"] = _arr(pose_data.medialAxes[node.nodeID], 2)
-        nodes[k + "corrected_posture"] = _arr(pose_data.correctedPostures[node.nodeID], 3)
+        nodes[k + "hull_gpac"] = _arr(pose_data.nodes[node.nodeID].aHull, 2)
+        nodes[k + "medial_gpac"] = _arr(pose_data.nodes[node.nodeID].medialAxis, 2)
+        nodes[k + "corrected_posture"] = _arr(pose_data.nodes[node.nodeID].correctedPosture, 3)
         nodes[k + "gpac_pose"] = np.asarray(node.getLocalGPACPose(), float)
         nodes[k + "gnd_pose"] = np.asarray(node.getGndPose(), float)
         nodes[k + "num_leafs"] = np.asarray(node.getNumLeafs())
@@ -149,7 +149,7 @@ def main() -> None:
         nodes[k + "occ_map"] = np.asarray(node.maps.occ, dtype=np.uint8)
         nodes[k + "sweep_map"] = np.asarray(node.maps.sweep, dtype=np.uint8)
         nodes[k + "obstacle_map"] = np.asarray(node.maps.obstacle, dtype=np.uint8)
-        for j, feat in enumerate(pose_data.spatialFeatures[node.nodeID]):
+        for j, feat in enumerate(pose_data.nodes[node.nodeID].spatialFeatures):
             # feature points are None when no bloom/arch/inflection was detected
             for name in (
                 "bloomPoint",

@@ -14,27 +14,11 @@ from darkmapper.geometry.pose import Pose as GeoPose
 
 from . import bayes_mapper as BayesMapper
 from .legacy_pose import Pose
-from .local_node import LocalNode, computeHullAxis
+from .local_node import LocalNode
+from .pose_data import nodeData
 from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
-
-# PoseData dicts MapUser._fillPoseData writes
-_FILLED = (
-    "aHulls",
-    "medialAxes",
-    "numLeafs",
-    "faceDirs",
-    "isBowties",
-    "medialLongPaths",
-    "correctedPostures",
-    "isNodeFeatureless",
-    "frontProbeError",
-    "backProbeError",
-    "travelDirs",
-    "spatialFeatures",
-)
-
 
 # Map Space Parameters
 PIXELSIZE = 0.05
@@ -216,10 +200,9 @@ class MapUser:
             poseData = deepcopy(mapState.poseData)
         else:
             # odometry: nothing reads the copy, but _fillPoseData still computes the nodes' hulls
-            # and medial axes here, so it fills a cheap copy whose filled dicts are fresh
+            # and medial axes here, so it fills a cheap copy whose node dict is fresh
             poseData = copy(mapState.poseData)
-            for name in _FILLED:
-                setattr(poseData, name, dict(getattr(poseData, name)))
+            poseData.nodes = dict(poseData.nodes)
 
         if nodeID > 0:
             anchor = self.stop[0]
@@ -261,20 +244,7 @@ class MapUser:
     @staticmethod
     def _fillPoseData(poseData, node):
         """Copy ``node``'s hull, medial axis and features into ``poseData`` for the guesses."""
-        nodeID = node.nodeID
-        hull1, medial1 = computeHullAxis(nodeID, node, tailCutOff=False)
-        poseData.aHulls[nodeID] = hull1
-        poseData.medialAxes[nodeID] = medial1
-        poseData.numLeafs[nodeID] = node.getNumLeafs()
-        poseData.faceDirs[nodeID] = node.faceDir
-        poseData.isBowties[nodeID] = node.isBowtie
-        poseData.medialLongPaths[nodeID] = node.medialLongPaths
-        poseData.correctedPostures[nodeID] = node.getStableGPACPosture()
-        poseData.isNodeFeatureless[nodeID] = node.getIsFeatureless()
-        poseData.frontProbeError[nodeID] = node.frontProbeError
-        poseData.backProbeError[nodeID] = node.backProbeError
-        poseData.travelDirs[nodeID] = node.travelDir
-        poseData.spatialFeatures[nodeID] = node.spatialFeatures
+        poseData.nodes[node.nodeID] = nodeData(node)
 
     def getDistanceToPath(self, point, wayPath):
 
@@ -308,7 +278,7 @@ class MapUser:
         # - get GPAC of pose
         nodeID = self.numNodes - 1
 
-        medial1 = self.mapAlgorithm.poseData.medialAxes[nodeID]
+        medial1 = self.mapAlgorithm.poseData.nodes[nodeID].medialAxis
 
         estPose1 = self.mapAlgorithm.mapState.getNodePose(nodeID)
 

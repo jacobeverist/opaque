@@ -54,7 +54,7 @@ def addToPaths2(shootIDs, mapState, nodeID1, nodeID2):
 
 def addNodesToShoot(mapState, nodeID1, nodeID2):
 
-    medialAxis1 = mapState.poseData.medialAxes[nodeID1]
+    medialAxis1 = mapState.poseData.nodes[nodeID1].medialAxis
     medialSpline1 = SplineFit(medialAxis1)
     medial1_vec = medialSpline1.getUniformSamples()
     estPose1 = mapState.getNodePose(nodeID1)
@@ -63,7 +63,7 @@ def addNodesToShoot(mapState, nodeID1, nodeID2):
     for p in medial1_vec:
         globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
-    medialAxis2 = mapState.poseData.medialAxes[nodeID2]
+    medialAxis2 = mapState.poseData.nodes[nodeID2].medialAxis
     medialSpline2 = SplineFit(medialAxis2)
     medial2_vec = medialSpline2.getUniformSamples()
     estPose2 = mapState.getNodePose(nodeID2)
@@ -186,7 +186,7 @@ def addNodesToShoot(mapState, nodeID1, nodeID2):
 
 def computeLocalDivergence2(mapState, nodeID1, nodeID2):
 
-    medialAxis1 = mapState.poseData.medialAxes[nodeID1]
+    medialAxis1 = mapState.poseData.nodes[nodeID1].medialAxis
     medialSpline1 = SplineFit(medialAxis1)
     medial1_vec = medialSpline1.getUniformSamples()
     estPose1 = mapState.getNodePose(nodeID1)
@@ -195,7 +195,7 @@ def computeLocalDivergence2(mapState, nodeID1, nodeID2):
     for p in medial1_vec:
         globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
-    medialAxis2 = mapState.poseData.medialAxes[nodeID2]
+    medialAxis2 = mapState.poseData.nodes[nodeID2].medialAxis
     medialSpline2 = SplineFit(medialAxis2)
     medial2_vec = medialSpline2.getUniformSamples()
     estPose2 = mapState.getNodePose(nodeID2)
@@ -437,8 +437,8 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
 
     frontAngDiff = diffAngle(depAngle1, depAngle2)
 
-    isFront1 = poseData.faceDirs[nodeID1]
-    isFront2 = poseData.faceDirs[nodeID2]
+    isFront1 = poseData.nodes[nodeID1].faceDir
+    isFront2 = poseData.nodes[nodeID2].faceDir
     if isFront1 and not isFront2:
         dirFlag = 0
     elif not isFront1 and isFront2:
@@ -447,8 +447,8 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
         logger.debug("%s %s", isFront1, isFront2)
         raise InvariantError("checkForeBranch2: not (not isFront1 and isFront2)")
 
-    sF1 = poseData.spatialFeatures[nodeID1][0]
-    sF2 = poseData.spatialFeatures[nodeID2][0]
+    sF1 = poseData.nodes[nodeID1].spatialFeatures[0]
+    sF2 = poseData.nodes[nodeID2].spatialFeatures[0]
 
     hasLandmark1 = True
     hasLandmark2 = True
@@ -677,8 +677,8 @@ def checkBackBranch2(mapState, nodeID1, nodeID2, shootIDs):
 
     backAngDiff = diffAngle(depAngle1, depAngle2)
 
-    isFront1 = poseData.faceDirs[nodeID1]
-    isFront2 = poseData.faceDirs[nodeID2]
+    isFront1 = poseData.nodes[nodeID1].faceDir
+    isFront2 = poseData.nodes[nodeID2].faceDir
     if isFront1 and not isFront2:
         dirFlag = 1
     elif not isFront1 and isFront2:
@@ -687,8 +687,8 @@ def checkBackBranch2(mapState, nodeID1, nodeID2, shootIDs):
         logger.debug("%s %s", isFront1, isFront2)
         raise InvariantError("checkBackBranch2: not (not isFront1 and isFront2)")
 
-    sF1 = poseData.spatialFeatures[nodeID1][0]
-    sF2 = poseData.spatialFeatures[nodeID2][0]
+    sF1 = poseData.nodes[nodeID1].spatialFeatures[0]
+    sF2 = poseData.nodes[nodeID2].spatialFeatures[0]
 
     hasLandmark1 = True
     hasLandmark2 = True

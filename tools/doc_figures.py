@@ -88,7 +88,7 @@ def global_maps(runs: Path) -> None:
             ax.plot(g[:, 0], g[:, 1], color="0.5", lw=2)
         mapped = []
         for k in ids:
-            hull = mapper.poseData.aHulls.get(k)
+            hull = getattr(mapper.poseData.nodes.get(k), "aHull", None)
             if hull is None or not len(hull):
                 continue
             p = np.asarray(hull, float)[:, :2]

@@ -534,7 +534,7 @@ def _shoot_medial_point_soup(
     for nodeID in nodeSet:
         # global GPAC pose and alpha hull of the local spatial image
         estPose1 = copy(nodePoses[nodeID])
-        hull1 = poseData.aHulls[nodeID]
+        hull1 = poseData.nodes[nodeID].aHull
 
         m = hashlib.md5()
         m.update(repr(hull1).encode())
@@ -1062,10 +1062,10 @@ def _shoot_plot(
 
         estPose1 = nodePoses[nodeID]
 
-        if poseData.isBowties[nodeID]:
-            hull1 = poseData.aHulls[nodeID]
+        if poseData.nodes[nodeID].isBowtie:
+            hull1 = poseData.nodes[nodeID].aHull
         else:
-            hull1 = poseData.aHulls[nodeID]
+            hull1 = poseData.nodes[nodeID].aHull
 
         # set the origin of pose 1
         poseOrigin = Pose(estPose1)

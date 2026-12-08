@@ -393,12 +393,12 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
 
     pathIDs = mapState.getPathIDs()
 
-    medial0 = poseData.medialAxes[nodeID0]
-    medial1 = poseData.medialAxes[nodeID1]
+    medial0 = poseData.nodes[nodeID0].medialAxis
+    medial1 = poseData.nodes[nodeID1].medialAxis
 
     if prevNodeIDs is not None:
-        prevMedial0 = poseData.medialAxes[prevNodeIDs[0]]
-        prevMedial1 = poseData.medialAxes[prevNodeIDs[1]]
+        prevMedial0 = poseData.nodes[prevNodeIDs[0]].medialAxis
+        prevMedial1 = poseData.nodes[prevNodeIDs[1]].medialAxis
         prevMedialSpline0 = SplineFit(prevMedial0)
         prevMedialSpline1 = SplineFit(prevMedial1)
         prevMedial0_vec = prevMedialSpline0.getUniformSamples()
@@ -1241,8 +1241,8 @@ def drawPoseParticles(mapState):
     pylab.clf()
 
     nodeID0, nodeID1 = mapState.poseData.stops[-1]  # ponytail: two sweeps per stop until N
-    medial0 = mapState.poseData.medialAxes[nodeID0]
-    medial1 = mapState.poseData.medialAxes[nodeID1]
+    medial0 = mapState.poseData.nodes[nodeID0].medialAxis
+    medial1 = mapState.poseData.nodes[nodeID1].medialAxis
 
     hypPointsX_0 = []
     hypPointsY_0 = []
@@ -1372,8 +1372,8 @@ def drawPoseParticles(mapState):
 
     pose0 = mapState.getNodePose(nodeID0)
     pose1 = mapState.getNodePose(nodeID1)
-    medial0 = mapState.poseData.medialAxes[nodeID0]
-    medial1 = mapState.poseData.medialAxes[nodeID1]
+    medial0 = mapState.poseData.nodes[nodeID0].medialAxis
+    medial1 = mapState.poseData.nodes[nodeID1].medialAxis
 
     poseOrigin0 = Pose(pose0)
     poseOrigin1 = Pose(pose1)

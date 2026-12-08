@@ -538,7 +538,7 @@ def updateLandmarks(mapState):
             nodePose_L = mapState.pathClasses[pathID]["localNodePoses"][nodeID]
             poseFrame_L = Pose(nodePose_L)
 
-            spatialFeature = mapState.poseData.spatialFeatures[nodeID][0]
+            spatialFeature = mapState.poseData.nodes[nodeID].spatialFeatures[0]
 
             landmarkPoint_N = None
             landmarkPoint_L = None
@@ -862,7 +862,7 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     newPathID = mapState.shootIDs
 
     # posture curve of local spatial map
-    medial0_L = mapState.poseData.medialAxes[branchNodeID]
+    medial0_L = mapState.poseData.nodes[branchNodeID].medialAxis
 
     # medial axis converted to global coordinates from local posture coordinates
     nodeFrame = Pose(nodePose_G)

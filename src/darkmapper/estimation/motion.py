@@ -30,10 +30,10 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum1 = 1e100
     else:
-        medial2 = poseData.medialAxes[nodeID2]
+        medial2 = poseData.nodes[nodeID2].medialAxis
         resultSum1 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset1, supportLine)
 
-    if poseData.numLeafs[nodeID1] > 2 or poseData.numLeafs[nodeID2] > 2:
+    if poseData.nodes[nodeID1].numLeafs > 2 or poseData.nodes[nodeID2].numLeafs > 2:
         transform, overHist = makeMultiJunctionMedialOverlapConstraint(
             poseData,
             nodeID1,
@@ -60,7 +60,7 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum3 = 1e100
     else:
-        medial2 = poseData.medialAxes[nodeID2]
+        medial2 = poseData.nodes[nodeID2].medialAxis
         resultSum3 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset3, supportLine)
 
     logger.debug("%s %s %s", "INPLACE sums:", resultSum1, resultSum3)
@@ -79,7 +79,7 @@ def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, dist
 
     # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
     if nodeID2 >= 2:
-        if poseData.numLeafs[nodeID0] > 2 or poseData.numLeafs[nodeID2] > 2:
+        if poseData.nodes[nodeID0].numLeafs > 2 or poseData.nodes[nodeID2].numLeafs > 2:
             transform, hist1 = makeMultiJunctionMedialOverlapConstraint(
                 poseData, nodeID0, nodeID2, estPose0, estPose2, isMove=True, isForward=direction
             )
@@ -126,10 +126,10 @@ def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, dist
 
 def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
-    originPosture = poseData.correctedPostures[nodeID1]
-    newPosture = poseData.correctedPostures[nodeID2]
-    medial1 = poseData.medialLongPaths[nodeID1][0]
-    medial2 = poseData.medialLongPaths[nodeID2][0]
+    originPosture = poseData.nodes[nodeID1].correctedPosture
+    newPosture = poseData.nodes[nodeID2].correctedPosture
+    medial1 = poseData.nodes[nodeID1].medialLongPaths[0]
+    medial2 = poseData.nodes[nodeID2].medialLongPaths[0]
 
     # compute the new posture
     # 1. compute the GPAC pose
@@ -393,10 +393,10 @@ def makeMultiJunctionMedialOverlapConstraint(
 
     results = []
 
-    for k in range(len(poseData.medialLongPaths[nodeID1])):
-        medial1 = poseData.medialLongPaths[nodeID1][k]
-        for l in range(len(poseData.medialLongPaths[nodeID2])):
-            medial2 = poseData.medialLongPaths[nodeID2][l]
+    for k in range(len(poseData.nodes[nodeID1].medialLongPaths)):
+        medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+        for l in range(len(poseData.nodes[nodeID2].medialLongPaths)):
+            medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
 
             if isMove:
                 medialSpline1 = SplineFit(medial1)
@@ -466,9 +466,9 @@ def makeMultiJunctionMedialOverlapConstraint(
                 if isForward:
                     moveDist = 0.3
 
-                    if len(poseData.frontProbeError[nodeID2]) > 0:
+                    if len(poseData.nodes[nodeID2].frontProbeError) > 0:
                         frontSum = 0.0
-                        frontProbeError = poseData.frontProbeError[nodeID2]
+                        frontProbeError = poseData.nodes[nodeID2].frontProbeError
                         for n in frontProbeError:
                             frontSum += n
                         foreAvg = frontSum / len(frontProbeError)
@@ -546,8 +546,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                medial1 = poseData.medialLongPaths[nodeID1][k]
-                medial2 = poseData.medialLongPaths[nodeID2][l]
+                medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+                medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
                 medialError, matchCount = computeMedialError(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
@@ -718,8 +718,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                medial1 = poseData.medialLongPaths[nodeID1][k]
-                medial2 = poseData.medialLongPaths[nodeID2][l]
+                medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+                medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
                 medialError, matchCount = computeMedialError(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
@@ -778,8 +778,8 @@ def makeMedialOverlapConstraint(
     # print "recomputing hulls and medial axis"
     # compute the medial axis for each pose
 
-    medial1 = poseData.medialAxes[nodeID1]
-    medial2 = poseData.medialAxes[nodeID2]
+    medial1 = poseData.nodes[nodeID1].medialAxis
+    medial2 = poseData.nodes[nodeID2].medialAxis
 
     medialSpline1 = SplineFit(medial1)
     medialSpline2 = SplineFit(medial2)
@@ -797,9 +797,9 @@ def makeMedialOverlapConstraint(
 
     elif isMove:
         if isForward:
-            if len(poseData.frontProbeError[nodeID2]) > 0:
+            if len(poseData.nodes[nodeID2].frontProbeError) > 0:
                 frontSum = 0.0
-                frontProbeError = poseData.frontProbeError[nodeID2]
+                frontProbeError = poseData.nodes[nodeID2].frontProbeError
                 for n in frontProbeError:
                     frontSum += n
                 foreAvg = frontSum / len(frontProbeError)
@@ -812,9 +812,9 @@ def makeMedialOverlapConstraint(
                 u2 = medialSpline2.getUOfDist(originU2, distEst, distIter=0.001)
 
         else:
-            if len(poseData.backProbeError[nodeID2]) > 0:
+            if len(poseData.nodes[nodeID2].backProbeError) > 0:
                 backSum = 0.0
-                backProbeError = poseData.backProbeError[nodeID2]
+                backProbeError = poseData.nodes[nodeID2].backProbeError
                 for n in backProbeError:
                     backSum += n
                 backAvg = backSum / len(backProbeError)

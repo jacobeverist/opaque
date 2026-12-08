@@ -65,8 +65,8 @@ class RerunLog:
             x, y, a = hyp.nodePoses[k]
             c, s = np.cos(a), np.sin(a)
             for name, pts in (
-                ("hull", pose_data.aHulls.get(k)),
-                ("medial", pose_data.medialAxes.get(k)),
+                ("hull", getattr(pose_data.nodes.get(k), "aHull", None)),
+                ("medial", getattr(pose_data.nodes.get(k), "medialAxis", None)),
             ):
                 if pts is None or not len(pts):
                     continue

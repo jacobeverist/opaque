@@ -131,16 +131,16 @@ def displaceParticle(
 
     nodeID = nodeID3
 
-    medial0 = poseData.medialAxes[nodeID0]
-    medial2 = poseData.medialAxes[nodeID2]
-    medial3 = poseData.medialAxes[nodeID3]
+    medial0 = poseData.nodes[nodeID0].medialAxis
+    medial2 = poseData.nodes[nodeID2].medialAxis
+    medial3 = poseData.nodes[nodeID3].medialAxis
 
     medialSpline2 = SplineFit(medial2)
     medial2_vec = medialSpline2.getUniformSamples()
     medialSpline3 = SplineFit(medial3)
     medial3_vec = medialSpline3.getUniformSamples()
 
-    direction = poseData.travelDirs[nodeID]
+    direction = poseData.nodes[nodeID].travelDir
 
     currPose2 = estPose2
     currPose3 = estPose3

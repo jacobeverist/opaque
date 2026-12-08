@@ -27,5 +27,5 @@ def test_first_stop(robot: str, tmp_path: Path, monkeypatch) -> None:
     assert nav.mapGraph is not None, "no stop within 20000 frames"
     pd = nav.mapGraph.mapAlgorithm.poseData
     assert pd.stops == [[0, 1]]
-    assert [pd.faceDirs[0], pd.faceDirs[1]] == [True, False]
+    assert [pd.nodes[0].faceDir, pd.nodes[1].faceDir] == [True, False]
     assert len(nav.truth.root_pose()) == 3 and nav.truth.walls()
