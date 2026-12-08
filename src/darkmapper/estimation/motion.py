@@ -14,7 +14,7 @@ from darkmapper.mapping.constants import CURVE_HIGH_VAR, CURVE_LOW_VAR
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
-from darkmapper.mapping.stable_curve import StableCurve
+from darkmapper.mapping.stable_curve import GlobalRandomStableCurve
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +139,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
     # node1 is the front poke node
     # nodes is the back poke node
 
-    originCurve = StableCurve(originPosture)
+    originCurve = GlobalRandomStableCurve(originPosture)
     originForePose, originBackPose = originCurve.getPoses()
 
     originForeProfile = Pose(originForePose)
@@ -153,7 +153,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
         originBackPosture.append(originBackProfile.convertGlobalPoseToLocal(originPosture[i]))
 
     localPosture = newPosture
-    localCurve = StableCurve(localPosture)
+    localCurve = GlobalRandomStableCurve(localPosture)
 
     localForePose, localBackPose = localCurve.getPoses()
 
