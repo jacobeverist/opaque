@@ -83,11 +83,15 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--realtime", action="store_true", help="with --viewer, simulated speed")
     p.add_argument("--record", help="write a video of the run (.mp4 or .gif)")
     p.add_argument("--record-every", type=int, default=4, help="video frame stride")
-    p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
+    p.add_argument(
+        "--rerun",
+        help='rerun.io logging: "spawn" (desktop viewer), "web" (web viewer, in the --control '
+        "page when given) or a path to an .rrd file",
+    )
     p.add_argument(
         "--control",
         action="store_true",
-        help="a window to pause and step the run (starts paused; darkmapper.viz.control)",
+        help="a browser page to pause and step the run (starts paused; darkmapper.viz.control)",
     )
     p.add_argument("--plots", action="store_true", help="write debug plots and map snapshots")
     p.add_argument(
@@ -145,7 +149,7 @@ def run_main(argv: list[str] | None = None) -> Any:
     out = args.out or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     record = str(Path(args.record).resolve()) if args.record else None
     rerun = args.rerun
-    if rerun and rerun != "spawn":
+    if rerun and rerun not in ("spawn", "web"):
         rerun = str(Path(rerun).resolve())
     out.mkdir(parents=True, exist_ok=True)
     os.chdir(out)  # the mapper writes plots and state files into the cwd
@@ -214,15 +218,23 @@ def _visualizers(navigator: Any, args: argparse.Namespace, record: Any, rerun: A
         from darkmapper.viz import VideoRecorder
 
         visualizers.append(VideoRecorder(sim, record, every=args.record_every, segment=track))
+    web_url = None
     if rerun:
         from darkmapper.viz.rerun_log import RerunLog
 
-        visualizers.append(RerunLog(navigator, navigator.truth.walls(), rerun))
+        control = getattr(args, "control", False)
+        log = RerunLog(navigator, navigator.truth.walls(), rerun, hold=not control)
+        visualizers.append(log)
+        web_url = getattr(log, "web_url", None)
     if getattr(args, "control", False):
         from darkmapper.viz.control import Control
 
         # last, so a paused run has shown its frame in the other visualizers
-        visualizers.append(Control(navigator))
+        visualizers.append(Control(navigator, viewer_url=web_url))
+    elif web_url:
+        import webbrowser
+
+        webbrowser.open(web_url)
     return visualizers
 
 

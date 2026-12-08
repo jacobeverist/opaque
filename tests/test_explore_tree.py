@@ -92,19 +92,45 @@ def test_control_pauses_after_frames_and_at_tree_changes():
     assert not c.paused
 
 
-def test_control_takes_commands_from_the_window_process():
-    from multiprocessing import Pipe
+def test_control_page_takes_commands():
+    import json
+    import urllib.error
+    import urllib.request
     from types import SimpleNamespace
 
-    from darkmapper.viz.control import Control
+    from darkmapper.viz.control import Control, serve
 
     c = Control(SimpleNamespace(tree=None), show=False)
-    c.conn, win = Pipe()
-    win.send(("step", 2))  # pressed while the run waits paused after its first frame
-    c.update()
-    assert win.recv() == (False, "frame 1, running\n")
-    c.update()
-    assert c.frames_left == 1
-    win.send(("closed",))  # read when the step ends and the run waits paused
-    c.update()
-    assert c.conn is None and not c.paused  # the run goes on without the window
+    server = serve(c, 0, None)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        req = urllib.request.Request(f"{base}/cmd?c=step&n=2", method="POST")
+        assert urllib.request.urlopen(req).status == 204
+        c.update()  # applies the step at the end of frame 1: frames 2 and 3 run
+        assert not c.paused and c.frames_left == 2
+        c.update()
+        c.update()
+        assert c.paused and c.frame == 3
+        with urllib.request.urlopen(f"{base}/status") as r:
+            assert json.load(r) == {"frame": 3, "paused": True, "active": "", "finished": False}
+        bad = urllib.request.Request(f"{base}/cmd?c=bogus", method="POST")
+        try:
+            urllib.request.urlopen(bad)
+            raise AssertionError("accepted an unknown command")
+        except urllib.error.HTTPError as err:
+            assert err.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_control_page_stays_up_after_the_run_until_quit():
+    from types import SimpleNamespace
+
+    from darkmapper.viz.control import Control, serve
+
+    c = Control(SimpleNamespace(tree=None), show=False)
+    c.server, c.url = serve(c, 0, None), "test"
+    c.commands.put(("quit", 1))
+    c.close()  # returns once Quit arrives
+    assert c.server is None and c.status["finished"]
