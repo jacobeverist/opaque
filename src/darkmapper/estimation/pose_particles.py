@@ -8,7 +8,6 @@ import time
 from copy import copy, deepcopy
 from itertools import product
 from math import fabs, floor, pi, sqrt
-from operator import itemgetter
 from typing import Any
 
 import pylab
@@ -17,6 +16,7 @@ from darkmapper import fallbacks
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
 from darkmapper.estimation.particle_filter import (
+    DisplaceResult,
     Particle,
     batchLocalizeParticle,
     odom_guard,
@@ -288,14 +288,16 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
         part = particleDist2[job["particleIndex"]]
         if isinstance(result, JobFailed):
             # no fit: the particle keeps its guessed pose, with weight 0
-            result = (job["particleIndex"], job["initPose2"], job["initPose3"], 0.0, 0.0)
-        part.pose0 = result[1]
-        part.pose1 = result[2]
+            result = DisplaceResult(
+                job["particleIndex"], job["initPose2"], job["initPose3"], 0.0, 0.0
+            )
+        part.pose0 = result.pose0
+        part.pose1 = result.pose1
 
-        part.displacePose(result[1], result[2])
+        part.displacePose(result.pose0, result.pose1)
 
-        part.displaceProb0 = result[3]
-        part.displaceProb1 = result[4]
+        part.displaceProb0 = result.prob0
+        part.displaceProb1 = result.prob1
 
     # evaluate the landmark consistency to select the max hypothesis
     landmarkPoint0_N = targetNodeLandmarks_N[nodeID0]
@@ -856,7 +858,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     maxLandmarkSum = 0.0
     for index in range(len(results)):
         part = results[index]
-        poseLandmarkSum = part[51]
+        poseLandmarkSum = part.landmarkSum
         if poseLandmarkSum > maxLandmarkSum:
             maxLandmarkSum = poseLandmarkSum
 
@@ -871,10 +873,10 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         for index in range(len(results)):
             part = results[index]
 
-            particleID = part[0]
+            particleID = part.particleIndex
 
-            utilVal = part[45]
-            spliceIndex = part[47]
+            utilVal = part.utilVal
+            spliceIndex = part.spliceIndex
             branchIndex = allSplicedPaths[spliceIndex][0]
             normMatchCount = allSplicedPaths[spliceIndex][1]
             spliceCurve = allSplicedPaths[spliceIndex][2]
@@ -884,28 +886,29 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 branchResult = mapState.jointBranchEvaluations[branchIndex]
                 branchNormLandmarkCost = branchResult["normLandmark"]
 
-            initPose0 = part[48]
-            initPose1 = part[49]
+            initPose0 = part.initPose0
+            initPose1 = part.initPose1
 
-            overlapSum = part[50]
-            poseLandmarkSum = part[51]
+            overlapSum = part.overlapSum
+            poseLandmarkSum = part.landmarkSum
 
-            newPose0 = part[2]
+            newPose0 = part.fit0.pose
 
-            isInterior1_0 = part[9]
-            isExist1_0 = part[10]
-            isInterior2_0 = part[15]
-            isExist2_0 = part[16]
-            contigFrac_0 = part[19]
-            overlapSum_0 = part[20]
+            dep0 = part.fit0.departure
+            isInterior1_0 = dep0.isInterior1
+            isExist1_0 = dep0.isExist1
+            isInterior2_0 = dep0.isInterior2
+            isExist2_0 = dep0.isExist2
+            contigFrac_0 = dep0.contigFrac
+            overlapSum_0 = dep0.overlapSum
 
-            newPose1 = part[24]
-            isInterior1_1 = part[31]
-            isExist1_1 = part[32]
-            isInterior2_1 = part[37]
-            isExist2_1 = part[38]
-            contigFrac_1 = part[41]
-            part[42]
+            newPose1 = part.fit1.pose
+            dep1 = part.fit1.departure
+            isInterior1_1 = dep1.isInterior1
+            isExist1_1 = dep1.isExist1
+            isInterior2_1 = dep1.isInterior2
+            isExist2_1 = dep1.isExist2
+            contigFrac_1 = dep1.contigFrac
 
             isReject = False
             # divergence is prohibited
@@ -948,14 +951,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             normAngDiff = pi - fabs(diffAngle(initPose0[2], newPose0[2]))
 
             if isReject:
-                newUtilVal = 0.0
-                listCopy = list(part)
-                listCopy[45] = newUtilVal
-                tupleCopy = tuple(listCopy)
-
                 preBranchProb = 0.0
 
-                results[index] = tupleCopy
+                results[index] = part._replace(utilVal=0.0)
             else:
                 isAllReject = False
 
@@ -988,11 +986,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
 
                 newProb *= branchNormLandmarkCost
 
-                listCopy = list(part)
-                listCopy[45] = newProb
-                tupleCopy = tuple(listCopy)
-
-                results[index] = tupleCopy
+                results[index] = part._replace(utilVal=newProb)
 
             logger.debug(
                 "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
@@ -1005,7 +999,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                     spliceIndex,
                     isReject,
                     branchNormLandmarkCost,
-                    results[index][45],
+                    results[index].utilVal,
                     preBranchProb,
                 ),
                 normMatchCount,
@@ -1050,20 +1044,18 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         rejectDivergence = False
 
     # sort by pose particle index followed by utility value
-    sortedResults = sorted(results, key=itemgetter(0, 45), reverse=True)
+    sortedResults = sorted(results, key=lambda r: (r.particleIndex, r.utilVal), reverse=True)
 
     logger.debug("particle sort")
     thisParticleID = -1
     filteredParticles = []
     probResults = {}
     for res in sortedResults:
-        probResults.setdefault(res[0], [])
+        probResults.setdefault(res.particleIndex, [])
 
-        utilVal = res[45]
-        probResults[res[0]].append(utilVal)
-        if res[0] != thisParticleID:
-            thisParticleID = res[0]
-            res[1]
+        probResults[res.particleIndex].append(res.utilVal)
+        if res.particleIndex != thisParticleID:
+            thisParticleID = res.particleIndex
             filteredParticles.append(res)
 
     filteredParticles.reverse()
@@ -1079,7 +1071,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     logger.debug("%s %s %s %s", "particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
     # one result per particle; a particle without one (its fits found no answer) keeps its
     # displaced pose with weight 0
-    resultByParticle = {res[0]: res for res in filteredParticles}
+    resultByParticle = {res.particleIndex: res for res in filteredParticles}
     for particleIndex in range(len(particleDist2)):
         if particleIndex not in resultByParticle:
             particleObj = particleDist2[particleIndex].copy()
@@ -1088,25 +1080,25 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             continue
         part = resultByParticle[particleIndex]
 
-        particleID = part[0]
+        particleID = part.particleIndex
 
-        utilVal = part[45]
-        spliceIndex = part[47]
+        utilVal = part.utilVal
+        spliceIndex = part.spliceIndex
         branchTupleIndex = allSplicedPaths[spliceIndex][0]
         normMatchCount = allSplicedPaths[spliceIndex][1]
         spliceCurve = allSplicedPaths[spliceIndex][2]
 
-        initPose0 = part[48]
-        initPose1 = part[49]
-        overlapSum = part[50]
+        initPose0 = part.initPose0
+        initPose1 = part.initPose1
+        overlapSum = part.overlapSum
 
-        newPose0 = part[2]
+        newPose0 = part.fit0.pose
         newDist0 = 0.5
 
-        contigFrac_0 = part[19]
-        overlapSum_0 = part[20]
+        contigFrac_0 = part.fit0.departure.contigFrac
+        overlapSum_0 = part.fit0.departure.overlapSum
 
-        newPose1 = part[24]
+        newPose1 = part.fit1.pose
 
         # probability is the contigFrac squared
         newProb = 0.0

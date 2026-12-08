@@ -1,7 +1,7 @@
 import logging
 from copy import copy, deepcopy
 from math import acos, cos, fabs, pi, sin, sqrt
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy
 import pylab
@@ -19,6 +19,27 @@ from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
+
+
+class Departure(NamedTuple):
+    """Where a node's medial axis leaves a path, at its front (1) and back (2) ends, and how
+    well the two overlap (``getMultiDeparturePoint``)."""
+
+    departurePoint1: Any
+    angle1: float
+    isInterior1: bool
+    isExist1: bool
+    dist1: float
+    maxFront: float
+    departurePoint2: Any
+    angle2: float
+    isInterior2: bool
+    isExist2: bool
+    dist2: float
+    maxBack: float
+    contigFrac: float
+    overlapSum: float
+    angDiff2: float
 
 
 def getMultiDeparturePoint(
@@ -47,7 +68,7 @@ def getMultiDeparturePoint(
     if len(currPath) == 0:
         # same 15 fields as the final return (dist, maxFront, ..., dist, maxBack, contigFrac,
         # overlapSum, angDiff2)
-        return (
+        return Departure(
             departurePoint1,
             angle1,
             isInterior1,
@@ -451,7 +472,7 @@ def getMultiDeparturePoint(
     # return departurePoint, isInterior, isExist
     # return departurePoint1, angle1, isInterior1, isExist1, dist1, departurePoint2, angle2,
     # isInterior2, isExist2, dist2
-    return (
+    return Departure(
         departurePoint1,
         angle1,
         isInterior1,
