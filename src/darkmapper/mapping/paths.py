@@ -777,21 +777,8 @@ def delPath(mapState, pathID, mergeTargetID):
 
     for childPathID, pathClass in mapState.pathClasses.items():
         if pathClass["parentID"] == pathID:
-            # mapState.pathClasses[newPathID] = {"parentID" : controlParentID,
-            # 				"branchNodeID" : branchNodeID,
-            # 				"localDivergencePose" : localDivergencePose_R,
-            # 				"localJunctionPose" : junctionPose_C,
-            # 				"tipPoint_L" : tipPoint_C,
-            # 				"sameProb" : {},
-            # 				"nodeSet" : [branchNodeID,],
-            # 				"localNodePoses" : {branchNodeID : nodePose_C},
-            # 				"globalJunctionPose" : newGlobJuncPose_G,
-            # 				"controlPose" : controlPose_P }
-
             # controlPose_G, controlParentID, tipPoint_G, branchPose_G
             # = getInitSkeletonBranchPoint(globalJunctionPose_G,
-            # pathID, globalLongPath_G, parentPathIDs,
-            # localPathSegsByID, mapState.localPaths,
             # globalControlPoses_G, plotIter = False, hypothesisID =
             # mapState.hypothesisID, nodeID = branchNodeID)
 
@@ -824,11 +811,8 @@ def delPath(mapState, pathID, mergeTargetID):
             for k in range(len(particleDist2)):
                 part = particleDist2[k]
 
-                # partControlPoses = part.getControlPoses()
                 # print parentPathIDs, partControlPoses
                 # partControlPoses_G =
-                # computeGlobalControlPoses(partControlPoses,
-                # parentPathIDs)
 
                 partControlPoses_G = partSetControlPoses_G[k]
 
@@ -839,10 +823,6 @@ def delPath(mapState, pathID, mergeTargetID):
                 part.junctionData[childPathID]["controlPose"] = controlPose_P
 
                 part.junctionData[childPathID]["parentID"] = mergeTargetID
-
-    # part.addPath(newPathID, controlParentID, branchNodeID, nodePose_C,
-    # localDivergencePose_R, modJunctionPose_G, localJunctionPose_C,
-    # localParticleControlPose_P, mapState.NUM_BRANCHES, arcDists, controlPoses_P)
 
     mapState.isChanged = True
 
@@ -877,11 +857,9 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
 
     # pathIDs from mapState.localLeaf2LeafPathJunctions structure because recent shoots
     # may not be generated yet
-    # allPathIDs = mapState.getPathIDs()
     allPathIDs = list(mapState.localLeaf2LeafPathJunctions.keys())
 
     # new shoot ID
-    # newPathID = mapState.pathIDs
     newPathID = mapState.shootIDs
 
     # posture curve of local spatial map
@@ -920,44 +898,21 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     )
 
     # try:
-    # branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID,
-    # parentPathIDs, localPathSegsByID, localPaths, controlPoses_G)
     # except:
-    # branchPose_G, isNoDiverge = getSkeletonBranchPoint(oldBranchPose_G, pathID,
-    # parentPathIDs, localPathSegsByID, localPaths, controlPoses_G, angThresh = pi)
 
     # """ compute branch point of posture curve diverging from parent shoot """
     # newGlobJuncPose1_G, controlPoint1_G, angDeriv1 =
-    # getBranchPoint(globalJunctionPose_G, parentID, newPathID, trimmedParent_G,
-    # globalMedial0_G, plotIter = False, hypothesisID = mapState.hypothesisID, nodeID =
-    # branchNodeID)
 
     # """ compute branch point of parent shoot diverging from posture curve """
     # newGlobJuncPose2_G, controlPoint2_G, angDeriv2 =
-    # getBranchPoint(globalJunctionPose_G, newPathID, parentID, globalMedial0_G,
-    # trimmedParent_G, plotIter = False, hypothesisID = mapState.hypothesisID, nodeID =
-    # branchNodeID)
-
-    # """ the control point that is the flattest determines which curve is the diverging one """
-    # """ the curve that is sharpest at the control point is the diverging curve """
-    # if angDeriv1 > angDeriv2:
-    # 	newGlobJuncPose_G = newGlobJuncPose1_G
-    # 	angDeriv = angDeriv1
-    # else:
-    # 	newGlobJuncPose_G = newGlobJuncPose2_G
-    # 	angDeriv = angDeriv2
 
     # """ regardless, take the branch angle of the child from parent shoot branch point """
     # print "branchPointProb:", angDeriv1, angDeriv2, newGlobJuncPose1_G, newGlobJuncPose2_G
-    # newGlobJuncPose_G[2] = newGlobJuncPose1_G[2]
     # print "setting new", newGlobJuncPose_G
 
     newGlobJuncPose_G = branchPose_G
 
     # choose a control point that is common between parent and child shoots
-    # commonU1, commonU2, cPoint1_G, cPoint2_G = selectCommonOrigin(trimmedParent_G,
-    # globalMedial0_G)
-    # controlPose_G = [cPoint1_G[0],cPoint1_G[1], 0.0]
 
     # convert the controlPose to coordinates local to the parent frame
     parentPathIDs = mapState.getParentHash()
@@ -1001,8 +956,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     particleDist2 = mapState.poseParticles["snapshots2"][0]
 
     # FIXME:  Full path spline instead of just relevant section.  Does this always work?
-    # parentShoot_G = mapState.paths[parentID]
-    # parentShoot_L = mapState.localPaths[controlParentID]
     parentShoot_L = mapState.controlCurves[controlParentID]
     parentShoot_G = []
     for p in parentShoot_L:

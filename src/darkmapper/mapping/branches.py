@@ -136,10 +136,6 @@ def computeJointBranch(
         longestPaths[pathID] = longPath_L
 
         # store the computed branch point and evaluation results
-        # if isNoDiverge:
-        # 	branchResult["matchCounts"][pathID] = 0
-        # else:
-        # 	branchResult["matchCounts"][pathID] = matchCount1
         branchResult["matchCounts"][pathID] = matchCount1
         branchResult["costSum"][pathID] = lastCost1
         branchResult["branchPoses_L"][pathID] = branchPose_L
@@ -202,11 +198,6 @@ def computeJointBranch(
 
             if dist < LANDMARK_THRESH:
                 distSum += sqrt(dist * dist / (thresh1 * thresh1 + thresh2 * thresh2))
-
-                # if dist > maxThresh:
-                # 	distSum += 10.0*dist*dist
-                # else:
-                # 	distSum += dist*dist
 
     # add the distance from branch points if they exist
 

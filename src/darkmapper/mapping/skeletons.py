@@ -533,8 +533,6 @@ def _shoot_medial_point_soup(
     medialPointSoup = []
     for nodeID in nodeSet:
         # global GPAC pose and alpha hull of the local spatial image
-        # estPose1 = self.getNodePose(nodeID)
-        # return copy(self.nodePoses[nodeID])
         estPose1 = copy(nodePoses[nodeID])
         hull1 = poseData.aHulls[nodeID]
 
@@ -646,7 +644,6 @@ def _shoot_junction_candidates(
         # else:
         #
         # 	print "adding theoretical junction:", theoryJunc
-        # 	allJunctions.append(theoryJunc)
 
     logger.debug("%s %s", "allJunctions:", allJunctions)
     return allRealJunctions, allJunctions, theoryJunc, theoryLeaf
@@ -941,30 +938,6 @@ def _shoot_junction_points(
         juncPoints.append(juncPnts)
         juncArmPoints.append(juncArmPnts)
 
-        # juncGridInds = juncIndices[k]
-        # juncGridPnts = []
-        # juncGridArmPnts = []
-        # for index in juncGridInds:
-        # 	jPnt = copy(leafToLeafGridPaths[k][index])
-        #
-        # 	jaPnt1 = leafToLeafGridPaths[k][index+1]
-        # 	jaPnt2 = leafToLeafGridPaths[k][index-1]
-        #
-        # 	jPnt = tuple(jPnt)
-        # 	jaPnt1 = tuple(jaPnt1)
-        # 	jaPnt2 = tuple(jaPnt2)
-        #
-        # 	juncGridPnts.append(jPnt)
-        # 	juncGridArmPnts.append((jaPnt1, jaPnt2))
-        #
-        # 	try:
-        # 		juncGridDesc[jPnt].append(jaPnt1)
-        # 		juncGridDesc[jPnt].append(jaPnt2)
-        # 	except:
-        # 		juncGridDesc[jPnt] = []
-        # 		juncGridDesc[jPnt].append(jaPnt1)
-        # 		juncGridDesc[jPnt].append(jaPnt2)
-
     # remove duplicates
     for k, v in juncDesc.items():
         v1 = set(v)
@@ -1060,11 +1033,6 @@ def _shoot_plot(
 
     pylab.clf()
 
-    # if len(allNodes) > 0:
-    # 	highestNodeID = allNodes[-1]
-    # else:
-    # 	highestNodeID = 1e100
-
     xP = []
     yP = []
 
@@ -1111,12 +1079,6 @@ def _shoot_plot(
             xP.append(p[0])
             yP.append(p[1])
 
-        # if nodeID == highestNodeID:
-        # 	pylab.plot(xP,yP, color=(0,0,0))
-        # elif nodeID == highestNodeID-1:
-        # 	pylab.plot(xP,yP, color=(0.5,0.5,0.5))
-        # else:
-        # 	pylab.plot(xP,yP, color=color)
         pylab.plot(xP, yP, color=color)
 
     xP = []
@@ -1152,9 +1114,6 @@ def _shoot_plot(
     if run_output.plots:
         pylab.axis("equal")
         pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
-        # pylab.title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
         pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
 
 
@@ -1207,11 +1166,8 @@ def computeShootSkeleton(
     leaf2LeafPathJunctions = {}
 
     # get the junction point of this shoot if it is not the root
-    # branchNodeID = self.pathClasses[pathID]["branchNodeID"]
-    # globalJunctionPose = None
 
     # if there is no data, return an empty skeleton
-    # nodeSet = self.getNodes(pathID)
     if nodeSet == []:
         return [], [], {}, [], []
 
@@ -1363,9 +1319,6 @@ def computeShootSkeleton(
                 minTipDist = minDist
                 bestFit = k
 
-                # """ make sure the difference is not marginal """
-                # marginDiff = fabs(minDist - minTipDist)
-
         leaf2LeafPathJunctions["bestFit"] = bestFit
         leaf2LeafPathJunctions["branchArm"] = branchArm
 
@@ -1391,7 +1344,6 @@ def computeShootSkeleton(
     leaf2LeafPathJunctions["bestFit"] = maxIndex
 
     # FIXME: change from selecting any old junction point since
-    # jIndex = juncLongIndices[maxIndex][0]
     leaf2LeafPathJunctions["branchArm"] = medialLongPaths[maxIndex][1]
 
     enoughLongPaths = _shoot_smooth_paths(medialLongPaths)

@@ -27,8 +27,6 @@ class GlobalCurveFit(Behavior):
         self.endNode = 0
 
         # time divider
-        # self.setTimerAliasing(5)
-        # self.currNode = localNode
         # nodes for drawing purposes
         self.nodeCount = globalNodeCount
         globalNodeCount += 1
@@ -208,25 +206,10 @@ class GlobalCurveFit(Behavior):
                 if asin(locVec[1]) < 0:
                     ang2 = -ang2
 
-                # position = ogre.Vector3(xTotal +
-                # (self.segLength/2)*cos(ang1),0.0,yTotal +
-                # (self.segLength/2)*sin(ang1))
-                # self.vecNode1.setPosition(position)
-                # position = ogre.Vector3(xTotal +
-                # (self.segLength/2)*cos(ang2),0.0,yTotal +
-                # (self.segLength/2)*sin(ang2))
-                # self.vecNode2.setPosition(position)
-
             if i == 39:
                 ang3 = acos(totalVec[0])
                 if asin(totalVec[1]) < 0:
                     ang3 = -ang3
-                # newQuat = ogre.Quaternion(-ogre.Radian(ang3), ogre.Vector3().UNIT_Y)
-                # self.vecNode3.setOrientation(newQuat)
-                # position = ogre.Vector3(xTotal +
-                # (self.segLength/2)*cos(ang3),0.0,yTotal +
-                # (self.segLength/2)*sin(ang3))
-                # self.vecNode3.setPosition(position)
 
             # weighted direction we want to point to given orientation and location vectors
             desVec = [
@@ -237,7 +220,6 @@ class GlobalCurveFit(Behavior):
             desVec = [desVec[0] / desMag, desVec[1] / desMag]
 
             # Compute the required rotation from current orientation to desired
-            # orientation (totalVec, desVec)
 
             # 1. rotate totalVec to [1,0]
             rotAngle = acos(totalVec[0])

@@ -241,7 +241,6 @@ class BackConcertinaCurve:
 
         # Hypothesis 1: closest point on the cosine curve
         # evenly sample the cosine curve to find the closest point
-        # newSamples = arange(0.0,self.x_len + self.sampleResolution, self.sampleResolution)
         newSamples = arange(
             self.head_len, self.x_len + self.sampleResolution, self.sampleResolution
         )

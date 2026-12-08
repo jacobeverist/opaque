@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):
 
     # PERFORM INPLACE CONSTRAINT BETWEEN PAIR
-    # supportLine = mapHyp.paths[0]
 
     transform = makeInPlaceConstraint(poseData, nodeID1, nodeID2)
 
@@ -546,9 +545,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                # medialError, matchCount = computeMedialError(nodeID1, nodeID2,
-                # offset, minMatchDist = 0.5, tail1=k, tail2=l)
-
                 medial1 = poseData.medialLongPaths[nodeID1][k]
                 medial2 = poseData.medialLongPaths[nodeID2][l]
                 medialError, matchCount = computeMedialError(
@@ -853,9 +849,6 @@ def makeMedialOverlapConstraint(
     u1 = originU1
     angGuess = 0.0
 
-    # result, hist = gen_icp.overlapICP_GPU2(estPose1, [u1, u2, angGuess], medial1, medial2,
-    # [0.0,0.0], [0.0,0.0], inPlace = inPlace, plotIter = False, n1 = nodeID1, n2 = nodeID2,
-    # uRange = uRange)
     result, hist = gen_icp.overlapICP_GPU2(
         estPose1,
         [u1, u2, angGuess],

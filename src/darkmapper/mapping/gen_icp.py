@@ -358,7 +358,6 @@ def _overlap_icp_match_pairs(
 
         if isInCircle(p_2, radius1, center1):
             # for every transformed point of A, find it's closest neighbor in B
-            # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
             p_1, i_1, minDist = findClosestPointInA(points1, p_2)
 
             if minDist <= minMatchDist:
@@ -781,7 +780,6 @@ def overlapICP_GPU2(
 
             if isInCircle(p_2, radius1, center1):
                 # for every transformed point of A, find it's closest neighbor in B
-                # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
                 i_1, minDist = closest_index(xs1, ys1, p_2[0], p_2[1])
                 p_1 = copy(points1[i_1])
 

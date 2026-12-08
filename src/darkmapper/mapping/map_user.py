@@ -195,8 +195,6 @@ class MapUser:
 
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
-        # node1 = self.nodeHash[self.numNodes-1]
-        # node2 = self.nodeHash[self.numNodes-2]
 
         self.foreNode.setPartnerNodeID(self.backNode.nodeID)
         self.backNode.setPartnerNodeID(self.foreNode.nodeID)

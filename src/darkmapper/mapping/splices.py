@@ -93,28 +93,9 @@ def getMultiDeparturePoint(
 
     points2_offset = poseOrigin.convertLocalOffsetsToGlobal(medial2)
 
-    # 		val1 = pathVec1[0]*pathVec2[0] + pathVec1[1]*pathVec2[1]
-    # 		if val1 > 1.0:
-    # 			val1 = 1.0
-    # 		elif val1 < -1.0:
-    # 			val1 = -1.0
-    # 		ang1 = acos(val1)
-
-    # 		val2 = pathVec1[0]*pathVec2_R[0] + pathVec1[1]*pathVec2_R[1]
-    # 		if val2 > 1.0:
-    # 			val2 = 1.0
-    # 		elif val2 < -1.0:
-    # 			val2 = -1.0
-    # 		ang2 = acos(val2)
-    #
-    # 		angleSum1 += ang1
-    # 		angleSum2 += ang2
-
     # select global path orientation based on which has the smallest angle between tangent vectors
     # print "getDeparturePoint:", i, "angleSum1 =", angleSum1, "angleSum2 =", angleSum2
     # if angleSum1 > angleSum2:
-    # pathPoints = pathPointsReverse
-    # pathSpline = pathSplineReverse
 
     pathPoints = currPath
 
@@ -220,8 +201,6 @@ def getMultiDeparturePoint(
             break
 
     # print "front:", nodeID, frontDepI, distances[frontDepI], frontAngleRefI, forePathIndex,
-    # forePathAngle, angle1, foreDiffAngle, newFrontDepI,
-    # diffAngle(normalizeAngle(points2_offset[newFrontDepI][2]+pi), forePathAngle)
 
     currI = 2
     while currI + 3 <= len(distances) and distances[-currI - 3] < maxBack:
@@ -255,8 +234,6 @@ def getMultiDeparturePoint(
             break
 
     # print "back:", nodeID, backDepI, distances[backDepI], backAngleRefI, backPathIndex,
-    # backPathAngle, angle2, backDiffAngle, newBackDepI,
-    # diffAngle(points2_offset[newBackDepI][2], backPathAngle)
 
     foreAngDiffs = []
     for i in range(0, len(points2_offset)):
@@ -414,9 +391,6 @@ def getMultiDeparturePoint(
             pylab.plot(xP, yP, color="r")
 
             pylab.axis("equal")
-            # pylab.xlim(-5,10)
-            # pylab.ylim(-8,8)
-            # pylab.title("nodeID %d: %d %d" % (nodeID, isInterior, isExist))
             # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d]
             # [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2,
             # angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
@@ -465,13 +439,7 @@ def getMultiDeparturePoint(
     )
 
     # if the medial axis does not overlap the path contiguously enough, mark a high discrepancy
-    # if float(maxContig)/float(len(points2_offset)) < 0.4:
-    # 	dist1 = 1e100
-    # 	dist2 = 1e100
 
-    # return departurePoint, isInterior, isExist
-    # return departurePoint1, angle1, isInterior1, isExist1, dist1, departurePoint2, angle2,
-    # isInterior2, isExist2, dist2
     return Departure(
         departurePoint1,
         angle1,
@@ -649,9 +617,6 @@ def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):
     newPoints = []
 
     for p in points:
-        # C = numpy.matrix([	[high_var, 0.0],
-        # 		[0.0, high_var]
-        # 		])
         C = [[high_var, 0.0], [0.0, high_var]]
 
         # the covariance matrix that enforces the point-to-plane constraint
@@ -783,11 +748,6 @@ def dispPoint(p, offset):
     xd = offset[0]
     yd = offset[1]
     theta = offset[2]
-
-    # T = numpy.matrix([	[math.cos(theta), -math.sin(theta), xd],
-    # 		[math.sin(theta), math.cos(theta), yd],
-    # 		[0.0, 0.0, 1.0]
-    # 		])
 
     px = p[0]
     py = p[1]

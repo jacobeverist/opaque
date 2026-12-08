@@ -19,7 +19,6 @@ def computeNavigationPath(mapState, startPose, endPose):
 
     # get splice of origin and target path
     # splice minJ1 and minJ2
-    # orderPathIDs = mapState.getPathPath(minI1, minI2)
 
     allSplices = mapState.getAllSplices2()
 
@@ -96,8 +95,6 @@ def computeEval(mapState):
         totalSum = 1e100
 
     # look for outlier landmarks to invalidate a map state
-    # OUTLIER_THRESH = 1.5
-    # OUTLIER_THRESH = 0.4
 
     logger.debug("%s %s", "controlPoses_L:", mapState.getControlPoses())
 

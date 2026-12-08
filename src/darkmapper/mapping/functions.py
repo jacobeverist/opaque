@@ -145,12 +145,6 @@ def LeftOnEdge(edge, point):
 
 
 # determine if point is located within a bounding box specified by vertices RectVert
-# def IsContained(RectVert, Point):
-# 	for i in range(4):
-# 		if not (LeftOn(RectVert[i%4][0],RectVert[i%4][1],
-# 					   RectVert[(i+1)%4][0],RectVert[(i+1)%4][1], Point[0], Point[1])):
-# 			return False
-# 	return True
 
 
 def Intersect(seg1, seg2):

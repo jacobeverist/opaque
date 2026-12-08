@@ -184,8 +184,6 @@ def displaceParticle(
             poseData, prevNodeID0, nodeID2, estPose0, estPose2, direction, distEst=distEst
         )
 
-        # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2,
-        # estPose3, supportLine, direction)
         currPose3 = getInPlaceGuess(poseData, nodeID2, nodeID3, currPose2, estPose3, [], direction)
 
         logger.debug(
@@ -259,8 +257,6 @@ def displaceParticle(
     # all possible splices are used, and they are filtered to determine the best result
 
     # 1) get spliced path that the previous node is on
-    # medial2 = medialAxis0
-    # medial3 = medialAxis1
 
     logger.debug("%s %s", "initPose2:", initPose2)
     logger.debug("%s %s", "initPose3:", initPose3)
@@ -272,13 +268,10 @@ def displaceParticle(
         path = splicePaths[spliceIndex]
 
         # 2) get pose of previous node, get point on path curve
-        # pose0 = mapHyp.nodePoses[nodeID-3]
-        # pose1 = mapHyp.nodePoses[nodeID-2]
         pose0 = prevPose0
         pose1 = prevPose1
 
         # FIXME:  make sure path is oriented correctly wrt node medial axis
-        # medial0 = prevMedialAxis0
 
         poseOrigin0 = Pose(pose0)
         globalMedial0 = []
@@ -304,8 +297,6 @@ def displaceParticle(
         logger.debug("%s %s %s", "pose2,pose3:", pose2, pose3)
 
         # 4) set as pose of new node
-        # mapHyp.nodePoses[nodeID-1] = pose2
-        # mapHyp.nodePoses[nodeID] = pose3
 
         uPath2, uMedialOrigin2 = selectLocalCommonOrigin(orientedSplicePath, medial2, pose2)
 
@@ -574,8 +565,6 @@ def multiParticleFitSplice(
         spliceIndex=spliceIndex,
         plotIter=False,
     )
-    # resultArgs = ([0.0, 0.0],  0.0, False, False, 0.0, 0.0, [0.0, 0.0], 0.0, False, False,
-    # 0.0, 0.0, 1.0, 0.0, 0.0)
 
     isExist1_0 = resultArgs0.isExist1
     isExist2_0 = resultArgs0.isExist2
@@ -599,8 +588,6 @@ def multiParticleFitSplice(
         for p in prevMedialAxis0:
             prevGlobalMedial0.append(prevPoseOrigin.convertLocalOffsetToGlobal(p))
 
-        # currSum = getCurveOverlap(currGlobalMedial0, prevGlobalMedial0, plotIter = True,
-        # overlapPlotCount = pathPlotCount*20+particleIndex)
         currSum = getCurveOverlap(
             currGlobalMedial0,
             prevGlobalMedial0,
@@ -658,20 +645,10 @@ def multiParticleFitSplice(
             if dist0 < LANDMARK_THRESH:
                 poseSum += sqrt(dist0 * dist0 / (threshG * threshG + thresh0 * thresh0))
 
-                # if dist0 > maxThresh:
-                # 	poseSum += 10.0*dist0*dist0
-                # else:
-                # 	poseSum += dist0*dist0
-
         if landmark1_G is not None:
             dist1 = sqrt((p1[0] - landmark1_G[0][0]) ** 2 + (p1[1] - landmark1_G[0][1]) ** 2)
             if dist1 < LANDMARK_THRESH:
                 poseSum += sqrt(dist1 * dist1 / (threshG * threshG + thresh1 * thresh1))
-
-                # if dist1 > maxThresh:
-                # 	poseSum += 10.0*dist1*dist1
-                # else:
-                # 	poseSum += dist1*dist1
 
     return LocalizeResult(
         particleIndex,
@@ -709,8 +686,6 @@ class Particle:
     def __init__(self, pose0, pose1, pathID, hypDist, weightVal, mapStateID):
         # converted to arc distance on-the-fly as needed
         # remains invariant to regenerating paths
-        # self.pose0 = (0.0,0.0,0.0)
-        # self.pose1 = (0.0,0.0,0.0)
         self.pose0 = deepcopy(pose0)
         self.pose1 = deepcopy(pose1)
 

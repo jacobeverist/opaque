@@ -57,7 +57,6 @@ sameProb: dict of floats for each pathID indicating probability this path is the
 
 
 # FIXME:  Branch direction does not seem to be used properly yet.  Only used in
-# getOverlapDeparture()
 
 """
 
@@ -128,8 +127,6 @@ class MapState:
         self.poseData = poseData.snapshot()
 
         # pose particles for different combinations of poses and branch points
-        # self.numPoseParticles = 100
-        # self.numPoseParticles = 40
 
         if args:
             self.numPoseParticles = args.num_particles
@@ -198,7 +195,6 @@ class MapState:
         self.pathIDs = 1
 
         # travel destinations on the shoot map
-        # self.pathTermsVisited = {-1: False, 0: False}
         self.pathTermsVisited = {}
         self.pathTermsData = {}
         self.pathTerms = {}
@@ -352,20 +348,8 @@ class MapState:
         newObj.allSplices2 = deepcopy(self.allSplices2)
 
         # departure events for node 1
-        # newObj.departures1 = deepcopy(self.departures1)
-        # newObj.interiors1 = deepcopy(self.interiors1)
-        # newObj.depPoints1 = deepcopy(self.depPoints1)
-        # newObj.distances1 = deepcopy(self.distances1)
-        # newObj.depAngles1 = deepcopy(self.depAngles1)
-        # newObj.contig1 = deepcopy(self.contig1)
 
         # departure events for node 2
-        # newObj.departures2 = deepcopy(self.departures2)
-        # newObj.interiors2 = deepcopy(self.interiors2)
-        # newObj.depPoints2 = deepcopy(self.depPoints2)
-        # newObj.distances2 = deepcopy(self.distances2)
-        # newObj.depAngles2 = deepcopy(self.depAngles2)
-        # newObj.contig2 = deepcopy(self.contig2)
 
         # branching primitive data
         newObj.departureResultSet1 = deepcopy(self.departureResultSet1)

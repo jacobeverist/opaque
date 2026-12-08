@@ -562,23 +562,12 @@ class BayesMapper:
         logger.debug("%s %s", "quadPath:", self.pathDrawCount)
         printStack()
 
-        # pylab.xlim(-10, 12)
-        # pylab.ylim(-10, 10)
-        # ax3.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
-        # ax4.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
-
         if run_output.plots:
             ax1.set_title("Pose Robot Static Postures")
             ax2.set_title("Pose Alpha Shapes")
             ax3.set_title("Pose Union Medial Axes")
             ax4.set_title("Trimmed Paths")
 
-            # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()),
-            # highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
             fig.suptitle(
                 "paths: %s, nodeID: %d, hyp %d %3.2f"
                 % (

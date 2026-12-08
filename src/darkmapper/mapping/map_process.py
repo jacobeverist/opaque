@@ -187,11 +187,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
                         plotIter=False,
                     )
 
-                    # departurePoint1, depAngle1, isInterior1, isExist1,
-                    # discDist1, maxFront, departurePoint2, depAngle2,
-                    # isInterior2, isExist2, discDist2, maxBack, contigFrac,
-                    # overlapSum, angDiff2 = resultArgs2
-
                     resultSet2.append(resultArgs2 + (shootID,))
 
             # overlapSum secondary, contigFrac primary
@@ -529,8 +524,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
 
             # print "REJECT, diverging pose has no spatial landmark feature", nodeID1,
-            # pathID, neighborCount, depPoint
-            # return False, parentPathID
 
         """ call with depAngle instead of depPoint[2] angle
 			since depPoint[2] angle refers to orientation of medial axis curve """
@@ -539,8 +532,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         parentPathID1 = 0
         parentPathID2 = 0
         if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
-            # nodeID1, depAngle1, depPoint1)
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -549,8 +540,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             duplicatePathID1 = -1
 
         if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
-            # nodeID2, depAngle2, depPoint2)
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
@@ -621,7 +610,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
-            # particleIDs += 1
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,
@@ -798,8 +786,6 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         parentPathID1 = 0
         parentPathID2 = 0
         if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
-            # nodeID1, depAngle1, depPoint1)
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -808,8 +794,6 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             duplicatePathID1 = -1
 
         if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
-            # nodeID2, depAngle2, depPoint2)
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )

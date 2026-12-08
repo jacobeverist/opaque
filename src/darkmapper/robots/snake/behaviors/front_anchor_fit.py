@@ -54,10 +54,6 @@ class FrontAnchorFit(Behavior):
         self.centerNode = endNode - math.floor(endNode - startNode) / 2
 
     def getPeakJoints(self):
-        # if self.endNode > self.startNode:
-        # 	return range(self.startNode, self.endNode+1)
-        # else:
-        # 	return range(self.endNode, self.startNode+1)
         joints = []
 
         for i in range(self.startNode, self.endNode + 1):
@@ -162,7 +158,6 @@ class FrontAnchorFit(Behavior):
                     except NoSolutionError:  # computeX: x past the end of the curve
                         # x point is beyond curve range
                         # breaking assumption only works if tail is straight
-                        # traceback.print_exc()
                         breakFromFit = True
                         break
 
@@ -285,9 +280,6 @@ class FrontAnchorFit(Behavior):
                 pnt = [xTotal, zTotal, totalAngle]
 
                 if pnt[0] >= originPose[0]:
-                    # min, u, curvePoint = self.curve.findClosestPoint(pnt,
-                    # xNotLessThan=originPose[0])
-
                     try:
                         curvePoint = self.curve.computeX(pnt, xNotLessThan=originPose[0])
 
@@ -330,7 +322,6 @@ class FrontAnchorFit(Behavior):
                         # x point is beyond curve range
                         # breaking assumption only works if tail is straight
                         # print "exception"
-                        # traceback.print_exc()
                         breakFromFit = True
                         break
 
@@ -405,7 +396,6 @@ class FrontAnchorFit(Behavior):
                 break
 
         # position of last joint iterated through
-        # self.jointPositions[currJoint]= originPose
 
         # position of last joint iterated through
         self.lastPosition = originPose

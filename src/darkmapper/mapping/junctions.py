@@ -99,7 +99,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
     # each branch point is the max likelihood of each pose particle
     # computes discretized samples around each maximum likelihood branch point
 
-    # probSets:  [ (pathID, globJuncPose), ]
     # possible locations of branch point shoot pathID
 
     jointComboControlSets = sorted(jointComboControlSets, reverse=True)
@@ -179,11 +178,6 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
 		branchResult["longestPaths"]
 
 
-		#mapState.branchControlPoses
-		#mapState.branchArcDists
-		#mapState.jointBranchEvaluations
-		#mapState.branchArcDists[pathID].append(currDist)
-		#mapState.branchControlPoses[pathID][currDist] = controlPose_P
 
 		"""
 
@@ -334,10 +328,8 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
     # cartesian distance
 
     # 60 degree threshold
-    # ANG_THRESH = 0.523 # pi/6
 
     # maximum distance to the parent terminal point before creating a junction point
-    # TERM_THRESH = 0.8
 
     pathIDs = mapState.getPathIDs()
 
@@ -392,12 +384,10 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
         )
         return False, parentPathID
 
-    # sF0 = mapState.poseData.spatialFeatures[nodeID1][0]
     # if sF0["bloomPoint"] == None and sF0["archPoint"] == None and
     # sF0["inflectionPoint"] == None:
     # print "REJECT, diverging pose has no spatial landmark feature", nodeID1, pathID,
     # neighborCount, depPoint
-    # 	return False, parentPathID
 
     return True, -1
 

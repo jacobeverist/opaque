@@ -242,7 +242,6 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
             prevPose1 = mapState.getNodePose(prevNodeIDs[1])
 
         # this is a candidate replacement support curve
-        # currSplice0 = part.spliceCurve
 
         staticSplicedPaths0 = []
         staticSplicedPaths1 = []
@@ -253,13 +252,8 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
         for sPath in sPaths1:
             staticSplicedPaths1.append(sPath["skelPath"])
         # staticSplicedPaths0, spliceTerms0, staticSplicePathIDs0 =
-        # mapState.getSplicesByNearJunction2(hypPose0)
         # staticSplicedPaths1, spliceTerms1, staticSplicePathIDs1 =
-        # mapState.getSplicesByNearJunction2(hypPose1)
 
-        # batchJobs.append([mapState.poseData, part, particleIndex, nodeID1,
-        # prevPose0, prevPose1, hypPose0, hypPose1, [], staticSplicedPaths0,
-        # staticSplicedPaths1, candLandmarks_G, targetNodeLandmarks_N])
         batchJobs.append(
             dict(
                 poseData=jobPoseData,
@@ -384,7 +378,6 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
     mapState.currMaxIndex = maxPart
 
     # change to the maximum likelihood branch position as well
-    # updateMaxParticle(mapState, mapState.currMaxIndex)
     mapState.setNodePose(nodeID0, deepcopy(particleDist2[mapState.currMaxIndex].pose0))
     mapState.setNodePose(nodeID1, deepcopy(particleDist2[mapState.currMaxIndex].pose1))
 
@@ -645,30 +638,9 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             maxSplicedPaths.append((maxTuple, normLandmark, splice, None, candLandmarks_G))
 
     for particleIndex in range(len(particleDist2)):
-        # probDist = []
-        # branchPoseDist = []
-        # controlPoseDist = []
-        # branchSplices = []
-        # for branchSamp in samples:
-        # 	"""
-        # 8 = initial probability value of this branch position, initialized to
-        # 0.0 in this function
-        # 	1 = pose of the branch point
-        # 	9 = set of splices including the branch at this position
-        # 	"""
-        # 	probDist.append(branchSamp["initProb"])
-        # 	branchPoseDist.append(branchSamp["modJuncPose"])
-        # 	controlPoseDist.append(branchSamp["modControlPose"])
-        # 	branchSplices.append(branchSamp["newSplices"])
-
-        ##mapState.poseParticles["snapshots2"][updateCount][particleIndex].junctionData[pathID] = {}
-        # mapState.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["probDist"]
         # = probDist
-        # mapState.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchPoseDist"]
         # = branchPoseDist
-        # mapState.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["controlPoseDist"]
         # = controlPoseDist
-        # mapState.poseParticles["snapshots2"][0][particleIndex].junctionData[pathID]["branchSplices"]
         # = branchSplices
 
         time1 = time.time()
@@ -683,8 +655,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         thisSplicedPaths = []
 
         # get control set of particle's branches indexed by arc distance
-        # part.branchArcDists = newBranchArcDists
-        # part.branchControls = newBranchControls
 
         if maxTuple is not None:
             for kIndex in range(len(branchPathIDs)):
@@ -750,22 +720,13 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             splices_G = branchResult["splices_G"]
             logger.debug("%s %s", len(splices_G), "splices")
             for splice in splices_G:
-                # thisSplicedPaths.append((arcTuple,
-                # normMatchCount*normLandmark, splice, None, []))
-                # thisSplicedPaths.append((arcTuple,
-                # normMatchCount*normLandmark, splice, None,
-                # candLandmarks_G))
                 thisSplicedPaths.append((arcTuple, normLandmark, splice, None, candLandmarks_G))
-
-            # 	""" 3 splices for this branch """
-            # 	numSplices = len(splices_G[pathID])
 
         if len(thisSplicedPaths) == 0:
             controlPoses = deepcopy(mapState.getControlPoses())
             controlPoses_G = computeGlobalControlPoses(controlPoses, parentPathIDs)
 
             # collect landmarks that we can localize against
-            # candLandmarks_G = []
             # for pathID in pathIDs:
 
             candLandmarks_G = nodeToGlobalLandmarks(
@@ -957,25 +918,15 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                     if maxLandmarkSum > poseLandmarkSum:
                         normLandmarkSum = (maxLandmarkSum - poseLandmarkSum) / maxLandmarkSum
                         # newProb =
-                        # (pi-fabs(diffAngle(initPose0[2],newPose0[2]))
-                        # ) * contigFrac_0  * normLandmarkSum
-                        # newProb = contigFrac_0 * normLandmarkSum
                         newProb = normLandmarkSum
                     else:
                         # maximum landmark cost, means utility is zeroed
                         newProb = 0.0
                 else:
                     # newProb =
-                    # (pi-fabs(diffAngle(initPose0[2],newPose0[2])) )
-                    # * contigFrac_0  * 0.0
                     newProb = contigFrac_0
 
-                # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2]))
-                # ) * contigFrac_0 * contigFrac_0 / overlapSum_0
-
                 # case if splice is root path
-                # if normMatchCount != None:
-                # 	newProb *= normMatchCount
 
                 preBranchProb = newProb
 
@@ -1018,14 +969,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             )
 
             # print "%d %d %d %d %d normMatchCount, newUtilVal, overlapSum:" %
-            # (nodeID0, mapState.hypothesisID, particleID, index, spliceIndex),
-            # normMatchCount, results[index][45], overlapSum, contigFrac_0,
-            # contigFrac_1, initPose0[2], newPose0[2], int(isExist1_0),
-            # int(isExist2_0), int(isExist1_1), int(isExist2_1),
-            # int(isInterior1_0), int(isInterior2_0), int(isInterior1_1),
-            # int(isInterior2_1), isReject, branchIndex, poseLandmarkSum,
-            # len(landmarks_G), normLandmarkSum, normAngDiff,
-            # branchNormLandmarkCost
 
         # break condition, do not accept divergence if we have already branched
         if (
@@ -1100,10 +1043,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         if utilVal > 0.0:
             newProb = utilVal
             # newProb = (pi-fabs(diffAngle(initPose0[2],newPose0[2])) ) *
-            # contigFrac_0 * contigFrac_0 / overlapSum_0
-            # newProb *= float(normMatchCount)/float(mapState.maxMatchCount)
             # utilVal0 = (1.0-contigFrac_0) + (isExist1_0 or isExist2_0) +
-            # (1.0-contigFrac_1) + (isExist1_1 or isExist2_1)
         else:
             newProb = 0.0
 
@@ -1166,7 +1106,6 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
                 particleObj.junctionData[pathID]["globalJunctionPose"] = branchPose_G
 
         # else:
-        # 	particleObj.maxLikelihoodBranch = None
 
         newParticleDist2.append(particleObj)
 
@@ -1394,8 +1333,6 @@ def drawPoseParticles(mapState):
         pylab.plot(xP, yP, color="b", alpha=0.05, zorder=7)
 
     controlPoses_G = computeGlobalControlPoses(mapState.getControlPoses(), mapState.getParentHash())
-    # landmarks_G = nodeToGlobalLandmarks(mapState.getControlPoses(), mapState.getPathIDs(),
-    # mapState.getParentHash(), mapState.nodeLandmarks, mapState.pathClasses)
 
     for k, segs in mapState.globalSegments.items():
         for seg in segs:

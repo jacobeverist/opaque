@@ -32,7 +32,6 @@ class AverageContacts:
         self.numJoints = self.probe.getNumJoints()
 
         # data output of angles over time
-        # self.angle_output = open("frame/angle_output.txt", "w")
 
         # contact parameter arrays
         num = self.numJoints
@@ -67,8 +66,6 @@ class AverageContacts:
         self.timeThresh = 1.0
 
         # variance threshold for determining joint stability
-        # self.varThresh = 0.001
-        # self.varThresh = 0.005
         self.varThresh = 0.1
 
         # forgetting factor of error average
@@ -292,7 +289,6 @@ class AverageContacts:
                     # print "ref ", j
                     # with an existing reference point, we determine the new
                     # node's position with respect to it
-                    # refX, refZ, refP = self.activeRefPtr[j].getRefPose()
 
                     refX = self.activeRefPtr[j].getRefPoseX()
                     refZ = self.activeRefPtr[j].getRefPoseZ()
@@ -375,7 +371,6 @@ class AverageContacts:
         if refExists:
             # with an existing reference point, we determine the new node's position
             # with respect to it
-            # refX, refZ, refP = self.activeRefPtr[refNumber].getRefPose()
 
             refX = self.activeRefPtr[refNumber].getRefPoseX()
             refZ = self.activeRefPtr[refNumber].getRefPoseZ()
@@ -409,8 +404,6 @@ class AverageContacts:
         self.refErrors = RefErrors(num)
 
         # deference the child nodes now
-        # for child in self._allRefNodes:
-        # 	self.probe._mgr.destroySceneNode(child)
 
         # proposed reference points
         self.numRef = 0
@@ -439,7 +432,6 @@ class AverageContacts:
 
         for i in range(startJoint, endJoint):
             # if not self.activeRef[i] and not self.maxErrorReached[i] and
-            # (self.avgErr[i] > self.errorThresh) and (self.mask[i] > self.maskThresh)
             # and (self.maskTime[i] > self.timeThresh):
             if not self.activeRef[i]:
                 # create a new reference node
@@ -462,11 +454,6 @@ class AverageContacts:
                 self.mask[i] = self.initMask[i]
 
             # update error timers
-            # for i in range(self.numJoints):
-            # 	if self.probe.getError(i) > self.errorThresh:
-            # 		self.errorTime[i] += 1
-            # 	else:
-            # 		self.errorTime[i] = 0
 
             # update mask timers
             for i in range(self.numJoints):
@@ -502,9 +489,6 @@ class AverageContacts:
                     if refReached[i]:
                         # print "maxErrorReached for", i, "because
                         # maxError =",
-                        # self.activeRefPtr[i].getMaxStabilityError(),
-                        # "and currError =",
-                        # self.activeRefPtr[i].getStabilityError()
                         self.deactivateNode(i)
 
                         self.maxErrorReached[i] = True
@@ -532,7 +516,6 @@ class AverageContacts:
                     self.createNewNode(i)
 
                     # create position constraints between all the current active reference nodes
-                    # self.createEdges(newNode)
 
                 elif self.activeRef[i] and self.mask[i] < 1.0:
                     self.deactivateNode(i)
@@ -570,7 +553,6 @@ class AverageContacts:
                         self.createNewNode(i)
 
                         # create position constraints between all the current active reference nodes
-                        # self.createEdges(newNode)
 
         # save the gray map every 5 frames
 
@@ -621,7 +603,6 @@ class AverageContacts:
         if refExists:
             # with an existing reference point, we determine the new node's position
             # with respect to it
-            # refX, refZ, refP = self.activeRefPtr[refNumber].getRefPose()
 
             refX = self.activeRefPtr[refNumber].getRefPoseX()
             refZ = self.activeRefPtr[refNumber].getRefPoseZ()
@@ -642,7 +623,6 @@ class AverageContacts:
                 logger.debug("%s %s", "initial pose at joint", newJointID)
 
             # initialize the first reference node with its position in global coordinates
-            # origin[0] += 2.0
             # print "initial pose at joint", newJointID
 
             probeState = self.probe.getProbeState()
@@ -691,11 +671,6 @@ class AverageContacts:
         return newNode
 
         # record the root nodes or orphan nodes, the breaks in the graph
-        # rootNodes = open(fileName4, 'w')
-        # for i in range(self.numRef):
-        # 	if self.refPoints[i].isNewRoot():
-        # 		nodeID = self.refPoints[i].getNodeID()
-        # 		rootNodes.write(str(nodeID) + " " + str(self.refPoints[i].getGuideNode()) + "\n")
 
     def normalizeAngle(self, angle):
         if not abs(angle) < 100.0:  # inf, nan, large: modulo (the loop never ends on inf)

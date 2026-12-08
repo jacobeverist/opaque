@@ -181,8 +181,6 @@ def getSoupDivergence(
         pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
 
         pylab.axis("equal")
-        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes,
-        # newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
         pylab.title(
             "hyp %d nodeID %d %d %d %1.2f %1.2f"
             % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge, frontDist, backDist)
@@ -373,8 +371,6 @@ def getSimpleSoupDeparture(
         pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
 
         pylab.axis("equal")
-        # pylab.title("hyp %d nodeID %d %1.2f %d %1.2f" % ( hypothesisID, numNodes,
-        # newBranchPoses_L[pathID][2], totalMatchCount, distSum ))
         pylab.title(
             "hyp %d nodeID %d %d %d" % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge)
         )
