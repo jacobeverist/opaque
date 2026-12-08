@@ -459,6 +459,26 @@ def getMultiDeparturePoint(
     )
 
 
+def _angleBetween(vec1, vec2):
+    # angle between two unit vectors, the dot product clamped against rounding
+    val = vec1[0] * vec2[0] + vec1[1] * vec2[1]
+    return acos(max(-1.0, min(1.0, val)))
+
+
+def _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse):
+    # the path or its reverse, whichever has the smaller summed angle between tangent vectors
+    angleSum1 = 0.0
+    angleSum2 = 0.0
+    for vec1, vec2, vec2_R in zip(vecs1, vecs2, vecs2_R, strict=True):
+        angleSum1 += _angleBetween(vec1, vec2)
+        angleSum2 += _angleBetween(vec1, vec2_R)
+
+    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    if angleSum1 > angleSum2:
+        return pathPointsReverse
+    return pathPoints
+
+
 def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
     # read only: SplineFit keeps its points and does not change them
@@ -470,9 +490,6 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
     pathPoints = globalSpline.getUniformSamples()
     pathPointsReverse = globalSplineReverse.getUniformSamples()
-
-    angleSum1 = 0.0
-    angleSum2 = 0.0
 
     kdTree = KDTree(array([p[0:2] for p in globalPath]))
 
@@ -487,32 +504,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
     vecs2 = globalSpline.getUVectorSet(globalSpline.findUSet(points2))
     vecs2_R = globalSplineReverse.getUVectorSet(globalSplineReverse.findUSet(points2))
 
-    for pathVec1, pathVec2, pathVec2_R in zip(vecs1, vecs2, vecs2_R, strict=True):
-        val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
-        if val1 > 1.0:
-            val1 = 1.0
-        elif val1 < -1.0:
-            val1 = -1.0
-        ang1 = acos(val1)
-
-        val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
-        if val2 > 1.0:
-            val2 = 1.0
-        elif val2 < -1.0:
-            val2 = -1.0
-        ang2 = acos(val2)
-
-        angleSum1 += ang1
-        angleSum2 += ang2
-
-    # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
-    if angleSum1 > angleSum2:
-        orientedGlobalPath = pathPointsReverse
-    else:
-        orientedGlobalPath = pathPoints
-
-    return orientedGlobalPath
+    return _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse)
 
 
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
@@ -526,9 +518,6 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
 
     pathPoints = globalPath
     pathPointsReverse = globalPathReverse
-
-    angleSum1 = 0.0
-    angleSum2 = 0.0
 
     kdInput = []
     for j in range(0, len(globalPath)):
@@ -546,42 +535,19 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     queryPoints = array([p[0:2] for p in globalRefPath]).reshape(-1, 2)
     nearest = numpy.asarray(kdTree.query(queryPoints)[1])
     minDists_R, nearest_R = (numpy.asarray(v) for v in kdTree_R.query(queryPoints))
+    vecs1 = []
+    vecs2 = []
+    vecs2_R = []
     for i in range(0, len(globalRefPath)):
-        p_1 = globalRefPath[i]
-        p_2 = globalPath[nearest[i]]
-        minDist = minDists_R[i]
-        p_2_R = globalPathReverse[nearest_R[i]]
+        if minDists_R[i] < dist_thresh:
+            p_1 = globalRefPath[i]
+            p_2 = globalPath[nearest[i]]
+            p_2_R = globalPathReverse[nearest_R[i]]
+            vecs1.append([cos(p_1[2]), sin(p_1[2])])
+            vecs2.append([cos(p_2[2]), sin(p_2[2])])
+            vecs2_R.append([cos(p_2_R[2]), sin(p_2_R[2])])
 
-        if minDist < dist_thresh:
-            pathVec1 = [cos(p_1[2]), sin(p_1[2])]
-            pathVec2 = [cos(p_2[2]), sin(p_2[2])]
-            pathVec2_R = [cos(p_2_R[2]), sin(p_2_R[2])]
-
-            val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
-            if val1 > 1.0:
-                val1 = 1.0
-            elif val1 < -1.0:
-                val1 = -1.0
-            ang1 = acos(val1)
-
-            val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
-            if val2 > 1.0:
-                val2 = 1.0
-            elif val2 < -1.0:
-                val2 = -1.0
-            ang2 = acos(val2)
-
-            angleSum1 += ang1
-            angleSum2 += ang2
-
-    # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
-    if angleSum1 > angleSum2:
-        orientedGlobalPath = pathPointsReverse
-    else:
-        orientedGlobalPath = pathPoints
-
-    return orientedGlobalPath
+    return _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse)
 
 
 def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
