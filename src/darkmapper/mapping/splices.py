@@ -14,7 +14,7 @@ from darkmapper.errors import DegenerateInputError
 from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
 from .icp_compat import matchErrors
-from .icp_geometry import findClosestPointWithAngle
+from .icp_geometry import closestPointsWithAngle
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
@@ -685,18 +685,20 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
 
     minMatchDist2 = 0.2
 
-    vecPoints1 = deepcopy(curve1)
-    vecPoints2 = deepcopy(curve2)
+    # read only: addGPACVectorCovariance builds new points
+    vecPoints1 = curve1
+    vecPoints2 = curve2
 
     curvePoints1 = addGPACVectorCovariance(vecPoints1, high_var=0.05, low_var=0.001)
     curvePoints2 = addGPACVectorCovariance(vecPoints2, high_var=0.05, low_var=0.001)
 
+    # for every point of curve2, its closest point of curve1 within pi/8 of its angle (or of the
+    # opposite angle)
+    nearest, nearestDist = closestPointsWithAngle(vecPoints1, vecPoints2, pi / 8.0)
+
     support_pairs = []
     for i in range(len(vecPoints2)):
-        p_2 = vecPoints2[i]
-
-        # for every transformed point of A, find it's closest neighbor in B
-        p_1, minI, minDist = findClosestPointWithAngle(vecPoints1, p_2, pi / 8.0)
+        minI, minDist = nearest[i], nearestDist[i]
 
         if minDist <= minMatchDist2:
             C2 = curvePoints2[i][2]

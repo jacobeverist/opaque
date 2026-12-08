@@ -165,6 +165,34 @@ def findClosestPointWithAngle(points1, pnt, angleThresh):
     return copy(minPoint), minI, minDist
 
 
+def closestPointsWithAngle(points1, points2, angleThresh):
+    """findClosestPointWithAngle(points1, p, angleThresh) for every p of points2, as index and
+    distance lists: the same angle test (the legacy normalizeAngle, by 2 pi steps), distance
+    and first-of-equal choice per point, for all points at once. A point with no point of
+    points1 within the angle gets (0, inf)."""
+    a = np.asarray([p[:3] for p in points1], dtype=float).reshape(-1, 3)
+    b = np.asarray([p[:3] for p in points2], dtype=float).reshape(-1, 3)
+    if len(a) == 0:
+        return [0] * len(b), [math.inf] * len(b)
+    angDiff = b[:, 2:3] - a[:, 2]
+    while (big := angDiff > math.pi).any():
+        angDiff[big] -= 2 * math.pi
+    while (small := angDiff <= -math.pi).any():
+        angDiff[small] += 2 * math.pi
+    angDiff = np.abs(angDiff)
+    inAngle = (angleThresh > angDiff) | ((math.pi - angleThresh) < angDiff)
+    dx = a[:, 0] - b[:, 0:1]
+    dy = a[:, 1] - b[:, 1:2]
+    # libm pow, as Python's float ** 2: x * x (numpy's ** 2) differs from it in the last bit
+    two = np.full(dx.shape, 2.0)
+    dist = np.sqrt(np.power(dx, two) + np.power(dy, two))
+    dist[~inAngle] = math.inf
+    idx = np.argmin(dist, axis=1)
+    best = dist[np.arange(len(b)), idx]
+    idx[best == math.inf] = 0
+    return idx.tolist(), best.tolist()
+
+
 def findClosestPointInB(b_data, a, offset):
 
     xd = offset[0]
