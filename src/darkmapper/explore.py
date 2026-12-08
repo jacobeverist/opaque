@@ -8,22 +8,13 @@ blocked. Then it steps along map paths toward unvisited path ends
 sweep after it, is blocked. The run ends with ``RunFinished`` once the map has more than
 ``cfg.max_poses`` nodes.
 
-The tree::
-
-    explore (sequence)
-        start
-        make map
-        forward (sequence)
-            forward steps (failure is success)
-                loop
-                    forward step (sequence): stop, ahead clear?, move forward, move clear?
-            move clear? or stop (selector)
-        path steps (loop)
-            path step (sequence)
-                select destination, move to end,
-                move clear? or mark end visited (selector),
-                stop,
-                end open? or mark end visited (selector)
+The tree is ``darkmapper/data/explore.xml``, in BehaviorTree.CPP v4 XML, so Groot2 can open
+and edit it; ``darkmapper run --tree FILE`` (``RunConfig.tree_file``) runs another file. ``load``
+builds the ``py_trees`` tree from it: ``Sequence`` and ``Fallback`` are ``py_trees`` sequences and
+selectors with memory, ``ForceSuccess`` is ``FailureIsSuccess``, ``KeepRunningUntilFailure`` is
+``Loop``, and every other element is a leaf named by its tag (or by ``ID`` in the
+``<Action ID=...>`` form), made by ``leaves``. The XML's ``TreeNodesModel`` lists the leaves for
+Groot2's palette.
 
 Leaves that move the robot are skills (``darkmapper.skills.Skill``) over the robot's
 generators; the others (``Check``) take no simulator step. One tick is one simulator step and
@@ -34,8 +25,10 @@ replaced. The leaves share an ``ExploreState``.
 from __future__ import annotations
 
 import logging
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import py_trees
@@ -47,6 +40,8 @@ from darkmapper.robot import MoveResult, Observation, Robot, RunFinished
 from darkmapper.skills import Motion, Outcome, Skill, tick
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_TREE = Path(__file__).parent / "data" / "explore.xml"
 
 
 def stop(robot: Robot, cfg: Any, travel: bool) -> Generator[None, None, Observation]:
@@ -121,8 +116,12 @@ def _step(name: str, gen: Callable[[], Generator[None, None, None]]) -> Skill:
     return Skill(name, lambda: Motion(gen), success=[Outcome.DONE])
 
 
-def tree(robot: Robot, cfg: Any) -> py_trees.behaviour.Behaviour:
-    """The exploration tree of ``robot``; see the module doc."""
+Leaves = dict[str, Callable[[str], py_trees.behaviour.Behaviour]]
+
+
+def leaves(robot: Robot, cfg: Any) -> Leaves:
+    """The leaves a tree file can use: XML tag to a constructor taking the node's name. The
+    leaves of one call share an ``ExploreState``."""
     s = ExploreState()
 
     def start() -> Generator[None, None, None]:
@@ -162,59 +161,68 @@ def tree(robot: Robot, cfg: Any) -> py_trees.behaviour.Behaviour:
     def mark_visited() -> None:
         robot.mapGraph.pathTermVisited(s.term_id)
 
-    def or_mark(name: str, check: Callable[[], bool]) -> py_trees.composites.Selector:
-        return py_trees.composites.Selector(
-            f"{name} or mark end visited",
-            memory=True,
-            children=[Check(name, check), Check("mark end visited", mark_visited)],
-        )
+    def step(gen: Callable[[], Generator[None, None, None]]) -> Callable[[str], Skill]:
+        return lambda name: _step(name, gen)
 
-    forward_step = py_trees.composites.Sequence(
-        "forward step",
-        memory=True,
-        children=[
-            _step("stop", do_stop),
-            Check("ahead clear?", ahead_clear),
-            _step("move forward", move_forward),
-            Check("move clear?", move_clear),
-        ],
-    )
-    forward = py_trees.composites.Sequence(
-        "forward",
-        memory=True,
-        children=[
-            py_trees.decorators.FailureIsSuccess("forward steps", Loop("loop", forward_step)),
-            py_trees.composites.Selector(
-                "move clear? or stop",
-                memory=True,
-                children=[Check("move clear?", move_clear), _step("stop", do_stop)],
-            ),
-        ],
-    )
-    path_step = py_trees.composites.Sequence(
-        "path step",
-        memory=True,
-        children=[
-            Check("select destination", select_destination),
-            _step("move to end", move_to_end),
-            or_mark("move clear?", move_clear),
-            _step("stop", do_stop),
-            or_mark("end open?", end_open),
-        ],
-    )
-    return py_trees.composites.Sequence(
-        "explore",
-        memory=True,
-        children=[
-            _step("start", start),
-            Check("make map", make_map),
-            forward,
-            Loop("path steps", path_step),
-        ],
-    )
+    def check(fn: Callable[[], bool | None]) -> Callable[[str], Check]:
+        return lambda name: Check(name, fn)
+
+    return {
+        "Start": step(start),
+        "MakeMap": check(make_map),
+        "Stop": step(do_stop),
+        "MoveForward": step(move_forward),
+        "SelectDestination": check(select_destination),
+        "MoveToEnd": step(move_to_end),
+        "MarkEndVisited": check(mark_visited),
+        "AheadClear": check(ahead_clear),
+        "MoveClear": check(move_clear),
+        "EndOpen": check(end_open),
+    }
+
+
+COMPOSITES = {"Sequence": py_trees.composites.Sequence, "Fallback": py_trees.composites.Selector}
+DECORATORS = {"ForceSuccess": py_trees.decorators.FailureIsSuccess, "KeepRunningUntilFailure": Loop}
+
+
+def load(text: str, leaves: Leaves) -> py_trees.behaviour.Behaviour:
+    """The ``py_trees`` tree of the BehaviorTree.CPP v4 XML ``text`` (the tree named by
+    ``main_tree_to_execute``, or the only one); see the module doc. Raises ``ValueError`` for an
+    element it does not know or a decorator without exactly one child."""
+    root = ET.fromstring(text)
+    trees = root.findall("BehaviorTree")
+    main = root.get("main_tree_to_execute")
+    found = [b for b in trees if b.get("ID") == main] if main else trees
+    if len(found) != 1 or len(found[0]) != 1:
+        raise ValueError(f"tree file: no single BehaviorTree with one root node (main {main!r})")
+    return _build(found[0][0], leaves)
+
+
+def _build(e: ET.Element, leaves: Leaves) -> py_trees.behaviour.Behaviour:
+    tag = e.get("ID", e.tag) if e.tag in ("Action", "Condition") else e.tag
+    name = e.get("name", tag)
+    kids = list(e)
+    if tag in COMPOSITES:
+        return COMPOSITES[tag](name, memory=True, children=[_build(k, leaves) for k in kids])
+    if tag in DECORATORS:
+        if len(kids) != 1:
+            raise ValueError(f"tree file: {tag} {name!r} has {len(kids)} children, not 1")
+        return DECORATORS[tag](name, _build(kids[0], leaves))
+    if tag in leaves:
+        if kids:
+            raise ValueError(f"tree file: leaf {tag} {name!r} has children")
+        return leaves[tag](name)
+    known = sorted([*COMPOSITES, *DECORATORS, *leaves])
+    raise ValueError(f"tree file: unknown node {tag!r}; known: {', '.join(known)}")
+
+
+def tree(robot: Robot, cfg: Any, path: str | Path = "") -> py_trees.behaviour.Behaviour:
+    """The exploration tree of ``robot`` from the tree file ``path`` (default
+    ``DEFAULT_TREE``)."""
+    return load(Path(path or DEFAULT_TREE).read_text(), leaves(robot, cfg))
 
 
 def explore(robot: Robot, cfg: Any) -> Iterator[None]:
     """One simulator step per yield, until ``RunFinished``. The tree is ``robot.tree``."""
-    robot.tree = tree(robot, cfg)
+    robot.tree = tree(robot, cfg, cfg.tree_file)
     yield from tick(robot.tree)
