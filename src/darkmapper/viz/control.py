@@ -1,28 +1,77 @@
-"""A window to pause and step a run (``darkmapper run --control``).
+"""A browser page to pause and step a run (``darkmapper run --control``).
 
-The run checks it after every simulator step, after the other visualizers (``update``), so a
-paused run has logged its last frame to rerun and the viewer shows it. While paused the run
-waits in ``update``; the rerun and MuJoCo viewers stay usable.
+The run serves the page itself, on ``http://127.0.0.1:PORT/`` (``PORT`` 9800, or a free port
+when that is taken), from a thread of its own process, so it works under ``mjpython``
+(``--viewer``). With ``--rerun web`` the page also shows the rerun web viewer.
+
+The run checks the page's commands after every simulator step, after the other visualizers
+(``update``), so a paused run has logged its last frame to rerun and the viewers show it.
+While paused the run waits in ``update``.
 
 Buttons: run/pause, one frame, 100 frames, and next tree change: run until a node of the
 exploration tree (``darkmapper.explore``) changes status, which is where a skill or a leaf
-starts or ends. Closing the window lets the run go on without it.
+starts or ends. Quit ends the run (status ``interrupted``) and the page. The page shows the
+frame, the state and the running nodes. Closing the page leaves the run as it is; opening the
+address again gets it back.
 
-The window (``tkinter``) runs in a child process, because ``tkinter`` needs its process's main
-thread, which ``mjpython`` (``--viewer`` on macOS) keeps for the MuJoCo viewer. The run sends
-it the frame, the state and the running nodes; it sends back the buttons pressed.
+When the run ends (``close``), the page and the viewers its process serves (``--rerun web``)
+stay up until Quit or Ctrl-C, so the final map and tree can still be looked at; a run ended by
+Ctrl-C or Quit exits at once.
 """
 
 from __future__ import annotations
 
 import contextlib
-import multiprocessing
-from multiprocessing.connection import Connection
+import html
+import json
+import logging
+import queue
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from py_trees.common import Status
 
-UI_EVERY = 10  # frames between exchanges with the window while running
+logger = logging.getLogger(__name__)
+
+PORT = 9800
+STATUS_EVERY = 10  # frames between status updates while running
+
+PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>darkmapper</title>
+<style>
+body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+#bar { padding: 8px; display: flex; gap: 6px; align-items: center; border-bottom: 1px solid #ccc; }
+#status { margin-left: 12px; font-family: monospace; white-space: pre; }
+iframe { flex: 1; border: 0; width: 100%; }
+</style></head>
+<body>
+<div id="bar">
+<button id="toggle" onclick="cmd('toggle')">Run</button>
+<button onclick="cmd('step', 1)">1 frame</button>
+<button onclick="cmd('step', 100)">100 frames</button>
+<button onclick="cmd('next')">Next tree change</button>
+<button onclick="cmd('quit')">Quit</button>
+<span id="status">waiting for the run</span>
+</div>
+VIEWER
+<script>
+function cmd(c, n) { fetch('/cmd?c=' + c + (n ? '&n=' + n : ''), {method: 'POST'}).then(poll); }
+function poll() {
+  fetch('/status').then(r => r.json()).then(s => {
+    document.getElementById('toggle').textContent = s.paused ? 'Run' : 'Pause';
+    const state = s.finished ? 'run ended' : (s.paused ? 'paused' : 'running');
+    document.getElementById('status').textContent =
+      'frame ' + s.frame + ', ' + state + '\\n' + s.active;
+  }).catch(() => { document.getElementById('status').textContent = 'run closed'; });
+}
+setInterval(poll, 300); poll();
+</script>
+</body></html>
+"""
 
 
 def tree_state(root: Any) -> tuple:
@@ -42,72 +91,28 @@ def active(root: Any) -> str:
     return " / ".join(names)
 
 
-def window(conn: Connection) -> None:
-    """The window's process: buttons send commands on ``conn``; status text comes back on it
-    and ends with None."""
-    import tkinter as tk
-
-    root = tk.Tk()
-    root.title("darkmapper")
-    root.attributes("-topmost", True)
-
-    def send(*cmd: Any) -> None:
-        try:
-            conn.send(cmd)
-        except OSError:  # the run has ended
-            root.destroy()
-
-    def closed() -> None:
-        send("closed")
-        root.destroy()
-
-    root.protocol("WM_DELETE_WINDOW", closed)
-    row = tk.Frame(root)
-    row.pack(padx=6, pady=6)
-    run_button = tk.Button(row, text="Run", width=8, command=lambda: send("toggle"))
-    run_button.pack(side="left")
-    tk.Button(row, text="1 frame", command=lambda: send("step", 1)).pack(side="left")
-    tk.Button(row, text="100 frames", command=lambda: send("step", 100)).pack(side="left")
-    tk.Button(row, text="Next tree change", command=lambda: send("next")).pack(side="left")
-    label = tk.Label(root, anchor="w", justify="left", width=70, text="waiting for the run")
-    label.pack(padx=6, pady=(0, 6), fill="x")
-
-    def poll() -> None:
-        try:
-            while conn.poll():
-                msg = conn.recv()
-                if msg is None:
-                    root.destroy()
-                    return
-                paused, text = msg
-                run_button.config(text="Run" if paused else "Pause")
-                label.config(text=text)
-        except (EOFError, OSError):  # the run has ended
-            root.destroy()
-            return
-        root.after(30, poll)
-
-    poll()
-    root.mainloop()
-
-
 class Control:
-    """Pause and step state, and its window (none with ``show=False``, for tests)."""
+    """Pause and step state, and the page's server (none with ``show=False``, for tests).
+    ``viewer_url`` is a rerun web viewer to show in the page."""
 
-    def __init__(self, navigator: Any, show: bool = True):
+    def __init__(
+        self, navigator: Any, show: bool = True, port: int = PORT, viewer_url: str | None = None
+    ):
         self.nav = navigator
         self.frame = 0
         self.paused = True  # a run starts paused, so the viewers can be arranged first
         self.frames_left = 0  # frames to run before pausing; 0: no limit
         self.until_tree_change = False
         self._state: tuple = ()
-        self.conn: Connection | None = None
+        self.commands: queue.Queue[tuple[str, int]] = queue.Queue()
+        self.status: dict[str, Any] = {"frame": 0, "paused": True, "active": "", "finished": False}
+        self.server: ThreadingHTTPServer | None = None
         if show:
-            ctx = multiprocessing.get_context("spawn")
-            self.conn, child = ctx.Pipe()
-            self.proc = ctx.Process(target=window, args=(child,), daemon=True)
-            self.proc.start()
-            child.close()
+            self.server = serve(self, port, viewer_url)
+            host, used = self.server.server_address[:2]
+            self.url = f"http://{host}:{used}/"
+            logger.info("control page: %s", self.url)
+            webbrowser.open(self.url)
 
     def toggle(self) -> None:
         self.paused = not self.paused
@@ -130,42 +135,104 @@ class Control:
             self.frames_left -= 1
             if not self.frames_left:
                 self.paused = True
-        if self.conn is None:
-            return
-        if self.paused:
-            self._exchange()
-            while self.paused and self.conn is not None:
-                self._exchange(wait=0.05)
-        elif self.frame % UI_EVERY == 0:
-            self._exchange()
+        self._apply()
+        if self.paused or self.frame % STATUS_EVERY == 0:
+            self._publish()
+        while self.paused and self.server is not None:
+            try:
+                self._do(*self.commands.get(timeout=0.1))
+            except queue.Empty:
+                continue
+            self._apply()
+            self._publish()
 
-    def _exchange(self, wait: float = 0.0) -> None:
-        """Apply the buttons pressed, then send the status."""
-        assert self.conn is not None
-        try:
-            while self.conn.poll(wait):
-                wait = 0.0
-                cmd = self.conn.recv()
-                if cmd[0] == "closed":
-                    self._detach()
-                    return
-                {"toggle": self.toggle, "step": self.step, "next": self.next_tree_change}[cmd[0]](
-                    *cmd[1:]
-                )
-            state = "paused" if self.paused else "running"
-            text = f"frame {self.frame}, {state}\n{active(getattr(self.nav, 'tree', None))}"
-            self.conn.send((self.paused, text))
-        except (EOFError, OSError):  # the window's process ended
-            self._detach()
+    def _apply(self) -> None:
+        """The commands the page has sent since the last frame."""
+        while not self.commands.empty():
+            self._do(*self.commands.get_nowait())
 
-    def _detach(self) -> None:
-        if self.conn is not None:
-            self.conn.close()
-        self.conn, self.paused = None, False
+    def _do(self, cmd: str, n: int) -> None:
+        if cmd == "toggle":
+            self.toggle()
+        elif cmd == "step":
+            self.step(n)
+        elif cmd == "next":
+            self.next_tree_change()
+        elif cmd == "quit":
+            raise KeyboardInterrupt  # ends the run as Ctrl-C does
+
+    def _publish(self) -> None:
+        self.status = {
+            "frame": self.frame,
+            "paused": self.paused,
+            "active": active(getattr(self.nav, "tree", None)),
+            "finished": False,
+        }
 
     def close(self) -> None:
-        if self.conn is not None:
-            with contextlib.suppress(OSError):
-                self.conn.send(None)
-            self._detach()
-            self.proc.join(timeout=2)
+        """Keep serving until Quit or Ctrl-C, unless the run was ended by one of them."""
+        if self.server is None:
+            return
+        if not isinstance(sys.exc_info()[1], KeyboardInterrupt):
+            self._publish()
+            self.status.update(paused=True, finished=True)
+            logger.info("run ended; %s stays up until Quit or Ctrl-C", self.url)
+            with contextlib.suppress(KeyboardInterrupt):
+                while True:
+                    try:
+                        if self.commands.get(timeout=0.2)[0] == "quit":
+                            break
+                    except queue.Empty:
+                        continue
+        self.server.shutdown()
+        self.server.server_close()
+        self.server = None
+
+
+def serve(control: Control, port: int, viewer_url: str | None) -> ThreadingHTTPServer:
+    """Serve the page on 127.0.0.1 from a daemon thread: ``GET /`` the page, ``GET /status``
+    the status as JSON, ``POST /cmd?c=toggle|step|next|quit&n=FRAMES`` a command."""
+    viewer = f'<iframe src="{html.escape(viewer_url)}"></iframe>' if viewer_url else ""
+    page = PAGE.replace("VIEWER", viewer).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            path = urlparse(self.path).path
+            if path == "/":
+                self._send(200, "text/html", page)
+            elif path == "/status":
+                self._send(200, "application/json", json.dumps(control.status).encode())
+            else:
+                self._send(404, "text/plain", b"not found")
+
+        def do_POST(self) -> None:
+            url = urlparse(self.path)
+            q = parse_qs(url.query)
+            cmd = q.get("c", [""])[0]
+            if url.path != "/cmd" or cmd not in ("toggle", "step", "next", "quit"):
+                self._send(400, "text/plain", b"bad command")
+                return
+            try:
+                n = int(q.get("n", ["1"])[0])
+            except ValueError:
+                self._send(400, "text/plain", b"bad frame count")
+                return
+            control.commands.put((cmd, max(n, 1)))
+            self._send(204, "text/plain", b"")
+
+        def _send(self, code: int, kind: str, body: bytes) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            pass  # the page polls the status several times a second
+
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError:  # the port is taken: any free one
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
