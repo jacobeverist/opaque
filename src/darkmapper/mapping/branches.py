@@ -136,10 +136,6 @@ def computeJointBranch(
         longestPaths[pathID] = longPath_L
 
         # store the computed branch point and evaluation results
-        # if isNoDiverge:
-        # 	branchResult["matchCounts"][pathID] = 0
-        # else:
-        # 	branchResult["matchCounts"][pathID] = matchCount1
         branchResult["matchCounts"][pathID] = matchCount1
         branchResult["costSum"][pathID] = lastCost1
         branchResult["branchPoses_L"][pathID] = branchPose_L
@@ -200,16 +196,8 @@ def computeJointBranch(
             thresh2 = landmarks_G[j][1]
             dist = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
-            if thresh2 > thresh1:
-                pass
-
             if dist < LANDMARK_THRESH:
                 distSum += sqrt(dist * dist / (thresh1 * thresh1 + thresh2 * thresh2))
-
-                # if dist > maxThresh:
-                # 	distSum += 10.0*dist*dist
-                # else:
-                # 	distSum += dist*dist
 
     # add the distance from branch points if they exist
 
@@ -361,7 +349,6 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
     for currK1 in range(len(currKeys)):
         pathID1 = currKeys[currK1]
         branchDivergeCount[pathID1] = 0
-        globalSegments[pathID1]
 
         terms_L = localTerms[pathID1]
 
@@ -491,7 +478,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
         splicedSkel.append(currNode)
 
         splicedSkel = ensureEnoughPoints(splicedSkel, max_spacing=0.08, minPoints=5)
-        spliceSpline1 = SplineFit(splicedSkel, smooth=0.1)
+        spliceSpline1 = SplineFit(splicedSkel)
         splicePoints1 = spliceSpline1.getUniformSamples()
 
         finalResults.append(splicePoints1)

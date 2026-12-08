@@ -6,6 +6,7 @@ Tuning thresholds of the algorithms stay module constants (for example
 
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -99,6 +100,12 @@ def to_toml(cfg: RunConfig) -> str:
     for name, table in tables.items():
         lines += ["", f"[{name}]"] + [f"{k} = {value(v)}" for k, v in table.items()]
     return "\n".join(lines) + "\n"
+
+
+def seed() -> int:
+    """The run's random seed: ``DARKMAPPER_SEED``, 0 when unset, so a run is reproducible by
+    default. It seeds the arm's odometry noise and the particle draws."""
+    return int(os.environ.get("DARKMAPPER_SEED", "0"))
 
 
 def load_walls(map_file: str = "") -> list:

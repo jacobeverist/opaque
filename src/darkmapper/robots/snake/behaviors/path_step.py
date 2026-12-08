@@ -113,13 +113,9 @@ class PathStep(Behavior):
         self.pathCurve2 = VoronoiFit(deepcopy(self.path))
 
         logger.debug("creating GlobalCurveFit")
-        # self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts,
-        # self.pathCurve1, localNode = self.mapGraph.currNode)
         self.globalCurveFit = GlobalCurveFit(self.robotParam, self.contacts, self.pathCurve1)
 
         logger.debug("creating GlobalCurveSlide")
-        # self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts,
-        # self.pathCurve2, localNode = self.mapGraph.currNode)
         self.globalCurveSlide = GlobalCurveSlide(self.robotParam, self.contacts, self.pathCurve2)
 
         result = self.globalCurveSlide.getPathDirection()
@@ -330,7 +326,6 @@ class PathStep(Behavior):
         nextVal = currAmp
 
         # draw the state of the curve fitting
-        # self.drawFit()
 
         if not self.isJerking:
             # perform amplitude operation here
@@ -557,7 +552,6 @@ class PathStep(Behavior):
             self.torques[i] = self.maxTorque
 
         # weaken head joints
-        # 30*2.5 is maximum
         anchorJoints = self.frontAnchorFit.getPeakJoints()
 
         # Lead joints of the snake are weakened when not part of front-anchoring
@@ -587,7 +581,6 @@ class PathStep(Behavior):
             self.globalCurveFit.setBoundaries(startNode, endNode)
 
         # Set the joints, with joints2 as priority over joints1
-        # self.mergeJoints([joints2, joints1])
 
         resultJoints = self.spliceFitJoints()
 
@@ -691,7 +684,6 @@ class PathStep(Behavior):
         self.concertinaFit.step(self.probeState)
 
         # weaken the feeder joints
-        # 30*2.5 is maximum
         peakJoints = self.concertinaFit.getPeakJoints(self.currPeak + 1)
         if len(peakJoints) > 0:
             if self.direction:
@@ -721,7 +713,6 @@ class PathStep(Behavior):
         self.count += 1
         isDone = False
 
-        self.probeState["joints"]
         torques = self.probeState["torques"]
 
         self.torques = []
@@ -896,8 +887,6 @@ class PathStep(Behavior):
             else:
                 for p in range(self.frontAnchorFit.lastJoint, self.numJoints):
                     joints[p] = joints2[p]
-
-        self.robotParam["segLength"]
 
         # Set the joints
         if self.refDone:

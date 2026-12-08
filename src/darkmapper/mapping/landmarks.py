@@ -76,20 +76,11 @@ def computeConsistency(landmarks_G):
             p2 = landmarks_G[j][0]
             thresh2 = landmarks_G[j][1]
 
-            if thresh2 > thresh1:
-                pass
-
             dist0 = sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
 
             if dist0 < LANDMARK_THRESH:
                 # square of the distance
-                # poseSum += sqrt(dist0*dist0/(maxThresh*maxThresh))
 
                 poseSum += sqrt(dist0 * dist0 / (thresh1 * thresh1 + thresh2 * thresh2))
-
-                # if dist0 > maxThresh:
-                # 	poseSum += 10.0*dist0*dist0
-                # else:
-                # 	poseSum += dist0*dist0
 
     return poseSum

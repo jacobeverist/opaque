@@ -211,10 +211,6 @@ class FastLocalCurveFit(Behavior):
             ampIndex = -1
 
             # determine classification index
-            # if pos[0] < 3.0*self.curve.ampSpacing/2.0:
-            # 	ampIndex = 0
-            # else:
-            # 	ampIndex = int((pos[0] - self.curve.ampSpacing/2.0) / self.curve.ampSpacing)
 
             if pos[0] >= self.curve.getHeadLength():
                 for j in range(len(self.curve.infPoints)):
@@ -303,8 +299,6 @@ class FastLocalCurveFit(Behavior):
 
                     if pnt[0] >= originPose[0]:
                         # min, u, curvePoint =
-                        # self.curve.findClosestPoint(pnt,
-                        # xNotLessThan=originPose[0])
 
                         try:
                             curvePoint = self.curve.computeX(pnt, xNotLessThan=originPose[0])
@@ -356,7 +350,6 @@ class FastLocalCurveFit(Behavior):
                             # x point is beyond curve range
                             # breaking assumption only works if tail is straight
                             # print "exception"
-                            # traceback.print_exc()
                             breakFromFit = True
                             break
 
@@ -419,9 +412,6 @@ class FastLocalCurveFit(Behavior):
                 # determine if we've reached the end of the curve
                 if candidates[min_i][3] >= maxU:
                     maxU = candidates[min_i][3]
-
-                    if maxU == 1.0:
-                        pass
 
                 originPose = newOrigin
 
@@ -626,9 +616,6 @@ class FastLocalCurveFit(Behavior):
 
                 if candidates[min_i][3] >= maxU:
                     maxU = candidates[min_i][3]
-
-                    if maxU == 1.0:
-                        pass
 
                 originPose = newOrigin
 

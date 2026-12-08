@@ -1,10 +1,10 @@
 import logging
-import os
 import random
 from copy import deepcopy
 from math import pi, sqrt
 from typing import Any, NamedTuple
 
+from darkmapper import config
 from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
@@ -20,6 +20,12 @@ from darkmapper.mapping.splices import (
     orientPath,
 )
 from darkmapper.mapping.spline_fit import SplineFit
+
+# random step of a particle without odometry: backward with probability BACKWARD_CHANCE,
+# otherwise forward; each step is (mean, standard deviation) in m
+BACKWARD_CHANCE = 0.1
+STEP_FORWARD = (0.7, 0.6)
+STEP_BACKWARD = (-0.5, 0.6)
 
 ODOM_LOCALIZE_LIMIT = 0.05  # m; largest map fit correction of an odometry pose
 ODOM_HEADING_LIMIT = 0.05  # rad; largest map fit turn of an odometry pose
@@ -99,10 +105,8 @@ def batchDisplaceParticles(displaceJobs):
 
 def displaceParticle(
     poseData,
-    partObj,
-    pathSplices2,
-    pathSplices3,
-    supportLine,
+    hypID,
+    splicePaths,
     nodeID2,
     nodeID3,
     prevNodeID0,
@@ -123,19 +127,17 @@ def displaceParticle(
     estPose2 = initPose2
     estPose3 = initPose3
 
-    nodeID1 = prevNodeID1
     nodeID0 = prevNodeID0
 
     nodeID = nodeID3
 
     medial0 = poseData.medialAxes[nodeID0]
-    poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
     medial3 = poseData.medialAxes[nodeID3]
 
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline2 = SplineFit(medial2)
     medial2_vec = medialSpline2.getUniformSamples()
-    medialSpline3 = SplineFit(medial3, smooth=0.1)
+    medialSpline3 = SplineFit(medial3)
     medial3_vec = medialSpline3.getUniformSamples()
 
     direction = poseData.travelDirs[nodeID]
@@ -145,38 +147,29 @@ def displaceParticle(
     currProb2 = 0.0
     currProb3 = 0.0
 
-    splicePaths = pathSplices2 + pathSplices3
-
     odomDelta = poseData.odomDeltas.get(nodeID2)
     odomPose2 = None  # the odometry-displaced pose, when there is one
     if odomDelta is not None:
         # odometry: the pair moved by the odometry delta, with noise proportional to it; the
         # two nodes of a pair share their pose
-        rState = random.getstate()
-        seed = os.environ.get("DARKMAPPER_SEED")
-        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
+        rng = random.Random(f"{config.seed()}-{nodeID}-{particleIndex}")
         sigma = poseData.odomNoise
-        delta = [d + random.gauss(0.0, sigma * abs(d) + 1e-3) for d in odomDelta]
-        random.setstate(rState)
+        delta = [d + rng.gauss(0.0, sigma * abs(d) + 1e-3) for d in odomDelta]
         currPose2 = Pose(estPose0).convertLocalOffsetToGlobal(delta)
         currPose3 = currPose2
         logger.debug("%s %s %s", "displacing by odometry", odomDelta, delta)
         odomPose2 = currPose2
 
     else:
-        rState = random.getstate()
-        # DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS
-        seed = os.environ.get("DARKMAPPER_SEED")
-        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
-        moveChance = random.random()
-        random.random()
+        # one generator per particle and node, so the draws do not depend on job order
+        rng = random.Random(f"{config.seed()}-{nodeID}-{particleIndex}")
+        moveChance = rng.random()
+        rng.random()  # unused draw, kept so the sequence matches earlier recordings
 
-        if moveChance >= 0.1:
-            distEst = random.gauss(0.7, 0.6)
+        if moveChance >= BACKWARD_CHANCE:
+            distEst = rng.gauss(*STEP_FORWARD)
         else:
-            distEst = random.gauss(-0.5, 0.6)
-
-        random.setstate(rState)
+            distEst = rng.gauss(*STEP_BACKWARD)
 
         logger.debug("%s %s %s", "displacing", moveChance, distEst)
 
@@ -186,8 +179,6 @@ def displaceParticle(
             poseData, prevNodeID0, nodeID2, estPose0, estPose2, direction, distEst=distEst
         )
 
-        # currPose3 = getInPlaceGuess(poseData, nodeID-1, nodeID, currPose2,
-        # estPose3, supportLine, direction)
         currPose3 = getInPlaceGuess(poseData, nodeID2, nodeID3, currPose2, estPose3, [], direction)
 
         logger.debug(
@@ -261,8 +252,6 @@ def displaceParticle(
     # all possible splices are used, and they are filtered to determine the best result
 
     # 1) get spliced path that the previous node is on
-    # medial2 = medialAxis0
-    # medial3 = medialAxis1
 
     logger.debug("%s %s", "initPose2:", initPose2)
     logger.debug("%s %s", "initPose3:", initPose3)
@@ -274,13 +263,10 @@ def displaceParticle(
         path = splicePaths[spliceIndex]
 
         # 2) get pose of previous node, get point on path curve
-        # pose0 = mapHyp.nodePoses[nodeID-3]
-        # pose1 = mapHyp.nodePoses[nodeID-2]
         pose0 = prevPose0
         pose1 = prevPose1
 
         # FIXME:  make sure path is oriented correctly wrt node medial axis
-        # medial0 = prevMedialAxis0
 
         poseOrigin0 = Pose(pose0)
         globalMedial0 = []
@@ -288,7 +274,7 @@ def displaceParticle(
             globalMedial0.append(poseOrigin0.convertLocalToGlobal(p))
 
         orientedSplicePath = orientPath(path, globalMedial0)
-        currPathSpline = SplineFit(orientedSplicePath, smooth=0.1)
+        currPathSpline = SplineFit(orientedSplicePath)
 
         logger.debug("%s %s %s", "pose0,pose1:", pose0, pose1)
 
@@ -298,9 +284,6 @@ def displaceParticle(
         logger.debug("%s %s %s", "u0,u1:", u0, u1)
         logger.debug("%s %s", "len(distPoints):", len(currPathSpline.distPoints))
 
-        currPathSpline.distPoints[int(u0 * 1000)]
-        currPathSpline.distPoints[int(u1 * 1000)]
-
         # 3) step distance along the path in direction of travel
 
         pose2 = currPose2
@@ -309,8 +292,6 @@ def displaceParticle(
         logger.debug("%s %s %s", "pose2,pose3:", pose2, pose3)
 
         # 4) set as pose of new node
-        # mapHyp.nodePoses[nodeID-1] = pose2
-        # mapHyp.nodePoses[nodeID] = pose3
 
         uPath2, uMedialOrigin2 = selectLocalCommonOrigin(orientedSplicePath, medial2, pose2)
 
@@ -352,7 +333,7 @@ def displaceParticle(
             resultPose2,
             [],
             nodeID2,
-            hypID=partObj.mapStateID,
+            hypID=hypID,
             pathPlotCount=0,
             particleIndex=particleIndex,
             spliceIndex=spliceIndex,
@@ -366,7 +347,7 @@ def displaceParticle(
             resultPose3,
             [],
             nodeID,
-            hypID=partObj.mapStateID,
+            hypID=hypID,
             pathPlotCount=0,
             particleIndex=particleIndex,
             spliceIndex=spliceIndex,
@@ -482,7 +463,7 @@ def _localize_job(job):
     ``angGuess0`` and the same for 1), which are located on the oriented path here."""
     job = dict(job)
     poseOrigin = Pose(job["initPose0"])
-    orientedPathSpline0 = SplineFit(job["orientedPath"], smooth=0.1)
+    orientedPathSpline0 = SplineFit(job["orientedPath"])
     for k in ("0", "1"):
         globalMedialP = poseOrigin.convertLocalOffsetToGlobal(job.pop("oldMedialP" + k))
         pathU = orientedPathSpline0.findU(globalMedialP)
@@ -579,8 +560,6 @@ def multiParticleFitSplice(
         spliceIndex=spliceIndex,
         plotIter=False,
     )
-    # resultArgs = ([0.0, 0.0],  0.0, False, False, 0.0, 0.0, [0.0, 0.0], 0.0, False, False,
-    # 0.0, 0.0, 1.0, 0.0, 0.0)
 
     isExist1_0 = resultArgs0.isExist1
     isExist2_0 = resultArgs0.isExist2
@@ -604,8 +583,6 @@ def multiParticleFitSplice(
         for p in prevMedialAxis0:
             prevGlobalMedial0.append(prevPoseOrigin.convertLocalOffsetToGlobal(p))
 
-        # currSum = getCurveOverlap(currGlobalMedial0, prevGlobalMedial0, plotIter = True,
-        # overlapPlotCount = pathPlotCount*20+particleIndex)
         currSum = getCurveOverlap(
             currGlobalMedial0,
             prevGlobalMedial0,
@@ -659,30 +636,14 @@ def multiParticleFitSplice(
         threshG = landmarks_G[i][1]
 
         if landmark0_G is not None:
-            if threshG > thresh0:
-                pass
-
             dist0 = sqrt((p1[0] - landmark0_G[0][0]) ** 2 + (p1[1] - landmark0_G[0][1]) ** 2)
             if dist0 < LANDMARK_THRESH:
                 poseSum += sqrt(dist0 * dist0 / (threshG * threshG + thresh0 * thresh0))
 
-                # if dist0 > maxThresh:
-                # 	poseSum += 10.0*dist0*dist0
-                # else:
-                # 	poseSum += dist0*dist0
-
         if landmark1_G is not None:
-            if threshG > thresh1:
-                pass
-
             dist1 = sqrt((p1[0] - landmark1_G[0][0]) ** 2 + (p1[1] - landmark1_G[0][1]) ** 2)
             if dist1 < LANDMARK_THRESH:
                 poseSum += sqrt(dist1 * dist1 / (threshG * threshG + thresh1 * thresh1))
-
-                # if dist1 > maxThresh:
-                # 	poseSum += 10.0*dist1*dist1
-                # else:
-                # 	poseSum += dist1*dist1
 
     return LocalizeResult(
         particleIndex,
@@ -720,8 +681,6 @@ class Particle:
     def __init__(self, pose0, pose1, pathID, hypDist, weightVal, mapStateID):
         # converted to arc distance on-the-fly as needed
         # remains invariant to regenerating paths
-        # self.pose0 = (0.0,0.0,0.0)
-        # self.pose1 = (0.0,0.0,0.0)
         self.pose0 = deepcopy(pose0)
         self.pose1 = deepcopy(pose1)
 

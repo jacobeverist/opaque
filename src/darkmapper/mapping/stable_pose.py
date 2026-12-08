@@ -94,10 +94,6 @@ class StablePose:
             else:
                 isContiguous = False
 
-        # self.sectFile.write(str(self.lowIndex) + " " + str(self.highIndex) + " " +
-        # str(maxWidth) + " " + repr(self.isStables))
-        # self.sectFile.write("\n")
-
         self.maxWidth = self.highIndex - self.lowIndex
 
         # 1. check if root node is within contiguous stable region or not

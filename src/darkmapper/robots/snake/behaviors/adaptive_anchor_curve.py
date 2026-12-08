@@ -157,8 +157,6 @@ class AdaptiveAnchorCurve:
 
         for x_samp in samples:
             # determine the amplitude control points we'll use
-            if x_samp < self.ampSpacing:
-                pass
 
             adapAmp = self.peakAmp[0]
 

@@ -88,7 +88,6 @@ def getInitSkeletonBranchPoint(
     for pathID in pathIDs:
         skel = localSkeletons[pathID]
         controlPose = globalControlPoses[pathID]
-        parentShootIDs[pathID]
 
         origControlOrigin = Pose(controlPose)
 
@@ -269,7 +268,6 @@ def getInitSkeletonBranchPoint(
 	"""
 
     # compute the control point
-    # commonU1, commonU2, commonP1, commonP2 = selectCommonOrigin(controlSeg, orientedMedial_G)
     commonU1, commonU2, commonP1, commonP2 = selectCommonOrigin(controlSplice, orientedMedial_G)
 
     # get branch point from all skeletons
@@ -283,7 +281,6 @@ def getInitSkeletonBranchPoint(
     controlParentID = maxSkeletonID
 
     # placeholder values, not true branch point
-    # branchParentID = controlParentID
 
     logger.debug(
         "%s %s %s %s %s %s %s %s %s",
@@ -445,8 +442,6 @@ def getSkeletonBranchPoint(
                 newTipPoint_G,
             )
 
-            # dist = sqrt((branchPose_G[0]-globalJunctionPose[0])**2 +
-            # (branchPose_G[1]-globalJunctionPose[1])**2)
             if tipDist is None:
                 raise InvariantError("trimBranch: departure without a tip distance")
             dist = tipDist
@@ -679,8 +674,6 @@ def trimBranch(
     oldBranchPose_G = currFrame.convertLocalOffsetToGlobal(oldBranchPose_L)
 
     # print "trimBranch:", hypothesisID, nodeID, pathID, arcDist, tipDist, oldTipPoint_G,
-    # branchTipPoint_G, newTipPoint_G, branchTipPoint_P, newTipPoint_P, branchIndex, tipIndex,
-    # len(particlePath2), p_1, p_2
 
     localNewPath3 = []
     for p in newPath3:

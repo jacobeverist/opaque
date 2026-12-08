@@ -85,7 +85,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
-        medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
+        medialSpline1 = SplineFit(medialAxis1)
         medial1_vec = medialSpline1.getUniformSamples()
         estPose1 = mapHyp.getNodePose(nodeID1)
         poseFrame1 = Pose(estPose1)
@@ -94,7 +94,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
             globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
         medialAxis2 = mapHyp.poseData.medialAxes[nodeID2]
-        medialSpline2 = SplineFit(medialAxis2, smooth=0.1)
+        medialSpline2 = SplineFit(medialAxis2)
         medial2_vec = medialSpline2.getUniformSamples()
         estPose2 = mapHyp.getNodePose(nodeID2)
         poseFrame2 = Pose(estPose2)
@@ -143,7 +143,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
             isAdded1 = False
             for result in resultSet1:
-                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
@@ -188,11 +187,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
                         plotIter=False,
                     )
 
-                    # departurePoint1, depAngle1, isInterior1, isExist1,
-                    # discDist1, maxFront, departurePoint2, depAngle2,
-                    # isInterior2, isExist2, discDist2, maxBack, contigFrac,
-                    # overlapSum, angDiff2 = resultArgs2
-
                     resultSet2.append(resultArgs2 + (shootID,))
 
             # overlapSum secondary, contigFrac primary
@@ -201,7 +195,6 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
             isAdded2 = False
             for result in resultSet2:
-                result[12]
                 shootID = result[15]
                 isInterior1 = result[2]
                 isInterior2 = result[8]
@@ -225,7 +218,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
-        medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
+        medialSpline1 = SplineFit(medialAxis1)
         medial1_vec = medialSpline1.getUniformSamples()
         estPose1 = mapHyp.getNodePose(nodeID1)
         poseFrame1 = Pose(estPose1)
@@ -234,7 +227,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
             globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
         medialAxis2 = mapHyp.poseData.medialAxes[nodeID2]
-        medialSpline2 = SplineFit(medialAxis2, smooth=0.1)
+        medialSpline2 = SplineFit(medialAxis2)
         medial2_vec = medialSpline2.getUniformSamples()
         estPose2 = mapHyp.getNodePose(nodeID2)
         poseFrame2 = Pose(estPose2)
@@ -252,7 +245,6 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
         for k in range(len(allSplices)):
             sPath = allSplices[k]
             path = sPath["skelPath"]
-            sPath["termPath"]
             memberShootIDs = sPath["memberShootIDs"]
 
             orientedSplice = orientPathLean(path, globalMedial1)
@@ -532,8 +524,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             )
 
             # print "REJECT, diverging pose has no spatial landmark feature", nodeID1,
-            # pathID, neighborCount, depPoint
-            # return False, parentPathID
 
         """ call with depAngle instead of depPoint[2] angle
 			since depPoint[2] angle refers to orientation of medial axis curve """
@@ -541,9 +531,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         # depPoint[2] is now inverted for forward angle
         parentPathID1 = 0
         parentPathID2 = 0
-        if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
-            # nodeID1, depAngle1, depPoint1)
+        if depPoint1 is not None:
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -551,9 +539,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique1 = False
             duplicatePathID1 = -1
 
-        if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
-            # nodeID2, depAngle2, depPoint2)
+        if depPoint2 is not None:
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
@@ -624,7 +610,6 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
             # print "creating hyp", particleIDs, "from hyp", mapHyp.hypothesisID, ",
             # len(paths) =", len(mapHyp.pathClasses)
-            # particleIDs += 1
 
         shootIDs, pathBranchIDs = branchHyp.determineBranchPair2(
             nodeID1,
@@ -800,9 +785,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         parentPathID1 = 0
         parentPathID2 = 0
-        if depPoint1 != 0:
-            # isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch(parentPathID1,
-            # nodeID1, depAngle1, depPoint1)
+        if depPoint1 is not None:
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -810,9 +793,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique1 = False
             duplicatePathID1 = -1
 
-        if depPoint2 != 0:
-            # isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch(parentPathID2,
-            # nodeID2, depAngle2, depPoint2)
+        if depPoint2 is not None:
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )

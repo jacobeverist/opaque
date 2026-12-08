@@ -10,6 +10,7 @@ from numpy import matrix
 from darkmapper import output as run_output
 from darkmapper.errors import NoSolutionError
 from darkmapper.mapping import gen_icp, icp_geometry
+from darkmapper.mapping.constants import CURVE_HIGH_VAR, CURVE_LOW_VAR
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
@@ -21,7 +22,6 @@ logger = logging.getLogger(__name__)
 def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine, direction):
 
     # PERFORM INPLACE CONSTRAINT BETWEEN PAIR
-    # supportLine = mapHyp.paths[0]
 
     transform = makeInPlaceConstraint(poseData, nodeID1, nodeID2)
 
@@ -221,14 +221,14 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
 def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=2.0):
 
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline1 = SplineFit(medial1)
+    medialSpline2 = SplineFit(medial2)
 
     points1 = icp_geometry.addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = icp_geometry.addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -307,14 +307,14 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
     for pnt in supportLine:
         localSupport.append(poseOrigin.convertGlobalToLocal(pnt))
 
-    supportSpline = SplineFit(localSupport, smooth=0.1)
+    supportSpline = SplineFit(localSupport)
     supportPoints = icp_geometry.addGPACVectorCovariance(
-        supportSpline.getUniformSamples(), high_var=0.05, low_var=0.001
+        supportSpline.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline2 = SplineFit(medial2)
     points2 = icp_geometry.addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -386,9 +386,6 @@ def makeMultiJunctionMedialOverlapConstraint(
 
         return [localOffset[0], localOffset[1], localOffset[2]]
 
-    poseData.aHulls[nodeID1]
-    poseData.aHulls[nodeID2]
-
     originProfile = Pose(estPose1)
     diffOffset = originProfile.convertGlobalPoseToLocal(estPose2)
 
@@ -402,8 +399,8 @@ def makeMultiJunctionMedialOverlapConstraint(
             medial2 = poseData.medialLongPaths[nodeID2][l]
 
             if isMove:
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(medial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(medial2)
 
                 pose1 = medialSpline1.getUVecSet([0.5, 0.5 + 0.02])[0]
                 pose2 = medialSpline2.getUVecSet([0.5, 0.5 + 0.02])[0]
@@ -460,8 +457,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(orientedMedial2)
 
                 originU1 = medialSpline1.findU([0.0, 0.0])
                 originU2 = medialSpline2.findU([0.0, 0.0])
@@ -549,9 +546,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                # medialError, matchCount = computeMedialError(nodeID1, nodeID2,
-                # offset, minMatchDist = 0.5, tail1=k, tail2=l)
-
                 medial1 = poseData.medialLongPaths[nodeID1][k]
                 medial2 = poseData.medialLongPaths[nodeID2][l]
                 medialError, matchCount = computeMedialError(
@@ -577,8 +571,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                 )
 
             else:
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(medial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(medial2)
 
                 pose1 = medialSpline1.getUVecSet([0.5, 0.5 + 0.02])[0]
                 pose2 = medialSpline2.getUVecSet([0.5, 0.5 + 0.02])[0]
@@ -635,7 +629,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
+                medialSpline2 = SplineFit(orientedMedial2)
 
                 originU1 = medialSpline1.findU([0.0, 0.0])
                 originU2 = medialSpline2.findU([0.0, 0.0])
@@ -784,14 +778,11 @@ def makeMedialOverlapConstraint(
     # print "recomputing hulls and medial axis"
     # compute the medial axis for each pose
 
-    poseData.correctedPostures[nodeID1]
-    poseData.correctedPostures[nodeID2]
-
     medial1 = poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
 
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline1 = SplineFit(medial1)
+    medialSpline2 = SplineFit(medial2)
 
     originU1 = medialSpline1.findU([0.0, 0.0])
     originU2 = medialSpline2.findU([0.0, 0.0])
@@ -859,9 +850,6 @@ def makeMedialOverlapConstraint(
     u1 = originU1
     angGuess = 0.0
 
-    # result, hist = gen_icp.overlapICP_GPU2(estPose1, [u1, u2, angGuess], medial1, medial2,
-    # [0.0,0.0], [0.0,0.0], inPlace = inPlace, plotIter = False, n1 = nodeID1, n2 = nodeID2,
-    # uRange = uRange)
     result, hist = gen_icp.overlapICP_GPU2(
         estPose1,
         [u1, u2, angGuess],

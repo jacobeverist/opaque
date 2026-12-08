@@ -171,11 +171,9 @@ def curve_offset(frame: Array, x2: float, y2: float, a2: float) -> tuple[float, 
     # R2t = transpose(buildMatrix(ea, backward)) = buildMatrix(ea, forward)
     t1x = ce * nx - se * ny
     t1y = se * nx + ce * ny
-    # backR2 = buildMatrix(vec, backward)
     rvx = cv * t1x + sv * t1y
     rvy = -sv * t1x + cv * t1y
     rvx += dist2
-    # foreR2 = buildMatrix(vec, forward)
     px = cv * rvx - sv * rvy
     py = sv * rvx + cv * rvy
     # the C code then maps this into the estPose1 frame, which is the identity

@@ -181,7 +181,6 @@ class BayesMapper:
                         particle = mapHyp.poseParticles["snapshots2"][0][k]
 
                         controlPoseDist = particle.junctionData[pathID]["controlPoseDist"]
-                        particle.junctionData[pathID]["branchPoseDist"]
 
                         logger.debug(
                             "%s %s %s %s %s",
@@ -298,8 +297,8 @@ class BayesMapper:
             logger.debug(
                 "%s %s %s %s %s",
                 pID,
-                "mapOverlapSum =",
-                currHyp.mapOverlapSum,
+                "rejectReason =",
+                currHyp.rejectReason,
                 "isNoLocalize =",
                 currHyp.isNoLocalize,
             )
@@ -471,10 +470,7 @@ class BayesMapper:
 
         allNodes.sort()
 
-        if len(allNodes) > 0:
-            highestNodeID = allNodes[-1]
-        else:
-            highestNodeID = 1e100
+        highestNodeID = allNodes[-1] if allNodes else -1  # names the plot file only
 
         """
 
@@ -563,30 +559,19 @@ class BayesMapper:
         logger.debug("%s %s", "quadPath:", self.pathDrawCount)
         printStack()
 
-        # pylab.xlim(-10, 12)
-        # pylab.ylim(-10, 10)
-        # ax3.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
-        # ax4.set_title("paths: %s numNodes: %d %d, hyp %d %3.2f" %
-        # (repr(mapHyp.getPathIDs()), self.poseData.numNodes, highestNodeID,
-        # mapHyp.hypothesisID, mapHyp.utility))
-
         if run_output.plots:
             ax1.set_title("Pose Robot Static Postures")
             ax2.set_title("Pose Alpha Shapes")
             ax3.set_title("Pose Union Medial Axes")
             ax4.set_title("Trimmed Paths")
 
-            # foo = "paths: %s, nodeID: %d, hyp %d %3.2f" % (repr(mapHyp.getPathIDs()),
-            # highestNodeID, mapHyp.hypothesisID, mapHyp.utility)
             fig.suptitle(
-                "paths: %s, nodeID: %d, hyp %d %3.2f"
+                "paths: %s, nodeID: %d, hyp %d %s"
                 % (
                     repr(mapHyp.getPathIDs()),
                     highestNodeID,
                     mapHyp.hypothesisID,
-                    mapHyp.mapOverlapSum,
+                    mapHyp.rejectReason or "valid",
                 ),
                 fontsize=18,
                 y=0.99,

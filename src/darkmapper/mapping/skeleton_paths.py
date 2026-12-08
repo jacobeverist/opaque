@@ -149,8 +149,6 @@ def spliceSkeletons(localSkeletons, controlPoses, junctionPoses, parentPathIDs):
             edgeAttr1 = skel.get_node_attributes(globalNodePoint1)
             edgeAttr2 = skel.get_node_attributes(globalNodePoint2)
 
-            # dist = sqrt((globalNodePoint1[0]-globalNodePoint2[0])**2 +
-            # (globalNodePoint1[1]-globalNodePoint2[1])**2)
             spliceSkeleton.add_node(globalNodePoint1, attrs=edgeAttr1)
             spliceSkeleton.add_node(globalNodePoint2, attrs=edgeAttr2)
             spliceSkeleton.add_edge(globalNodePoint1, globalNodePoint2, wt=weight)
@@ -317,7 +315,7 @@ def getSkeletonPath(skeleton, term1, term2):
     splicedSkel.append(currNode)
 
     splicedSkel = ensureEnoughPoints(splicedSkel, max_spacing=0.08, minPoints=5)
-    spliceSpline1 = SplineFit(splicedSkel, smooth=0.1)
+    spliceSpline1 = SplineFit(splicedSkel)
     splicePoints1 = spliceSpline1.getUniformSamples()
 
     return splicePoints1
