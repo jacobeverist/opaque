@@ -248,6 +248,13 @@ Studies of the mapping method, outside the package: `doc/analysis/` (reports, va
 
 The project skill `.claude/skills/proprioceptive-mapping-research/` is the guide for research questions about the mapper.
 
+### Behaviour trees and live view (#59, #62, #64, #66)
+
+- Skills (#59): each motion of the arm and the snake is a `py_trees` behaviour with a contract (`darkmapper/skills.py`).
+- Exploration tree (#62): the exploration loop is a `py_trees` tree (`darkmapper/explore.py`). `Loop` restarts its child in the same tick, so the tree runs the same frames as the loop it replaced (fixtures identical). Rerun logs the tree and its node statuses (`tree/`).
+- Control page and 3D view (#64): `--control` pauses and steps a run from the browser; `--rerun web` serves the rerun viewer; the MuJoCo scene is logged to rerun in 3D (`sim/`) with a blueprint that follows the robot.
+- Tree file (#66): the tree is `src/darkmapper/data/explore.xml` in BehaviorTree.CPP v4 XML, loaded by `explore.load`, run from another file with `--tree` (fixtures identical). Groot2 has no macOS build; on the Mac it is edited in the behaviortrees browser editor.
+
 ## Risks
 
 - `shoots.py` and `MapState.py` mix several responsibilities with shared mutable state. Splitting them needs the Phase 2 fixtures in place first.

@@ -92,6 +92,7 @@ uv run darkmapper run --robot ideal --map src/darkmapper/data/short_junction.txt
 uv run darkmapper run --robot snake --max-poses 4
 uv run darkmapper run --max-poses 10 --record run.mp4    # offscreen video
 uv run darkmapper run --max-poses 10 --rerun spawn       # rerun.io viewer
+uv run darkmapper run --max-poses 10 --rerun web --control   # rerun in the browser, with pause and step
 ```
 
 `short_junction.txt` is a T-junction; in 10 poses the arm robot maps its side branch as a second path. The default robot is a disk base with a front and a back arm, `--robot ideal` the same robot with an ideal sensing arm, `--robot snake` the dissertation's snake (see Robot Model). `--plots` adds the debug plots. Without `uv run`, the programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows (`.venv/bin/darkmapper`, `.venv\Scripts\darkmapper.exe`).
@@ -108,7 +109,11 @@ uv run darkmapper run --max-poses 10 --rerun spawn       # rerun.io viewer
 uv run darkmapper run --max-poses 10 --viewer
 ```
 
-`--rerun` logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io (`--rerun spawn` opens the viewer, `--rerun run.rrd` writes a file).
+`--rerun` logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io (`--rerun spawn` opens the viewer, `--rerun web` serves it in the browser, `--rerun run.rrd` writes a file). It also logs the MuJoCo scene in 3D, followed by the camera, and the exploration tree with each node's status, so it shows the robot without the MuJoCo viewer or `mjpython`.
+
+**Pause and step a run**: `--control` serves a page (http://127.0.0.1:9800/, or a free port) with Run/Pause, 1 frame, 100 frames, Next tree change and Quit. The run starts paused. With `--rerun web` the page embeds the rerun viewer, and both stay up after the run until Quit or Ctrl-C.
+
+**Edit the exploration tree**: the robot's exploration loop is a behaviour tree in `src/darkmapper/data/explore.xml`, BehaviorTree.CPP v4 XML. Edit it in Groot2 (Windows, Linux) or the [behaviortrees](https://github.com/behaviortrees/behaviortrees) browser editor (any system; see CLAUDE.md for running it locally and where its import and export are), save it to a new file and run it with `--tree <file.xml>`.
 
 ### 4. Check a change
 
@@ -135,17 +140,19 @@ On Windows run `tools/check.sh` in Git Bash (`sh tools/check.sh --fast`); the ho
 
 - `--config <file.toml>`: run settings (`darkmapper.config.RunConfig`); the options below override it
 - `--map <path>`: wall map file (default: the junction map in `src/darkmapper/data/`)
+- `--tree <file.xml>`: exploration behaviour tree, BehaviorTree.CPP v4 XML (default: `src/darkmapper/data/explore.xml`)
 - `--max-poses <int>`: stop once the map has more nodes than this (default: 300)
 - `--num-particles <int>`: pose particles per map hypothesis (default: 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: bloom and bend spatial features
 - `--start-offset <float>`: probe start displacement
-- `--robot arm|ideal|snake`: robot (default: arm)
+- `--robot arm|ideal|longarm|snake`: robot (default: arm)
 - `--out <dir>`: run directory
 - `-v` / `--verbose`: log the mapping and control trace
 - `--plots`: write the debug plots and mapper snapshots
 - `--strict`: raise instead of recovering (see Testing)
 - `--viewer`, `--realtime`, `--record <file.mp4>`, `--record-every N`: MuJoCo viewer and offscreen video
-- `--rerun spawn|<file.rrd>`: rerun.io logging
+- `--rerun spawn|web|<file.rrd>`: rerun.io logging
+- `--control`: browser page to pause and step the run
 
 ## Project Structure
 
