@@ -137,7 +137,7 @@ def test_back_arm_sweeps_behind() -> None:
 
     obs = finish(observe(arm, body, ArmGroundTruth(arm, body, WALLS), False, True), arm)
     node = LocalNode(body, 1, 0.05, useBloom=False, useBend=False, obs=obs)
-    sweep = Sweep(arm, fan(False), sample, lambda: None)
+    sweep = Sweep(arm, fan(False, arm.params.num_links), sample, lambda: None)
     for _ in sweep.run():
         arm.step()
     assert obs.contacts and max(front) < 0.1
@@ -154,7 +154,7 @@ def test_arms_stay_on_their_side() -> None:
     (the back of the base for the front arm, and the reverse)."""
     for face in (True, False):
         arm, _body = make()
-        sweep = Sweep(arm, fan(face), lambda: None, lambda: None)
+        sweep = Sweep(arm, fan(face, arm.params.num_links), lambda: None, lambda: None)
         deepest = 1.0
         for _ in sweep.run():
             arm.step()

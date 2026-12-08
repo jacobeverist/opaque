@@ -1,0 +1,33 @@
+"""Regression tests for bugs found in the December 2026 code audit."""
+
+import random
+from types import SimpleNamespace
+
+import pytest
+
+from darkmapper.errors import DegenerateInputError
+from darkmapper.mapping.navigation import computeNavigationPath
+from darkmapper.mapping.spline_fit import SplineFit
+from darkmapper.robots.arm.behaviors import fan
+
+
+def test_navigation_path_leaves_the_cached_splice_unchanged():
+    """A path read end to start is returned reversed without reversing the cached splice."""
+    skel = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]
+    mapState = SimpleNamespace(getAllSplices2=lambda: [{"skelPath": skel}])
+    assert computeNavigationPath(mapState, [2.0, 0.0], [0.0, 0.0]) == skel[::-1]
+    assert skel == [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]
+
+
+def test_degenerate_spline_fit_leaves_the_global_rng_alone():
+    random.seed(123)
+    state = random.getstate()
+    with pytest.raises(DegenerateInputError):
+        SplineFit([[1.0, 1.0], [1.0, 1.0], [1.0, 1.0]])
+    assert random.getstate() == state
+
+
+def test_fan_targets_follow_the_link_count():
+    for n in (4, 6):
+        targets = fan(True, n)
+        assert {len(t) for t in targets} == {2 * n}
