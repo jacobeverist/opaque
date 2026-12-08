@@ -24,3 +24,21 @@ def test_loop_restarts_child_in_the_same_tick():
     # three runs of two steps each: six yields, none spent between runs
     assert sum(1 for _ in tick(Loop("loop", body))) == 6
     assert runs == [0, 1, 2]
+
+
+def test_skills_run_inside_a_skill_are_its_children():
+    from darkmapper.skills import Motion, Outcome, Skill, run
+
+    def inner():
+        yield
+
+    def outer():
+        for name in ("a", "b"):
+            yield from run(Skill(name, lambda: Motion(inner), success=[Outcome.DONE]))
+
+    leaf = _step("stop", outer)
+    for _ in tick(leaf):
+        pass
+    assert [c.name for c in leaf.children] == ["a", "b"]
+    assert all(c.parent is leaf for c in leaf.children)
+    assert [n.name for n in leaf.iterate()] == ["a", "b", "stop"]

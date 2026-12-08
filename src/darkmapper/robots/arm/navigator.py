@@ -69,7 +69,9 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    skill = skills.sweep(arm, fan(face, num_links=n), sample, contact)
+    skill = skills.sweep(
+        arm, fan(face, num_links=n), sample, contact, name="sweep front" if face else "sweep back"
+    )
     yield from run(skill)
     logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
     sample()
