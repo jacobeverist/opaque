@@ -18,8 +18,9 @@ from pathlib import Path
 from darkmapper import config
 from darkmapper.config import RunConfig
 from darkmapper.robots.arm import make_arm
-from darkmapper.robots.arm.behaviors import Outcome, Sweep, fan
+from darkmapper.robots.arm.behaviors import Sweep, fan
 from darkmapper.robots.arm.detectors import STALL_FRAMES, JointContactDetector
+from darkmapper.skills import Outcome
 
 DATA = Path(config.__file__).parent / "data"
 WINDOW = STALL_FRAMES  # frames before a target's end that label it

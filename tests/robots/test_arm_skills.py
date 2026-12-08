@@ -7,12 +7,14 @@ import pytest
 from py_trees.common import Status
 
 from darkmapper import config
+from darkmapper import skills as core
 from darkmapper.config import RunConfig
 from darkmapper.robots.arm import make_arm, skills
-from darkmapper.robots.arm.behaviors import DriveTo, Outcome, Sweep, fan
+from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import ArmBody
 from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
 from darkmapper.sim.mujoco_arm import MuJoCoArm
+from darkmapper.skills import Outcome
 
 DEAD_END = str(Path(config.__file__).parent / "data" / "short_dead_end.txt")
 WALLS = config.load_walls(DEAD_END)
@@ -59,7 +61,7 @@ def test_skill_runs_the_same_frames_as_its_motion(robot: str) -> None:
     targets = fan(True, a1.params.num_links)
     alone = finish(Sweep(a1, targets, lambda: None, lambda: None).run(), a1)
     skill = skills.sweep(a2, targets, lambda: None, lambda: None)
-    assert finish(skills.tick(skill), a2) == alone
+    assert finish(core.tick(skill), a2) == alone
     assert skill.status == Status.SUCCESS and skill.outcome is Outcome.DONE
     assert np.array_equal(a1.arm_angles(), a2.arm_angles())
     assert skill.motion.ends[Outcome.CONTACT] == skill.motion.contacts > 0
@@ -68,22 +70,22 @@ def test_skill_runs_the_same_frames_as_its_motion(robot: str) -> None:
 def test_drive_outcomes() -> None:
     arm, body = make((1.0, 0.0, 0.0))
     reach = skills.drive_to(arm, (1.3, 0.0), body.est_base_pose)
-    finish(skills.tick(reach), arm)
+    finish(core.tick(reach), arm)
     assert reach.status == Status.SUCCESS and reach.outcome is Outcome.REACHED
     # the straight front arm meets the end wall at x = 2.6
     wall = skills.drive_to(arm, (3.0, 0.0), body.est_base_pose)
-    finish(skills.tick(wall), arm)
+    finish(core.tick(wall), arm)
     assert wall.status == Status.FAILURE and wall.outcome is Outcome.STALLED
 
 
 def test_precondition_failure_never_starts_the_motion() -> None:
     arm, body = make()
     skill = skills.drive_to(arm, (float("nan"), 0.0), body.est_base_pose)
-    assert finish(skills.tick(skill), arm) == 0
+    assert finish(core.tick(skill), arm) == 0
     assert skill.status == Status.FAILURE and skill.outcome is Outcome.PRECONDITION_FAILED
     assert skill.motion is None
     bad = skills.sweep(arm, [[0.0] * 3], lambda: None, lambda: None)
-    finish(skills.tick(bad), arm)
+    finish(core.tick(bad), arm)
     assert bad.outcome is Outcome.PRECONDITION_FAILED
 
 
@@ -95,13 +97,13 @@ def test_invariant_failure_ends_the_skill() -> None:
         frames[0] += 1
         return "broken" if frames[0] > 3 else None
 
-    skill = skills.Skill(
+    skill = core.Skill(
         "sweep",
         lambda: Sweep(arm, fan(True, arm.params.num_links), lambda: None, lambda: None),
         success=[Outcome.DONE],
         invariant=invariant,
     )
-    assert finish(skills.tick(skill), arm) == 4
+    assert finish(core.tick(skill), arm) == 4
     assert skill.status == Status.FAILURE and skill.outcome is Outcome.INVARIANT_VIOLATED
 
 

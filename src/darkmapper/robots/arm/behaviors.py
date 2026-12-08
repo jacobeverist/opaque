@@ -8,7 +8,6 @@ snake's ``Behavior`` base class describes a joint chain the arm does not have.
 
 from __future__ import annotations
 
-import enum
 import math
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -18,24 +17,12 @@ import numpy as np
 
 from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
 from darkmapper.sim.robot import FRAME_DT
+from darkmapper.skills import Outcome
 
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
 DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
-
-
-class Outcome(enum.Enum):
-    """How a motion, or one target of a sweep, ended."""
-
-    DONE = "done"  # a sweep went through all its targets
-    SETTLED = "settled"  # a sweep target: every joint within SETTLE_ERROR
-    CONTACT = "contact"  # a sweep target: the arm stopped against something
-    REACHED = "reached"  # a drive reached its goal
-    STALLED = "stalled"  # a drive: the base stopped short of the goal
-    TIMEOUT = "timeout"  # the frame cap ended it
-    PRECONDITION_FAILED = "precondition_failed"  # a skill's precondition did not hold
-    INVARIANT_VIOLATED = "invariant_violated"  # a skill's invariant failed during it
 
 
 FOLD = 2.5  # rad; every joint of the folded arm bends this much one way: a coil within 0.16 m

@@ -14,26 +14,14 @@ from typing import Any
 
 import numpy as np
 
-from darkmapper.errors import InvariantError
 from darkmapper.explore import explore
 from darkmapper.robot import GroundTruth, MoveResult, Observation
 from darkmapper.robots.arm import skills
-from darkmapper.robots.arm.behaviors import Outcome, fan
+from darkmapper.robots.arm.behaviors import fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
+from darkmapper.skills import Outcome, run
 
 logger = logging.getLogger(__name__)
-
-# outcomes no caller recovers from yet: a contract failure is a bug in the caller or the model
-BROKEN = (Outcome.PRECONDITION_FAILED, Outcome.INVARIANT_VIOLATED)
-
-
-def run_skill(skill: skills.Skill) -> Iterator[None]:
-    """Tick ``skill`` to its end, one simulator step per yield; ``InvariantError`` when its
-    contract fails."""
-    yield from skills.tick(skill)
-    if skill.outcome in BROKEN:
-        raise InvariantError(f"{skill.name}: {skill.feedback_message}")
-
 
 STEP = 0.3  # m of travel between stops
 
@@ -82,7 +70,7 @@ def observe(
         obs.contacts.append(body.tip(face))
 
     skill = skills.sweep(arm, fan(face, num_links=n), sample, contact)
-    yield from run_skill(skill)
+    yield from run(skill)
     logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
     sample()
     return obs
@@ -138,7 +126,7 @@ class ArmNavigator:
             )
             goal = (float(point[0]), float(point[1]))
             drive = skills.drive_to(self.arm, goal, self.body.est_base_pose, heading=heading)
-        yield from run_skill(drive)
+        yield from run(drive)
         assert drive.outcome is not None
         logger.info("drive to %s: %s", goal, drive.outcome.value)
         return MoveResult(blocked=drive.outcome is not Outcome.REACHED, travel_dir=True)
