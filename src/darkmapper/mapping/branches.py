@@ -551,10 +551,12 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
 
     # find the matching pairs
     match_pairs = []
+    nearest, nearestDist = icp_geometry.closestPointsWithAngle(
+        childVecSoup, parentVecSoup, matchAngTol
+    )
     for i in range(len(parentVecSoup)):
-        p_1 = parentVecSoup[i]
-
-        p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(childVecSoup, p_1, matchAngTol)
+        i_2 = nearest[i]
+        minDist = nearestDist[i]
 
         if minDist <= minMatchDist:
             # add to the list of match pairs less than 1.0 distance apart
@@ -565,10 +567,12 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
             # we store the untransformed point, but the transformed covariance of the A point
             match_pairs.append([parentVecSoup[i], childVecSoup[i_2], C1, C2])
 
+    nearest, nearestDist = icp_geometry.closestPointsWithAngle(
+        parentVecSoup, childVecSoup, matchAngTol
+    )
     for i in range(len(childVecSoup)):
-        p_1 = childVecSoup[i]
-
-        p_2, i_2, minDist = icp_geometry.findClosestPointWithAngle(parentVecSoup, p_1, matchAngTol)
+        i_2 = nearest[i]
+        minDist = nearestDist[i]
 
         if minDist <= minMatchDist2:
             # add to the list of match pairs less than 1.0 distance apart

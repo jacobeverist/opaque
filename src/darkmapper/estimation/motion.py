@@ -270,12 +270,13 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
                 # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([points2_offset[i], p_1, C2, C1])
 
+    find2 = icp_geometry.closest_finder(points2_offset)
     for i in range(len(points1)):
         p_1 = poly1[i]
 
         if icp_geometry.isInCircle(p_1, radius2, center2):
             # for every point of B, find it's closest neighbor in transformed A
-            p_2, i_2, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+            i_2, minDist = find2(p_1)
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -435,11 +436,15 @@ def makeMultiJunctionMedialOverlapConstraint(
                 overlapMatch = []
                 angleSum1 = 0.0
                 angleSum2 = 0.0
+                find2 = icp_geometry.closest_finder(points2_offset)
+                find2R = icp_geometry.closest_finder(points2R_offset)
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+                    j, minDist = find2(p_1)
+                    p_2 = points2_offset[j]
                     if minDist < 0.5:
-                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
+                        j, minDist = find2R(p_2)
+                        p_2R = points2R_offset[j]
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -527,9 +532,11 @@ def makeMultiJunctionMedialOverlapConstraint(
                 matchCount = 0
                 overlapSum = 0.0
                 angleSum = 0.0
+                find1 = icp_geometry.closest_finder(points1)
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
+                    n, minDist = find1(p_2)
+                    p_1 = points1[n]
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))
@@ -607,11 +614,15 @@ def makeMultiJunctionMedialOverlapConstraint(
                 overlapMatch = []
                 angleSum1 = 0.0
                 angleSum2 = 0.0
+                find2 = icp_geometry.closest_finder(points2_offset)
+                find2R = icp_geometry.closest_finder(points2R_offset)
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+                    j, minDist = find2(p_1)
+                    p_2 = points2_offset[j]
                     if minDist < 0.5:
-                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
+                        j, minDist = find2R(p_2)
+                        p_2R = points2R_offset[j]
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -699,9 +710,11 @@ def makeMultiJunctionMedialOverlapConstraint(
                 matchCount = 0
                 overlapSum = 0.0
                 angleSum = 0.0
+                find1 = icp_geometry.closest_finder(points1)
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
+                    n, minDist = find1(p_2)
+                    p_1 = points1[n]
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))

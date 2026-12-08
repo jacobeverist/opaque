@@ -429,9 +429,10 @@ def getClosestPairs(pathPoints2, pathPoints1):
     distances = []
     indices = []
 
+    find1 = icp_geometry.closest_finder(pathPoints1)
     for i in range(0, len(pathPoints2)):
         p_2 = pathPoints2[i]
-        p_1, i_1, minDist = icp_geometry.findClosestPointInA(pathPoints1, p_2)
+        i_1, minDist = find1(p_2)
 
         # keep the distance information
         distances.append(minDist)
