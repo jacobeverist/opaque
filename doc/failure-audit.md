@@ -38,9 +38,9 @@ whose type depends on the OpenGL backend).
 2. **Merging a path emptied its sibling** (`paths.mergePath`): the soak's `TypeError: list
    indices must be integers or slices, not str` at node 48 (short_junction, seed 1). Two
    branches added at one stop share their nodes; merging one moves the nodes out of every path
-   (`moveNode`), and the other, now empty, crashed the next `generatePaths`. Paths a merge
-   empties are now deleted into their parent. Test:
-   `test_merging_a_path_deletes_the_sibling_it_empties`.
+   (`moveNode`), and the other, now empty, crashed the next `generatePaths`. Fixed on main
+   (#48, `paths.delEmptyPaths`) while this audit reproduced it; the audit's copy of the failing
+   run (bbb4a39, seed 1) gets past node 48 and finishes 62 nodes with the fix.
 3. **`SplineFit` looped forever on coincident points** (2 to 5 points at one place): each pass
    of the subdivision loop deduplicated back to one point. A candidate for the curve_junction
    soak timeouts (not confirmed: rerun the soak, which now dumps stacks). Now
@@ -88,11 +88,8 @@ whose type depends on the OpenGL backend).
 
 ## Other findings
 
-- The 6 legacy-match tests that failed on Windows (`test_pose_matches_legacy`, the hull, posture
-  and skeleton legacy tests, `test_batched_local_offsets_match_the_per_point_conversion`) were
-  last-bit differences in numpy's transcendental functions: the fixtures were recorded on macOS.
-  They now compare with `rtol=1e-9` (`close` in `tests/conftest.py`), `atol=1e-9` for the
-  angle derivatives behind the spatial features, which magnify rounding.
+- The 6 legacy-match tests that failed on Windows were last-bit differences in numpy's rounding
+  (the fixtures were recorded on macOS); fixed on main (#48, the `close` fixture).
 - Running three or more arm runs at once on a 24 GB Windows machine ends them with
   `BrokenProcessPool` (`os_error`, exit code 3): each run has its own process pool. Run soaks and
   evaluations one at a time.
