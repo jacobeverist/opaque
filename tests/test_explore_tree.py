@@ -57,3 +57,36 @@ def test_tree_graph_lays_out_the_tree():
     assert g["edges"] == [("0", "0/0"), ("0", "0/1")]
     assert [s.value for s in g["statuses"]] == ["FAILURE", "SUCCESS", "FAILURE"]
     assert [p[0] for p in g["positions"]] == [0.0, 120.0, 120.0]
+
+
+def test_control_pauses_after_frames_and_at_tree_changes():
+    from types import SimpleNamespace
+
+    from darkmapper.viz.control import Control, active
+
+    nav = SimpleNamespace(tree=None)
+    c = Control(nav, window=False)
+    c.step(3)
+    for _ in range(2):
+        c.update()
+    assert not c.paused
+    c.update()
+    assert c.paused
+
+    def two_steps():
+        yield
+        yield
+
+    nav.tree = py_trees.composites.Sequence(
+        "root", memory=True, children=[_step("move", two_steps)]
+    )
+    ticks = tick(nav.tree)
+    c.next_tree_change()
+    next(ticks)  # root and move start running
+    c.update()
+    assert c.paused
+    assert active(nav.tree) == "root / move"
+    c.next_tree_change()
+    next(ticks)  # move still running: no change
+    c.update()
+    assert not c.paused

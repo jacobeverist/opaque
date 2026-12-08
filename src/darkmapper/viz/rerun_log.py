@@ -10,6 +10,9 @@ at every frame where a node's status changes.
 
 from __future__ import annotations
 
+import shutil
+import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -57,8 +60,15 @@ class RerunLog:
         self.frame = 0
         self.logged_nodes = -1
         self.logged_tree: tuple | None = None
-        rr.init("darkmapper", spawn=target == "spawn")
-        if target != "spawn":
+        rr.init("darkmapper")
+        if target == "spawn":
+            # the viewer installed with rerun-sdk is next to the interpreter, which is not on
+            # PATH when the venv's darkmapper runs without the venv activated
+            here = Path(sys.executable).with_name("rerun")
+            rr.spawn(
+                executable_path=shutil.which("rerun") or (str(here) if here.exists() else None)
+            )
+        else:
             rr.save(target)
         strips = [np.asarray(w, float)[:, :2] for w in walls]
         rr.log("world/walls", rr.LineStrips2D(strips, colors=[90, 90, 90]), static=True)

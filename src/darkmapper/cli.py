@@ -84,6 +84,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--record", help="write a video of the run (.mp4 or .gif)")
     p.add_argument("--record-every", type=int, default=4, help="video frame stride")
     p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
+    p.add_argument(
+        "--control",
+        action="store_true",
+        help="a window to pause and step the run (starts paused; darkmapper.viz.control)",
+    )
     p.add_argument("--plots", action="store_true", help="write debug plots and map snapshots")
     p.add_argument(
         "--strict", action="store_true", help="raise instead of recovering (darkmapper.fallbacks)"
@@ -213,6 +218,11 @@ def _visualizers(navigator: Any, args: argparse.Namespace, record: Any, rerun: A
         from darkmapper.viz.rerun_log import RerunLog
 
         visualizers.append(RerunLog(navigator, navigator.truth.walls(), rerun))
+    if getattr(args, "control", False):
+        from darkmapper.viz.control import Control
+
+        # last, so a paused run has shown its frame in the other visualizers
+        visualizers.append(Control(navigator))
     return visualizers
 
 
