@@ -11,7 +11,7 @@ import pytest
 from darkmapper import config
 from darkmapper.mapping.local_node import LocalNode
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
-from darkmapper.robots.arm.body import NUM_POSTURE, ArmBody, ArmGroundTruth
+from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
 from darkmapper.robots.arm.navigator import observe
 from darkmapper.sim.mujoco_arm import MuJoCoArm
 
@@ -47,7 +47,7 @@ def test_frames_and_reset() -> None:
         body.est_root_pose(), [1.5, 0.0, math.pi]
     )
     posture = body.posture([0.0, 0.0, 0.0])
-    assert len(posture) == NUM_POSTURE
+    assert len(posture) == 2 * arm.params.num_links + 2
     assert posture[0][0] < 0 < posture[-1][0]  # front first, at -x of the root frame
     body.reset_pose([0.0, 0.0, 0.5])
     assert np.allclose(body.est_root_pose(), [0.0, 0.0, 0.5])

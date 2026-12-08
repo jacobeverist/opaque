@@ -4,9 +4,10 @@ Frames follow the snake's so the mapper needs no changes:
 
 - the root is the base centre with its x axis pointing backward (the snake's joint 19 frame has
   the front at -x), so root yaw = base yaw + pi;
-- the posture is 39 points along the base axis from the front (index 0) to the back, spanning
-  the straight arms from tip to tip, with angle 0 in the root frame, as a straight snake's joint
-  poses;
+- the posture is the arms' chain from the front tip (index 0) to the back tip: 2 * num_links + 2
+  points, the front arm's tip and link starts (reversed), then the back arm's link starts and
+  tip. A pose's angle is the direction of the body toward the back (0 for straight arms), as a
+  snake's joint poses;
 - the front arm plays the snake's front half and the back arm its back half: the forward sweep
   footprint is the front arm's links, the backward one the back arm's, and the tips are the
   arms' tips;
@@ -20,12 +21,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-import numpy as np
-
 from darkmapper.geometry.pose import Pose
 from darkmapper.robot import Piece, Quad
-
-NUM_POSTURE = 39
 
 
 def _wrap(a: float) -> float:
@@ -82,9 +79,16 @@ class ArmBody:
 
     # body in the node frame ----------------------------------------------------------------
     def posture(self, origin: list[float]) -> list[list[float]]:
-        frame = Pose(origin)
-        xs = np.linspace(-self.reach, self.reach, NUM_POSTURE)
-        return [frame.local_offset_to_global([float(x), 0.0, 0.0]) for x in xs]
+        """Poses of the arm chain in the node frame with the root at ``origin``, front tip
+        first."""
+        front, back = self._links(True), self._links(False)
+        tf, tb = self.tip(True), self.tip(False)
+        # (x, y, direction toward the back): the front arm's headings point away from the base
+        pts = [(tf[1], tf[2], _wrap(tf[0] + math.pi))]
+        pts += [(x, y, _wrap(h + math.pi)) for x, y, h in front[::-1]]
+        pts += [(x, y, h) for x, y, h in back]
+        pts.append((tb[1], tb[2], tb[0]))
+        return [Pose(origin).local_offset_to_global(list(q)) for q in pts]
 
     def _links(self, front: bool) -> list[tuple[float, float, float]]:
         """(x, y, heading) of each link's joint of the front or back arm in the root frame at
@@ -128,17 +132,8 @@ class ArmBody:
         back = est.local_offset_to_global([self.reach, 0.0, 0.0])
         return front, back
 
-    # visualization -------------------------------------------------------------------------
-    def _chain(self, root: list[float]) -> list[list[float]]:
-        """Front tip, front arm joints, back arm joints, back tip."""
-        frame = Pose(root)
-        front = [(x, y) for x, y, _ in self._links(True)] + [self.tip(True)[1:]]
-        back = [(x, y) for x, y, _ in self._links(False)] + [self.tip(False)[1:]]
-        pts = [frame.local_to_global(list(q)) for q in front[::-1] + back]
-        return [[float(p[0]), float(p[1])] for p in pts]
-
     def est_posture(self) -> list[list[float]] | None:
-        return self._chain(self.est_root_pose())
+        return [p[:2] for p in self.posture(self.est_root_pose())]
 
 
 class ArmGroundTruth:
@@ -154,7 +149,7 @@ class ArmGroundTruth:
         return [float(x), float(y), _wrap(float(yaw) + math.pi)]
 
     def posture(self) -> list[list[float]]:
-        return self.body._chain(self.root_pose())
+        return [p[:2] for p in self.body.posture(self.root_pose())]
 
     def walls(self) -> list:
         return self._walls

@@ -8,7 +8,7 @@ import pytest
 
 from darkmapper import cli
 from darkmapper.config import RunConfig
-from darkmapper.robot import Body, GroundTruth
+from darkmapper.robot import Body, GroundTruth, Piece
 
 
 @pytest.mark.slow
@@ -29,3 +29,17 @@ def test_first_stop(robot: str, tmp_path: Path, monkeypatch) -> None:
     assert pd.stops == [[0, 1]]
     assert [pd.nodes[0].faceDir, pd.nodes[1].faceDir] == [True, False]
     assert len(nav.truth.root_pose()) == 3 and nav.truth.walls()
+    # the posture has the length of the body's own chain, estimated and simulated alike
+    zero = [0.0, 0.0, 0.0]
+    posture = nav.body.posture(zero)
+    assert len(posture) >= 4 and all(len(p) == 3 for p in posture)
+    assert len(nav.truth.posture()) == len(posture)
+    est = nav.body.est_posture()
+    assert est is None or len(est) == len(posture)
+    # footprint pieces name their part; a face subset is part of the full footprint
+    full = nav.body.footprint(zero)
+    assert full and all(isinstance(p, Piece) and len(p.quad) == 4 for p in full)
+    keys = {(p.part, p.item) for p in full}
+    for face in (True, False):
+        sub = nav.body.footprint(zero, face)
+        assert sub and {(p.part, p.item) for p in sub} <= keys

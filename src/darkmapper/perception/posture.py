@@ -83,7 +83,8 @@ def stabilized_root_pose(
 
     ``origin`` is the node's reference posture and ``current`` the posture now, both relative to
     the root joint. Each posture is expressed in the frames of its front and back ``StableCurve``
-    poses; the half (joints 0-19 front, 20-38 back) whose shape changed less keeps its frame.
+    poses; the half whose shape changed less keeps its frame (front half first: the snake's
+    joints 0-19, back half 20-38).
     """
     from darkmapper.perception.curves import StableCurve
 
@@ -101,7 +102,9 @@ def stabilized_root_pose(
             total += v
         return total
 
-    use_back = cost(o_fore, c_fore, 0, 20) > cost(o_back, c_back, 20, 39)
+    n = len(c_xy)
+    mid = (n + 1) // 2
+    use_back = cost(o_fore, c_fore, 0, mid) > cost(o_back, c_back, mid, n)
     corrected = Pose((c_back if use_back else c_fore).local_offset_to_global([0.0, 0.0, 0.0]))
     offset = corrected.global_pose_to_local([0.0, 0.0, 0.0])
     return (o_back if use_back else o_fore).local_offset_to_global(offset)

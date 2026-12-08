@@ -167,14 +167,15 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
         localBackPosture.append(localBackProfile.convertGlobalPoseToLocal(localPosture[i]))
 
     foreCost = 0.0
-    for j in range(0, 20):
+    mid = (len(originPosture) + 1) // 2
+    for j in range(0, mid):
         p1 = originForePosture[j]
         p2 = localForePosture[j]
 
         foreCost += sqrt((p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2)
 
     backCost = 0.0
-    for j in range(20, 39):
+    for j in range(mid, len(originPosture)):
         p1 = originBackPosture[j]
         p2 = localBackPosture[j]
 
