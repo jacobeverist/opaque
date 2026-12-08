@@ -38,9 +38,9 @@ def addToPaths2(shootIDs, mapState, nodeID1, nodeID2):
     mapState.isSplit = False
 
     # check for branching conditions from path
-    shootIDs = checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs)
+    shootIDs = checkBranch2(mapState, nodeID1, nodeID2, shootIDs, True)
 
-    shootIDs = checkBackBranch2(mapState, nodeID1, nodeID2, shootIDs)
+    shootIDs = checkBranch2(mapState, nodeID1, nodeID2, shootIDs, False)
 
     addNodesToShoot(mapState, nodeID1, nodeID2)
 
@@ -339,7 +339,10 @@ def computeLocalDivergence2(mapState, nodeID1, nodeID2):
     mapState.memberShootIDs2 = sPath2["memberShootIDs"]
 
 
-def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
+def checkBranch2(mapState, nodeID1, nodeID2, shootIDs, fore):
+    # fore: check the front tips (departure index 0), else the back tips (index 1)
+    side = 0 if fore else 1
+    label = "F node" if fore else "B node"
     # 60 degree threshold
     ANG_THRESH = 1.047
 
@@ -397,20 +400,20 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
     depAngles2 = [depAngle1, depAngle2]
     contig2 = (contigFrac, overlapSum)
 
-    logger.debug("%s %s %s %s", "F node departures", nodeID1, ":", departures1)
-    logger.debug("%s %s %s %s", "F node departures", nodeID2, ":", departures2)
-    logger.debug("%s %s %s %s", "F node  interiors", nodeID1, ":", interiors1)
-    logger.debug("%s %s %s %s", "F node  interiors", nodeID2, ":", interiors2)
-    logger.debug("%s %s %s %s", "F node contiguity", nodeID1, ":", contig1)
-    logger.debug("%s %s %s %s", "F node contiguity", nodeID2, ":", contig2)
-    logger.debug("%s %s %s %s", "F node depPoints", nodeID1, ":", depPoints1)
-    logger.debug("%s %s %s %s", "F node depPoints", nodeID2, ":", depPoints2)
-    logger.debug("%s %s %s %s", "F node distances", nodeID1, ":", distances1)
-    logger.debug("%s %s %s %s", "F node distances", nodeID2, ":", distances2)
-    logger.debug("%s %s %s %s", "F node depAngles", nodeID1, ":", depAngles1)
-    logger.debug("%s %s %s %s", "F node depAngles", nodeID2, ":", depAngles2)
-    logger.debug("%s %s %s %s", "F node contig", nodeID1, ":", contig1)
-    logger.debug("%s %s %s %s", "F node contig", nodeID2, ":", contig2)
+    logger.debug("%s %s %s %s", label + " departures", nodeID1, ":", departures1)
+    logger.debug("%s %s %s %s", label + " departures", nodeID2, ":", departures2)
+    logger.debug("%s %s %s %s", label + "  interiors", nodeID1, ":", interiors1)
+    logger.debug("%s %s %s %s", label + "  interiors", nodeID2, ":", interiors2)
+    logger.debug("%s %s %s %s", label + " contiguity", nodeID1, ":", contig1)
+    logger.debug("%s %s %s %s", label + " contiguity", nodeID2, ":", contig2)
+    logger.debug("%s %s %s %s", label + " depPoints", nodeID1, ":", depPoints1)
+    logger.debug("%s %s %s %s", label + " depPoints", nodeID2, ":", depPoints2)
+    logger.debug("%s %s %s %s", label + " distances", nodeID1, ":", distances1)
+    logger.debug("%s %s %s %s", label + " distances", nodeID2, ":", distances2)
+    logger.debug("%s %s %s %s", label + " depAngles", nodeID1, ":", depAngles1)
+    logger.debug("%s %s %s %s", label + " depAngles", nodeID2, ":", depAngles2)
+    logger.debug("%s %s %s %s", label + " contig", nodeID1, ":", contig1)
+    logger.debug("%s %s %s %s", label + " contig", nodeID2, ":", contig2)
 
     # new junction finding logic
     # if terminal departures for each medial axis are None or exterior, than we stay
@@ -418,34 +421,34 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
     # if a terminal departure exists that is internal, than we have a new junction
 
     # NODE1: CHECK FRONT AND BACK FOR BRANCHING EVENTS
-    frontExist1 = departures1[0]
-    frontInterior1 = interiors1[0]
-    foreTerm1 = frontExist1 and frontInterior1
+    exist1 = departures1[side]
+    interior1 = interiors1[side]
+    term1 = exist1 and interior1
 
     # DISCREPANCY BETWEEN TIP-CLOSEST and DEPARTURE-CLOSEST POINT ON PATH
 
     # NODE2: CHECK FRONT AND BACK FOR BRANCHING EVENTS
-    frontExist2 = departures2[0]
-    frontInterior2 = interiors2[0]
-    foreTerm2 = frontExist2 and frontInterior2
+    exist2 = departures2[side]
+    interior2 = interiors2[side]
+    term2 = exist2 and interior2
 
-    depPoint1 = depPoints1[0]
-    depPoint2 = depPoints2[0]
+    depPoint1 = depPoints1[side]
+    depPoint2 = depPoints2[side]
 
-    depAngle1 = depAngles1[0]
-    depAngle2 = depAngles2[0]
+    depAngle1 = depAngles1[side]
+    depAngle2 = depAngles2[side]
 
-    frontAngDiff = diffAngle(depAngle1, depAngle2)
+    angDiff = diffAngle(depAngle1, depAngle2)
 
     isFront1 = poseData.nodes[nodeID1].faceDir
     isFront2 = poseData.nodes[nodeID2].faceDir
     if isFront1 and not isFront2:
-        dirFlag = 0
+        dirFlag = side
     elif not isFront1 and isFront2:
-        dirFlag = 1
+        dirFlag = 1 - side
     else:
         logger.debug("%s %s", isFront1, isFront2)
-        raise InvariantError("checkForeBranch2: not (not isFront1 and isFront2)")
+        raise InvariantError("checkBranch2: not (not isFront1 and isFront2)")
 
     sF1 = poseData.nodes[nodeID1].spatialFeatures[0]
     sF2 = poseData.nodes[nodeID2].spatialFeatures[0]
@@ -518,8 +521,8 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
             duplicatePathID2 = parentPathID2
 
     isBranched = False
-    if foreTerm1 and foreTerm2:
-        if fabs(frontAngDiff) < ANG_THRESH:
+    if term1 and term2:
+        if fabs(angDiff) < ANG_THRESH:
             if isUnique1 and isUnique2:
                 isBranched = True
             if isUnique1 and not isUnique2:
@@ -540,16 +543,16 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
             if not isUnique1 and isUnique2:
                 if dirFlag == 1:
                     isBranched = True
-    elif foreTerm1 and not foreTerm2:
+    elif term1 and not term2:
         if isUnique1:
-            if frontExist2 and fabs(frontAngDiff) < ANG_THRESH:
+            if exist2 and fabs(angDiff) < ANG_THRESH:
                 isBranched = True
             else:
                 if dirFlag == 0:
                     isBranched = True
-    elif foreTerm2 and not foreTerm1:
+    elif term2 and not term1:
         if isUnique2:
-            if frontExist1 and fabs(frontAngDiff) < ANG_THRESH:
+            if exist1 and fabs(angDiff) < ANG_THRESH:
                 isBranched = True
             else:
                 if dirFlag == 1:
@@ -565,246 +568,10 @@ def checkForeBranch2(mapState, nodeID1, nodeID2, shootIDs):
     shootIDs, pathBranchIDs = mapState.determineBranchPair2(
         nodeID1,
         nodeID2,
-        frontExist1,
-        frontExist2,
-        frontInterior1,
-        frontInterior2,
-        depAngle1,
-        depAngle2,
-        depPoint1,
-        depPoint2,
-        dirFlag,
-        isUnique1,
-        isUnique2,
-        shootIDs,
-    )
-
-    if pathBranchIDs[0] is not None:
-        mapState.memberShootIDs1.append(pathBranchIDs[0])
-
-    if pathBranchIDs[1] is not None:
-        mapState.memberShootIDs2.append(pathBranchIDs[1])
-
-    return shootIDs
-
-
-def checkBackBranch2(mapState, nodeID1, nodeID2, shootIDs):
-    # 60 degree threshold
-    ANG_THRESH = 1.047
-
-    poseData = mapState.poseData
-
-    (
-        departurePoint1,
-        depAngle1,
-        isInterior1,
-        isExist1,
-        discDist1,
-        maxFront,
-        departurePoint2,
-        depAngle2,
-        isInterior2,
-        isExist2,
-        discDist2,
-        maxBack,
-        contigFrac,
-        overlapSum,
-        angDiff2,
-        spliceIndex,
-    ) = mapState.departureResultSet1
-
-    departures1 = [isExist1, isExist2]
-    interiors1 = [isInterior1, isInterior2]
-    depPoints1 = [departurePoint1, departurePoint2]
-    distances1 = [discDist1, discDist2]
-    depAngles1 = [depAngle1, depAngle2]
-    contig1 = (contigFrac, overlapSum)
-
-    (
-        departurePoint1,
-        depAngle1,
-        isInterior1,
-        isExist1,
-        discDist1,
-        maxFront,
-        departurePoint2,
-        depAngle2,
-        isInterior2,
-        isExist2,
-        discDist2,
-        maxBack,
-        contigFrac,
-        overlapSum,
-        angDiff2,
-        spliceIndex,
-    ) = mapState.departureResultSet2
-
-    departures2 = [isExist1, isExist2]
-    interiors2 = [isInterior1, isInterior2]
-    depPoints2 = [departurePoint1, departurePoint2]
-    distances2 = [discDist1, discDist2]
-    depAngles2 = [depAngle1, depAngle2]
-    contig2 = (contigFrac, overlapSum)
-
-    logger.debug("%s %s %s %s", "B node departures", nodeID1, ":", departures1)
-    logger.debug("%s %s %s %s", "B node departures", nodeID2, ":", departures2)
-    logger.debug("%s %s %s %s", "B node  interiors", nodeID1, ":", interiors1)
-    logger.debug("%s %s %s %s", "B node  interiors", nodeID2, ":", interiors2)
-    logger.debug("%s %s %s %s", "B node contiguity", nodeID1, ":", contig1)
-    logger.debug("%s %s %s %s", "B node contiguity", nodeID2, ":", contig2)
-    logger.debug("%s %s %s %s", "B node depPoints", nodeID1, ":", depPoints1)
-    logger.debug("%s %s %s %s", "B node depPoints", nodeID2, ":", depPoints2)
-    logger.debug("%s %s %s %s", "B node distances", nodeID1, ":", distances1)
-    logger.debug("%s %s %s %s", "B node distances", nodeID2, ":", distances2)
-    logger.debug("%s %s %s %s", "B node depAngles", nodeID1, ":", depAngles1)
-    logger.debug("%s %s %s %s", "B node depAngles", nodeID2, ":", depAngles2)
-    logger.debug("%s %s %s %s", "B node contig", nodeID1, ":", contig1)
-    logger.debug("%s %s %s %s", "B node contig", nodeID2, ":", contig2)
-
-    backExist1 = departures1[1]
-    backInterior1 = interiors1[1]
-    backTerm1 = backExist1 and backInterior1
-
-    backExist2 = departures2[1]
-    backInterior2 = interiors2[1]
-    backTerm2 = backExist2 and backInterior2
-
-    depPoint1 = depPoints1[1]
-    depPoint2 = depPoints2[1]
-
-    depAngle1 = depAngles1[1]
-    depAngle2 = depAngles2[1]
-
-    backAngDiff = diffAngle(depAngle1, depAngle2)
-
-    isFront1 = poseData.nodes[nodeID1].faceDir
-    isFront2 = poseData.nodes[nodeID2].faceDir
-    if isFront1 and not isFront2:
-        dirFlag = 1
-    elif not isFront1 and isFront2:
-        dirFlag = 0
-    else:
-        logger.debug("%s %s", isFront1, isFront2)
-        raise InvariantError("checkBackBranch2: not (not isFront1 and isFront2)")
-
-    sF1 = poseData.nodes[nodeID1].spatialFeatures[0]
-    sF2 = poseData.nodes[nodeID2].spatialFeatures[0]
-
-    hasLandmark1 = True
-    hasLandmark2 = True
-
-    if sF1["bloomPoint"] is None and sF1["archPoint"] is None and sF1["inflectionPoint"] is None:
-        hasLandmark1 = False
-
-    if sF2["bloomPoint"] is None and sF2["archPoint"] is None and sF2["inflectionPoint"] is None:
-        hasLandmark2 = False
-
-    if hasLandmark1 or hasLandmark2:
-        hasSpatialFeature = True
-        logger.debug(
-            "%s %s %s %s %s %s",
-            "current pair",
-            nodeID1,
-            nodeID2,
-            "has spatial landmark feature(s)",
-            depPoint1,
-            depPoint2,
-        )
-    else:
-        hasSpatialFeature = False
-        logger.debug(
-            "%s %s %s %s %s %s",
-            "current pair",
-            nodeID1,
-            nodeID2,
-            "has no spatial landmark feature and cannot branch",
-            depPoint1,
-            depPoint2,
-        )
-
-    parentPathID1 = 0
-    parentPathID2 = 0
-    if depPoint1 is not None:
-        isUnique1, duplicatePathID1 = mapState.checkUniqueBranch2(
-            parentPathID1, nodeID1, depPoint1[2], depPoint1
-        )
-    else:
-        isUnique1 = False
-        duplicatePathID1 = -1
-
-    if depPoint2 is not None:
-        isUnique2, duplicatePathID2 = mapState.checkUniqueBranch2(
-            parentPathID2, nodeID2, depPoint2[2], depPoint2
-        )
-    else:
-        isUnique2 = False
-        duplicatePathID2 = -1
-
-    # temporarily disable this branch requirement
-    hasSpatialFeature = True
-
-    if isUnique1 and duplicatePathID1 != -1:
-        if not hasSpatialFeature:
-            isUnique1 = False
-            duplicatePathID1 = parentPathID1
-
-    if isUnique2 and duplicatePathID2 != -1:
-        if not hasSpatialFeature:
-            isUnique2 = False
-            duplicatePathID2 = parentPathID2
-
-    isBranched = False
-    if backTerm1 and backTerm2:
-        if fabs(backAngDiff) < ANG_THRESH:
-            if isUnique1 and isUnique2:
-                isBranched = True
-            if isUnique1 and not isUnique2:
-                if dirFlag == 0:
-                    isBranched = True
-            if not isUnique1 and isUnique2:
-                if dirFlag == 1:
-                    isBranched = True
-        else:
-            if isUnique1 and isUnique2:
-                if dirFlag == 0:
-                    isBranched = True
-                if dirFlag == 1:
-                    isBranched = True
-            if isUnique1 and not isUnique2:
-                if dirFlag == 0:
-                    isBranched = True
-            if not isUnique1 and isUnique2:
-                if dirFlag == 1:
-                    isBranched = True
-    elif backTerm1 and not backTerm2:
-        if isUnique1:
-            if backExist2 and fabs(backAngDiff) < ANG_THRESH:
-                isBranched = True
-            else:
-                if dirFlag == 0:
-                    isBranched = True
-    elif backTerm2 and not backTerm1:
-        if isUnique2:
-            if backExist1 and fabs(backAngDiff) < ANG_THRESH:
-                isBranched = True
-            else:
-                if dirFlag == 1:
-                    isBranched = True
-
-    if isBranched:
-        mapState.isNodeBranching[nodeID1] = True
-        mapState.isNodeBranching[nodeID2] = True
-
-        # regenerate the topology when branching
-        mapState.isNotBranched = False
-
-    shootIDs, pathBranchIDs = mapState.determineBranchPair2(
-        nodeID1,
-        nodeID2,
-        backExist1,
-        backExist2,
-        backInterior1,
-        backInterior2,
+        exist1,
+        exist2,
+        interior1,
+        interior2,
         depAngle1,
         depAngle2,
         depPoint1,
