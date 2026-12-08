@@ -306,18 +306,12 @@ def displaceParticle(
             [u2, uMedialOrigin2, 0.0],
             orientedSplicePath,
             medial2,
-            plotIter=False,
-            n1=nodeID2,
-            n2=-1,
             arcLimit=0.01,
         )
         resultPose3, lastCost3, matchCount3, currAng3, currU3 = gen_icp.globalPathToNodeOverlapICP2(
             [u3, uMedialOrigin3, 0.0],
             orientedSplicePath,
             medial3,
-            plotIter=False,
-            n1=nodeID,
-            n2=-1,
             arcLimit=0.01,
         )
 
@@ -511,11 +505,7 @@ def multiParticleFitSplice(
         [u1, u2, angGuess],
         orientedPath,
         medialAxis0,
-        plotIter=False,
-        n1=nodeID0,
-        n2=-1,
         arcLimit=0.5,
-        origPose=initPose0,
     )
 
     u1 = initGuess1[0]
@@ -525,11 +515,7 @@ def multiParticleFitSplice(
         [u1, u2, angGuess],
         orientedPath,
         medialAxis1,
-        plotIter=False,
-        n1=nodeID1,
-        n2=-1,
         arcLimit=0.5,
-        origPose=initPose1,
     )
 
     resultArgs0 = getMultiDeparturePoint(

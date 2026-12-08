@@ -43,25 +43,23 @@ import math
 from copy import copy
 from typing import Any
 
-import matplotlib.pyplot as plt
 import numpy as np
-import pylab
 import scipy
 import scipy.linalg
 import scipy.optimize
 
 from darkmapper import output as run_output
+from darkmapper.viz import debug_plots
 
 from . import functions
 from . import icp_compat as nelminICP
 from .constants import CURVE_HIGH_VAR, CURVE_LOW_VAR, ICP_MAX_ITERATIONS
-from .icp_compat import matchErrors, matchPairs, pairArray, shapeCostC
+from .icp_compat import matchErrors, matchPairs, pairArray
 from .icp_geometry import (
     addGPACVectorCovariance,
     closest_index,
     computeEnclosingCircle,
     computeOffset,
-    dispOffset,
     dispPoint,
     isInCircle,
     xy_arrays,
@@ -72,7 +70,6 @@ from .spline_fit import SplineFit
 logger = logging.getLogger(__name__)
 
 numIterations = 0
-globalPlotCount = 0
 
 _U_SET = [i * 0.01 for i in range(100)]
 _SPLINES: dict[tuple, tuple] = {}
@@ -394,100 +391,6 @@ def _overlap_icp_match_pairs(
     return match_pairs
 
 
-def _overlap_icp_plot(
-    estPose1,
-    match_pairs,
-    offset,
-    poly1,
-    points2,
-    point1,
-    point2,
-    rootPose1,
-    rootPose2,
-    currU,
-    currAng,
-    medialSpline1,
-    medialSpline2,
-    u1,
-    n1,
-    n2,
-    suffix,
-):
-    """Plot the match pairs and curves of one iteration."""
-    global numIterations
-    # set the origin of pose 1
-    poseOrigin = Pose(estPose1)
-
-    pylab.clf()
-    pylab.axes()
-    match_global = []
-
-    for pair in match_pairs:
-        p1 = pair[0]
-        p2 = pair[1]
-
-        p1_o = dispOffset(p1, offset)
-
-        p1_g = poseOrigin.convertLocalToGlobal(p1_o)
-        p2_g = poseOrigin.convertLocalToGlobal(p2)
-        match_global.append([p1_g, p2_g])
-
-    draw_matches(match_global, [0.0, 0.0, 0.0])
-
-    xP = []
-    yP = []
-    for b in poly1:
-        p1 = poseOrigin.convertLocalToGlobal(b)
-
-        xP.append(p1[0])
-        yP.append(p1[1])
-
-    pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-    xP = []
-    yP = []
-    for b in points2:
-        p = [b[0], b[1]]
-        p = dispOffset(p, offset)
-
-        p1 = poseOrigin.convertLocalToGlobal(p)
-        xP.append(p1[0])
-        yP.append(p1[1])
-
-    pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-    point2_trans = dispOffset(point2, offset)
-    p1 = poseOrigin.convertLocalToGlobal(point1)
-    p2 = poseOrigin.convertLocalToGlobal(point2_trans)
-
-    xP = [p1[0], p2[0]]
-    yP = [p1[1], p2[1]]
-    pylab.scatter(xP, yP, color="b")
-
-    gpac2_trans = dispOffset(rootPose1, offset)
-    gpac1 = poseOrigin.convertLocalToGlobal(rootPose2)
-    gpac2 = poseOrigin.convertLocalToGlobal(gpac2_trans)
-
-    xP = [gpac1[0], gpac2[0]]
-    yP = [gpac1[1], gpac2[1]]
-    pylab.scatter(xP, yP, color="r")
-
-    plotEnv()
-
-    lowCount, midCount, highCount = overlapHistogram(
-        [currU, currAng], match_pairs, medialSpline1, medialSpline2, u1
-    )
-    if run_output.plots:
-        pylab.title(
-            "%s %s, ang = %1.3f, hist = %d %d %d"
-            % (repr(n1), repr(n2), currAng, lowCount, midCount, highCount)
-        )
-        pylab.xlim(estPose1[0] - 4, estPose1[0] + 4)
-        pylab.ylim(estPose1[1] - 3, estPose1[1] + 3)
-        pylab.savefig("ICP_plot_%06u_%s.png" % (numIterations, suffix))
-    pylab.clf()
-
-
 def _overlap_icp_step(
     newU,
     newAng,
@@ -576,15 +479,12 @@ def _overlap_icp_loop(
     inPlace,
     uRange,
     minimize,
-    plot=None,
 ):
     """The ICP iteration of overlapICP and overlapICP_GPU2: match pairs, minimize, new offset,
     until the cost change is below the threshold.
 
     ``minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow)`` returns the new
-    (U, angle, cost). ``plot(suffix, state)``, if given, is called with "0" after matching and
-    "1" after the convergence check, ``state`` being a dict of the loop's variables. Returns the
-    final state."""
+    (U, angle, cost). Returns the final state, a dict of the loop's variables."""
     global numIterations
 
     (
@@ -613,9 +513,6 @@ def _overlap_icp_loop(
     while True:
         match_pairs = _overlap_icp_match_pairs(points1, points2, poly1, offset, minMatchDist)
 
-        if plot is not None:
-            plot("0", locals())
-
         newU, newAng, newCost = minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow)
         currAng, currU, newCost, offset, point1, point2 = _overlap_icp_step(
             newU, newAng, newCost, u1, medialSpline1, medialSpline2, inPlace
@@ -632,10 +529,6 @@ def _overlap_icp_loop(
         # update after check for termination condition
         lastCost = newCost
 
-        # optionally draw the position of the points in current transform
-        if plot is not None:
-            plot("1", locals())
-
         numIterations += 1
 
     return locals()
@@ -649,36 +542,12 @@ def overlapICP(
     rootPose1,
     rootPose2,
     inPlace=False,
-    plotIter=False,
-    n1: Any = 0,
-    n2: Any = 0,
     uRange=1.5,
 ):
     def minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow):
         return _overlap_icp_fmin(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow, u1)
 
     u1 = initGuess[0]
-
-    def plot(suffix, v):
-        _overlap_icp_plot(
-            estPose1,
-            v["match_pairs"],
-            v["offset"],
-            v["poly1"],
-            v["points2"],
-            v["point1"],
-            v["point2"],
-            rootPose1,
-            rootPose2,
-            v["currU"],
-            v["currAng"],
-            v["medialSpline1"],
-            v["medialSpline2"],
-            u1,
-            n1,
-            n2,
-            suffix,
-        )
 
     v = _overlap_icp_loop(
         estPose1,
@@ -688,7 +557,6 @@ def overlapICP(
         inPlace,
         uRange,
         minimize,
-        plot if plotIter else None,
     )
 
     histogram = overlapHistogram(
@@ -708,13 +576,10 @@ def overlapICP_GPU2(
     rootPose1,
     rootPose2,
     inPlace=False,
-    plotIter=False,
     n1: Any = 0,
     n2: Any = 0,
     uRange=1.5,
 ):
-    global numIterations
-    global globalPlotCount
 
     def minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow):
         return _overlap_icp_icpmin(initGuess, match_pairs, poses_1, poses_2, uHigh, uLow)
@@ -731,67 +596,21 @@ def overlapICP_GPU2(
     point1 = v["point1"]
     point2 = v["point2"]
 
-    if plotIter:
-        # set the origin of pose 1
-        poseOrigin = Pose(estPose1)
-
-        fig1 = pylab.figure(1)
-        fig1.clf()
-
-        axes2 = fig1.add_subplot(111)
-
-        xP = []
-        yP = []
-        for b in poly1:
-            p1 = poseOrigin.convertLocalToGlobal(b)
-
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        axes2.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-        xP = []
-        yP = []
-        for b in points2:
-            p = [b[0], b[1]]
-            p = dispOffset(p, offset)
-
-            p1 = poseOrigin.convertLocalToGlobal(p)
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        axes2.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-        point2_trans = dispOffset(point2, offset)
-        p1 = poseOrigin.convertLocalToGlobal(point1)
-        p2 = poseOrigin.convertLocalToGlobal(point2_trans)
-
-        xP = [p1[0], p2[0]]
-        yP = [p1[1], p2[1]]
-        axes2.scatter(xP, yP, color="b")
-
-        gpac2_trans = dispOffset(rootPose1, offset)
-        gpac1 = poseOrigin.convertLocalToGlobal(rootPose2)
-        gpac2 = poseOrigin.convertLocalToGlobal(gpac2_trans)
-
-        xP = [gpac1[0], gpac2[0]]
-        yP = [gpac1[1], gpac2[1]]
-        axes2.scatter(xP, yP, color="r")
-
-        plotEnv(axes2)
-
-        if run_output.plots:
-            axes2.set_title(
-                "%s %s, ang = %1.3f, inplace=%d" % (repr(n1), repr(n2), currAng, inPlace)
-            )
-            axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
-            axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
-            fig1.savefig("ICP_plot_%06u_%06u_%06u.png" % (n1, n2, globalPlotCount))
-        globalPlotCount += 1
-        pylab.clf()
-        pylab.figure(1)
-
-        numIterations += 1
+    if run_output.plots:
+        debug_plots.overlap_icp_gpu2(
+            estPose1,
+            rootPose1,
+            rootPose2,
+            offset,
+            poly1,
+            points2,
+            point1,
+            point2,
+            currAng,
+            inPlace,
+            n1,
+            n2,
+        )
 
     histogram = overlapHistogram(
         [currU, currAng], v["match_pairs"], v["medialSpline1"], v["medialSpline2"], u1
@@ -922,105 +741,7 @@ def _global_icp2_setup(
     )
 
 
-def _global_icp2_iter_plot(
-    currPose,
-    match_pairs,
-    poses_3,
-    flatMatchPairs,
-    u2,
-    currU,
-    currAng,
-    uHigh,
-    uLow,
-    c_poses_2,
-    c_poses_3,
-    doUnPoseOffset,
-    p3Restore,
-    medialPoly,
-    origPose,
-    poses_1,
-    globalPath,
-    n1,
-    n2,
-):
-    """Plot one ICP iteration."""
-    global numIterations
-    global globalPlotCount
-    numPairs = len(match_pairs)
-    numPoses = len(poses_3)
-    trueCost2, resultParam, resultOffset = nelminICP.ICPcost(
-        flatMatchPairs,
-        numPairs,
-        [u2, currU, currAng],
-        uHigh,
-        uLow,
-        c_poses_2,
-        c_poses_3,
-        numPoses,
-    )
-
-    pylab.clf()
-
-    pLocal = doUnPoseOffset.convertLocalOffsetToGlobal([0.0, 0.0, 0.0])
-    resultPose = p3Restore.convertLocalOffsetToGlobal(pLocal)
-
-    xP = []
-    yP = []
-    for b in medialPoly:
-        p1 = dispOffset(b, resultPose)
-        xP.append(p1[0])
-        yP.append(p1[1])
-
-    pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-    xP = []
-    yP = []
-    for b in medialPoly:
-        p1 = dispOffset(b, origPose)
-        xP.append(p1[0])
-        yP.append(p1[1])
-
-    pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0), alpha=0.5)
-
-    if currU >= 1.0:
-        newPose1 = poses_1[-1]
-    elif currU < 0.0:
-        newPose1 = poses_1[0]
-    else:
-        newPose1 = poses_1[int(currU * 100)]
-
-    pylab.scatter([resultPose[0]], [resultPose[1]], color=(0.0, 0.0, 1.0))
-    pylab.scatter([newPose1[0]], [newPose1[1]], color="k")
-
-    zeroPose = dispOffset([0.0, 0.0, 0.0], resultPose)
-    pylab.scatter([zeroPose[0]], [zeroPose[1]], color="y")
-
-    xP = []
-    yP = []
-    for b in globalPath:
-        xP.append(b[0])
-        yP.append(b[1])
-
-    if run_output.plots:
-        pylab.title(
-            "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, iter = %d"
-            % (n1, n2, u2, currU, currAng, numIterations)
-        )
-        pylab.xlim(-5, 10)
-        pylab.ylim(-8, 8)
-
-        pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-        pylab.savefig("ICP_plot_%06u.png" % globalPlotCount)
-
-    globalPlotCount += 1
-
-
 def _global_icp2_iterate(
-    plotIter,
-    n1,
-    n2,
-    origPose,
-    globalPath,
     minMatchDist,
     u2,
     currU,
@@ -1043,7 +764,6 @@ def _global_icp2_iterate(
 ):
     """Run the ICP iterations until the cost converges."""
     global numIterations
-    global globalPlotCount
     px = np.array([p[0] for p in localPathPoints], dtype=float)
     py = np.array([p[1] for p in localPathPoints], dtype=float)
     c_poses_2 = [item for sublist in poses_2 for item in sublist]
@@ -1119,29 +839,6 @@ def _global_icp2_iterate(
         unPoseOffset = doPoseOffset.doInverse(currPose)
         doUnPoseOffset = Pose(unPoseOffset)
 
-        if plotIter:
-            _global_icp2_iter_plot(
-                currPose,
-                match_pairs,
-                poses_3,
-                flatMatchPairs,
-                u2,
-                currU,
-                currAng,
-                uHigh,
-                uLow,
-                c_poses_2,
-                c_poses_3,
-                doUnPoseOffset,
-                p3Restore,
-                medialPoly,
-                origPose,
-                poses_1,
-                globalPath,
-                n1,
-                n2,
-            )
-
         if isTerminate:
             break
     return (
@@ -1159,205 +856,13 @@ def _global_icp2_iterate(
     )
 
 
-def _global_icp2_final_plot(
-    plotIter,
-    currPose,
-    match_pairs,
-    poses_3,
-    flatMatchPairs,
-    u1,
-    u2,
-    currU,
-    currAng,
-    uHigh,
-    uLow,
-    c_poses_2,
-    c_poses_3,
-    localPathPoints,
-    deOffset,
-    unPoseOffset,
-    globalPoly,
-    pose1,
-    p3Restore,
-    pose3,
-    points,
-    pose2,
-    n1,
-    n2,
-    newCost,
-    medialPoly,
-):
-    """Plot the final ICP position."""
-    global globalPlotCount
-    # draw final position
-    if plotIter:
-        trueCost = shapeCostC(currPose, match_pairs)
-
-        numPairs = len(match_pairs)
-        numPoses = len(poses_3)
-        trueCost2, resultParam, resultOffset = nelminICP.ICPcost(
-            flatMatchPairs,
-            numPairs,
-            [u2, currU, currAng],
-            uHigh,
-            uLow,
-            c_poses_2,
-            c_poses_3,
-            numPoses,
-        )
-        trueCost3 = shapeCostC(resultOffset, match_pairs)
-
-        logger.debug("%s %s", "currPose:", currPose)
-        logger.debug("%s %s", "resultOffset:", resultOffset)
-        logger.debug("%s %s", "trueCost:", trueCost)
-        logger.debug("%s %s", "trueCost2:", trueCost2)
-        logger.debug("%s %s", "trueCost3:", trueCost3)
-
-        figPlot, (ax1, ax2) = plt.subplots(2, sharex=True, sharey=True)
-
-        # transform the target Hull with the latest offset
-        localPathPoints_offset = []
-        for p in localPathPoints:
-            result = dispPoint(p, currPose)
-            localPathPoints_offset.append(result)
-
-        # set the origin of pose 1
-        Pose(currPose)
-
-        match_global = []
-
-        for pair in match_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-
-            p1_g = dispOffset(p1, deOffset)
-
-            p2Local = dispOffset(p2, unPoseOffset)
-            p2_g = dispOffset(p2Local, deOffset)
-
-            match_global.append([p1_g, p2_g])
-
-        draw_matches(match_global, [0.0, 0.0, 0.0], ax1)
-
-        xP = []
-        yP = []
-        for b in globalPoly:
-            p1 = b
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        ax1.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-        ax1.scatter([pose1[0]], [pose1[1]], color=(0.0, 0.0, 1.0))
-
-        xP = []
-        yP = []
-        for b in localPathPoints_offset:
-            pLocal = dispOffset(b, unPoseOffset)
-            p1 = dispOffset(pLocal, deOffset)
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        ax1.plot(xP, yP, linewidth=1, color=(0.0, 1.0, 0.0))
-
-        p3 = p3Restore.convertLocalOffsetToGlobal(pose3)
-
-        ax1.scatter([p3[0]], [p3[1]], color=(0.0, 1.0, 0.0))
-
-        xP = []
-        yP = []
-        for b in points:
-            p1 = [b[0], b[1]]
-
-            p1Local = dispOffset(p1, unPoseOffset)
-            p1_g = dispOffset(p1Local, deOffset)
-            xP.append(p1_g[0])
-            yP.append(p1_g[1])
-
-        ax1.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-        p2Local = dispOffset(pose2, unPoseOffset)
-        p2 = dispOffset(p2Local, deOffset)
-        ax1.scatter([p2[0]], [p2[1]], color=(1.0, 0.0, 0.0))
-
-        plotEnv(ax1)
-        ax1.set_title(
-            "(%u,%u) u1 = %1.3f, U = %1.3f, A = %1.3f, cost = %1.3f, %1.3f, %1.3f"
-            % (n1, n2, u1, currU, currAng, newCost, trueCost, trueCost2)
-        )
-
-        ax1.set_xlim(-4, 4)
-        ax1.set_ylim(-3, 3)
-
-        # set the origin of pose 1
-        Pose(currPose)
-
-        match_global = []
-
-        for pair in match_pairs:
-            p2 = pair[0]
-            p3 = pair[1]
-
-            p2_o = dispOffset(p2, currPose)
-
-            p2_g = p2_o
-            p3_g = p3
-            match_global.append([p2_g, p3_g])
-
-        draw_matches(match_global, [0.0, 0.0, 0.0], ax2)
-
-        xP = []
-        yP = []
-        for b in medialPoly:
-            p1 = b
-            xP.append(p1[0])
-            yP.append(p1[1])
-
-        ax2.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-        ax2.scatter([pose2[0]], [pose2[1]], color=(0.0, 0.0, 1.0))
-
-        xP = []
-        yP = []
-        for b in localPathPoints_offset:
-            xP.append(b[0])
-            yP.append(b[1])
-
-        ax2.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-        plotEnv(ax2)
-        if run_output.plots:
-            ax2.set_title(
-                "(%u,%u) u2 = %1.3f, u3 = %1.3f, ang = %1.3f, cost = %f"
-                % (n1, n2, u2, currU, currAng, trueCost)
-            )
-
-            ax2.set_xlim(-4, 4)
-            ax2.set_ylim(-3, 3)
-            plt.savefig("ICP_plot_%06u.png" % globalPlotCount)
-        plt.clf()
-        plt.close()
-
-        globalPlotCount += 1
-
-
 def globalPathToNodeOverlapICP2(
     initGuess,
     globalPath,
     medialPoints,
-    plotIter=False,
-    n1: Any = 0,
-    n2: Any = 0,
     minMatchDist=1.0,
     arcLimit=0.5,
-    origPose=None,
 ):
-
-    if origPose is None:
-        origPose = [0.0, 0.0, 0.0]
-    global numIterations
-    global globalPlotCount
-
     (
         u1,
         u2,
@@ -1396,11 +901,6 @@ def globalPathToNodeOverlapICP2(
         doUnPoseOffset,
         unPoseOffset,
     ) = _global_icp2_iterate(
-        plotIter,
-        n1,
-        n2,
-        origPose,
-        globalPath,
         minMatchDist,
         u2,
         currU,
@@ -1422,124 +922,7 @@ def globalPathToNodeOverlapICP2(
         startIteration,
     )
 
-    _global_icp2_final_plot(
-        plotIter,
-        currPose,
-        match_pairs,
-        poses_3,
-        flatMatchPairs,
-        u1,
-        u2,
-        currU,
-        currAng,
-        uHigh,
-        uLow,
-        c_poses_2,
-        c_poses_3,
-        localPathPoints,
-        deOffset,
-        unPoseOffset,
-        globalPoly,
-        pose1,
-        p3Restore,
-        pose3,
-        points,
-        pose2,
-        n1,
-        n2,
-        newCost,
-        medialPoly,
-    )
-
     pLocal = doUnPoseOffset.convertLocalOffsetToGlobal([0.0, 0.0, 0.0])
     resultPose = p3Restore.convertLocalOffsetToGlobal(pLocal)
 
     return resultPose, newCost, len(match_pairs), currAng, currU
-
-
-def plotEnv(axes: Any = 0):
-    # Y - junction, test 1
-    """
-    WLEN2 = 7.0
-    wall1 = [[-14.0, -0.2], [-4.0, -0.2], [-4.0 + WLEN2*cos(pi/3), -0.2 - WLEN2*sin(pi/3)]]
-    wall2 = [[-4.0 + WLEN2*cos(pi/3), 0.2 + WLEN2*sin(pi/3)], [-4.0, 0.2] ,[-14.0, 0.2]]
-    wall5 = [wall2[2],wall1[0]]
-    w1 = wall1[-1]
-    w2 = wall2[0]
-
-    wall3 = [[w1[0] + 0.4*cos(pi/6), w1[1] + 0.4*sin(pi/6)], [0.4*cos(pi/6) - 4, 0.0], [w2[0] + 0.4*cos(pi/6), w2[1] - 0.4*sin(pi/6)], w2]
-    wall4 = [w1, [w1[0] + 0.4*cos(pi/3-pi/2), w1[1] - 0.4*sin(pi/3-pi/2)]]
-
-    walls = [wall1, wall2, wall3, wall4, wall5]
-
-    for wall in walls:
-            for i in range(len(wall)):
-                    p = copy(wall[i])
-                    p[0] += 6.0
-                    wall[i] = p
-    """
-
-    # cross - junctions, test 6
-
-    if not run_output.plots:
-        return
-    wall1 = [
-        [-14.0, -0.2],
-        [-4.0, -0.2],
-        [-4, -5.2],
-        [-3.6, -5.2],
-        [-3.6, -0.2],
-        [2.0, -0.2],
-        [2.0, 0.2],
-    ]
-    wall2 = [[-14.0, 0.2], [-4.0, 0.2], [-4.0, 5.2], [-3.6, 5.2], [-3.6, 0.2], [2.0, 0.2]]
-    wall2.reverse()
-    wall5 = [wall2[-1], wall1[0]]
-    walls = [wall1, wall2, wall5]
-
-    for wall in walls:
-        for i in range(len(wall)):
-            p = copy(wall[i])
-            p[0] += 6.0
-            wall[i] = p
-
-    if axes == 0:
-        for wall in walls:
-            xP = []
-            yP = []
-            for i in range(len(wall)):
-                p = copy(wall[i])
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, linewidth=2, color="g")
-
-    else:
-        for wall in walls:
-            xP = []
-            yP = []
-            for i in range(len(wall)):
-                p = copy(wall[i])
-                xP.append(p[0])
-                yP.append(p[1])
-
-            axes.plot(xP, yP, linewidth=2, color="g")
-
-
-def draw_matches(match_pairs, offset, axes: Any = 0):
-
-    if not run_output.plots:
-        return
-    if axes == 0:
-        for pair in match_pairs:
-            a_off = dispOffset(pair[0], offset)
-            b = pair[1]
-
-            pylab.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")
-
-    else:
-        for pair in match_pairs:
-            a_off = dispOffset(pair[0], offset)
-            b = pair[1]
-
-            axes.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")

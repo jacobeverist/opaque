@@ -12,6 +12,7 @@ from typing import Any
 import numpy
 import pylab
 
+from darkmapper.mapping.icp_geometry import dispOffset
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 
@@ -402,3 +403,66 @@ def spliced_paths(mapState, termList, splices) -> None:
     n = next_count("newSplicedPath", hypID)
     pylab.title(f"Spliced Paths, pathIDs = {mapState.getPathIDs()}")
     pylab.savefig(f"newSplicedPath_{hypID:04d}_{mapState.poseData.numNodes:04d}_{n:04d}.png")
+
+
+def plot_env(axes) -> None:
+    """The cross-junction test walls (test 6) used in the ICP plots, drawn on ``axes``."""
+    wall1 = [
+        [-14.0, -0.2],
+        [-4.0, -0.2],
+        [-4, -5.2],
+        [-3.6, -5.2],
+        [-3.6, -0.2],
+        [2.0, -0.2],
+        [2.0, 0.2],
+    ]
+    wall2 = [[-14.0, 0.2], [-4.0, 0.2], [-4.0, 5.2], [-3.6, 5.2], [-3.6, 0.2], [2.0, 0.2]]
+    wall2.reverse()
+    wall5 = [wall2[-1], wall1[0]]
+
+    for wall in (wall1, wall2, wall5):
+        axes.plot([p[0] + 6.0 for p in wall], [p[1] for p in wall], linewidth=2, color="g")
+
+
+def overlap_icp_gpu2(
+    estPose1, rootPose1, rootPose2, offset, poly1, points2, point1, point2, currAng, inPlace, n1, n2
+) -> None:
+    """The medial axes of two nodes at the pose found by ``overlapICP_GPU2``."""
+    poseOrigin = Pose(estPose1)
+
+    fig1 = pylab.figure(1)
+    fig1.clf()
+    axes2 = fig1.add_subplot(111)
+
+    xP = []
+    yP = []
+    for b in poly1:
+        p1 = poseOrigin.convertLocalToGlobal(b)
+        xP.append(p1[0])
+        yP.append(p1[1])
+    axes2.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
+
+    xP = []
+    yP = []
+    for b in points2:
+        p1 = poseOrigin.convertLocalToGlobal(dispOffset([b[0], b[1]], offset))
+        xP.append(p1[0])
+        yP.append(p1[1])
+    axes2.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
+
+    p1 = poseOrigin.convertLocalToGlobal(point1)
+    p2 = poseOrigin.convertLocalToGlobal(dispOffset(point2, offset))
+    axes2.scatter([p1[0], p2[0]], [p1[1], p2[1]], color="b")
+
+    gpac1 = poseOrigin.convertLocalToGlobal(rootPose2)
+    gpac2 = poseOrigin.convertLocalToGlobal(dispOffset(rootPose1, offset))
+    axes2.scatter([gpac1[0], gpac2[0]], [gpac1[1], gpac2[1]], color="r")
+
+    plot_env(axes2)
+
+    axes2.set_title(f"{n1!r} {n2!r}, ang = {currAng:1.3f}, inplace={int(inPlace)}")
+    axes2.set_xlim(estPose1[0] - 4, estPose1[0] + 4)
+    axes2.set_ylim(estPose1[1] - 3, estPose1[1] + 3)
+    fig1.savefig(f"ICP_plot_{n1:06d}_{n2:06d}_{next_count('ICP_plot'):06d}.png")
+    pylab.clf()
+    pylab.figure(1)

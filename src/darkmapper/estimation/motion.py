@@ -7,7 +7,6 @@ from math import sqrt
 
 from numpy import matrix
 
-from darkmapper import output as run_output
 from darkmapper.errors import NoSolutionError
 from darkmapper.mapping import gen_icp, icp_geometry
 from darkmapper.mapping.constants import CURVE_HIGH_VAR, CURVE_LOW_VAR
@@ -502,9 +501,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     [0.0, 0.0],
                     [0.0, 0.0],
                     inPlace=inPlace,
-                    plotIter=False,
-                    n1=(nodeID1, k),
-                    n2=(nodeID2, l),
                     uRange=uRange,
                 )
 
@@ -680,9 +676,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     [0.0, 0.0],
                     [0.0, 0.0],
                     inPlace=inPlace,
-                    plotIter=False,
-                    n1=(nodeID1, k),
-                    n2=(nodeID2, l),
                     uRange=uRange,
                 )
 
@@ -871,7 +864,6 @@ def makeMedialOverlapConstraint(
         [0.0, 0.0],
         [0.0, 0.0],
         inPlace=inPlace,
-        plotIter=run_output.plots,
         n1=nodeID1,
         n2=nodeID2,
         uRange=uRange,
