@@ -19,9 +19,9 @@ from typing import Any
 from darkmapper import config as cfg_mod
 from darkmapper import output as run_output
 from darkmapper.config import RunConfig
-from darkmapper.robots import arm, snake
+from darkmapper.robots import arm, ideal, snake
 
-ROBOTS = {"arm": arm.build, "snake": snake.build}
+ROBOTS = {"arm": arm.build, "ideal": ideal.build, "snake": snake.build}
 
 
 def build(cfg: RunConfig) -> Any:

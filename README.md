@@ -122,6 +122,8 @@ The snake in `short_junction.txt` after 4 poses, top-down MuJoCo render. Segment
 
 The arm robot (`--robot arm`) is a holonomic disk base (0.12 m radius) with two planar arms of 6 joints, links 0.15 m long and 0.0375 m wide, simulated by `darkmapper.sim.mujoco_arm`. The front arm is mounted on the front edge pointing forward and the back arm on the back edge pointing backward (1.02 m from the base centre to each straight tip), like the snake's front and back halves. At each stop the front arm sweeps ahead into one map node and the back arm sweeps behind into another. For each heading from -90 to 90 degrees off its straight direction, the arm folds into a coil curled toward that direction, turns, and straightens joint by joint; a joint error above 0.3 rad with the arm stopped marks a contact. Between stops the base drives about 0.3 m, and noisy wheel odometry is the motion prior. The mapper reads both robots through `darkmapper.robot.Body`.
 
+The ideal arm robot (`--robot ideal`) is the arm robot with an ideal sensing arm: instead of sweeping, each arm records every free point it could reach (within 0.9 m of its mount by a path through free space, on its side of the base). It is the best case to compare proprioceptive probing against.
+
 ![Arm robot in the T-junction map](doc/images/sim_arm.png)
 
 The arm robot in `short_junction.txt` after 10 poses, under the side branch, with the back arm sweeping the tube behind it.
