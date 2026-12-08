@@ -715,6 +715,27 @@ def mergePath(mapState, pathID):
         moveNode(mapState, nodeID, mergeTargetPathID)
 
     delPath(mapState, pathID, mergeTargetPathID)
+    delEmptyPaths(mapState)
+
+
+def delEmptyPaths(mapState):
+    """Delete the branch paths left without nodes, merging each to its parent.
+
+    ``moveNode`` takes a node out of every path that holds it, so merging one path can empty a
+    sibling that shared its nodes; ``generatePaths`` cannot compute a skeleton for a path
+    without nodes.
+    """
+    while True:
+        parentPathIDs = mapState.getParentHash()
+        emptyIDs = [
+            pathID
+            for pathID in mapState.getPathIDs()
+            if parentPathIDs[pathID] is not None and not mapState.pathClasses[pathID]["nodeSet"]
+        ]
+        if not emptyIDs:
+            return
+        logger.debug("%s %s", "deleting empty path", emptyIDs[0])
+        delPath(mapState, emptyIDs[0], parentPathIDs[emptyIDs[0]])
 
 
 def delPath(mapState, pathID, mergeTargetID):

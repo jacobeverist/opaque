@@ -19,25 +19,32 @@ def _box_extensions(edges: list[tuple[np.ndarray, np.ndarray, np.ndarray]]) -> l
     neighbour's box covers the corner. A free end keeps half a thickness."""
     t = WALL_THICKNESS
     ext = [[t / 2, t / 2] for _ in edges]
+    if not edges:
+        return ext
+    starts = np.array([a for a, _, _ in edges])
+    ends = np.array([b for _, b, _ in edges])
+
+    def at(points: np.ndarray, v: np.ndarray) -> np.ndarray:
+        # np.allclose(point, v, atol=1e-9) for every row at once; a pairwise allclose loop
+        # took 2.3 s on the 202-edge curve_junction map
+        return (np.abs(points - v) <= 1e-9 + 1e-5 * np.abs(v)).all(axis=1)
+
     for i, (a, b, n) in enumerate(edges):
         for end, v, other in ((0, a, b), (1, b, a)):
-            for j, (a2, b2, _) in enumerate(edges):
-                if j == i:
-                    continue
-                if np.allclose(a2, v, atol=1e-9):
-                    far = b2
-                elif np.allclose(b2, v, atol=1e-9):
-                    far = a2
-                else:
-                    continue
-                u1 = (v - other) / np.linalg.norm(v - other)  # along edge i into the vertex
-                u2 = (far - v) / np.linalg.norm(far - v)  # along the neighbour out of it
-                c = float(np.clip(u1 @ u2, -1.0, 1.0))
-                outside = float(u2 @ n) < 0  # the neighbour turns toward the free side
-                # ponytail: capped at 10 t; a hairpin corner (phi near pi) would need a longer
-                # miter, none of the maps has one
-                ext[i][end] = min(t * math.sqrt((1 - c) / (1 + c)), 10 * t) if outside else 0.0
-                break
+            at_start, at_end = at(starts, v), at(ends, v)
+            meets = at_start | at_end
+            meets[i] = False
+            if not meets.any():
+                continue
+            j = int(np.argmax(meets))  # the first neighbour, its start checked before its end
+            far = ends[j] if at_start[j] else starts[j]
+            u1 = (v - other) / np.linalg.norm(v - other)  # along edge i into the vertex
+            u2 = (far - v) / np.linalg.norm(far - v)  # along the neighbour out of it
+            c = float(np.clip(u1 @ u2, -1.0, 1.0))
+            outside = float(u2 @ n) < 0  # the neighbour turns toward the free side
+            # ponytail: capped at 10 t; a hairpin corner (phi near pi) would need a longer
+            # miter, none of the maps has one
+            ext[i][end] = min(t * math.sqrt((1 - c) / (1 + c)), 10 * t) if outside else 0.0
     return ext
 
 
