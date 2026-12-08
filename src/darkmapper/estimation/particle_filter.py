@@ -1,10 +1,10 @@
 import logging
-import os
 import random
 from copy import deepcopy
 from math import pi, sqrt
 from typing import Any, NamedTuple
 
+from darkmapper import config
 from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
@@ -20,6 +20,12 @@ from darkmapper.mapping.splices import (
     orientPath,
 )
 from darkmapper.mapping.spline_fit import SplineFit
+
+# random step of a particle without odometry: backward with probability BACKWARD_CHANCE,
+# otherwise forward; each step is (mean, standard deviation) in m
+BACKWARD_CHANCE = 0.1
+STEP_FORWARD = (0.7, 0.6)
+STEP_BACKWARD = (-0.5, 0.6)
 
 ODOM_LOCALIZE_LIMIT = 0.05  # m; largest map fit correction of an odometry pose
 ODOM_HEADING_LIMIT = 0.05  # rad; largest map fit turn of an odometry pose
@@ -150,31 +156,24 @@ def displaceParticle(
     if odomDelta is not None:
         # odometry: the pair moved by the odometry delta, with noise proportional to it; the
         # two nodes of a pair share their pose
-        rState = random.getstate()
-        seed = os.environ.get("DARKMAPPER_SEED")
-        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
+        rng = random.Random(f"{config.seed()}-{nodeID}-{particleIndex}")
         sigma = poseData.odomNoise
-        delta = [d + random.gauss(0.0, sigma * abs(d) + 1e-3) for d in odomDelta]
-        random.setstate(rState)
+        delta = [d + rng.gauss(0.0, sigma * abs(d) + 1e-3) for d in odomDelta]
         currPose2 = Pose(estPose0).convertLocalOffsetToGlobal(delta)
         currPose3 = currPose2
         logger.debug("%s %s %s", "displacing by odometry", odomDelta, delta)
         odomPose2 = currPose2
 
     else:
-        rState = random.getstate()
-        # DARKMAPPER_SEED makes runs reproducible; unset, the draw is seeded from the OS
-        seed = os.environ.get("DARKMAPPER_SEED")
-        random.seed(None if seed is None else f"{seed}-{nodeID}-{particleIndex}")
-        moveChance = random.random()
-        random.random()
+        # one generator per particle and node, so the draws do not depend on job order
+        rng = random.Random(f"{config.seed()}-{nodeID}-{particleIndex}")
+        moveChance = rng.random()
+        rng.random()  # unused draw, kept so the sequence matches earlier recordings
 
-        if moveChance >= 0.1:
-            distEst = random.gauss(0.7, 0.6)
+        if moveChance >= BACKWARD_CHANCE:
+            distEst = rng.gauss(*STEP_FORWARD)
         else:
-            distEst = random.gauss(-0.5, 0.6)
-
-        random.setstate(rState)
+            distEst = rng.gauss(*STEP_BACKWARD)
 
         logger.debug("%s %s %s", "displacing", moveChance, distEst)
 
