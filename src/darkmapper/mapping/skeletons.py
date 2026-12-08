@@ -452,7 +452,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
     for seg in longLeafSegments:
         newPath3 = ensureEnoughPoints(seg, max_spacing=0.08, minPoints=5)
-        leafSpline = SplineFit(newPath3, smooth=0.1)
+        leafSpline = SplineFit(newPath3)
         leafPoints = leafSpline.getUniformSamples()
         smoothLeafSegments.append(leafPoints)
 
@@ -467,7 +467,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
     for seg in realInternalSegments:
         newPath3 = ensureEnoughPoints(seg, max_spacing=0.08, minPoints=5)
-        internalSpline = SplineFit(newPath3, smooth=0.1)
+        internalSpline = SplineFit(newPath3)
         internalPoints = internalSpline.getUniformSamples()
         smoothInternalSegments.append(internalPoints)
 
@@ -1124,7 +1124,7 @@ def _shoot_smooth_paths(
     enoughLongPaths = []
     for path in medialLongPaths:
         newPath3 = ensureEnoughPoints(path, max_spacing=0.08, minPoints=5)
-        longSpline = SplineFit(newPath3, smooth=0.1)
+        longSpline = SplineFit(newPath3)
         smoothedPath = longSpline.getUniformSamples()
         enoughLongPaths.append(smoothedPath)
     return enoughLongPaths

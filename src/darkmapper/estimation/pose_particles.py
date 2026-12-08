@@ -49,7 +49,7 @@ def initializePoseParticles(mapState):
     if termDist0 > termDistN:
         path0.reverse()
 
-    pathSpline = SplineFit(path0, smooth=0.1)
+    pathSpline = SplineFit(path0)
 
     minDist0, newU0, newP0 = pathSpline.findClosestPoint(pose0)
     minDist1, newU1, newP1 = pathSpline.findClosestPoint(pose1)
@@ -411,8 +411,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     if prevNodeIDs is not None:
         prevMedial0 = poseData.medialAxes[prevNodeIDs[0]]
         prevMedial1 = poseData.medialAxes[prevNodeIDs[1]]
-        prevMedialSpline0 = SplineFit(prevMedial0, smooth=0.1)
-        prevMedialSpline1 = SplineFit(prevMedial1, smooth=0.1)
+        prevMedialSpline0 = SplineFit(prevMedial0)
+        prevMedialSpline1 = SplineFit(prevMedial1)
         prevMedial0_vec = prevMedialSpline0.getUniformSamples()
         prevMedial1_vec = prevMedialSpline1.getUniformSamples()
     else:
@@ -421,8 +421,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
         prevMedial0_vec = None
         prevMedial1_vec = None
 
-    medialSpline0 = SplineFit(medial0, smooth=0.1)
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
+    medialSpline0 = SplineFit(medial0)
+    medialSpline1 = SplineFit(medial1)
     minMedialDist0, oldMedialU0, oldMedialP0 = medialSpline0.findClosestPoint([0.0, 0.0, 0.0])
     minMedialDist1, oldMedialU1, oldMedialP1 = medialSpline1.findClosestPoint([0.0, 0.0, 0.0])
 
@@ -743,7 +743,7 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
 
         poseFrame = Pose(hypPose0)
         globalMedial0 = []
-        medialSpline0 = SplineFit(medial0, smooth=0.1)
+        medialSpline0 = SplineFit(medial0)
         medialSpline0.getUniformSamples()
         for p in medial0_vec:
             globalMedial0.append(poseFrame.convertLocalOffsetToGlobal(p))

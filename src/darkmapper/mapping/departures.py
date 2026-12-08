@@ -37,7 +37,7 @@ def getSoupDivergence(
     pointSoupTree = cKDTree(array(pointSoup))
 
     # for each point on the child path, find its closest pair on the parent path
-    path2Spline = SplineFit(path2, smooth=0.1)
+    path2Spline = SplineFit(path2)
     pathPoints2 = path2Spline.getUniformSamples()
 
     distances = []
@@ -213,7 +213,7 @@ def getSimpleSoupDeparture(
     pointSoupTree = cKDTree(array(pointSoup))
 
     # for each point on the child path, find its closest pair on the parent path
-    path2Spline = SplineFit(path2, smooth=0.1)
+    path2Spline = SplineFit(path2)
     pathPoints2 = path2Spline.getUniformSamples()
 
     distances = []

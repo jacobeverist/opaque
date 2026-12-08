@@ -137,9 +137,9 @@ def displaceParticle(
     medial2 = poseData.medialAxes[nodeID2]
     medial3 = poseData.medialAxes[nodeID3]
 
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline2 = SplineFit(medial2)
     medial2_vec = medialSpline2.getUniformSamples()
-    medialSpline3 = SplineFit(medial3, smooth=0.1)
+    medialSpline3 = SplineFit(medial3)
     medial3_vec = medialSpline3.getUniformSamples()
 
     direction = poseData.travelDirs[nodeID]
@@ -278,7 +278,7 @@ def displaceParticle(
             globalMedial0.append(poseOrigin0.convertLocalToGlobal(p))
 
         orientedSplicePath = orientPath(path, globalMedial0)
-        currPathSpline = SplineFit(orientedSplicePath, smooth=0.1)
+        currPathSpline = SplineFit(orientedSplicePath)
 
         logger.debug("%s %s %s", "pose0,pose1:", pose0, pose1)
 
@@ -467,7 +467,7 @@ def _localize_job(job):
     ``angGuess0`` and the same for 1), which are located on the oriented path here."""
     job = dict(job)
     poseOrigin = Pose(job["initPose0"])
-    orientedPathSpline0 = SplineFit(job["orientedPath"], smooth=0.1)
+    orientedPathSpline0 = SplineFit(job["orientedPath"])
     for k in ("0", "1"):
         globalMedialP = poseOrigin.convertLocalOffsetToGlobal(job.pop("oldMedialP" + k))
         pathU = orientedPathSpline0.findU(globalMedialP)

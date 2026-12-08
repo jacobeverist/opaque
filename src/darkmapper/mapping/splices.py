@@ -11,7 +11,7 @@ from scipy.spatial import KDTree
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError
 
-from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
+from .constants import CONTIG_DIST, CURVE_HIGH_VAR, CURVE_LOW_VAR, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
 from .icp_compat import matchErrors
 from .icp_geometry import addGPACVectorCovariance, closestPointsWithAngle
@@ -464,9 +464,9 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
     # read only: SplineFit keeps its points and does not change them
     globalPathReverse = globalPath[::-1]
 
-    refSpline1 = SplineFit(globalRefPath, smooth=0.1)
-    globalSpline = SplineFit(globalPath, smooth=0.1)
-    globalSplineReverse = SplineFit(globalPathReverse, smooth=0.1)
+    refSpline1 = SplineFit(globalRefPath)
+    globalSpline = SplineFit(globalPath)
+    globalSplineReverse = SplineFit(globalPathReverse)
 
     pathPoints = globalSpline.getUniformSamples()
     pathPointsReverse = globalSplineReverse.getUniformSamples()
@@ -592,8 +592,12 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
     vecPoints1 = curve1
     vecPoints2 = curve2
 
-    curvePoints1 = addGPACVectorCovariance(vecPoints1, high_var=0.05, low_var=0.001)
-    curvePoints2 = addGPACVectorCovariance(vecPoints2, high_var=0.05, low_var=0.001)
+    curvePoints1 = addGPACVectorCovariance(
+        vecPoints1, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+    )
+    curvePoints2 = addGPACVectorCovariance(
+        vecPoints2, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+    )
 
     # for every point of curve2, its closest point of curve1 within pi/8 of its angle (or of the
     # opposite angle)

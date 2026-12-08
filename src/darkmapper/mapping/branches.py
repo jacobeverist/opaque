@@ -478,7 +478,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
         splicedSkel.append(currNode)
 
         splicedSkel = ensureEnoughPoints(splicedSkel, max_spacing=0.08, minPoints=5)
-        spliceSpline1 = SplineFit(splicedSkel, smooth=0.1)
+        spliceSpline1 = SplineFit(splicedSkel)
         splicePoints1 = spliceSpline1.getUniformSamples()
 
         finalResults.append(splicePoints1)

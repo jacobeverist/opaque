@@ -10,6 +10,7 @@ from numpy import matrix
 from darkmapper import output as run_output
 from darkmapper.errors import NoSolutionError
 from darkmapper.mapping import gen_icp, icp_geometry
+from darkmapper.mapping.constants import CURVE_HIGH_VAR, CURVE_LOW_VAR
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
@@ -220,14 +221,14 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
 def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=2.0):
 
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline1 = SplineFit(medial1)
+    medialSpline2 = SplineFit(medial2)
 
     points1 = icp_geometry.addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = icp_geometry.addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -306,14 +307,14 @@ def checkSupport(estPose1, medial2, nodeID1, nodeID2, offset, supportLine):
     for pnt in supportLine:
         localSupport.append(poseOrigin.convertGlobalToLocal(pnt))
 
-    supportSpline = SplineFit(localSupport, smooth=0.1)
+    supportSpline = SplineFit(localSupport)
     supportPoints = icp_geometry.addGPACVectorCovariance(
-        supportSpline.getUniformSamples(), high_var=0.05, low_var=0.001
+        supportSpline.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline2 = SplineFit(medial2)
     points2 = icp_geometry.addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -398,8 +399,8 @@ def makeMultiJunctionMedialOverlapConstraint(
             medial2 = poseData.medialLongPaths[nodeID2][l]
 
             if isMove:
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(medial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(medial2)
 
                 pose1 = medialSpline1.getUVecSet([0.5, 0.5 + 0.02])[0]
                 pose2 = medialSpline2.getUVecSet([0.5, 0.5 + 0.02])[0]
@@ -456,8 +457,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(orientedMedial2)
 
                 originU1 = medialSpline1.findU([0.0, 0.0])
                 originU2 = medialSpline2.findU([0.0, 0.0])
@@ -570,8 +571,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                 )
 
             else:
-                medialSpline1 = SplineFit(medial1, smooth=0.1)
-                medialSpline2 = SplineFit(medial2, smooth=0.1)
+                medialSpline1 = SplineFit(medial1)
+                medialSpline2 = SplineFit(medial2)
 
                 pose1 = medialSpline1.getUVecSet([0.5, 0.5 + 0.02])[0]
                 pose2 = medialSpline2.getUVecSet([0.5, 0.5 + 0.02])[0]
@@ -628,7 +629,7 @@ def makeMultiJunctionMedialOverlapConstraint(
                 else:
                     orientedMedial2 = deepcopy(medial2)
 
-                medialSpline2 = SplineFit(orientedMedial2, smooth=0.1)
+                medialSpline2 = SplineFit(orientedMedial2)
 
                 originU1 = medialSpline1.findU([0.0, 0.0])
                 originU2 = medialSpline2.findU([0.0, 0.0])
@@ -780,8 +781,8 @@ def makeMedialOverlapConstraint(
     medial1 = poseData.medialAxes[nodeID1]
     medial2 = poseData.medialAxes[nodeID2]
 
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
-    medialSpline2 = SplineFit(medial2, smooth=0.1)
+    medialSpline1 = SplineFit(medial1)
+    medialSpline2 = SplineFit(medial2)
 
     originU1 = medialSpline1.findU([0.0, 0.0])
     originU2 = medialSpline2.findU([0.0, 0.0])

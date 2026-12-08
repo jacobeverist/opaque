@@ -338,7 +338,7 @@ class MapUser:
 
         poseOrigin = Pose(estPose1)
 
-        medialSpline1 = SplineFit(medial1, smooth=0.1)
+        medialSpline1 = SplineFit(medial1)
         points1 = medialSpline1.getUniformSamples(interpAngle=True)
 
         points1_offset = []
@@ -346,7 +346,7 @@ class MapUser:
             result = poseOrigin.convertLocalOffsetToGlobal(p)
             points1_offset.append(result)
 
-        globalMedialSpline = SplineFit(points1_offset, smooth=0.1)
+        globalMedialSpline = SplineFit(points1_offset)
         globalMedialPoints = globalMedialSpline.getUniformSamples()
 
         # - get position of both tips

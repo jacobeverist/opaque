@@ -54,6 +54,7 @@ from darkmapper import output as run_output
 
 from . import functions
 from . import icp_compat as nelminICP
+from .constants import CURVE_HIGH_VAR, CURVE_LOW_VAR, ICP_MAX_ITERATIONS
 from .icp_compat import matchErrors, matchPairs, pairArray, shapeCostC
 from .icp_geometry import (
     addGPACVectorCovariance,
@@ -89,11 +90,13 @@ def _spline_samples(path, medial: bool) -> tuple:
     if hit is None:
         if len(_SPLINES) >= 256:  # one batch uses a few dozen
             _SPLINES.clear()
-        spline = SplineFit(path, smooth=0.1)
+        spline = SplineFit(path)
         poses = spline.getUVecSet(_U_SET)
         samples = spline.getUniformSamples()
         if medial:
-            samples = addGPACVectorCovariance(samples, high_var=0.05, low_var=0.001)
+            samples = addGPACVectorCovariance(
+                samples, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+            )
         hit = (spline, poses, samples, [[p[0], p[1]] for p in samples])
         _SPLINES[key] = hit
     return hit
@@ -241,8 +244,8 @@ def _overlap_icp_setup(
 
     currU = u2
     currAng = initGuess[2]
-    medialSpline1 = SplineFit(medialPoints1, smooth=0.1)
-    medialSpline2 = SplineFit(medialPoints2, smooth=0.1)
+    medialSpline1 = SplineFit(medialPoints1)
+    medialSpline2 = SplineFit(medialPoints2)
 
     uSet = [i * 0.01 for i in range(100)]
     poses_1 = medialSpline1.getUVecSet(uSet)
@@ -288,10 +291,10 @@ def _overlap_icp_setup(
     # augment points with point-to-line covariances
     # treat the points with the point-to-line constraint
     points1 = addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -626,7 +629,10 @@ def overlapICP(
 
         # check for convergence condition, different between last and current cost is
         # below threshold
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             break
 
         # update after check for termination condition
@@ -686,8 +692,8 @@ def overlapICP_GPU2(
 
     currU = u2
     currAng = initGuess[2]
-    medialSpline1 = SplineFit(medialPoints1, smooth=0.1)
-    medialSpline2 = SplineFit(medialPoints2, smooth=0.1)
+    medialSpline1 = SplineFit(medialPoints1)
+    medialSpline2 = SplineFit(medialPoints2)
 
     uSet = [i * 0.01 for i in range(100)]
     poses_1 = medialSpline1.getUVecSet(uSet)
@@ -735,10 +741,10 @@ def overlapICP_GPU2(
     # treat the points with the point-to-line constraint
 
     points1 = addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -866,7 +872,10 @@ def overlapICP_GPU2(
 
         # check for convergence condition, different between last and current cost is
         # below threshold
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             break
 
         # update after check for termination condition
@@ -1009,7 +1018,9 @@ def _global_icp2_setup(
     poses_3 = p3Origin.convertLocalOffsetsToGlobal(poses_1)
     localPathPoints = p3Origin.convertLocalOffsetsToGlobal(globalPoints)
 
-    localPathPoints = addGPACVectorCovariance(localPathPoints, high_var=0.05, low_var=0.001)
+    localPathPoints = addGPACVectorCovariance(
+        localPathPoints, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+    )
 
     if u3 >= 1.0:
         pose3 = poses_3[-1]
@@ -1235,7 +1246,10 @@ def _global_icp2_iterate(
         # below threshold
 
         isTerminate = False
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             isTerminate = True
             logger.debug(
                 "%s %s %s %s %s",

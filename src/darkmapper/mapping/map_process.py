@@ -85,7 +85,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
-        medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
+        medialSpline1 = SplineFit(medialAxis1)
         medial1_vec = medialSpline1.getUniformSamples()
         estPose1 = mapHyp.getNodePose(nodeID1)
         poseFrame1 = Pose(estPose1)
@@ -94,7 +94,7 @@ def addNodesToShoot(hypSet, nodeID1, nodeID2):
             globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
         medialAxis2 = mapHyp.poseData.medialAxes[nodeID2]
-        medialSpline2 = SplineFit(medialAxis2, smooth=0.1)
+        medialSpline2 = SplineFit(medialAxis2)
         medial2_vec = medialSpline2.getUniformSamples()
         estPose2 = mapHyp.getNodePose(nodeID2)
         poseFrame2 = Pose(estPose2)
@@ -218,7 +218,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
 
     for _pID, mapHyp in hypSet.items():
         medialAxis1 = mapHyp.poseData.medialAxes[nodeID1]
-        medialSpline1 = SplineFit(medialAxis1, smooth=0.1)
+        medialSpline1 = SplineFit(medialAxis1)
         medial1_vec = medialSpline1.getUniformSamples()
         estPose1 = mapHyp.getNodePose(nodeID1)
         poseFrame1 = Pose(estPose1)
@@ -227,7 +227,7 @@ def computeLocalDivergence2(hypSet, nodeID1, nodeID2):
             globalMedial1.append(poseFrame1.convertLocalOffsetToGlobal(p))
 
         medialAxis2 = mapHyp.poseData.medialAxes[nodeID2]
-        medialSpline2 = SplineFit(medialAxis2, smooth=0.1)
+        medialSpline2 = SplineFit(medialAxis2)
         medial2_vec = medialSpline2.getUniformSamples()
         estPose2 = mapHyp.getNodePose(nodeID2)
         poseFrame2 = Pose(estPose2)
