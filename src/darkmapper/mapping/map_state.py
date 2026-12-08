@@ -2,12 +2,13 @@ import json
 import logging
 import random
 from copy import copy, deepcopy
-from math import sqrt
+from math import isfinite, sqrt
 from typing import Any
 
 import pylab
 
 from darkmapper import fallbacks
+from darkmapper.errors import InvariantError
 from darkmapper.mapping import junctions as _junctions
 from darkmapper.mapping import navigation as _navigation
 from darkmapper.mapping import paths as _paths
@@ -470,6 +471,48 @@ class MapState:
             globJuncPose = poseOrigin.convertLocalOffsetToGlobal(localDivergencePose)
 
         return globJuncPose
+
+    def checkInvariants(self, nodeIDs=()):
+        """Raise ``InvariantError`` if the paths or particles are inconsistent. Checked after
+        each stop in strict mode, so a corrupted map fails at the stop that corrupted it rather
+        than at a later step that reads it. ``nodeIDs`` are the stop's nodes, which must be in a
+        path."""
+        where = f"hypothesis {self.hypothesisID}"
+        if self.pathClasses.get(0, {}).get("parentID", 0) is not None:
+            raise InvariantError(f"{where}: path 0 missing or has a parent")
+        for pathID, pathClass in self.pathClasses.items():
+            nodeSet = pathClass["nodeSet"]
+            if len(set(nodeSet)) != len(nodeSet):
+                raise InvariantError(f"{where}: path {pathID} repeats a node: {nodeSet}")
+            if set(nodeSet) != set(pathClass["localNodePoses"]):
+                raise InvariantError(
+                    f"{where}: path {pathID} nodeSet {sorted(nodeSet)} != localNodePoses "
+                    f"{sorted(pathClass['localNodePoses'])}"
+                )
+            missing = [n for n in nodeSet if n not in self.nodePoses]
+            if missing:
+                raise InvariantError(f"{where}: path {pathID} nodes {missing} have no pose")
+            if pathID == 0:
+                continue
+            if not nodeSet:
+                raise InvariantError(f"{where}: branch path {pathID} has no nodes")
+            # the parent chain reaches path 0 without a cycle
+            seen, p = {pathID}, pathClass["parentID"]
+            while p != 0:
+                if p not in self.pathClasses or p in seen:
+                    raise InvariantError(f"{where}: path {pathID} parent chain broken at {p}")
+                seen.add(p)
+                p = self.pathClasses[p]["parentID"]
+        inPaths = {n for c in self.pathClasses.values() for n in c["nodeSet"]}
+        lost = [n for n in nodeIDs if n not in inPaths]
+        if lost:
+            raise InvariantError(f"{where}: stop nodes {lost} are in no path")
+        for part in self.poseParticles["snapshots2"][0]:
+            w = getattr(part, "weightVal", 0.0)
+            if not (isfinite(w) and w >= 0.0):
+                raise InvariantError(f"{where}: particle weight {w}")
+            if not all(isfinite(v) for v in part.pose0):
+                raise InvariantError(f"{where}: particle pose {part.pose0}")
 
     def getNodes(self, pathID):
         return self.pathClasses[pathID]["nodeSet"]

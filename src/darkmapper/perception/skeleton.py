@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from darkmapper import fallbacks
 from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.graph import Graph
 from darkmapper.geometry.pose import legacy_normalize
@@ -468,14 +469,12 @@ def compute_skeleton(
         if a < b and len(leaf_paths[a][b]) > 2
     ]
     ranked.sort(reverse=True)
-    for _, path in ranked:
-        out.leaf_pairs.append((leaves.index(path[0]), leaves.index(path[-1])))
-        out.long_paths.append([to_real(p) for p in path])
 
     edges = np.asarray(hull, dtype=float)[:, :2]
     p, q = edges[:-1], edges[1:]
     guide = StableCurve(stable_posture).plot()
-    for long_path in out.long_paths:
+    for _, pixels in ranked:
+        long_path = [to_real(pt) for pt in pixels]
         head, tail = _extend(long_path, 10)
         path = [head, *long_path, tail]
         fore = (path[1][0] - guide[1][0]) ** 2 + (path[1][1] - guide[1][1]) ** 2
@@ -483,9 +482,17 @@ def compute_skeleton(
         if fore > 1 and back > 1:
             path.reverse()
         medial2 = _clip_to_hull(path, p, q)
+        try:
+            widths = medial_widths(medial2, p, q)
+        except DegenerateInputError as err:
+            # a short side path whose clipped end runs far across the hull: its spline does not
+            # follow the points; drop the path, keep the node's other paths
+            fallbacks.fallback("medial_path", err, node_id, f"dropped a {len(pixels)}-pixel path")
+            continue
+        out.leaf_pairs.append((leaves.index(pixels[0]), leaves.index(pixels[-1])))
+        out.long_paths.append(long_path)
         out.medial_long_paths.append(medial2)
         out.medial_tail_cuts.append(_tail_cut(list(medial2), from_end=node_id % 2 == 0))
-        widths = medial_widths(medial2, p, q)
         out.medial_widths.append(widths)
         out.spatial_features.append(spatial_features(widths, use_bloom, use_bend))
         out.bowtie_values.append(bowtie_value(widths))

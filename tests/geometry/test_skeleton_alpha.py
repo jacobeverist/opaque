@@ -18,6 +18,15 @@ def test_alpha_shape_square_and_hull() -> None:
     assert alpha_shape(1.0, [[0, 0], [1, 0]]).shape == (0, 2)
 
 
+def test_alpha_shape_keeps_the_largest_area_of_split_components() -> None:
+    # a thin strip sampled densely (more boundary vertices) beside a sparse square that does not
+    # touch it: the square is the shape (an arm held straight next to a separate swept region)
+    strip = [[-2.0 + x * 0.01, y * 0.01] for x in range(150) for y in range(2)]
+    square = [[x * 0.1, y * 0.1] for x in range(11) for y in range(11)]
+    loop = alpha_shape(0.01, strip + square)
+    assert loop[:, 0].min() == 0.0 and abs(loop[:, 0].max() - 1.0) < 1e-9
+
+
 def test_skeleton_of_thin_rectangle() -> None:
     out = skeleton_image(60, 60, 0, [[10, 25], [50, 25], [50, 35], [10, 35]])
     xs, ys = np.nonzero(out[1:-1, 1:-1] == 0)
