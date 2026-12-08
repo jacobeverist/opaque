@@ -555,6 +555,31 @@ class SplineFit:
 
         return zipPoints
 
+    def findUSet(self, points):
+        """findU of each point, with one k-d tree query (per point the same search)."""
+        if len(self.distPoints) == 0:
+            self.precompute()
+        pts = numpy.array([p[:2] for p in points], dtype=float).reshape(-1, 2)
+        idx = numpy.asarray(self.denseTree.query(pts)[1])
+        return numpy.clip(idx / 1000.0, 0.0, 1.0).tolist()
+
+    def getUVectorSet(self, u_set, iter=0.01):
+        """getUVector of each u, with one splev call per end point: splev evaluates each u on its
+        own, and the norm uses libm pow, as Python's float ** 2."""
+        if len(u_set) == 0:
+            return []
+        u = numpy.asarray(u_set, dtype=float)
+        if ((u < 0.0) | (u > 1.0)).any():
+            raise InvariantError("getUVectorSet: u < 0.0 or u > 1.0")
+        u = numpy.where(u >= 1.0 - iter, u - iter, u)
+        x1, y1 = numpy.asarray(scipy.interpolate.splev(u, self.tck))
+        x2, y2 = numpy.asarray(scipy.interpolate.splev(u + iter, self.tck))
+        dx = x2 - x1
+        dy = y2 - y1
+        two = numpy.full(dx.shape, 2.0)
+        mag = numpy.sqrt(numpy.power(dx, two) + numpy.power(dy, two))
+        return numpy.column_stack((dx / mag, dy / mag)).tolist()
+
     def getUVecSet(self, u_set):
 
         for u in u_set:

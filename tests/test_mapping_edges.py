@@ -16,6 +16,7 @@ from darkmapper.mapping.icp_compat import _pairs, pairArray
 from darkmapper.mapping.legacy_pose import Pose as LegacyPose
 from darkmapper.mapping.pose_data import FrozenError, FrozenList, PoseData, freeze
 from darkmapper.mapping.skeletons import computeSkeletonFromImage
+from darkmapper.mapping.spline_fit import SplineFit
 from darkmapper.perception.io import to_plain
 
 
@@ -175,3 +176,17 @@ def test_merging_deletes_the_sibling_paths_it_empties(monkeypatch):
     m.pathClasses[0]["nodeSet"] = []  # an empty root path stays
     paths.delEmptyPaths(m)
     assert m.getParentHash() == {0: None, 8: 0}
+
+
+def test_spline_batch_lookups_match_the_per_point_ones() -> None:
+    rng = np.random.default_rng(3)
+    for _ in range(20):
+        t = np.linspace(0.0, 2.0, 40)
+        bend = rng.normal() * 0.5
+        path = [[float(x), float(bend * x * x), 0.0] for x in t]
+        spline = SplineFit(path, smooth=0.1)
+        pts = (rng.normal(size=(30, 2)) * 0.3 + [1.0, bend]).tolist() + path[:3]
+        us = spline.findUSet(pts)
+        assert us == [spline.findU(p) for p in pts]
+        us += [0.0, 0.995, 1.0]
+        assert spline.getUVectorSet(us) == [list(spline.getUVector(u)) for u in us]
