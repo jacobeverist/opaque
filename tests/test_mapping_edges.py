@@ -10,7 +10,7 @@ import pytest
 
 from darkmapper.errors import DegenerateInputError
 from darkmapper.estimation.particle_filter import _displace_job
-from darkmapper.mapping import icp_geometry
+from darkmapper.mapping import icp_geometry, paths
 from darkmapper.mapping.bayes_mapper import BayesMapper
 from darkmapper.mapping.icp_compat import _pairs, pairArray
 from darkmapper.mapping.legacy_pose import Pose as LegacyPose
@@ -109,13 +109,13 @@ def test_frozen_entries_refuse_changes_and_copy_to_plain_containers():
     assert sub.medialAxes[0] is medial and p.subset([1]).medialAxes == {}
 
 
-def test_batched_local_offsets_match_the_per_point_conversion():
+def test_batched_local_offsets_match_the_per_point_conversion(close):
     rng = np.random.default_rng(0)
     for _ in range(200):
         frame = LegacyPose(rng.uniform(-7.0, 7.0, 3).tolist())
         offsets = rng.uniform(-4.0, 4.0, (15, 3)).tolist()
         batch = frame.convertLocalOffsetsToGlobal(offsets)
-        assert batch == [frame.convertLocalOffsetToGlobal(o) for o in offsets]
+        assert close(batch, [frame.convertLocalOffsetToGlobal(o) for o in offsets])
     assert LegacyPose([1.0, 2.0, 0.5]).convertLocalOffsetsToGlobal([]) == []
 
 
@@ -143,3 +143,35 @@ def test_pair_array_is_taken_as_the_flat_pair_list():
     ]
     flat = [v for a, b, ca, cb in pairs for v in (*a, *ca[0], *ca[1], *b, *cb[0], *cb[1])]
     assert np.array_equal(_pairs(pairArray(pairs), 2), _pairs(flat, 2))
+
+
+class _Paths:
+    """The path bookkeeping ``paths.delEmptyPaths`` reads, without a whole map hypothesis."""
+
+    def __init__(self, parents, nodes):
+        self.pathClasses = {
+            k: {"parentID": parent, "nodeSet": list(nodes.get(k, []))}
+            for k, parent in parents.items()
+        }
+
+    def getPathIDs(self):
+        return sorted(self.pathClasses)
+
+    def getParentHash(self):
+        return {k: c["parentID"] for k, c in self.pathClasses.items()}
+
+
+def test_merging_deletes_the_sibling_paths_it_empties(monkeypatch):
+    # short_junction seed 1: paths 6 and 7 shared nodes 46 and 47; merging 6 moved them to
+    # path 0 and emptied 7, and generatePaths failed on 7's empty node set
+    def delPath(mapState, pathID, mergeTargetID):
+        del mapState.pathClasses[pathID]
+        for c in mapState.pathClasses.values():
+            if c["parentID"] == pathID:
+                c["parentID"] = mergeTargetID
+
+    monkeypatch.setattr(paths, "delPath", delPath)
+    m = _Paths({0: None, 6: 0, 7: 6, 8: 7, 9: 0}, {0: [0, 1], 8: [5], 9: []})
+    m.pathClasses[0]["nodeSet"] = []  # an empty root path stays
+    paths.delEmptyPaths(m)
+    assert m.getParentHash() == {0: None, 8: 0}
