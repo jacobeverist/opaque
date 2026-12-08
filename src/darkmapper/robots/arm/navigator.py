@@ -67,22 +67,23 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    yield from Sweep(arm, fan(face), sample, contact).run()
+    yield from Sweep(arm, fan(face, num_links=n), sample, contact).run()
     sample()
     return obs
 
 
 class ArmNavigator:
-    """``darkmapper.robot.Robot`` for the base + two-arm robot."""
+    """``darkmapper.robot.Robot`` for the base + two-arm robot. ``arm_cfg`` is its
+    ``ArmConfig`` (default ``cfg.arm``; ``cfg.longarm`` for the long-link robot)."""
 
-    def __init__(self, arm: Any, walls: list, cfg: Any):
+    def __init__(self, arm: Any, walls: list, cfg: Any, arm_cfg: Any = None):
         self.arm = arm
         self.sim = arm  # the MuJoCo model the viewer and recorder show
         self.camera_body = 0  # the base
         self.body = ArmBody(arm)
         self.truth = ArmGroundTruth(arm, self.body, walls)
         self.cfg = cfg
-        self.faces = list(cfg.arm.faces)
+        self.faces = list((cfg.arm if arm_cfg is None else arm_cfg).faces)
         self.mapGraph: Any = None
 
     def frames(self) -> Iterator[np.ndarray]:

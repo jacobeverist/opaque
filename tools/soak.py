@@ -134,7 +134,7 @@ def main() -> None:
     p.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     p.add_argument("--max-poses", type=int, default=300)
     p.add_argument("--timeout", type=float, default=3600.0, help="seconds per run")
-    p.add_argument("--robot", default="arm", choices=["arm", "ideal", "snake"])
+    p.add_argument("--robot", default="arm", choices=["arm", "ideal", "longarm", "snake"])
     p.add_argument("--strict", action="store_true", help="every fallback raises")
     p.add_argument("--min-free-gb", type=float, default=2.0, help="stop below this much free disk")
     p.add_argument(
