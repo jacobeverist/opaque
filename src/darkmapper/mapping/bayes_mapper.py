@@ -285,6 +285,9 @@ class BayesMapper:
                     if val >= 2:
                         isSubsumed = True
 
+            if fallbacks.strict():
+                currHyp.checkInvariants(nodeIDs)
+
             # evaluate the map integrity
             currHyp.computeEval()
 

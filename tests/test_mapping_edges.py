@@ -8,13 +8,14 @@ from copy import deepcopy
 import numpy as np
 import pytest
 
-from darkmapper.errors import DegenerateInputError
+from darkmapper.errors import DegenerateInputError, InvariantError
 from darkmapper.estimation.particle_filter import _displace_job
 from darkmapper.mapping import icp_geometry, paths
 from darkmapper.mapping.bayes_mapper import BayesMapper
 from darkmapper.mapping.icp_compat import _pairs, pairArray
 from darkmapper.mapping.legacy_pose import Pose as LegacyPose
 from darkmapper.mapping.pose_data import FrozenError, FrozenList, PoseData, freeze
+from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.skeletons import computeSkeletonFromImage
 from darkmapper.mapping.spline_fit import SplineFit
 from darkmapper.perception.io import to_plain
@@ -199,3 +200,55 @@ def test_spline_fits_of_one_input_share_their_samples() -> None:
     expected = deepcopy(first)
     first[0][0] = 99.0
     assert SplineFit([list(p) for p in pts]).getUniformSamples() == expected
+
+
+def test_map_invariants_catch_a_corrupted_map():
+    hyp = next(iter(BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapHyps.values()))
+    root = hyp.pathClasses[0]
+    root["nodeSet"].append(0)
+    root["localNodePoses"][0] = [0.0, 0.0, 0.0]
+    hyp.nodePoses[0] = [0.0, 0.0, 0.0]
+    hyp.checkInvariants([0])
+    for corrupt in (
+        lambda h: h.pathClasses[0]["nodeSet"].append(0),  # repeated node
+        lambda h: h.pathClasses[0]["localNodePoses"].pop(0),  # pose table out of step
+        lambda h: h.pathClasses.__setitem__(1, deepcopy(h.pathClasses[0]) | {"parentID": 7}),
+        lambda h: h.pathClasses.__setitem__(
+            1, deepcopy(h.pathClasses[0]) | {"parentID": 0, "nodeSet": [], "localNodePoses": {}}
+        ),  # empty branch, bug 2 of doc/failure-audit.md
+        lambda h: h.nodePoses.pop(0),
+    ):
+        h = deepcopy(hyp)
+        corrupt(h)
+        with pytest.raises(InvariantError):
+            h.checkInvariants([0])
+    with pytest.raises(InvariantError):
+        hyp.checkInvariants([0, 1])  # node 1 in no path
+
+
+def test_deleting_a_parent_keeps_its_childs_control_terms_in_place():
+    # path 2 branches from path 1, which branches from path 0; deleting path 1 reparents path 2
+    # to path 0, and its control terms must name the same global points as before
+    hyp = next(iter(BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapHyps.values()))
+    root = hyp.pathClasses[0]
+    hyp.pathClasses[1] = deepcopy(root) | {"parentID": 0, "controlPose": [1.0, 0.5, 0.7]}
+    hyp.pathClasses[2] = deepcopy(root) | {
+        "parentID": 1,
+        "controlPose": [0.3, -0.2, -0.4],
+        "controlTerm1_P": [0.1, 0.2],
+        "controlTerm2_P": [0.6, -0.3],
+    }
+    hyp.localLeaf2LeafPathJunctions[1] = {}
+
+    def terms_G(h):
+        frames = computeGlobalControlPoses(h.getControlPoses(), h.getParentHash())
+        parent = LegacyPose(frames[h.pathClasses[2]["parentID"]])
+        return [
+            parent.convertLocalToGlobal(h.pathClasses[2][k])
+            for k in ("controlTerm1_P", "controlTerm2_P")
+        ]
+
+    before = terms_G(hyp)
+    paths.delPath(hyp, 1, 0)
+    assert hyp.pathClasses[2]["parentID"] == 0
+    assert np.allclose(terms_G(hyp), before)

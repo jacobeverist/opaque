@@ -813,7 +813,13 @@ def delPath(mapState, pathID, mergeTargetID):
             controlPose_P = parentFrame.convertGlobalPoseToLocal(oldControlPose_G)
             pathClass["controlPose"] = controlPose_P
 
-            Pose(oldControlPose_G)
+            # the control terms are points on the parent's skeleton, in the parent's frame:
+            # re-express them in the new parent's frame, or generatePaths looks them up on the
+            # new parent's skeleton in the deleted parent's coordinates
+            oldParentFrame = Pose(globalControlPoses_G[pathID])
+            for key in ("controlTerm1_P", "controlTerm2_P"):
+                term_G = oldParentFrame.convertLocalToGlobal(pathClass[key])
+                pathClass[key] = parentFrame.convertGlobalToLocal(term_G)
 
             for nodeID in pathClass["nodeSet"]:
                 nodePose_G = mapState.getNodePose(nodeID)

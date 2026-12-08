@@ -65,7 +65,9 @@ def alpha_shape(alpha_sq: float, points: ArrayLike) -> NDArray[np.float64]:
             nxt.setdefault(e[0], []).append(e[1])
 
     # ponytail: alpha2.cpp traces only the loop through its first vertex; with several loops
-    # (holes, split components) this returns the longest one.
+    # (holes, split components) this returns the one enclosing the largest area. Not the one
+    # with the most vertices: a thin, densely sampled strip (an arm held straight beside a
+    # separate swept region) has more vertices than the region and no area.
     loops: list[list[int]] = []
     while nxt:
         start = next(iter(nxt))
@@ -85,5 +87,10 @@ def alpha_shape(alpha_sq: float, points: ArrayLike) -> NDArray[np.float64]:
         loops.append(loop)
     if not loops:
         return np.zeros((0, 2))
-    best = max(loops, key=len)
+
+    def area(loop: list[int]) -> float:
+        x, y = pts[loop, 0], pts[loop, 1]
+        return abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+    best = max(loops, key=area)
     return pts[best + best[:1]]

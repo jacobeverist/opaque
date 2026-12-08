@@ -113,3 +113,33 @@ def test_degenerate_hull_falls_back_to_posture():
     sk = posture_skeleton(posture)
     assert len(sk.medial_long_paths[0]) == 39 and not sk.is_bowtie
     assert sk.spatial_features[0]["bloomPoint"] is None
+
+
+def test_a_long_path_without_widths_is_dropped(monkeypatch):
+    # a T-shaped hull has several leaf-to-leaf paths; the second one's widths fail, so it is
+    # dropped and the first is kept, with the per-path lists still in step
+    from darkmapper import fallbacks
+    from darkmapper.perception import skeleton
+
+    monkeypatch.setenv(fallbacks.ENV, "0")
+    posture = [[0.05 * i - 1.0, 0.0, 0.0] for i in range(39)]
+    tee = [[-1.0, -0.1], [1.0, -0.1], [1.0, 0.1], [0.1, 0.1], [0.1, 0.8], [-0.1, 0.8]]
+    tee += [[-0.1, 0.1], [-1.0, 0.1]]
+    full = compute_skeleton(tee, posture, 0, True, False)
+    assert len(full.long_paths) >= 2
+
+    real, calls = skeleton.medial_widths, []
+
+    def second_fails(medial, p, q):
+        calls.append(1)
+        if len(calls) == 2:
+            raise DegenerateInputError("arc length table does not advance")
+        return real(medial, p, q)
+
+    monkeypatch.setattr(skeleton, "medial_widths", second_fails)
+    sk = compute_skeleton(tee, posture, 0, True, False)
+    assert len(sk.long_paths) == len(full.long_paths) - 1
+    assert sk.long_paths[0] == full.long_paths[0]
+    n = len(sk.long_paths)
+    assert n == len(sk.leaf_pairs) == len(sk.medial_long_paths) == len(sk.medial_widths)
+    assert n == len(sk.spatial_features) == len(sk.bowtie_values) == len(sk.medial_tail_cuts)
