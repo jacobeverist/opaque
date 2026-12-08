@@ -24,6 +24,8 @@ from urllib.parse import quote
 import numpy as np
 import py_trees
 import rerun as rr
+import rerun.blueprint as rrb
+import rerun_bindings
 from py_trees.common import Status
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,39 @@ STATUS_COLORS = {
     Status.FAILURE: (210, 60, 60),
     Status.INVALID: (150, 150, 150),
 }
+
+
+def blueprint(scene: Any = None) -> rrb.Blueprint:
+    """The layout: the 3D scene following the robot and the 2D map on the left, the tree on the
+    right. Each view has its own origin, so 2D entities stay out of the 3D view."""
+    eye = None
+    if scene is not None:
+        # above and behind the robot's start, looking down at it, so the walls do not hide it
+        o = scene.origin()
+        eye = rrb.EyeControls3D(
+            kind=rrb.Eye3DKind.Orbital,
+            position=o + np.array([0.0, -2.0, 3.0]),
+            look_target=o,
+            eye_up=[0.0, 0.0, 1.0],
+            # its size sets the eye's distance (rerun_sim.VIEW)
+            tracking_entity="/sim/robot/view",
+        )
+    return rrb.Blueprint(
+        rrb.Horizontal(
+            rrb.Vertical(
+                rrb.Spatial3DView(origin="/sim", name="Robot (3D)", eye_controls=eye),
+                rrb.Spatial2DView(
+                    origin="/", contents=["+ /world/**", "+ /map/**"], name="Map (2D)"
+                ),
+                row_shares=[3, 2],
+            ),
+            rrb.Vertical(
+                rrb.GraphView(origin="/tree/graph", name="Exploration tree"),
+                rrb.TextDocumentView(origin="/tree/text", name="Tree status"),
+            ),
+            column_shares=[3, 2],
+        ),
+    )
 
 
 def tree_graph(root: Any) -> dict[str, list]:
@@ -84,6 +119,12 @@ class RerunLog:
         self.logged_tree: tuple | None = None
         self.web = target == "web"
         self.hold = hold
+        if rerun_bindings.analytics_allowed():
+            # the SDK and the desktop viewer read the machine's setting; there is no switch in code
+            logger.warning(
+                "rerun analytics is on for this machine; turn it off with "
+                "`.venv/bin/rerun analytics disable`"
+            )
         rr.init("darkmapper")
         if target == "spawn":
             # the viewer installed with rerun-sdk is next to the interpreter, which is not on
@@ -99,7 +140,8 @@ class RerunLog:
             grpc = rr.serve_grpc(grpc_port=free_port())
             web = free_port()
             rr.serve_web_viewer(web_port=web, open_browser=False, connect_to=grpc)
-            self.web_url = f"http://127.0.0.1:{web}/?url={quote(grpc, safe='')}"
+            # analytics=off: the web viewer does not read the machine's analytics setting
+            self.web_url = f"http://127.0.0.1:{web}/?url={quote(grpc, safe='')}&analytics=off"
         else:
             rr.save(target)
         sim: Any = getattr(navigator, "sim", None)
@@ -107,7 +149,10 @@ class RerunLog:
         if sim is not None and hasattr(sim, "model") and hasattr(sim, "data"):
             from darkmapper.viz.rerun_sim import SimScene
 
-            self.scene = SimScene(sim.model, sim.data)
+            bodies = getattr(sim, "_bodies", None)
+            track = int(bodies[getattr(navigator, "camera_body", 0)]) if bodies is not None else 1
+            self.scene = SimScene(sim.model, sim.data, track)
+        rr.send_blueprint(blueprint(self.scene))
         strips = [np.asarray(w, float)[:, :2] for w in walls]
         rr.log("world/walls", rr.LineStrips2D(strips, colors=[90, 90, 90]), static=True)
 
