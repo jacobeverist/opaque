@@ -15,7 +15,7 @@ import pylab
 
 from darkmapper import fallbacks
 from darkmapper import output as run_output
-from darkmapper.errors import DegenerateInputError, InvariantError
+from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
 from darkmapper.estimation.particle_filter import (
     Particle,
     batchLocalizeParticle,
@@ -26,6 +26,7 @@ from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.landmarks import computeConsistency, getNodeLandmark, nodeToGlobalLandmarks
 from darkmapper.mapping.legacy_pose import Pose
+from darkmapper.mapping.pool import JobFailed
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses
 from darkmapper.mapping.splices import orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
@@ -115,6 +116,9 @@ def updateMaxParticle(mapState, maxIndex):
     # maximum likelihood pose particle
     maxParticle = particleDist2[maxIndex]
     partBranchTupleIndex = maxParticle.maxLikelihoodBranch
+    if partBranchTupleIndex not in mapState.jointBranchEvaluations:
+        # a particle kept without a localization result has an earlier stop's branch
+        partBranchTupleIndex = None
 
     branchPathIDs = deepcopy(allPathIDs)
     branchPathIDs.remove(0)
@@ -280,9 +284,11 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
     logger.debug("%s %s", len(batchJobs), "total displacement jobs")
     results = batchDisplaceJobs(batchJobs)
 
-    for result in results:
-        particleIndex = result[0]
-        part = particleDist2[particleIndex]
+    for job, result in zip(batchJobs, results, strict=True):
+        part = particleDist2[job["particleIndex"]]
+        if isinstance(result, JobFailed):
+            # no fit: the particle keeps its guessed pose, with weight 0
+            result = (job["particleIndex"], job["initPose2"], job["initPose3"], 0.0, 0.0)
         part.pose0 = result[1]
         part.pose1 = result[2]
 
@@ -716,6 +722,8 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
             arcIndexes = [
                 maxTuple,
             ]
+        # a branch candidate whose computation found no answer has no evaluation
+        arcIndexes = [t for t in arcIndexes if t in mapState.jointBranchEvaluations]
 
         # TODO: consider single path longestPaths , including root
         # minimum 5 tuples
@@ -832,7 +840,11 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
 
     time1 = time.time()
 
-    results = batchLocalizeParticle(localizeJobs)
+    results = [r for r in batchLocalizeParticle(localizeJobs) if not isinstance(r, JobFailed)]
+    if not results:
+        raise NoSolutionError(
+            f"localization: no splice fit for any particle ({len(localizeJobs)} jobs)"
+        )
 
     time2 = time.time()
 
@@ -1065,8 +1077,16 @@ def localizePoseParticles(mapState, nodeID0, nodeID1, prevNodeIDs=None):
     newParticleDist2 = []
 
     logger.debug("%s %s %s %s", "particle evaluation:", nodeID0, mapState.hypothesisID, updateCount)
-    for particleIndex in range(len(filteredParticles)):
-        part = filteredParticles[particleIndex]
+    # one result per particle; a particle without one (its fits found no answer) keeps its
+    # displaced pose with weight 0
+    resultByParticle = {res[0]: res for res in filteredParticles}
+    for particleIndex in range(len(particleDist2)):
+        if particleIndex not in resultByParticle:
+            particleObj = particleDist2[particleIndex].copy()
+            particleObj.weightVal = 0.0
+            newParticleDist2.append(particleObj)
+            continue
+        part = resultByParticle[particleIndex]
 
         particleID = part[0]
 

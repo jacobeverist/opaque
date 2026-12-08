@@ -7,11 +7,13 @@ from math import fabs, sqrt
 import pylab
 
 from darkmapper import output as run_output
+from darkmapper.errors import NoSolutionError
 from darkmapper.mapping.branches import batchJointBranch
 from darkmapper.mapping.constants import JOINT_DIST
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.paths import addPath
+from darkmapper.mapping.pool import JobFailed
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses, getSkeletonPath
 from darkmapper.mapping.spline_fit import SplineFit
 
@@ -163,7 +165,9 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
         # len(mapState.nodePoses)-1, mapState.hypothesisID ))
 
     logger.debug("%s %s", len(jointBranchJobs), "total branch jobs")
-    jointResults = batchJointBranch(jointBranchJobs)
+    jointResults = [r for r in batchJointBranch(jointBranchJobs) if not isinstance(r, JobFailed)]
+    if jointBranchJobs and not jointResults:
+        raise NoSolutionError(f"no branch candidate has an answer ({len(jointBranchJobs)} jobs)")
 
     """
 		results indexed by shoot ID

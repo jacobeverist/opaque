@@ -94,8 +94,14 @@ whose type depends on the OpenGL backend).
   `BrokenProcessPool` (`os_error`, exit code 3): each run has its own process pool. Run soaks and
   evaluations one at a time.
 
-## Left for PR 3
+## Algorithm fallbacks (PR 3)
 
-Pool jobs that raise `NoSolutionError` / `DegenerateInputError` still fail their whole batch, and
-the stop has no fallback (keep the guessed pose; skip a branch or merge). ICP (`gen_icp`) still
-never reports non-convergence.
+A pool job that finds no answer no longer fails its batch (`pool.map_jobs(..., failed_kind=)`,
+`pool.JobFailed`): a failed displacement leaves its particle at its guessed pose with weight 0,
+failed localization fits and branch candidates are dropped, and a particle left without a
+localization result keeps its displaced pose with weight 0. Before, `localizePoseParticles`
+copied particles by their position in the sorted results, not their ID, which was right only
+while every particle had a result. A pose step that has no answer at all keeps the stop's poses
+from before it (`bayes_mapper.pose_step`, `stop_pose_kept`). Branching and path merging change
+the paths in place, so they have no fallback. ICP (`gen_icp`) still never reports
+non-convergence.
