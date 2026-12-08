@@ -42,3 +42,18 @@ def test_skills_run_inside_a_skill_are_its_children():
     assert [c.name for c in leaf.children] == ["a", "b"]
     assert all(c.parent is leaf for c in leaf.children)
     assert [n.name for n in leaf.iterate()] == ["a", "b", "stop"]
+
+
+def test_tree_graph_lays_out_the_tree():
+    from darkmapper.viz.rerun_log import tree_graph
+
+    root = py_trees.composites.Sequence(
+        "root", memory=True, children=[Check("a", lambda: True), Check("b", lambda: False)]
+    )
+    root.tick_once()
+    g = tree_graph(root)
+    assert g["ids"] == ["0", "0/0", "0/1"]
+    assert g["labels"] == ["root", "a", "b"]
+    assert g["edges"] == [("0", "0/0"), ("0", "0/1")]
+    assert [s.value for s in g["statuses"]] == ["FAILURE", "SUCCESS", "FAILURE"]
+    assert [p[0] for p in g["positions"]] == [0.0, 120.0, 120.0]

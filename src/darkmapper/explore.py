@@ -215,5 +215,6 @@ def tree(robot: Robot, cfg: Any) -> py_trees.behaviour.Behaviour:
 
 
 def explore(robot: Robot, cfg: Any) -> Iterator[None]:
-    """One simulator step per yield, until ``RunFinished``."""
-    yield from tick(tree(robot, cfg))
+    """One simulator step per yield, until ``RunFinished``. The tree is ``robot.tree``."""
+    robot.tree = tree(robot, cfg)
+    yield from tick(robot.tree)

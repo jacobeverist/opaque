@@ -91,6 +91,7 @@ class ArmNavigator:
         self.cfg = cfg
         self.faces = list((cfg.arm if arm_cfg is None else arm_cfg).faces)
         self.mapGraph: Any = None
+        self.tree: Any = None
 
     def frames(self) -> Iterator[np.ndarray]:
         """One simulator step per item: the control up to the step, the step, then the joint

@@ -44,7 +44,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--plots`: write the debug plots and mapper snapshots (`darkmapper.output.plots`; the `DARKMAPPER_PLOTS` environment variable carries it to the pool workers)
 - `--strict`: raise instead of recovering (`DARKMAPPER_STRICT=1`; see Failure handling)
 - `--viewer` (live MuJoCo viewer; on macOS run with `.venv/bin/mjpython -m darkmapper.cli run --viewer`), `--realtime` (viewer at simulated speed), `--record run.mp4` and `--record-every N` (offscreen video, default every 4th frame = real time); `src/darkmapper/viz/mujoco_view.py`
-- `--rerun spawn` or `--rerun run.rrd`: rerun.io logging (`src/darkmapper/viz/rerun_log.py`). `world/` holds ground truth (walls, actual posture); `map/` holds the map frame (estimated posture, node poses, paths, particles, per-node hull and medial axis).
+- `--rerun spawn` or `--rerun run.rrd`: rerun.io logging (`src/darkmapper/viz/rerun_log.py`). `world/` holds ground truth (walls, actual posture); `map/` holds the map frame (estimated posture, node poses, paths, particles, per-node hull and medial axis). `tree/` holds the exploration tree (`navigator.tree`, set by `explore`), logged at every frame where a node's status changes: `tree/graph` (nodes coloured by status: running yellow, success green, failure red, not ticked grey; laid out as `unicode_tree` prints it) and `tree/text` (`py_trees.display.unicode_tree`).
 
 
 ## Architecture

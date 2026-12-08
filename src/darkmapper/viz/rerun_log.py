@@ -3,7 +3,9 @@
 ``world/`` holds ground truth (walls, actual posture), the evaluation channel. ``map/`` holds
 what the robot knows, in the map frame (estimated posture, node poses, paths, particles and,
 per node, the alpha hull and medial axis), which is anchored at the insertion pose and does not
-equal the world frame.
+equal the world frame. ``tree/`` holds the exploration tree (``darkmapper.explore``): a
+graph of its nodes coloured by status and its text (``py_trees.display.unicode_tree``), logged
+at every frame where a node's status changes.
 """
 
 from __future__ import annotations
@@ -11,7 +13,36 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+import py_trees
 import rerun as rr
+from py_trees.common import Status
+
+STATUS_COLORS = {
+    Status.RUNNING: (230, 180, 40),
+    Status.SUCCESS: (60, 170, 80),
+    Status.FAILURE: (210, 60, 60),
+    Status.INVALID: (150, 150, 150),
+}
+
+
+def tree_graph(root: Any) -> dict[str, list]:
+    """The nodes of a ``py_trees`` tree, depth first, laid out as ``unicode_tree`` prints them
+    (x the depth, y the row): ``ids`` (the child indices from the root), ``labels``,
+    ``statuses``, ``positions`` and the parent-child ``edges``."""
+    g: dict[str, list] = {k: [] for k in ("ids", "labels", "statuses", "positions", "edges")}
+
+    def walk(node: Any, nid: str, depth: int) -> None:
+        g["ids"].append(nid)
+        g["labels"].append(node.name)
+        g["statuses"].append(node.status)
+        g["positions"].append((depth * 120.0, len(g["ids"]) * 30.0))
+        for i, child in enumerate(node.children):
+            cid = f"{nid}/{i}"
+            g["edges"].append((nid, cid))
+            walk(child, cid, depth + 1)
+
+    walk(root, "0", 0)
+    return g
 
 
 class RerunLog:
@@ -25,6 +56,7 @@ class RerunLog:
         self.every = every
         self.frame = 0
         self.logged_nodes = -1
+        self.logged_tree: tuple | None = None
         rr.init("darkmapper", spawn=target == "spawn")
         if target != "spawn":
             rr.save(target)
@@ -33,6 +65,7 @@ class RerunLog:
 
     def update(self, errors: np.ndarray | None = None) -> None:
         self.frame += 1
+        self._log_tree()
         if self.frame % self.every:
             return
         rr.set_time("frame", sequence=self.frame)
@@ -45,6 +78,30 @@ class RerunLog:
         if mapper is not None and mapper.numNodes != self.logged_nodes:
             self.logged_nodes = mapper.numNodes
             self._log_map(mapper)
+
+    def _log_tree(self) -> None:
+        root = getattr(self.nav, "tree", None)
+        if root is None:
+            return
+        g = tree_graph(root)
+        key = (tuple(g["ids"]), tuple(g["labels"]), tuple(g["statuses"]))
+        if key == self.logged_tree:
+            return
+        self.logged_tree = key
+        rr.set_time("frame", sequence=self.frame)
+        colors = [STATUS_COLORS[s] for s in g["statuses"]]
+        rr.log(
+            "tree/graph",
+            rr.GraphNodes(
+                g["ids"],
+                labels=g["labels"],
+                colors=colors,
+                positions=g["positions"],
+                show_labels=True,
+            ),
+        )
+        rr.log("tree/graph", rr.GraphEdges(g["edges"], graph_type="directed"))
+        rr.log("tree/text", rr.TextDocument(py_trees.display.unicode_tree(root, show_status=True)))
 
     def _log_map(self, mapper: Any) -> None:
         bayes = mapper.mapAlgorithm
