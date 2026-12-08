@@ -4,6 +4,8 @@ import logging
 import math
 from operator import itemgetter
 
+import numpy
+
 from darkmapper.errors import DegenerateInputError
 
 from .legacy_pose import Pose
@@ -183,19 +185,26 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
         medialRail,
     )
 
-    for i in range(pathRail, len(globalSamples) - pathRail):
-        pG = globalSamples[i]
-        minDist = 1e100
-        minJ = -1
-        for j in range(medialRail, len(globalMedialSamples) - medialRail):
-            pM = globalMedialSamples[j]
-            dist = math.sqrt((pG[0] - pM[0]) ** 2 + (pG[1] - pM[1]) ** 2)
-
-            if dist < minDist:
-                minDist = dist
-                minJ = j
-
-        if minJ >= 0:  # a match inside the end margins (none when a curve is too short)
+    # the closest medial sample of each path sample and the closest path sample of each medial
+    # sample, inside the end margins: the per-pair distances of the former double loops
+    # (libm pow, as Python's float ** 2) and their first minimum
+    iRange = range(pathRail, len(globalSamples) - pathRail)
+    jRange = range(medialRail, len(globalMedialSamples) - medialRail)
+    if len(iRange) > 0 and len(jRange) > 0:
+        g = numpy.array([p[:2] for p in globalSamples[iRange.start : iRange.stop]], dtype=float)
+        m = numpy.array(
+            [p[:2] for p in globalMedialSamples[jRange.start : jRange.stop]], dtype=float
+        )
+        dx = g[:, 0:1] - m[:, 0]
+        dy = g[:, 1:2] - m[:, 1]
+        two = numpy.full(dx.shape, 2.0)
+        dist = numpy.sqrt(numpy.power(dx, two) + numpy.power(dy, two))
+        rowJ = numpy.argmin(dist, axis=1)
+        colI = numpy.argmin(dist, axis=0)
+        rowDist = dist[numpy.arange(len(iRange)), rowJ].tolist()
+        colDist = dist[colI, numpy.arange(len(jRange))].tolist()
+        for k, (minJ, minDist) in enumerate(zip(rowJ.tolist(), rowDist, strict=True)):
+            i, minJ = iRange[k], jRange[minJ]
             allPairs.append(
                 (
                     i,
@@ -207,20 +216,8 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
                     medialVar[minJ][1],
                 )
             )
-
-    for j in range(medialRail, len(globalMedialSamples) - medialRail):
-        pM = globalMedialSamples[j]
-        minDist = 1e100
-        minI = -1
-        for i in range(pathRail, len(globalSamples) - pathRail):
-            pG = globalSamples[i]
-            dist = math.sqrt((pG[0] - pM[0]) ** 2 + (pG[1] - pM[1]) ** 2)
-
-            if dist < minDist:
-                minDist = dist
-                minI = i
-
-        if minI >= 0:  # a match inside the end margins (none when a curve is too short)
+        for k, (minI, minDist) in enumerate(zip(colI.tolist(), colDist, strict=True)):
+            j, minI = jRange[k], iRange[minI]
             allPairs.append(
                 (
                     minI,
