@@ -549,6 +549,9 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     # orientation detection without SplineFit object
+    if not globalPath:
+        # nothing to orient; getMultiDeparturePoint takes an empty path
+        return []
 
     # new point lists: the path points are flat [x, y, angle]
     globalPathReverse = [[*p[:2], normalizeAngle(p[2] + pi), *p[3:]] for p in reversed(globalPath)]

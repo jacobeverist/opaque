@@ -284,10 +284,13 @@ def xy_arrays(points):
 
 def computeEnclosingCircle(a_data):
 
+    if len(a_data) == 0:
+        raise DegenerateInputError("enclosing circle of no points")
     maxA, i1, i2 = _farthest_pair(*xy_arrays(a_data))
-    # all points equal: the legacy code then indexed an empty list
-    a_p1 = a_data[i1] if i1 >= 0 else []
-    a_p2 = a_data[i2] if i2 >= 0 else []
+    # one point, or all points equal: the circle of radius 0 at that point (the legacy code
+    # indexed an empty list)
+    a_p1 = a_data[i1] if i1 >= 0 else a_data[0]
+    a_p2 = a_data[i2] if i2 >= 0 else a_data[0]
 
     radiusA = maxA / 2.0
 
