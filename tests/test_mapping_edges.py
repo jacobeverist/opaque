@@ -66,7 +66,7 @@ def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
         state = {
             "walls": b.walls,
             "numNodes": p.numNodes,
-            "particleIDs": b.particleIDs,
+            "particleIDs": 1,
             "medialAxes": p.medialAxes,
             "aHulls": p.aHulls,
             "isBowties": p.isBowties,
@@ -79,7 +79,7 @@ def test_save_state_writes_what_json_dump_wrote(tmp_path, monkeypatch):
             "backProbeError": p.backProbeError,
             "travelDirs": p.travelDirs,
             "spatialFeatures": p.spatialFeatures,
-            "mapHypIDs": list(b.mapHyps.keys()),
+            "mapHypIDs": [0],
         }
         written = (tmp_path / f"stateSave_{n:04d}.json").read_text()
         assert written == json.dumps(state, default=to_plain)
@@ -203,7 +203,7 @@ def test_spline_fits_of_one_input_share_their_samples() -> None:
 
 
 def test_map_invariants_catch_a_corrupted_map():
-    hyp = next(iter(BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapHyps.values()))
+    hyp = BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapState
     root = hyp.pathClasses[0]
     root["nodeSet"].append(0)
     root["localNodePoses"][0] = [0.0, 0.0, 0.0]
@@ -229,7 +229,7 @@ def test_map_invariants_catch_a_corrupted_map():
 def test_deleting_a_parent_keeps_its_childs_control_terms_in_place():
     # path 2 branches from path 1, which branches from path 0; deleting path 1 reparents path 2
     # to path 0, and its control terms must name the same global points as before
-    hyp = next(iter(BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapHyps.values()))
+    hyp = BayesMapper([[[0.0, 0.0], [1.0, 0.0]]]).mapState
     root = hyp.pathClasses[0]
     hyp.pathClasses[1] = deepcopy(root) | {"parentID": 0, "controlPose": [1.0, 0.5, 0.7]}
     hyp.pathClasses[2] = deepcopy(root) | {

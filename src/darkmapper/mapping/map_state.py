@@ -138,8 +138,6 @@ class MapState:
         self.poseParticles["updateCount"] = 0
         self.poseParticles["snapshots2"] = {0: ()}
 
-        self.parentParticle = None
-
         # max index of particle
         self.currMaxIndex = 0
 
@@ -156,8 +154,6 @@ class MapState:
         # if a branching decision was made, and this is the no-branch state
         self.isNotBranched = False
 
-        # criteria for rejecting this map state
-        self.rejectReason = None  # set by computeEval
         self.isNoLocalize = False
 
         # unique ID for this MapState instantation
@@ -299,92 +295,6 @@ class MapState:
         self.poseData = poseData.snapshot()
         logger.debug("%s %s %s", "updated poseData:", poseData.numNodes, self.poseData.numNodes)
 
-    def copy(self, hypothesisID):
-
-        logger.debug("%s %s", "creating hypothesis", hypothesisID)
-
-        newObj = MapState(self.poseData, hypothesisID)
-
-        newObj.numPoseParticles = deepcopy(self.numPoseParticles)
-
-        newObj.poseParticles = deepcopy(self.poseParticles)
-
-        for part in newObj.poseParticles["snapshots2"][0]:
-            part.mapStateID = hypothesisID
-
-        newObj.parentParticle = self.hypothesisID
-
-        newObj.pathClasses = deepcopy(self.pathClasses)
-        newObj.pathTermsVisited = deepcopy(self.pathTermsVisited)
-        newObj.pathTermsData = deepcopy(self.pathTermsData)
-        newObj.pathTerms = deepcopy(self.pathTerms)
-        newObj.pathIDs = deepcopy(self.pathIDs)
-        newObj.paths = deepcopy(self.paths)
-        newObj.hulls = deepcopy(self.hulls)
-        newObj.nodeRawPoses = deepcopy(self.nodeRawPoses)
-        newObj.nodePoses = deepcopy(self.nodePoses)
-        newObj.gndPoses = deepcopy(self.gndPoses)
-        newObj.gndRawPoses = deepcopy(self.gndRawPoses)
-        newObj.origPoses = deepcopy(self.origPoses)
-        newObj.isNodeBranching = deepcopy(self.isNodeBranching)
-
-        newObj.alphaPlotCount = self.alphaPlotCount
-        newObj.medialCount = self.medialCount
-        newObj.topCount = self.topCount
-        newObj.spliceCount = self.spliceCount
-        newObj.multiDepCount = self.multiDepCount
-        newObj.overlapPlotCount = self.overlapPlotCount
-
-        newObj.pathPlotCount = self.pathPlotCount
-        newObj.pathPlotCount2 = self.pathPlotCount2
-        newObj.overlapPlotCount2 = self.overlapPlotCount2
-        newObj.medialSoupCount = self.medialSoupCount
-
-        newObj.rootPoint = deepcopy(self.rootPoint)
-
-        newObj.allSplices = deepcopy(self.allSplices)
-        newObj.allSplices2 = deepcopy(self.allSplices2)
-
-        # departure events for node 1
-
-        # departure events for node 2
-
-        # branching primitive data
-        newObj.departureResultSet1 = deepcopy(self.departureResultSet1)
-        newObj.departureResultSet2 = deepcopy(self.departureResultSet2)
-        newObj.overlapSplice1 = deepcopy(self.overlapSplice1)
-        newObj.overlapSplice2 = deepcopy(self.overlapSplice2)
-        newObj.memberShootIDs1 = deepcopy(self.memberShootIDs1)
-        newObj.memberShootIDs2 = deepcopy(self.memberShootIDs2)
-
-        newObj.localPaths = deepcopy(self.localPaths)
-        newObj.localHulls = deepcopy(self.localHulls)
-        newObj.localLandmarks = deepcopy(self.localLandmarks)
-        newObj.localLeaf2LeafPathJunctions = deepcopy(self.localLeaf2LeafPathJunctions)
-
-        newObj.localLongPaths = deepcopy(self.localLongPaths)
-        newObj.globalLongPaths = deepcopy(self.globalLongPaths)
-        newObj.localSegments = deepcopy(self.localSegments)
-        newObj.globalSegments = deepcopy(self.globalSegments)
-        newObj.localTerms = deepcopy(self.localTerms)
-        newObj.globalTerms = deepcopy(self.globalTerms)
-        newObj.subsumedTerms_L = deepcopy(self.subsumedTerms_L)
-
-        newObj.branchDiverges = deepcopy(self.branchDiverges)
-        newObj.branchDivergeCount = deepcopy(self.branchDivergeCount)
-
-        newObj.shootIDs = self.shootIDs
-        newObj.currMaxIndex = self.currMaxIndex
-        newObj.isChanged = self.isChanged
-        newObj.isNoLocalize = self.isNoLocalize
-        newObj.isNotBranched = self.isNotBranched
-        newObj.rejectReason = self.rejectReason
-
-        return newObj
-
-    def computeEval(self):
-        return _navigation.computeEval(self)
-
     # state save and restore methods
 
     def saveState(self, saveCount):
@@ -459,7 +369,7 @@ class MapState:
         each stop in strict mode, so a corrupted map fails at the stop that corrupted it rather
         than at a later step that reads it. ``nodeIDs`` are the stop's nodes, which must be in a
         path."""
-        where = f"hypothesis {self.hypothesisID}"
+        where = f"map state {self.hypothesisID}"
         if self.pathClasses.get(0, {}).get("parentID", 0) is not None:
             raise InvariantError(f"{where}: path 0 missing or has a parent")
         for pathID, pathClass in self.pathClasses.items():

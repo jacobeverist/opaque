@@ -46,14 +46,10 @@ def test_run_builds_a_map(tmp_path: Path, monkeypatch, capsys) -> None:
     assert not list(out.glob("ICP_plot*.png")) and not list(out.glob("map_*.obj"))
     assert config.load(out / "config.toml") == config.RunConfig(max_poses=3, robot_type="snake")
     assert (tmp_path / "run.rrd").stat().st_size > 10_000
-    # a hypothesis is copied when the map branches, which this run does not reach
-    hyp = next(iter(navigator.mapGraph.mapAlgorithm.mapHyps.values()))
-    child = hyp.copy(1)
-    assert child.paths.keys() == hyp.paths.keys()
-    assert child.shootIDs == hyp.shootIDs
-    particles = child.poseParticles["snapshots2"][0]
-    assert particles and all(p.mapStateID == 1 for p in particles)
-    assert all(p.mapStateID == hyp.hypothesisID for p in hyp.poseParticles["snapshots2"][0])
+    mapState = navigator.mapGraph.mapAlgorithm.mapState
+    assert all(
+        p.mapStateID == mapState.hypothesisID for p in mapState.poseParticles["snapshots2"][0]
+    )
 
 
 @pytest.mark.slow

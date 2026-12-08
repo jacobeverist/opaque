@@ -174,10 +174,10 @@ def main() -> None:
 
     state: dict[str, np.ndarray] = {}
     bayes = map_user.mapAlgorithm
-    hyp_ids = sorted(bayes.mapHyps)
+    hyp_ids = [bayes.mapState.hypothesisID]
     state["hyp_ids"] = np.array(hyp_ids)
     for hid in hyp_ids:
-        hyp = bayes.mapHyps[hid]
+        hyp = bayes.mapState
         h = f"h{hid}_"
         path_ids = sorted(hyp.getPathIDs())
         state[h + "path_ids"] = np.array(path_ids)

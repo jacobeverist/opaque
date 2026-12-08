@@ -38,7 +38,7 @@ def stop(robot: Robot, cfg: Any, travel: bool) -> Generator[None, None, Observat
     m.saveState()
     # so far, so a run that hangs or is killed still leaves its fallbacks
     fallbacks.write("fallbacks.json")
-    logger.info("stop: %d nodes, %d paths", m.numNodes, len(m.getMaxHyp().paths))
+    logger.info("stop: %d nodes, %d paths", m.numNodes, len(m.mapAlgorithm.mapState.paths))
     if m.numNodes > cfg.max_poses:
         raise RunFinished()
     assert ahead is not None, "a stop sweeps both faces"

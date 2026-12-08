@@ -22,8 +22,7 @@ from darkmapper.mapping.spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
 
-# path term IDs: unique across map hypotheses (MapUser.pathTermVisited marks a term in every
-# hypothesis by ID) and the same from run to run; generatePaths runs in the main process only
+# path term IDs: the same from run to run; generatePaths runs in the main process only
 _TERM_IDS = count()
 
 

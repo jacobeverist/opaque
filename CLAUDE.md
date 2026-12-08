@@ -35,7 +35,7 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 - `--config <file.toml>`: run settings (`darkmapper.config.RunConfig`: `max_poses`, `num_particles`, `bloom`, `bend`, `start_offset`, `map_file`, and a `[robot]` table); options below override it
 - `--map <path>`: wall map file (default `src/darkmapper/data/curve_junction.txt`, the junction map)
 - `--max-poses <int>`: stop once the map has more nodes than this (default 300)
-- `--num-particles <int>`: pose particles per map hypothesis (default 40)
+- `--num-particles <int>`: pose particles (default 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: spatial features (default bloom on, bend off)
 - `--start-offset <float>`: probe start displacement (default 0.0)
 - `--robot arm|ideal|longarm|snake`: robot (default arm; `RunConfig.robot_type`, the arm's settings in the `[arm]` table, `ArmConfig`, which `ideal` uses too; `longarm` has its own `[longarm]` table, `LongArmConfig`)
@@ -79,8 +79,8 @@ Output goes to a run directory (`runs/<timestamp>/`, or `--out DIR`): `config.to
 **Mapping System** (`src/darkmapper/mapping/`, moved from `src/opaque/maps` in phase 7):
 
 - `map_user.py`: `MapUser`, the mapper interface `darkmapper.explore` calls (`add_observation`, `pairDone`, `localizePose`, path selection)
-- `bayes_mapper.py`: `BayesMapper`, map hypotheses and node integration
-- `map_state.py`: `MapState`, one map hypothesis: the data (node poses, paths, junctions, particles) and small accessors. The larger operations are functions taking the `MapState` as `mapState`: `paths.py` (path generation, add/delete/merge paths and nodes), `junctions.py` (branch precomputation, unique branch checks, branch pairs), `navigation.py` (navigation paths, hypothesis evaluation). Methods called from other modules keep a one-line method that calls the function.
+- `bayes_mapper.py`: `BayesMapper`, the single `MapState` (`mapState`) and node integration
+- `map_state.py`: `MapState`, the map: the data (node poses, paths, junctions, particles) and small accessors. The larger operations are functions taking the `MapState` as `mapState`: `paths.py` (path generation, add/delete/merge paths and nodes), `junctions.py` (branch precomputation, unique branch checks, branch pairs), `navigation.py` (navigation paths). Methods called from other modules keep a one-line method that calls the function. A run has one `MapState` (`BayesMapper.mapState`); `hypothesisID` (0) stays because saved file names (`mapStateSave_<id>_<node>.json`, `map_state.npz` keys `h{id}_...`) and the particles' `mapStateID` carry it.
 - `local_node.py`: `LocalNode`, an adapter over `darkmapper.perception` (maps, hulls, GPAC frame, medial axis, features)
 - `splices.py`: path splicing and overlap detection
 - `skeletons.py` (skeleton extraction), `skeleton_paths.py` (control poses, splicing skeletons, paths through a skeleton), `departures.py` (departure points), `branches.py` (formerly `shoots.py`; joint branch evaluation), `branch_points.py` (branch point search and trimming), `origins.py` (common origin of two paths)
@@ -102,7 +102,7 @@ The moved modules keep their legacy names, arithmetic and thresholds. Ruff check
 - `contacts.py`: `AverageContacts`, the robot pose from joint angles and stable reference nodes (`ref_node.py`). It takes the insertion pose (joint 19 when the probe is placed) as its frame and never reads the simulator's actual poses; the smoke test checks this.
 - `motion.py`: motion model, the pose of a new node pair from the previous pair (step or in place) and the medial overlap constraints behind it
 - `particle_filter.py`: particle displacement and localization jobs (run on `darkmapper.mapping.pool`)
-- `pose_particles.py`: the particle filter over a map hypothesis (initialize, displace, localize, maximum-likelihood particle, plot), functions taking the `MapState`
+- `pose_particles.py`: the particle filter over the map (initialize, displace, localize, maximum-likelihood particle, plot), functions taking the `MapState`
 - Ground truth is an evaluation channel only (`darkmapper.robot.GroundTruth`, passed to `MapUser` separately from the `Body`): `LocalNode.setGndPose` records actual node poses in `MapState.gndPoses` for plots. `record_fixtures.py` writes them to `map_state.npz` as `h{hid}_gnd_poses`. The startup reset of the estimator uses its own estimate (phase 9), so the map frame is not the world frame.
 
 **Visualization** (`src/darkmapper/viz/`):
@@ -187,7 +187,7 @@ Dependencies are in `pyproject.toml` (`uv sync`).
 **Migration Status:**
 - `2to3` conversion of `src/` (2025).
 - All 235 non-vendored `.py` files compile on Python 3.13.
-- `darkmapper run` runs 12 nodes on the junction map (`--max-poses 10`). On `src/darkmapper/data/short_dead_end.txt` (written by `tools/make_test_maps.py`) the probe reaches the dead end within 10 poses and the navigator plans and follows a path. With the arm robot, 10 poses on `short_junction.txt` reach branching (a second path, `MapState.copy`, path merging).
+- `darkmapper run` runs 12 nodes on the junction map (`--max-poses 10`). On `src/darkmapper/data/short_dead_end.txt` (written by `tools/make_test_maps.py`) the probe reaches the dead end within 10 poses and the navigator plans and follows a path. With the arm robot, 10 poses on `short_junction.txt` reach branching (a second path, path merging).
 
 Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for these when a new runtime error appears):
 - Mixed tabs/spaces: expand leading whitespace at 8 columns (Python 2 tab width), not 4.
@@ -238,7 +238,7 @@ Edge cases: property tests use Hypothesis. `tests/conftest.py` has two profiles,
 
 Failure handling (`darkmapper.errors`, `darkmapper.fallbacks`): crash on bugs, recover from the world, fall back when an algorithm has no answer, end cleanly on OS errors, and record every recovery.
 - Kinds: `DegenerateInputError` (the world gave an input the computation cannot handle; recovered from at the node boundary), `NoSolutionError` (valid input, no answer; recovered from per pool job and per stop pose step), `InvariantError` (a bug: never caught). Bugs are built-in exceptions or `InvariantError`.
-- Algorithm fallbacks: a particle whose displacement fails keeps its guessed pose with weight 0; a particle whose localization fits all fail keeps its displaced pose with weight 0; failed branch candidates are dropped. When a whole step has no answer (no localization result, no branch candidate), `bayes_mapper.pose_step` restores the hypothesis's particles, node poses and paths from before the step (`stop_pose_kept`). Branching and path merging change the paths in place and have no fallback: a failure there ends the run.
+- Algorithm fallbacks: a particle whose displacement fails keeps its guessed pose with weight 0; a particle whose localization fits all fail keeps its displaced pose with weight 0; failed branch candidates are dropped. When a whole step has no answer (no localization result, no branch candidate), `bayes_mapper.pose_step` restores the map's particles, node poses and paths from before the step (`stop_pose_kept`). Branching and path merging change the paths in place and have no fallback: a failure there ends the run.
 - A recovery calls `fallbacks.fallback(kind, err, node, detail)` in its `except` block (one warning, one record), or `fallbacks.event(kind, node, detail)` when there is no exception. Strict mode (`DARKMAPPER_STRICT=1`, `darkmapper run --strict`) makes `fallback` raise `err`; `event` never raises. `tests/conftest.py` sets strict mode at import, so every test is strict; a test of a recovery sets `DARKMAPPER_STRICT=0` and runs it in-process.
 - Pool workers' records come back with each result (`pool.map_jobs`). The run directory gets `fallbacks.json` (counts by kind and records) at every stop and at the end, and `run_status.json` at the end: `finished`, `error` (a bug: traceback, exit code 1), `os_error` (`OSError`, `MemoryError`, `BrokenProcessPool`: exit code 3, the pool shut down) or `interrupted`. Writing them is best effort.
 - `DARKMAPPER_HANG_DUMP=<seconds>` writes every thread's stack to stderr after that long (`faulthandler`), so a run killed for taking too long shows where it was.

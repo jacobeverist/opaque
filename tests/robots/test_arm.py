@@ -116,7 +116,7 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     assert pd.odomDeltas[0] is None and np.hypot(*pd.odomDeltas[2][:2]) == pytest.approx(
         0.3, abs=0.02
     )
-    hyp = mapper.getMaxHyp()
+    hyp = mapper.mapAlgorithm.mapState
     poses = [np.array(hyp.getNodePose(i)) for i in range(4)]
     # the two sweeps of a stop share a pose
     assert np.allclose(poses[0], poses[1]) and np.allclose(poses[2], poses[3])

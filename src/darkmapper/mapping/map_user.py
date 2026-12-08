@@ -63,6 +63,8 @@ class MapUser:
         walls = truth.walls() if truth is not None else []
         self.mapAlgorithm = BayesMapper.BayesMapper(walls, args=self.args)
         self.mapAlgorithm.poseData.odomNoise = body.odom_noise
+        # set once selectNextDestination has chosen a path end; getMaxPose reads the map after
+        self.destSelected = False
         # the nodes of the current stop in sweep order (the first is the anchor), and of the
         # previous stop. The current stop stays until the next one starts after localizePose
         self.stop: list[Any] = []
@@ -122,20 +124,18 @@ class MapUser:
                 zorder=3,
             )
 
-        mapHyps = self.mapAlgorithm.mapHyps
+        mapState = self.mapAlgorithm.mapState
+        if len(mapState.nodePoses) > 0:
+            allSplices = mapState.getAllSplices2()
+            for sPath in allSplices:
+                path = sPath["skelPath"]
 
-        for _hypID, mapHyp in mapHyps.items():
-            if len(mapHyp.nodePoses) > 0:
-                allSplices = mapHyp.getAllSplices2()
-                for sPath in allSplices:
-                    path = sPath["skelPath"]
-
-                    xP = []
-                    yP = []
-                    for p in path:
-                        xP.append(p[0])
-                        yP.append(p[1])
-                    pylab.plot(xP, yP, color="g", linewidth=2, zorder=1)
+                xP = []
+                yP = []
+                for p in path:
+                    xP.append(p[0])
+                    yP.append(p[1])
+                pylab.plot(xP, yP, color="g", linewidth=2, zorder=1)
 
         if run_output.plots:
             pylab.gca().invert_yaxis()
@@ -208,16 +208,16 @@ class MapUser:
         nodeID = self.currNode.nodeID
         direction = self.currNode.travelDir
 
-        mapHyp = self.getMaxHyp()
+        mapState = self.mapAlgorithm.mapState
 
         stopNode = self.stop[0] if len(self.stop) == 1 else self.currNode
         if nodeID > 0 and stopNode.odomPose is None:
             # the step and in-place guesses read the copy
-            poseData = deepcopy(mapHyp.poseData)
+            poseData = deepcopy(mapState.poseData)
         else:
             # odometry: nothing reads the copy, but _fillPoseData still computes the nodes' hulls
             # and medial axes here, so it fills a cheap copy whose filled dicts are fresh
-            poseData = copy(mapHyp.poseData)
+            poseData = copy(mapState.poseData)
             for name in _FILLED:
                 setattr(poseData, name, dict(getattr(poseData, name)))
 
@@ -231,7 +231,7 @@ class MapUser:
                 anchor.odomDelta = odometryDelta(prevAnchor, anchor)
             elif len(self.stop) == 1:
                 prevID = self.prevStop[0].nodeID
-                estPose0 = mapHyp.getNodePose(prevID)
+                estPose0 = mapState.getNodePose(prevID)
                 estPose2 = anchor.getGlobalGPACPose()
 
                 newPose2 = getStepGuess(poseData, prevID, nodeID, estPose0, estPose2, direction)
@@ -251,7 +251,7 @@ class MapUser:
                 estPose2 = anchor.getGlobalGPACPose()
                 estPose3 = node.getGlobalGPACPose()
 
-                supportLine = mapHyp.paths[0]
+                supportLine = mapState.paths[0]
                 newPose3 = getInPlaceGuess(
                     poseData, anchor.nodeID, nodeID, estPose2, estPose3, supportLine, direction
                 )
@@ -289,38 +289,14 @@ class MapUser:
 
         return newPoint
 
-    def getMaxHyp(self):
-
-        activeHypID = self.mapAlgorithm.activeHypID
-        mapHyps = self.mapAlgorithm.mapHyps
-
-        if activeHypID is not None:
-            return mapHyps[activeHypID]
-
-        else:
-            for _hypID, mapHyp in mapHyps.items():
-                return mapHyp
-
-        raise InvariantError("getMaxHyp: unexpected state")
-
     def getMaxPose(self):
 
         nodeID = self.numNodes - 1
 
-        activeHypID = self.mapAlgorithm.activeHypID
-        mapHyps = self.mapAlgorithm.mapHyps
-
-        if activeHypID is not None:
+        # the map's pose of the node once a destination has been selected, the estimator's before
+        if self.destSelected:
             logger.debug("%s %s", "return active:", nodeID)
-            estPose1 = mapHyps[activeHypID].getNodeRawPose(nodeID)
-
-            return estPose1
-
-        else:
-            logger.debug("%s %s", "return first:", nodeID)
-            for _hypID, mapHyp in mapHyps.items():
-                if len(mapHyp.nodePoses) > self.numNodes:
-                    return mapHyp.getNodeRawPose(nodeID)
+            return self.mapAlgorithm.mapState.getNodeRawPose(nodeID)
 
         logger.debug("%s %s", "return currNode.getEstPose():", nodeID)
         return self.currNode.getEstPose()
@@ -334,7 +310,7 @@ class MapUser:
 
         medial1 = self.mapAlgorithm.poseData.medialAxes[nodeID]
 
-        estPose1 = self.mapAlgorithm.mapHyps[self.mapAlgorithm.activeHypID].getNodePose(nodeID)
+        estPose1 = self.mapAlgorithm.mapState.getNodePose(nodeID)
 
         poseOrigin = Pose(estPose1)
 
@@ -451,81 +427,44 @@ class MapUser:
         return totalDist + minDist1 + minDist2
 
     def pathTermVisited(self, termID):
-        for _hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
-            mapHyp.pathTermVisited(termID)
+        self.mapAlgorithm.mapState.pathTermVisited(termID)
 
     def selectNextDestination(self):
 
-        allTerms = {}
-        allTermsVisited = {}
-        termToHypID = {}
+        mapState = self.mapAlgorithm.mapState
 
         # get the termination point and orientation of each path
-        for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
-            terms = mapHyp.getPathTerms()
-            termsVisited = mapHyp.getPathTermsVisited()
+        terms = mapState.getPathTerms()
+        termsVisited = mapState.getPathTermsVisited()
 
-            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
-            logger.debug("%s %s", "terms:", terms)
-            logger.debug("%s %s", "termsVisited:", termsVisited)
+        logger.debug("%s %s", "terms:", terms)
+        logger.debug("%s %s", "termsVisited:", termsVisited)
 
-            for key, val in terms.items():
-                allTerms[key] = val
-                allTermsVisited[key] = termsVisited[key]
-                termToHypID[key] = hypID
+        for k, term in terms.items():
+            if not termsVisited[k]:
+                logger.debug("%s %s", "selecting term", k)
 
-        logger.debug("%s %s", "allTerms:", allTerms)
-        logger.debug("%s %s", "allTermsVisited:", allTermsVisited)
-
-        for k, term in allTerms.items():
-            if not allTermsVisited[k]:
-                logger.debug("%s %s %s %s", "selecting term", k, "for hyp ID", termToHypID[k])
-
-                self.mapAlgorithm.activeHypID = termToHypID[k]
+                self.destSelected = True
                 return term, k
 
         # if all terms visited, reset and go to root
-        for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
-            mapHyp.resetTerms()
+        mapState.resetTerms()
 
         minDist = 1e100
         minPnt = None
         minTermID = None
-        for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
-            terms = mapHyp.getPathTerms()
-
-            for key, val in terms.items():
-                rootPoint = mapHyp.rootPoint
-                dist = sqrt((rootPoint[0] - val[0]) ** 2 + (rootPoint[1] - val[1]) ** 2)
-                if dist < minDist:
-                    minDist = dist
-                    minPnt = val
-                    minTermID = key
+        for key, val in mapState.getPathTerms().items():
+            rootPoint = mapState.rootPoint
+            dist = sqrt((rootPoint[0] - val[0]) ** 2 + (rootPoint[1] - val[1]) ** 2)
+            if dist < minDist:
+                minDist = dist
+                minPnt = val
+                minTermID = key
 
         return minPnt, minTermID
 
     def getDestination(self, termID, termPoint):
-
-        allTerms = {}
-        allTermsVisited = {}
-        termToHypID = {}
-
-        # get the termination point and orientation of each path
-        for hypID, mapHyp in self.mapAlgorithm.mapHyps.items():
-            terms = mapHyp.getPathTerms()
-            termsVisited = mapHyp.getPathTermsVisited()
-
-            logger.debug("%s %s", "selectNextDestination for hyp", hypID)
-            logger.debug("%s %s", "terms:", terms)
-            logger.debug("%s %s", "termsVisited:", termsVisited)
-
-            for key, val in terms.items():
-                allTerms[key] = val
-                allTermsVisited[key] = termsVisited[key]
-                termToHypID[key] = hypID
-
-        newTermPoint = allTerms[termID]
-        return newTermPoint
+        return self.mapAlgorithm.mapState.getPathTerms()[termID]
 
     def recomputePath(self, termID, termPoint):
 
