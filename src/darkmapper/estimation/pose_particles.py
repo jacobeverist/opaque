@@ -13,6 +13,7 @@ from typing import Any
 
 import pylab
 
+from darkmapper import fallbacks
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError
 from darkmapper.estimation.particle_filter import (
@@ -365,8 +366,10 @@ def batchDisplaceParticles(mapState, nodeID0, nodeID1, prevNodeIDs):
             maxPart = partIndex
 
     if maxProb == 0.0:
-        logger.warning(
-            "node %d: every displaced particle has weight 0, keeping particle 0", nodeID0
+        fallbacks.event(
+            "particles_all_zero",
+            nodeID0,
+            "every displaced particle has weight 0, keeping particle 0",
         )
     logger.debug("%s %s %s", "setting max particle:", maxPart, maxProb)
 
