@@ -190,3 +190,12 @@ def test_spline_batch_lookups_match_the_per_point_ones() -> None:
         assert us == [spline.findU(p) for p in pts]
         us += [0.0, 0.995, 1.0]
         assert spline.getUVectorSet(us) == [list(spline.getUVector(u)) for u in us]
+
+
+def test_spline_fits_of_one_input_share_their_samples() -> None:
+    """A repeated fit gives the first fit's samples, and a caller's change to them stays its own."""
+    pts = [[0.1 * i, 0.02 * i * i] for i in range(20)]
+    first = SplineFit(pts).getUniformSamples()
+    expected = deepcopy(first)
+    first[0][0] = 99.0
+    assert SplineFit([list(p) for p in pts]).getUniformSamples() == expected

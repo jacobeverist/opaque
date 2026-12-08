@@ -1,5 +1,6 @@
 """Paths on skeletons: global control poses, splicing skeletons, and the path through a skeleton between two points (moved from skeletons)."""
 
+import functools
 import logging
 from copy import copy
 from math import floor, sqrt
@@ -323,21 +324,26 @@ def getSkeletonPath(skeleton, term1, term2):
 
 
 def computePathAngleVariance(pathSamples):
+    return _angleVariance(tuple(p[2] for p in pathSamples))
+
+
+@functools.lru_cache(maxsize=256)
+def _angleVariance(angles):
     pathVar = []
 
     # compute the local variance of the angle
-    for i in range(len(pathSamples)):
+    for i in range(len(angles)):
         lowK = i - VAR_WIDTH // 2
         if lowK < 0:
             lowK = 0
 
         highK = i + VAR_WIDTH // 2
-        if highK >= len(pathSamples):
-            highK = len(pathSamples) - 1
+        if highK >= len(angles):
+            highK = len(angles) - 1
 
         localSamp = []
         for k in range(lowK, highK + 1):
-            localSamp.append(pathSamples[k][2])
+            localSamp.append(angles[k])
 
         sum = 0.0
         for val in localSamp:
