@@ -8,17 +8,21 @@ Buttons: run/pause, one frame, 100 frames, and next tree change: run until a nod
 exploration tree (``darkmapper.explore``) changes status, which is where a skill or a leaf
 starts or ends. Closing the window lets the run go on without it.
 
-``tkinter`` needs the main thread, so on macOS it does not work under ``mjpython`` (``--viewer``).
+The window (``tkinter``) runs in a child process, because ``tkinter`` needs its process's main
+thread, which ``mjpython`` (``--viewer`` on macOS) keeps for the MuJoCo viewer. The run sends
+it the frame, the state and the running nodes; it sends back the buttons pressed.
 """
 
 from __future__ import annotations
 
-import time
+import contextlib
+import multiprocessing
+from multiprocessing.connection import Connection
 from typing import Any
 
 from py_trees.common import Status
 
-UI_EVERY = 10  # frames between window updates while running
+UI_EVERY = 10  # frames between exchanges with the window while running
 
 
 def tree_state(root: Any) -> tuple:
@@ -28,45 +32,82 @@ def tree_state(root: Any) -> tuple:
 
 def active(root: Any) -> str:
     """The running nodes from the root down to the innermost, by name."""
+    if root is None or root.status != Status.RUNNING:
+        return ""
     names = []
     node = root
     while node is not None:
         names.append(node.name)
         node = next((c for c in node.children if c.status == Status.RUNNING), None)
-    return " / ".join(names) if root is not None and root.status == Status.RUNNING else ""
+    return " / ".join(names)
+
+
+def window(conn: Connection) -> None:
+    """The window's process: buttons send commands on ``conn``; status text comes back on it
+    and ends with None."""
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.title("darkmapper")
+    root.attributes("-topmost", True)
+
+    def send(*cmd: Any) -> None:
+        try:
+            conn.send(cmd)
+        except OSError:  # the run has ended
+            root.destroy()
+
+    def closed() -> None:
+        send("closed")
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", closed)
+    row = tk.Frame(root)
+    row.pack(padx=6, pady=6)
+    run_button = tk.Button(row, text="Run", width=8, command=lambda: send("toggle"))
+    run_button.pack(side="left")
+    tk.Button(row, text="1 frame", command=lambda: send("step", 1)).pack(side="left")
+    tk.Button(row, text="100 frames", command=lambda: send("step", 100)).pack(side="left")
+    tk.Button(row, text="Next tree change", command=lambda: send("next")).pack(side="left")
+    label = tk.Label(root, anchor="w", justify="left", width=70, text="waiting for the run")
+    label.pack(padx=6, pady=(0, 6), fill="x")
+
+    def poll() -> None:
+        try:
+            while conn.poll():
+                msg = conn.recv()
+                if msg is None:
+                    root.destroy()
+                    return
+                paused, text = msg
+                run_button.config(text="Run" if paused else "Pause")
+                label.config(text=text)
+        except (EOFError, OSError):  # the run has ended
+            root.destroy()
+            return
+        root.after(30, poll)
+
+    poll()
+    root.mainloop()
 
 
 class Control:
-    """Pause and step state, and its window (none with ``window=False``, for tests)."""
+    """Pause and step state, and its window (none with ``show=False``, for tests)."""
 
-    def __init__(self, navigator: Any, window: bool = True):
+    def __init__(self, navigator: Any, show: bool = True):
         self.nav = navigator
         self.frame = 0
         self.paused = True  # a run starts paused, so the viewers can be arranged first
         self.frames_left = 0  # frames to run before pausing; 0: no limit
         self.until_tree_change = False
         self._state: tuple = ()
-        self.tk: Any = None
-        if window:
-            self._window()
-
-    def _window(self) -> None:
-        import tkinter as tk
-
-        self.tk = root = tk.Tk()
-        root.title("darkmapper")
-        root.attributes("-topmost", True)
-        root.protocol("WM_DELETE_WINDOW", self._closed)
-        row = tk.Frame(root)
-        row.pack(padx=6, pady=6)
-        self.run_button = tk.Button(row, text="Run", width=8, command=self.toggle)
-        self.run_button.pack(side="left")
-        tk.Button(row, text="1 frame", command=lambda: self.step(1)).pack(side="left")
-        tk.Button(row, text="100 frames", command=lambda: self.step(100)).pack(side="left")
-        tk.Button(row, text="Next tree change", command=self.next_tree_change).pack(side="left")
-        self.label = tk.Label(root, anchor="w", justify="left", width=70)
-        self.label.pack(padx=6, pady=(0, 6), fill="x")
-        self._show()
+        self.conn: Connection | None = None
+        if show:
+            ctx = multiprocessing.get_context("spawn")
+            self.conn, child = ctx.Pipe()
+            self.proc = ctx.Process(target=window, args=(child,), daemon=True)
+            self.proc.start()
+            child.close()
 
     def toggle(self) -> None:
         self.paused = not self.paused
@@ -89,29 +130,42 @@ class Control:
             self.frames_left -= 1
             if not self.frames_left:
                 self.paused = True
-        if self.tk is None:
+        if self.conn is None:
             return
         if self.paused:
-            self._show()
-            while self.paused and self.tk is not None:
-                self.tk.update()
-                time.sleep(0.02)
+            self._exchange()
+            while self.paused and self.conn is not None:
+                self._exchange(wait=0.05)
         elif self.frame % UI_EVERY == 0:
-            self._show()
-            self.tk.update()
+            self._exchange()
 
-    def _show(self) -> None:
-        if self.tk is None:
-            return
-        self.run_button.config(text="Run" if self.paused else "Pause")
-        root = getattr(self.nav, "tree", None)
-        state = "paused" if self.paused else "running"
-        self.label.config(text=f"frame {self.frame}, {state}\n{active(root)}")
+    def _exchange(self, wait: float = 0.0) -> None:
+        """Apply the buttons pressed, then send the status."""
+        assert self.conn is not None
+        try:
+            while self.conn.poll(wait):
+                wait = 0.0
+                cmd = self.conn.recv()
+                if cmd[0] == "closed":
+                    self._detach()
+                    return
+                {"toggle": self.toggle, "step": self.step, "next": self.next_tree_change}[cmd[0]](
+                    *cmd[1:]
+                )
+            state = "paused" if self.paused else "running"
+            text = f"frame {self.frame}, {state}\n{active(getattr(self.nav, 'tree', None))}"
+            self.conn.send((self.paused, text))
+        except (EOFError, OSError):  # the window's process ended
+            self._detach()
 
-    def _closed(self) -> None:
-        self.tk.destroy()
-        self.tk, self.paused = None, False
+    def _detach(self) -> None:
+        if self.conn is not None:
+            self.conn.close()
+        self.conn, self.paused = None, False
 
     def close(self) -> None:
-        if self.tk is not None:
-            self._closed()
+        if self.conn is not None:
+            with contextlib.suppress(OSError):
+                self.conn.send(None)
+            self._detach()
+            self.proc.join(timeout=2)

@@ -65,7 +65,7 @@ def test_control_pauses_after_frames_and_at_tree_changes():
     from darkmapper.viz.control import Control, active
 
     nav = SimpleNamespace(tree=None)
-    c = Control(nav, window=False)
+    c = Control(nav, show=False)
     c.step(3)
     for _ in range(2):
         c.update()
@@ -90,3 +90,21 @@ def test_control_pauses_after_frames_and_at_tree_changes():
     next(ticks)  # move still running: no change
     c.update()
     assert not c.paused
+
+
+def test_control_takes_commands_from_the_window_process():
+    from multiprocessing import Pipe
+    from types import SimpleNamespace
+
+    from darkmapper.viz.control import Control
+
+    c = Control(SimpleNamespace(tree=None), show=False)
+    c.conn, win = Pipe()
+    win.send(("step", 2))  # pressed while the run waits paused after its first frame
+    c.update()
+    assert win.recv() == (False, "frame 1, running\n")
+    c.update()
+    assert c.frames_left == 1
+    win.send(("closed",))  # read when the step ends and the run waits paused
+    c.update()
+    assert c.conn is None and not c.paused  # the run goes on without the window
