@@ -48,7 +48,6 @@ class ArmBody:
     def __init__(self, arm: Any):
         self.arm = arm
         p = arm.params
-        self.root_node = 0
         self.seg_length = p.link_length
         self.seg_width = p.link_width
         self.reach = p.base_radius + p.num_links * p.link_length  # centre to a straight arm's tip

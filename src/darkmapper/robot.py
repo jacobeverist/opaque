@@ -59,14 +59,15 @@ class MoveResult:
 
 @runtime_checkable
 class Body(Protocol):
-    root_node: int  # recorded in the node state; the snake's insertion joint
     seg_length: float  # footprint and obstacle sizes
     seg_width: float
     map_size: float  # half width of a node's local map (m)
     odom_noise: float  # odometry noise, standard deviation per unit of displacement
 
     def est_root_pose(self) -> Pose:
-        """Estimated global pose of the root."""
+        """Estimated global pose of the root, the origin of the node frame: the snake's joint 19
+        (the insertion joint), the arm robot's base centre (its yaw is the base's plus pi, so the
+        front is at -x as for the snake)."""
         ...
 
     def posture(self, origin: Pose) -> list[Pose]:
