@@ -1679,11 +1679,3 @@ def draw_matches(match_pairs, offset, axes: Any = 0):
             b = pair[1]
 
             axes.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")
-
-
-class ControlError(Exception):
-    def __init__(self, value):
-        self.value = value
-
-    def __str__(self):
-        return repr(self.value)

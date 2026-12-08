@@ -1,5 +1,5 @@
 import logging
-from copy import copy, deepcopy
+from copy import deepcopy
 from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any, NamedTuple
 
@@ -14,7 +14,7 @@ from darkmapper.errors import DegenerateInputError
 from .constants import CONTIG_DIST, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
 from .icp_compat import matchErrors
-from .icp_geometry import closestPointsWithAngle
+from .icp_geometry import addGPACVectorCovariance, closestPointsWithAngle
 from .legacy_pose import Pose
 from .spline_fit import SplineFit
 
@@ -581,74 +581,6 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     return orientedGlobalPath
 
 
-def computeVectorCovariance(vec, x_var, y_var):
-
-    c11 = x_var
-    c12 = c21 = 0.0
-    c22 = y_var
-
-    mag = sqrt(vec[0] ** 2 + vec[1] ** 2)
-    normVec = [vec[0] / mag, vec[1] / mag]
-
-    if normVec[1] == 0:
-        r22 = r11 = 1.0
-        r12 = r21 = 0.0
-
-    else:
-        B = -1 / (normVec[1] + normVec[0] ** 2 / normVec[1])
-        A = -normVec[0] * B / normVec[1]
-
-        r22 = r11 = A
-        r12 = -B
-        r21 = B
-
-    res11 = r11 * (c11 * r11 + c12 * r21) + r21 * (c21 * r11 + c22 * r21)
-    res12 = r11 * (c11 * r12 + c12 * r22) + r21 * (c21 * r12 + c22 * r22)
-    res21 = r12 * (c11 * r11 + c12 * r21) + r22 * (c21 * r11 + c22 * r21)
-    res22 = r12 * (c11 * r12 + c12 * r22) + r22 * (c21 * r12 + c22 * r22)
-
-    Ca = [[res11, res12], [res21, res22]]
-
-    return Ca
-
-
-def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):
-
-    newPoints = []
-
-    for p in points:
-        C = [[high_var, 0.0], [0.0, high_var]]
-
-        # the covariance matrix that enforces the point-to-plane constraint
-        normVec = [cos(p[2] + pi / 2.0), sin(p[2] + pi / 2.0)]
-        C = computeVectorCovariance(normVec, low_var, high_var)
-
-        newPoints.append([p[0], p[1], C])
-
-    return newPoints
-
-
-def findClosestPointInA(a_trans, b):
-
-    minDist = 1e100
-    minPoint = None
-    min_i = 0
-
-    for i in range(len(a_trans)):
-        p = a_trans[i]
-
-        dist = sqrt((p[0] - b[0]) ** 2 + (p[1] - b[1]) ** 2)
-        if dist < minDist:
-            minPoint = copy(p)
-            minDist = dist
-            min_i = i
-
-    if minPoint is not None:
-        return minPoint, min_i, minDist
-    else:
-        raise DegenerateInputError("findClosestPointInA: not (minPoint is not None)")
-
-
 def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
 
     if len(curve1) == 0 or len(curve2) == 0:
@@ -727,73 +659,4 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
 # displace the point by the offset only.  No covariance
 
 
-def dispOffset(p, offset):
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    px = p[0]
-    py = p[1]
-
-    p_off = [px * cos(theta) - py * sin(theta) + xd, px * sin(theta) + py * cos(theta) + yd]
-
-    return p_off
-
-
 # displace the point by the offset plus modify it's covariance
-
-
-def dispPoint(p, offset):
-
-    xd = offset[0]
-    yd = offset[1]
-    theta = offset[2]
-
-    px = p[0]
-    py = p[1]
-
-    tx = px * cos(theta) - py * sin(theta) + xd
-    ty = px * sin(theta) + py * cos(theta) + yd
-
-    p_off = [tx, ty]
-
-    Cv = p[2]
-
-    r11 = cos(theta)
-    r12 = -sin(theta)
-    r21 = sin(theta)
-    r22 = r11
-
-    c11 = Cv[0][0]
-    c12 = Cv[0][1]
-    c21 = Cv[1][0]
-    c22 = Cv[1][1]
-
-    res11 = r11 * (c11 * r11 + c12 * r12) + r12 * (c21 * r11 + c22 * r12)
-    res12 = r11 * (c11 * r21 + c12 * r22) + r12 * (c21 * r21 + c22 * r22)
-    res21 = r21 * (c11 * r11 + c12 * r12) + r22 * (c21 * r11 + c22 * r12)
-    res22 = r21 * (c11 * r21 + c12 * r22) + r22 * (c21 * r21 + c22 * r22)
-
-    Ca = [[res11, res12], [res21, res22]]
-    p_off.append(Ca)
-
-    return p_off
-
-
-def draw_matches(match_pairs, offset, axes: Any = 0):
-
-    if not run_output.plots:
-        return
-    if axes == 0:
-        for pair in match_pairs:
-            a_off = dispOffset(pair[0], offset)
-            b = pair[1]
-
-            pylab.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")
-
-    else:
-        for pair in match_pairs:
-            a_off = dispOffset(pair[0], offset)
-            b = pair[1]
-
-            axes.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")

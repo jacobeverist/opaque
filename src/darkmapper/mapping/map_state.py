@@ -152,7 +152,6 @@ class MapState:
         self.origPoses = {}
 
         # evaluation result of map consistency
-        self.utility = 0.0
 
         # if a branching decision was made, and this is the no-branch state
         self.isNotBranched = False
@@ -327,7 +326,6 @@ class MapState:
         newObj.gndPoses = deepcopy(self.gndPoses)
         newObj.gndRawPoses = deepcopy(self.gndRawPoses)
         newObj.origPoses = deepcopy(self.origPoses)
-        newObj.utility = deepcopy(self.utility)
         newObj.isNodeBranching = deepcopy(self.isNodeBranching)
 
         newObj.alphaPlotCount = self.alphaPlotCount
