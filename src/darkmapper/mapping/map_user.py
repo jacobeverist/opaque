@@ -70,7 +70,7 @@ class MapUser:
         self._stopDone = False
 
         # LocalNode once the first node exists (0 before)
-        self.currNode: Any = 0
+        self.currNode: Any = None
         self.localNodes = []
 
         self.pixelSize = PIXELSIZE
@@ -143,16 +143,16 @@ class MapUser:
             pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
         self.navPlotCount += 1
 
-    def stopNode(self, faceDir) -> Any:
-        """The current stop's first node facing ``faceDir``, 0 when it has none."""
-        return next((n for n in self.stop if n.faceDir == faceDir), 0)
+    def stopNode(self, faceDir) -> LocalNode | None:
+        """The current stop's first node facing ``faceDir``, None when it has none."""
+        return next((n for n in self.stop if n.faceDir == faceDir), None)
 
     @property
-    def foreNode(self) -> Any:
+    def foreNode(self) -> LocalNode | None:
         return self.stopNode(True)
 
     @property
-    def backNode(self) -> Any:
+    def backNode(self) -> LocalNode | None:
         return self.stopNode(False)
 
     def localizePose(self):
@@ -176,8 +176,8 @@ class MapUser:
         """Add a completed sweep (a ``darkmapper.robot.Observation``) as a node and guess its
         pose. A later sweep of the same stop with the same face is added to that face's node:
         the robot does not move during a stop, so it was made in the same frame."""
-        node = self.stopNode(obs.face) if not self._stopDone else 0
-        if node:
+        node = None if self._stopDone else self.stopNode(obs.face)
+        if node is not None:
             node.add_sweep(obs)
             return
         if self._stopDone:
@@ -196,8 +196,11 @@ class MapUser:
     def pairDone(self):
         # pair this last node, and the node before as a paired set for a local pose
 
-        self.foreNode.setPartnerNodeID(self.backNode.nodeID)
-        self.backNode.setPartnerNodeID(self.foreNode.nodeID)
+        fore, back = self.foreNode, self.backNode
+        if fore is None or back is None:
+            raise InvariantError(f"stop {[n.nodeID for n in self.stop]} lacks a fore or back node")
+        fore.setPartnerNodeID(back.nodeID)
+        back.setPartnerNodeID(fore.nodeID)
 
     def _guessPose(self):
         """Pose of the current node from the previous pair: odometry, or the step guess for a
@@ -551,11 +554,9 @@ class MapUser:
 
     def saveLocalMap(self):
         # save the local map
-        if self.foreNode != 0:
-            self.foreNode.saveMap()
-
-        if self.backNode != 0:
-            self.backNode.saveMap()
+        for node in (self.foreNode, self.backNode):
+            if node is not None:
+                node.saveMap()
 
     def saveState(self):
 

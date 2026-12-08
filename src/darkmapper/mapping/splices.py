@@ -58,11 +58,11 @@ def getMultiDeparturePoint(
 
     isExist1 = False
     isInterior1 = False
-    departurePoint1 = 0
+    departurePoint1 = None  # None: no departure at the front
     angle1 = 0.0
     isExist2 = False
     isInterior2 = False
-    departurePoint2 = 0
+    departurePoint2 = None  # None: no departure at the back
     angle2 = 0.0
 
     if len(currPath) == 0:

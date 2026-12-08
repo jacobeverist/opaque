@@ -157,7 +157,7 @@ class MapState:
         self.isNotBranched = False
 
         # criteria for rejecting this map state
-        self.mapOverlapSum = 0.0
+        self.rejectReason = None  # set by computeEval
         self.isNoLocalize = False
 
         # unique ID for this MapState instantation
@@ -378,7 +378,7 @@ class MapState:
         newObj.isChanged = self.isChanged
         newObj.isNoLocalize = self.isNoLocalize
         newObj.isNotBranched = self.isNotBranched
-        newObj.mapOverlapSum = self.mapOverlapSum
+        newObj.rejectReason = self.rejectReason
 
         return newObj
 

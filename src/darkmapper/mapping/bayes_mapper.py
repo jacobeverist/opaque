@@ -297,8 +297,8 @@ class BayesMapper:
             logger.debug(
                 "%s %s %s %s %s",
                 pID,
-                "mapOverlapSum =",
-                currHyp.mapOverlapSum,
+                "rejectReason =",
+                currHyp.rejectReason,
                 "isNoLocalize =",
                 currHyp.isNoLocalize,
             )
@@ -470,10 +470,7 @@ class BayesMapper:
 
         allNodes.sort()
 
-        if len(allNodes) > 0:
-            highestNodeID = allNodes[-1]
-        else:
-            highestNodeID = 1e100
+        highestNodeID = allNodes[-1] if allNodes else -1  # names the plot file only
 
         """
 
@@ -569,12 +566,12 @@ class BayesMapper:
             ax4.set_title("Trimmed Paths")
 
             fig.suptitle(
-                "paths: %s, nodeID: %d, hyp %d %3.2f"
+                "paths: %s, nodeID: %d, hyp %d %s"
                 % (
                     repr(mapHyp.getPathIDs()),
                     highestNodeID,
                     mapHyp.hypothesisID,
-                    mapHyp.mapOverlapSum,
+                    mapHyp.rejectReason or "valid",
                 ),
                 fontsize=18,
                 y=0.99,

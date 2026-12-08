@@ -317,7 +317,7 @@ def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):
         ")",
     )
 
-    if depPoint == 0:
+    if depPoint is None:
         logger.debug("%s %s %s", "REJECT, no departure point!", nodeID1, depPoint)
         return False, -1
 

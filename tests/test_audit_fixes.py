@@ -40,3 +40,12 @@ def test_seed_defaults_to_zero(monkeypatch):
     assert config.seed() == 0
     monkeypatch.setenv("DARKMAPPER_SEED", "7")
     assert config.seed() == 7
+
+
+def test_no_departure_point_is_not_a_unique_branch():
+    from darkmapper.mapping import junctions
+
+    result = junctions.checkUniqueBranch2(
+        SimpleNamespace(), parentPathID=0, nodeID1=0, depAngle=0.0, depPoint=None
+    )
+    assert result == (False, -1)

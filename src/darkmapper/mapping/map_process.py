@@ -531,7 +531,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
         # depPoint[2] is now inverted for forward angle
         parentPathID1 = 0
         parentPathID2 = 0
-        if depPoint1 != 0:
+        if depPoint1 is not None:
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -539,7 +539,7 @@ def checkForeBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique1 = False
             duplicatePathID1 = -1
 
-        if depPoint2 != 0:
+        if depPoint2 is not None:
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
@@ -785,7 +785,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
 
         parentPathID1 = 0
         parentPathID2 = 0
-        if depPoint1 != 0:
+        if depPoint1 is not None:
             isUnique1, duplicatePathID1 = mapHyp.checkUniqueBranch2(
                 parentPathID1, nodeID1, depPoint1[2], depPoint1
             )
@@ -793,7 +793,7 @@ def checkBackBranch2(hypSet, nodeID1, nodeID2, shootIDs, particleIDs):
             isUnique1 = False
             duplicatePathID1 = -1
 
-        if depPoint2 != 0:
+        if depPoint2 is not None:
             isUnique2, duplicatePathID2 = mapHyp.checkUniqueBranch2(
                 parentPathID2, nodeID2, depPoint2[2], depPoint2
             )
