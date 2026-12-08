@@ -177,8 +177,9 @@ class MedialSpline:
 
 
 class StableCurve:
-    """``StableCurve(posture)``: smoothing splines through the front 20 and back 19 poses in the
-    posture's principal frame, after a gauss(0, 1e-4) jitter seeded with 0."""
+    """``StableCurve(posture)``: smoothing splines through the front half and the back half of the
+    poses (the snake's 20 and 19) in the posture's principal frame, after a gauss(0, 1e-4)
+    jitter seeded with 0."""
 
     def __init__(self, posture: Sequence[Sequence[float]]) -> None:
         self.frame = horizontal_frame(posture, tip_first=True)
@@ -192,10 +193,12 @@ class StableCurve:
 
         def fit(lo: int, hi: int) -> scipy.interpolate.UnivariateSpline:
             sx, sy = zip(*sorted(zip(xs[lo:hi], ys[lo:hi], strict=True)), strict=True)
-            return scipy.interpolate.UnivariateSpline(sx, sy, s=2.5)
+            # a half with fewer than 4 poses (short arms) gets a lower degree
+            return scipy.interpolate.UnivariateSpline(sx, sy, k=min(3, len(sx) - 1), s=2.5)
 
-        self.fore = fit(0, 20)
-        self.back = fit(20, 39)
+        mid = (len(xs) + 1) // 2
+        self.fore = fit(0, mid)
+        self.back = fit(mid, len(xs))
 
     def plot(self) -> list[list[float]]:
         """Both splines sampled at 100 points each, extended 3 units past both tips

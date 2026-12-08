@@ -4,12 +4,12 @@ from math import acos, cos, fabs, pi, sin, sqrt
 from typing import Any, NamedTuple
 
 import numpy
-import pylab
 from numpy import array
 from scipy.spatial import KDTree
 
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError
+from darkmapper.viz import debug_plots
 
 from .constants import CONTIG_DIST, CURVE_HIGH_VAR, CURVE_LOW_VAR, DEP_DIST, DEP_THRESH
 from .functions import diffAngle, normalizeAngle
@@ -318,101 +318,48 @@ def getMultiDeparturePoint(
     # sum of closest points on front and back
     # select the one with minimal cost
 
-    if plotIter:
-        pylab.clf()
-        xP = []
-        yP = []
-        for p in points2_offset:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="b")
-
-        poseOrigin2 = Pose(initPose2)
-        points2_offset2 = []
-        for p in points2:
-            result = poseOrigin2.convertLocalOffsetToGlobal(p)
-            points2_offset2.append(result)
-
-        xP = []
-        yP = []
-        for p in points2_offset2:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="b", alpha=0.5)
-
-        if True:
-            xP = [pathPoints[max1][0]]
-            yP = [pathPoints[max1][1]]
-            pylab.scatter(xP, yP, color="b")
-
-            xP = [tipMatch1[0]]
-            yP = [tipMatch1[1]]
-            pylab.scatter(xP, yP, color="r")
-
-            xP = [points2_offset[frontDepI][0]]
-            yP = [points2_offset[frontDepI][1]]
-            pylab.scatter(xP, yP, color="g")
-
-            xP = [pathPoints[forePathIndex][0]]
-            yP = [pathPoints[forePathIndex][1]]
-            pylab.scatter(xP, yP, color="y")
-
-            xP = [points2_offset[newFrontDepI][0]]
-            yP = [points2_offset[newFrontDepI][1]]
-            pylab.scatter(xP, yP, color="m")
-
-        if True:
-            xP = [pathPoints[max2][0]]
-            yP = [pathPoints[max2][1]]
-            pylab.scatter(xP, yP, color="b")
-
-            xP = [tipMatch2[0]]
-            yP = [tipMatch2[1]]
-            pylab.scatter(xP, yP, color="r")
-
-            xP = [points2_offset[backDepI][0]]
-            yP = [points2_offset[backDepI][1]]
-            pylab.scatter(xP, yP, color="g")
-
-            xP = [pathPoints[backPathIndex][0]]
-            yP = [pathPoints[backPathIndex][1]]
-            pylab.scatter(xP, yP, color="y")
-
-            xP = [points2_offset[newBackDepI][0]]
-            yP = [points2_offset[newBackDepI][1]]
-            pylab.scatter(xP, yP, color="m")
-
-        xP = []
-        yP = []
-        for p in pathPoints:
-            xP.append(p[0])
-            yP.append(p[1])
-        if run_output.plots:
-            pylab.plot(xP, yP, color="r")
-
-            pylab.axis("equal")
-            # pylab.title("%d: %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, [%d,%d]
-            # [%d,%d]" % (nodeID, maxFront, maxBack, dist1, dist2, matchVar1, matchVar2,
-            # angle1, angle2, isExist1, isExist2, isInterior1, isInterior2))
-            pylab.title(
-                "%d %s: [%d,%d] [%d,%d] %1.2f %1.2f %1.2f %1.2f"
-                % (
-                    nodeID,
-                    repr(pathIDs),
-                    isExist1,
-                    isExist2,
-                    isInterior1,
-                    isInterior2,
-                    contigFrac,
-                    angDiff2,
-                    angle1,
-                    angle2,
-                )
-            )
-            pylab.savefig(
-                "multi_departure_%04u_%02u_%04u_%03u_%01u.png"
-                % (nodeID, hypID, pathPlotCount, spliceIndex, particleIndex)
-            )
+    if plotIter and run_output.plots:
+        title = "%d %s: [%d,%d] [%d,%d] %1.2f %1.2f %1.2f %1.2f" % (
+            nodeID,
+            repr(pathIDs),
+            isExist1,
+            isExist2,
+            isInterior1,
+            isInterior2,
+            contigFrac,
+            angDiff2,
+            angle1,
+            angle2,
+        )
+        fileName = "multi_departure_%04u_%02u_%04u_%03u_%01u.png" % (
+            nodeID,
+            hypID,
+            pathPlotCount,
+            spliceIndex,
+            particleIndex,
+        )
+        debug_plots.multi_departure(
+            points2,
+            initPose2,
+            points2_offset,
+            pathPoints,
+            [
+                pathPoints[max1],
+                tipMatch1,
+                points2_offset[frontDepI],
+                pathPoints[forePathIndex],
+                points2_offset[newFrontDepI],
+            ],
+            [
+                pathPoints[max2],
+                tipMatch2,
+                points2_offset[backDepI],
+                pathPoints[backPathIndex],
+                points2_offset[newBackDepI],
+            ],
+            title,
+            fileName,
+        )
 
     logger.debug(
         "%s",
@@ -459,6 +406,26 @@ def getMultiDeparturePoint(
     )
 
 
+def _angleBetween(vec1, vec2):
+    # angle between two unit vectors, the dot product clamped against rounding
+    val = vec1[0] * vec2[0] + vec1[1] * vec2[1]
+    return acos(max(-1.0, min(1.0, val)))
+
+
+def _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse):
+    # the path or its reverse, whichever has the smaller summed angle between tangent vectors
+    angleSum1 = 0.0
+    angleSum2 = 0.0
+    for vec1, vec2, vec2_R in zip(vecs1, vecs2, vecs2_R, strict=True):
+        angleSum1 += _angleBetween(vec1, vec2)
+        angleSum2 += _angleBetween(vec1, vec2_R)
+
+    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
+    if angleSum1 > angleSum2:
+        return pathPointsReverse
+    return pathPoints
+
+
 def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
     # read only: SplineFit keeps its points and does not change them
@@ -470,9 +437,6 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
     pathPoints = globalSpline.getUniformSamples()
     pathPointsReverse = globalSplineReverse.getUniformSamples()
-
-    angleSum1 = 0.0
-    angleSum2 = 0.0
 
     kdTree = KDTree(array([p[0:2] for p in globalPath]))
 
@@ -487,32 +451,7 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
     vecs2 = globalSpline.getUVectorSet(globalSpline.findUSet(points2))
     vecs2_R = globalSplineReverse.getUVectorSet(globalSplineReverse.findUSet(points2))
 
-    for pathVec1, pathVec2, pathVec2_R in zip(vecs1, vecs2, vecs2_R, strict=True):
-        val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
-        if val1 > 1.0:
-            val1 = 1.0
-        elif val1 < -1.0:
-            val1 = -1.0
-        ang1 = acos(val1)
-
-        val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
-        if val2 > 1.0:
-            val2 = 1.0
-        elif val2 < -1.0:
-            val2 = -1.0
-        ang2 = acos(val2)
-
-        angleSum1 += ang1
-        angleSum2 += ang2
-
-    # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
-    if angleSum1 > angleSum2:
-        orientedGlobalPath = pathPointsReverse
-    else:
-        orientedGlobalPath = pathPoints
-
-    return orientedGlobalPath
+    return _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse)
 
 
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
@@ -526,9 +465,6 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
 
     pathPoints = globalPath
     pathPointsReverse = globalPathReverse
-
-    angleSum1 = 0.0
-    angleSum2 = 0.0
 
     kdInput = []
     for j in range(0, len(globalPath)):
@@ -546,45 +482,22 @@ def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     queryPoints = array([p[0:2] for p in globalRefPath]).reshape(-1, 2)
     nearest = numpy.asarray(kdTree.query(queryPoints)[1])
     minDists_R, nearest_R = (numpy.asarray(v) for v in kdTree_R.query(queryPoints))
+    vecs1 = []
+    vecs2 = []
+    vecs2_R = []
     for i in range(0, len(globalRefPath)):
-        p_1 = globalRefPath[i]
-        p_2 = globalPath[nearest[i]]
-        minDist = minDists_R[i]
-        p_2_R = globalPathReverse[nearest_R[i]]
+        if minDists_R[i] < dist_thresh:
+            p_1 = globalRefPath[i]
+            p_2 = globalPath[nearest[i]]
+            p_2_R = globalPathReverse[nearest_R[i]]
+            vecs1.append([cos(p_1[2]), sin(p_1[2])])
+            vecs2.append([cos(p_2[2]), sin(p_2[2])])
+            vecs2_R.append([cos(p_2_R[2]), sin(p_2_R[2])])
 
-        if minDist < dist_thresh:
-            pathVec1 = [cos(p_1[2]), sin(p_1[2])]
-            pathVec2 = [cos(p_2[2]), sin(p_2[2])]
-            pathVec2_R = [cos(p_2_R[2]), sin(p_2_R[2])]
-
-            val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
-            if val1 > 1.0:
-                val1 = 1.0
-            elif val1 < -1.0:
-                val1 = -1.0
-            ang1 = acos(val1)
-
-            val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
-            if val2 > 1.0:
-                val2 = 1.0
-            elif val2 < -1.0:
-                val2 = -1.0
-            ang2 = acos(val2)
-
-            angleSum1 += ang1
-            angleSum2 += ang2
-
-    # select global path orientation based on which has the smallest angle between tangent vectors
-    logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
-    if angleSum1 > angleSum2:
-        orientedGlobalPath = pathPointsReverse
-    else:
-        orientedGlobalPath = pathPoints
-
-    return orientedGlobalPath
+    return _pickOrientation(vecs1, vecs2, vecs2_R, pathPoints, pathPointsReverse)
 
 
-def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
+def getCurveOverlap(curve1, curve2, overlapPlotCount=0):
 
     if len(curve1) == 0 or len(curve2) == 0:
         return 1e100
@@ -627,35 +540,8 @@ def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):
 
         cost = sum1 / len(support_pairs)
 
-    if plotIter:
-        pylab.clf()
-
-        xP = []
-        yP = []
-        for p in vecPoints1:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="r")
-
-        xP = []
-        yP = []
-        for p in vecPoints2:
-            xP.append(p[0])
-            yP.append(p[1])
-        if run_output.plots:
-            pylab.plot(xP, yP, color="b")
-
-            for pair in support_pairs:
-                p1 = pair[0]
-                p2 = pair[1]
-                xP = [p1[0], p2[0]]
-                yP = [p1[1], p2[1]]
-                pylab.plot(xP, yP)
-
-            pylab.xlim(-5, 10)
-            pylab.ylim(-8, 8)
-            pylab.title("cost = %f, count = %d" % (cost, len(support_pairs)))
-            pylab.savefig("overlapCost_%04u.png" % overlapPlotCount)
+    if run_output.plots:
+        debug_plots.curve_overlap(vecPoints1, vecPoints2, support_pairs, cost, overlapPlotCount)
 
     if len(support_pairs) == 0:
         return 1e100

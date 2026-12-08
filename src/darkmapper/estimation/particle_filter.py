@@ -5,7 +5,6 @@ from math import pi, sqrt
 from typing import Any, NamedTuple
 
 from darkmapper import config
-from darkmapper import output as run_output
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.mapping import gen_icp
 from darkmapper.mapping.constants import LANDMARK_THRESH
@@ -131,16 +130,16 @@ def displaceParticle(
 
     nodeID = nodeID3
 
-    medial0 = poseData.medialAxes[nodeID0]
-    medial2 = poseData.medialAxes[nodeID2]
-    medial3 = poseData.medialAxes[nodeID3]
+    medial0 = poseData.nodes[nodeID0].medialAxis
+    medial2 = poseData.nodes[nodeID2].medialAxis
+    medial3 = poseData.nodes[nodeID3].medialAxis
 
     medialSpline2 = SplineFit(medial2)
     medial2_vec = medialSpline2.getUniformSamples()
     medialSpline3 = SplineFit(medial3)
     medial3_vec = medialSpline3.getUniformSamples()
 
-    direction = poseData.travelDirs[nodeID]
+    direction = poseData.nodes[nodeID].travelDir
 
     currPose2 = estPose2
     currPose3 = estPose3
@@ -307,18 +306,12 @@ def displaceParticle(
             [u2, uMedialOrigin2, 0.0],
             orientedSplicePath,
             medial2,
-            plotIter=False,
-            n1=nodeID2,
-            n2=-1,
             arcLimit=0.01,
         )
         resultPose3, lastCost3, matchCount3, currAng3, currU3 = gen_icp.globalPathToNodeOverlapICP2(
             [u3, uMedialOrigin3, 0.0],
             orientedSplicePath,
             medial3,
-            plotIter=False,
-            n1=nodeID,
-            n2=-1,
             arcLimit=0.01,
         )
 
@@ -512,11 +505,7 @@ def multiParticleFitSplice(
         [u1, u2, angGuess],
         orientedPath,
         medialAxis0,
-        plotIter=False,
-        n1=nodeID0,
-        n2=-1,
         arcLimit=0.5,
-        origPose=initPose0,
     )
 
     u1 = initGuess1[0]
@@ -526,11 +515,7 @@ def multiParticleFitSplice(
         [u1, u2, angGuess],
         orientedPath,
         medialAxis1,
-        plotIter=False,
-        n1=nodeID1,
-        n2=-1,
         arcLimit=0.5,
-        origPose=initPose1,
     )
 
     resultArgs0 = getMultiDeparturePoint(
@@ -586,7 +571,6 @@ def multiParticleFitSplice(
         currSum = getCurveOverlap(
             currGlobalMedial0,
             prevGlobalMedial0,
-            plotIter=run_output.plots,
             overlapPlotCount=nodeID0,
         )
     else:

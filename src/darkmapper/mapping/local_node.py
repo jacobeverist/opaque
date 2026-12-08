@@ -59,7 +59,6 @@ class LocalNode:
         self.useBloom = useBloom
         self.useBend = useBend
         self.nodeID = nodeID
-        self.rootNode = body.root_node
         self.frontProbeError = []
         self.backProbeError = []
         self.dirty = False
@@ -191,7 +190,6 @@ class LocalNode:
         self.maps.plot_obstacles()
         state = {
             "nodeID": self.nodeID,
-            "rootNode": self.rootNode,
             "localPosture": self.localPosture,
             "correctedPosture": self.correctedPosture,
             "faceDir": self.faceDir,

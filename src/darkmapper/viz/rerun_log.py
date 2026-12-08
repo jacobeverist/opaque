@@ -116,32 +116,32 @@ class RerunLog:
     def _log_map(self, mapper: Any) -> None:
         bayes = mapper.mapAlgorithm
         pose_data = bayes.poseData
-        for hid, hyp in bayes.mapHyps.items():
-            h = f"map/h{hid}"
-            ids = sorted(hyp.nodePoses)
-            poses = np.array([hyp.nodePoses[k] for k in ids], float).reshape(-1, 3)
-            rr.log(f"{h}/nodes", rr.Points2D(poses[:, :2], labels=[str(k) for k in ids]))
-            paths = [np.asarray(p, float) for p in hyp.paths.values() if len(p)]
-            rr.log(f"{h}/paths", rr.LineStrips2D(paths))
-            particles = hyp.poseParticles["snapshots2"][0]
-            if particles:
-                pts = np.array([p.pose0[:2] for p in particles], float)
-                rr.log(f"{h}/particles", rr.Points2D(pts, radii=0.03))
-            for k in ids:
-                # hull and medial axis are in the node's GPAC frame; place them with the node pose
-                x, y, a = hyp.nodePoses[k]
-                c, s = np.cos(a), np.sin(a)
-                for name, pts in (
-                    ("hull", pose_data.aHulls.get(k)),
-                    ("medial", pose_data.medialAxes.get(k)),
-                ):
-                    if pts is None or not len(pts):
-                        continue
-                    p = np.asarray(pts, float)[:, :2]
-                    gx = x + c * p[:, 0] - s * p[:, 1]
-                    gy = y + s * p[:, 0] + c * p[:, 1]
-                    g = np.column_stack([gx, gy])
-                    rr.log(f"{h}/node{k}/{name}", rr.LineStrips2D([g]))
+        hyp = bayes.mapState
+        h = f"map/h{hyp.hypothesisID}"
+        ids = sorted(hyp.nodePoses)
+        poses = np.array([hyp.nodePoses[k] for k in ids], float).reshape(-1, 3)
+        rr.log(f"{h}/nodes", rr.Points2D(poses[:, :2], labels=[str(k) for k in ids]))
+        paths = [np.asarray(p, float) for p in hyp.paths.values() if len(p)]
+        rr.log(f"{h}/paths", rr.LineStrips2D(paths))
+        particles = hyp.poseParticles["snapshots2"][0]
+        if particles:
+            pts = np.array([p.pose0[:2] for p in particles], float)
+            rr.log(f"{h}/particles", rr.Points2D(pts, radii=0.03))
+        for k in ids:
+            # hull and medial axis are in the node's GPAC frame; place them with the node pose
+            x, y, a = hyp.nodePoses[k]
+            c, s = np.cos(a), np.sin(a)
+            for name, pts in (
+                ("hull", getattr(pose_data.nodes.get(k), "aHull", None)),
+                ("medial", getattr(pose_data.nodes.get(k), "medialAxis", None)),
+            ):
+                if pts is None or not len(pts):
+                    continue
+                p = np.asarray(pts, float)[:, :2]
+                gx = x + c * p[:, 0] - s * p[:, 1]
+                gy = y + s * p[:, 0] + c * p[:, 1]
+                g = np.column_stack([gx, gy])
+                rr.log(f"{h}/node{k}/{name}", rr.LineStrips2D([g]))
 
     def close(self) -> None:
         # the navigator ends the run right after its last node, before the next update

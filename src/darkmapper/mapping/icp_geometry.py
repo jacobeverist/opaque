@@ -282,6 +282,21 @@ def xy_arrays(points):
     )
 
 
+def closest_finder(points):
+    """A function b -> (index, distance) of the point of ``points`` closest to b, for many
+    queries against the same points: findClosestPointInA without its copy of the point, by
+    closest_index."""
+    xs, ys = xy_arrays(points)
+
+    def find(b):
+        i, dist = closest_index(xs, ys, b[0], b[1])
+        if i < 0:
+            raise DegenerateInputError(f"no closest point among {len(points)} points")
+        return i, dist
+
+    return find
+
+
 def computeEnclosingCircle(a_data):
 
     if len(a_data) == 0:

@@ -153,7 +153,7 @@ def run_analysis(settings, input_path=None, progress=print):
             pose = stabilized_root_pose(origin, current_posture)
             if not np.isfinite(pose).all(): raise ValueError('StableCurve returned a non-finite anchor. Shorten the episode or use a fixed/supplied anchor.')
         elif c['anchorMode']=='provided': pose = root_poses[ids[j]].tolist()
-        quads = [quad for _,quad in free_space_quads(row,c['rootJoint'],pose,c['linkLength'],c['linkWidth'])]
+        quads = [p.quad for p in free_space_quads(row,c['rootJoint'],pose,c['linkLength'],c['linkWidth'])]
         all_polys.extend(Polygon(quad) for quad in quads)
         frames.append(dict(sample=int(ids[j]),frame=float(t[ids[j]]),root=np.round(pose,6).tolist(),quads=np.round(quads,6).tolist()))
     progress('Accumulating sampled link footprints; unknown space remains unknown.')

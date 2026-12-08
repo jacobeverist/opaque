@@ -7,14 +7,13 @@ from math import sqrt
 
 from numpy import matrix
 
-from darkmapper import output as run_output
 from darkmapper.errors import NoSolutionError
 from darkmapper.mapping import gen_icp, icp_geometry
 from darkmapper.mapping.constants import CURVE_HIGH_VAR, CURVE_LOW_VAR
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
 from darkmapper.mapping.spline_fit import SplineFit
-from darkmapper.mapping.stable_curve import StableCurve
+from darkmapper.mapping.stable_curve import GlobalRandomStableCurve
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +29,10 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum1 = 1e100
     else:
-        medial2 = poseData.medialAxes[nodeID2]
+        medial2 = poseData.nodes[nodeID2].medialAxis
         resultSum1 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset1, supportLine)
 
-    if poseData.numLeafs[nodeID1] > 2 or poseData.numLeafs[nodeID2] > 2:
+    if poseData.nodes[nodeID1].numLeafs > 2 or poseData.nodes[nodeID2].numLeafs > 2:
         transform, overHist = makeMultiJunctionMedialOverlapConstraint(
             poseData,
             nodeID1,
@@ -60,7 +59,7 @@ def getInPlaceGuess(poseData, nodeID1, nodeID2, estPose1, estPose2, supportLine,
     if len(supportLine) == 0:
         resultSum3 = 1e100
     else:
-        medial2 = poseData.medialAxes[nodeID2]
+        medial2 = poseData.nodes[nodeID2].medialAxis
         resultSum3 = checkSupport(estPose1, medial2, nodeID1, nodeID2, offset3, supportLine)
 
     logger.debug("%s %s %s", "INPLACE sums:", resultSum1, resultSum3)
@@ -79,7 +78,7 @@ def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, dist
 
     # ESTIMATE TRAVEL WITH MEDIAL OVERLAP CONSTRAINT OF EVEN NUMBER POSE
     if nodeID2 >= 2:
-        if poseData.numLeafs[nodeID0] > 2 or poseData.numLeafs[nodeID2] > 2:
+        if poseData.nodes[nodeID0].numLeafs > 2 or poseData.nodes[nodeID2].numLeafs > 2:
             transform, hist1 = makeMultiJunctionMedialOverlapConstraint(
                 poseData, nodeID0, nodeID2, estPose0, estPose2, isMove=True, isForward=direction
             )
@@ -126,10 +125,10 @@ def getStepGuess(poseData, nodeID0, nodeID2, estPose0, estPose2, direction, dist
 
 def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
 
-    originPosture = poseData.correctedPostures[nodeID1]
-    newPosture = poseData.correctedPostures[nodeID2]
-    medial1 = poseData.medialLongPaths[nodeID1][0]
-    medial2 = poseData.medialLongPaths[nodeID2][0]
+    originPosture = poseData.nodes[nodeID1].correctedPosture
+    newPosture = poseData.nodes[nodeID2].correctedPosture
+    medial1 = poseData.nodes[nodeID1].medialLongPaths[0]
+    medial2 = poseData.nodes[nodeID2].medialLongPaths[0]
 
     # compute the new posture
     # 1. compute the GPAC pose
@@ -139,7 +138,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
     # node1 is the front poke node
     # nodes is the back poke node
 
-    originCurve = StableCurve(originPosture)
+    originCurve = GlobalRandomStableCurve(originPosture)
     originForePose, originBackPose = originCurve.getPoses()
 
     originForeProfile = Pose(originForePose)
@@ -153,7 +152,7 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
         originBackPosture.append(originBackProfile.convertGlobalPoseToLocal(originPosture[i]))
 
     localPosture = newPosture
-    localCurve = StableCurve(localPosture)
+    localCurve = GlobalRandomStableCurve(localPosture)
 
     localForePose, localBackPose = localCurve.getPoses()
 
@@ -168,14 +167,15 @@ def makeInPlaceConstraint(poseData, nodeID1, nodeID2):
         localBackPosture.append(localBackProfile.convertGlobalPoseToLocal(localPosture[i]))
 
     foreCost = 0.0
-    for j in range(0, 20):
+    mid = (len(originPosture) + 1) // 2
+    for j in range(0, mid):
         p1 = originForePosture[j]
         p2 = localForePosture[j]
 
         foreCost += sqrt((p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2)
 
     backCost = 0.0
-    for j in range(20, 39):
+    for j in range(mid, len(originPosture)):
         p1 = originBackPosture[j]
         p2 = localBackPosture[j]
 
@@ -270,12 +270,13 @@ def computeMedialError(nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=
                 # we store the untransformed point, but the transformed covariance of the A point
                 match_pairs.append([points2_offset[i], p_1, C2, C1])
 
+    find2 = icp_geometry.closest_finder(points2_offset)
     for i in range(len(points1)):
         p_1 = poly1[i]
 
         if icp_geometry.isInCircle(p_1, radius2, center2):
             # for every point of B, find it's closest neighbor in transformed A
-            p_2, i_2, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+            i_2, minDist = find2(p_1)
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -393,10 +394,10 @@ def makeMultiJunctionMedialOverlapConstraint(
 
     results = []
 
-    for k in range(len(poseData.medialLongPaths[nodeID1])):
-        medial1 = poseData.medialLongPaths[nodeID1][k]
-        for l in range(len(poseData.medialLongPaths[nodeID2])):
-            medial2 = poseData.medialLongPaths[nodeID2][l]
+    for k in range(len(poseData.nodes[nodeID1].medialLongPaths)):
+        medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+        for l in range(len(poseData.nodes[nodeID2].medialLongPaths)):
+            medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
 
             if isMove:
                 medialSpline1 = SplineFit(medial1)
@@ -435,11 +436,15 @@ def makeMultiJunctionMedialOverlapConstraint(
                 overlapMatch = []
                 angleSum1 = 0.0
                 angleSum2 = 0.0
+                find2 = icp_geometry.closest_finder(points2_offset)
+                find2R = icp_geometry.closest_finder(points2R_offset)
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+                    j, minDist = find2(p_1)
+                    p_2 = points2_offset[j]
                     if minDist < 0.5:
-                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
+                        j, minDist = find2R(p_2)
+                        p_2R = points2R_offset[j]
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -466,9 +471,9 @@ def makeMultiJunctionMedialOverlapConstraint(
                 if isForward:
                     moveDist = 0.3
 
-                    if len(poseData.frontProbeError[nodeID2]) > 0:
+                    if len(poseData.nodes[nodeID2].frontProbeError) > 0:
                         frontSum = 0.0
-                        frontProbeError = poseData.frontProbeError[nodeID2]
+                        frontProbeError = poseData.nodes[nodeID2].frontProbeError
                         for n in frontProbeError:
                             frontSum += n
                         foreAvg = frontSum / len(frontProbeError)
@@ -497,9 +502,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     [0.0, 0.0],
                     [0.0, 0.0],
                     inPlace=inPlace,
-                    plotIter=False,
-                    n1=(nodeID1, k),
-                    n2=(nodeID2, l),
                     uRange=uRange,
                 )
 
@@ -527,9 +529,11 @@ def makeMultiJunctionMedialOverlapConstraint(
                 matchCount = 0
                 overlapSum = 0.0
                 angleSum = 0.0
+                find1 = icp_geometry.closest_finder(points1)
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
+                    n, minDist = find1(p_2)
+                    p_1 = points1[n]
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))
@@ -546,8 +550,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                medial1 = poseData.medialLongPaths[nodeID1][k]
-                medial2 = poseData.medialLongPaths[nodeID2][l]
+                medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+                medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
                 medialError, matchCount = computeMedialError(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
@@ -607,11 +611,15 @@ def makeMultiJunctionMedialOverlapConstraint(
                 overlapMatch = []
                 angleSum1 = 0.0
                 angleSum2 = 0.0
+                find2 = icp_geometry.closest_finder(points2_offset)
+                find2R = icp_geometry.closest_finder(points2R_offset)
                 for i in range(0, len(points1)):
                     p_1 = points1[i]
-                    p_2, j, minDist = icp_geometry.findClosestPointInA(points2_offset, p_1)
+                    j, minDist = find2(p_1)
+                    p_2 = points2_offset[j]
                     if minDist < 0.5:
-                        p_2R, j, minDist = icp_geometry.findClosestPointInA(points2R_offset, p_2)
+                        j, minDist = find2R(p_2)
+                        p_2R = points2R_offset[j]
 
                         ang1 = abs(diffAngle(p_1[2], p_2[2]))
                         ang2 = abs(diffAngle(p_1[2], p_2R[2]))
@@ -669,9 +677,6 @@ def makeMultiJunctionMedialOverlapConstraint(
                     [0.0, 0.0],
                     [0.0, 0.0],
                     inPlace=inPlace,
-                    plotIter=False,
-                    n1=(nodeID1, k),
-                    n2=(nodeID2, l),
                     uRange=uRange,
                 )
 
@@ -699,9 +704,11 @@ def makeMultiJunctionMedialOverlapConstraint(
                 matchCount = 0
                 overlapSum = 0.0
                 angleSum = 0.0
+                find1 = icp_geometry.closest_finder(points1)
                 for m in range(0, len(points2_offset)):
                     p_2 = points2_offset[m]
-                    p_1, n, minDist = icp_geometry.findClosestPointInA(points1, p_2)
+                    n, minDist = find1(p_2)
+                    p_1 = points1[n]
 
                     if minDist < 0.1:
                         overlapMatch.append((m, n, minDist))
@@ -718,8 +725,8 @@ def makeMultiJunctionMedialOverlapConstraint(
                     angleSum /= matchCount
                     overlapSum /= matchCount
 
-                medial1 = poseData.medialLongPaths[nodeID1][k]
-                medial2 = poseData.medialLongPaths[nodeID2][l]
+                medial1 = poseData.nodes[nodeID1].medialLongPaths[k]
+                medial2 = poseData.nodes[nodeID2].medialLongPaths[l]
                 medialError, matchCount = computeMedialError(
                     nodeID1, nodeID2, offset, medial1, medial2, minMatchDist=0.5
                 )
@@ -778,8 +785,8 @@ def makeMedialOverlapConstraint(
     # print "recomputing hulls and medial axis"
     # compute the medial axis for each pose
 
-    medial1 = poseData.medialAxes[nodeID1]
-    medial2 = poseData.medialAxes[nodeID2]
+    medial1 = poseData.nodes[nodeID1].medialAxis
+    medial2 = poseData.nodes[nodeID2].medialAxis
 
     medialSpline1 = SplineFit(medial1)
     medialSpline2 = SplineFit(medial2)
@@ -797,9 +804,9 @@ def makeMedialOverlapConstraint(
 
     elif isMove:
         if isForward:
-            if len(poseData.frontProbeError[nodeID2]) > 0:
+            if len(poseData.nodes[nodeID2].frontProbeError) > 0:
                 frontSum = 0.0
-                frontProbeError = poseData.frontProbeError[nodeID2]
+                frontProbeError = poseData.nodes[nodeID2].frontProbeError
                 for n in frontProbeError:
                     frontSum += n
                 foreAvg = frontSum / len(frontProbeError)
@@ -812,9 +819,9 @@ def makeMedialOverlapConstraint(
                 u2 = medialSpline2.getUOfDist(originU2, distEst, distIter=0.001)
 
         else:
-            if len(poseData.backProbeError[nodeID2]) > 0:
+            if len(poseData.nodes[nodeID2].backProbeError) > 0:
                 backSum = 0.0
-                backProbeError = poseData.backProbeError[nodeID2]
+                backProbeError = poseData.nodes[nodeID2].backProbeError
                 for n in backProbeError:
                     backSum += n
                 backAvg = backSum / len(backProbeError)
@@ -858,7 +865,6 @@ def makeMedialOverlapConstraint(
         [0.0, 0.0],
         [0.0, 0.0],
         inPlace=inPlace,
-        plotIter=run_output.plots,
         n1=nodeID1,
         n2=nodeID2,
         uRange=uRange,

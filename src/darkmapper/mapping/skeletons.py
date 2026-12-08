@@ -9,11 +9,11 @@ from math import acos, cos, sin, sqrt
 from typing import Any
 
 import PIL.Image as Image
-import pylab
 
 from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError, InvariantError
 from darkmapper.geometry import graph
+from darkmapper.viz import debug_plots
 
 from . import icp_geometry
 from .constants import ALPHA_RADIUS
@@ -534,7 +534,7 @@ def _shoot_medial_point_soup(
     for nodeID in nodeSet:
         # global GPAC pose and alpha hull of the local spatial image
         estPose1 = copy(nodePoses[nodeID])
-        hull1 = poseData.aHulls[nodeID]
+        hull1 = poseData.nodes[nodeID].aHull
 
         m = hashlib.md5()
         m.update(repr(hull1).encode())
@@ -945,178 +945,6 @@ def _shoot_junction_points(
     return juncPoints, juncArmPoints, juncDesc
 
 
-def _shoot_plot(
-    medialLongPaths,
-    globalJunctionPose,
-    theoryMedialLongPaths,
-    vertices,
-    leafToLeafPaths,
-    juncDists,
-    juncAngSet,
-    hypothesisID,
-    pathID,
-    maxNodeID,
-    topCount,
-    color,
-    nodeSet,
-    nodePoses,
-    poseData,
-    localLandmarks,
-):
-    """Plot the long paths and the node hulls."""
-    pylab.clf()
-
-    for path in medialLongPaths:
-        xP = []
-        yP = []
-        for p in path:
-            xP.append(p[0])
-            yP.append(p[1])
-
-        pylab.plot(xP, yP)
-
-    if globalJunctionPose is not None:
-        for path in theoryMedialLongPaths:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, color="k")
-
-    if globalJunctionPose is not None:
-        pylab.scatter(
-            [
-                globalJunctionPose[0],
-            ],
-            [
-                globalJunctionPose[1],
-            ],
-            color="k",
-        )
-
-    xP = []
-    yP = []
-    for p in vertices:
-        xP.append(p[0])
-        yP.append(p[1])
-    pylab.plot(xP, yP, color="r")
-
-    sizes = []
-    for path in leafToLeafPaths:
-        sizes.append(len(path))
-
-    bufStr1 = ""
-    for dist in juncDists:
-        if dist is not None:
-            bufStr1 += f"{dist:1.2f} "
-
-    bufStr2 = ""
-    for juncAngs in juncAngSet:
-        for angs in juncAngs:
-            if angs is not None:
-                bufStr2 += f"{angs[0]:1.2f} {angs[1]:1.2f} "
-
-    if run_output.plots:
-        pylab.axis("equal")
-        pylab.title("Path %d %d %s %s %s" % (hypothesisID, pathID, sizes, bufStr1, bufStr2))
-        pylab.savefig("medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
-        logger.debug(
-            "%s", "saving medialOut2_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount)
-        )
-
-    # 1) plot the pose of local splines and postures
-    # 2) plot the alpha shape of the union of pose alpha shapes and medial axis tree
-    # 3) plot the alpha shape of the union of pose alpha shapes and the long medial axis
-    # 4) plot the trimmed path
-
-    pylab.clf()
-
-    xP = []
-    yP = []
-
-    for path in medialLongPaths:
-        xP = []
-        yP = []
-        for p in path:
-            xP.append(p[0])
-            yP.append(p[1])
-
-        pylab.plot(xP, yP, color=color, linewidth=4)
-
-    if globalJunctionPose is not None:
-        for path in theoryMedialLongPaths:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, color="k")
-
-    logger.debug("%s %s %s %s", "drawing pathID", pathID, "for nodes:", nodeSet)
-    for nodeID in nodeSet:
-        xP = []
-        yP = []
-
-        estPose1 = nodePoses[nodeID]
-
-        if poseData.isBowties[nodeID]:
-            hull1 = poseData.aHulls[nodeID]
-        else:
-            hull1 = poseData.aHulls[nodeID]
-
-        # set the origin of pose 1
-        poseOrigin = Pose(estPose1)
-
-        points = []
-        for p in hull1:
-            p1 = poseOrigin.convertLocalToGlobal(p)
-            points.append(p1)
-
-        for p in points:
-            xP.append(p[0])
-            yP.append(p[1])
-
-        pylab.plot(xP, yP, color=color)
-
-    xP = []
-    yP = []
-    for p in vertices:
-        xP.append(p[0])
-        yP.append(p[1])
-
-    pylab.plot(xP, yP, "--", color=color, linewidth=4)
-
-    xP = []
-    yP = []
-    for point_L, _pThresh, _pName in localLandmarks:
-        xP.append(point_L[0])
-        yP.append(point_L[1])
-
-    pylab.scatter(xP, yP, zorder=9, color="k")
-
-    if globalJunctionPose is not None:
-        pylab.scatter(
-            [
-                globalJunctionPose[0],
-            ],
-            [
-                globalJunctionPose[1],
-            ],
-            color="m",
-            zorder=10,
-        )
-
-    logger.debug("%s %s", "pathAndHull:", topCount)
-
-    if run_output.plots:
-        pylab.axis("equal")
-        pylab.title("Path %d %d %d" % (hypothesisID, pathID, maxNodeID))
-        pylab.savefig("pathAndHull_%02u_%03u_%04u.png" % (hypothesisID, maxNodeID, topCount))
-
-
 def _shoot_smooth_paths(
     medialLongPaths,
 ):
@@ -1141,7 +969,6 @@ def computeShootSkeleton(
     hypothesisID,
     color,
     topCount,
-    plotIter=False,
 ):
 
     logger.debug(
@@ -1265,8 +1092,8 @@ def computeShootSkeleton(
     leaf2LeafPathJunctions["juncDesc"] = juncDesc
 
     maxNodeID = max(nodeSet)
-    if plotIter:
-        _shoot_plot(
+    if run_output.plots:
+        debug_plots.shoot(
             medialLongPaths,
             globalJunctionPose,
             theoryMedialLongPaths,

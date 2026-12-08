@@ -47,7 +47,7 @@ def getNodeLandmark(nodeID, poseData):
     BLOOM_THRESH = 0.3
 
     targetNodeLandmark_N = None
-    spatialFeature = poseData.spatialFeatures[nodeID][0]
+    spatialFeature = poseData.nodes[nodeID].spatialFeatures[0]
 
     if spatialFeature["bloomPoint"] is not None:
         landmarkPoint_N = spatialFeature["bloomPoint"]

@@ -645,17 +645,3 @@ class SplineFit:
             uVal = 0.0
 
         return minVal, uVal, self.densePoints[min_i]
-
-    def findMinDistancePoint(self, points, pos):
-
-        # compute distances of each point to pos
-        minVal = 10e9
-        min_i = 0
-        for i in range(0, len(points)):
-            p = points[i]
-            dist = sqrt((p[0] - pos[0]) ** 2 + (p[1] - pos[1]) ** 2)
-            if dist < minVal:
-                min_i = i
-                minVal = dist
-
-        return minVal, min_i

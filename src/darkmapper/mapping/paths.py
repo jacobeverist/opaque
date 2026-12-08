@@ -5,8 +5,6 @@ from copy import copy, deepcopy
 from itertools import count
 from math import floor, sqrt
 
-import pylab
-
 from darkmapper import output as run_output
 from darkmapper.mapping.branch_points import getInitSkeletonBranchPoint
 from darkmapper.mapping.constants import BEND_THRESH
@@ -19,11 +17,11 @@ from darkmapper.mapping.skeleton_paths import (
 )
 from darkmapper.mapping.skeletons import computeShootSkeleton
 from darkmapper.mapping.spline_fit import SplineFit
+from darkmapper.viz import debug_plots
 
 logger = logging.getLogger(__name__)
 
-# path term IDs: unique across map hypotheses (MapUser.pathTermVisited marks a term in every
-# hypothesis by ID) and the same from run to run; generatePaths runs in the main process only
+# path term IDs: the same from run to run; generatePaths runs in the main process only
 _TERM_IDS = count()
 
 
@@ -61,7 +59,6 @@ def generatePaths(mapState):
             mapState.hypothesisID,
             mapState.colors[pathID],
             mapState.topCount,
-            plotIter=run_output.plots,
         )
 
         mapState.localLeaf2LeafPathJunctions[pathID] = localResults[0]
@@ -165,7 +162,7 @@ def generatePaths(mapState):
         mapState.rootPoint = rootPath[len(rootPath) - 1]
 
     # don't care about return values, are stored as object member variable
-    computeAllSplices2(mapState, plotIter=run_output.plots)
+    computeAllSplices2(mapState)
 
     mapState.controlCurves = {}
     for pathID in pathIDs:
@@ -197,7 +194,7 @@ def generatePaths(mapState):
     mapState.isChanged = False
 
 
-def computeAllSplices2(mapState, plotIter=False):
+def computeAllSplices2(mapState):
     """
     1) get all terminals of each skeleton
     2) eliminate terminals that are "subsumed" by other shoots
@@ -478,40 +475,8 @@ def computeAllSplices2(mapState, plotIter=False):
 
         finalResults.append(sPath)
 
-    if plotIter:
-        logger.debug("plotting splicedPath2")
-        pylab.clf()
-
-        xP = []
-        yP = []
-        for term in termList:
-            xP.append(term[0])
-            yP.append(term[1])
-
-        pylab.scatter(xP, yP, color="g", linewidth=1, zorder=11, alpha=0.9)
-
-        for sPath in finalResults:
-            path = sPath["skelPath"]
-
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-            pylab.plot(xP, yP, color="b", zorder=2)
-
-        logger.debug(
-            "%s",
-            "saving splicedPath_%04u_%04u_%04u.png"
-            % (mapState.hypothesisID, mapState.poseData.numNodes, mapState.spliceCount),
-        )
-        if run_output.plots:
-            pylab.title(f"Spliced Paths, pathIDs = {mapState.getPathIDs()}")
-            pylab.savefig(
-                "newSplicedPath_%04u_%04u_%04u.png"
-                % (mapState.hypothesisID, mapState.poseData.numNodes, mapState.spliceCount)
-            )
-        mapState.spliceCount += 1
+    if run_output.plots:
+        debug_plots.spliced_paths(mapState, termList, finalResults)
 
     mapState.allSplices2 = finalResults
 
@@ -539,7 +504,7 @@ def updateLandmarks(mapState):
             nodePose_L = mapState.pathClasses[pathID]["localNodePoses"][nodeID]
             poseFrame_L = Pose(nodePose_L)
 
-            spatialFeature = mapState.poseData.spatialFeatures[nodeID][0]
+            spatialFeature = mapState.poseData.nodes[nodeID].spatialFeatures[0]
 
             landmarkPoint_N = None
             landmarkPoint_L = None
@@ -863,7 +828,7 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
     newPathID = mapState.shootIDs
 
     # posture curve of local spatial map
-    medial0_L = mapState.poseData.medialAxes[branchNodeID]
+    medial0_L = mapState.poseData.nodes[branchNodeID].medialAxis
 
     # medial axis converted to global coordinates from local posture coordinates
     nodeFrame = Pose(nodePose_G)
@@ -891,9 +856,6 @@ def addPath(mapState, branchNodeID, localDivergencePose_R):
             mapState.localTerms,
             mapState.localSkeletons,
             globalControlPoses_G,
-            plotIter=False,
-            hypothesisID=mapState.hypothesisID,
-            nodeID=branchNodeID,
         )
     )
 

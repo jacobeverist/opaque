@@ -14,7 +14,7 @@ from darkmapper.mapping.origins import selectCommonOrigin, selectLocalCommonOrig
 from darkmapper.mapping.skeleton_paths import ensureEnoughPoints
 from darkmapper.mapping.splices import getCurveOverlap, orientPath, orientPathLean
 from darkmapper.mapping.spline_fit import SplineFit
-from darkmapper.mapping.stable_curve import StableCurve
+from darkmapper.mapping.stable_curve import GlobalRandomStableCurve
 
 # coordinates on a 1 cm grid, so that repeated and collinear points are common
 coord = st.integers(-300, 300).map(lambda v: v / 100.0)
@@ -71,7 +71,7 @@ posture = st.lists(
 @given(p=posture)
 def test_stable_curve(p):
     try:
-        curve = StableCurve(p)
+        curve = GlobalRandomStableCurve(p)
         poses = curve.getPoses()
     except DegenerateInputError:
         return

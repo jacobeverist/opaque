@@ -12,10 +12,21 @@ from __future__ import annotations
 
 from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 Pose = list[float]
 Quad = list[list[float]]
+
+
+class Piece(NamedTuple):
+    """One occupied rectangle of a body's footprint. ``part`` names the body part and ``item`` the
+    piece within it: the snake has ``("segment", i)`` for segment i (-1 to n-2); the arm has
+    ``("base", 0)`` and ``("front", j)``, ``("back", j)`` for link j of each arm. The mapper
+    reads only ``quad``."""
+
+    part: str
+    item: int
+    quad: Quad
 
 
 @dataclass
@@ -27,7 +38,8 @@ class Observation:
     travel_dir: bool
     est_pose: Pose  # estimated global root pose
     posture: list[Pose]  # body poses
-    footprints: list[tuple[list, list]] = field(default_factory=list)  # (all, face subset)
+    # (all pieces, the face's subset)
+    footprints: list[tuple[list[Piece], list[Piece]]] = field(default_factory=list)
     contacts: list[tuple[float, float, float]] = field(default_factory=list)  # tip (angle, x, y)
     # raw odometry root pose. With it the mapper places the stop by odometry (no step or
     # in-place guesses); None without odometry
@@ -47,21 +59,22 @@ class MoveResult:
 
 @runtime_checkable
 class Body(Protocol):
-    root_node: int  # recorded in the node state; the snake's insertion joint
     seg_length: float  # footprint and obstacle sizes
     seg_width: float
     map_size: float  # half width of a node's local map (m)
     odom_noise: float  # odometry noise, standard deviation per unit of displacement
 
     def est_root_pose(self) -> Pose:
-        """Estimated global pose of the root."""
+        """Estimated global pose of the root, the origin of the node frame: the snake's joint 19
+        (the insertion joint), the arm robot's base centre (its yaw is the base's plus pi, so the
+        front is at -x as for the snake)."""
         ...
 
     def posture(self, origin: Pose) -> list[Pose]:
         """Body poses in the node frame with the root at ``origin``."""
         ...
 
-    def footprint(self, origin: Pose, direction: bool | None = None) -> list[tuple[int, Quad]]:
+    def footprint(self, origin: Pose, direction: bool | None = None) -> list[Piece]:
         """Occupied rectangles in the node frame; ``direction`` True or False keeps the front
         or back sweep subset, None all of them."""
         ...

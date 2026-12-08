@@ -8,9 +8,12 @@ container, which belongs to the caller.
 """
 
 from copy import copy, deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from .local_node import computeHullAxis
 
 
 class FrozenError(TypeError):
@@ -70,6 +73,64 @@ def freeze(value: Any) -> Any:
     return value
 
 
+@dataclass(frozen=True)
+class NodeData:
+    """What the mapper reads of one node: its hull and medial axis (GPAC frame), posture, probe
+    errors and features. A record is never changed after it is made; a node's data is replaced by
+    a new record. ``nodeData(node, frozen=True)`` makes the entries read-only (``freeze``)."""
+
+    aHull: Any
+    medialAxis: Any
+    numLeafs: int
+    faceDir: bool
+    isBowtie: bool
+    medialLongPaths: Any
+    correctedPosture: Any
+    isFeatureless: bool
+    frontProbeError: Any
+    backProbeError: Any
+    travelDir: Any
+    spatialFeatures: Any
+
+
+# NodeData field -> its key in the saved state files
+SAVED_NAMES = {
+    "medialAxis": "medialAxes",
+    "aHull": "aHulls",
+    "isBowtie": "isBowties",
+    "faceDir": "faceDirs",
+    "medialLongPaths": "medialLongPaths",
+    "numLeafs": "numLeafs",
+    "correctedPosture": "correctedPostures",
+    "isFeatureless": "isNodeFeatureless",
+    "frontProbeError": "frontProbeError",
+    "backProbeError": "backProbeError",
+    "travelDir": "travelDirs",
+    "spatialFeatures": "spatialFeatures",
+}
+
+
+def nodeData(node, frozen: bool = False) -> NodeData:
+    """The record of a LocalNode. With ``frozen`` the entries are frozen copies, for data shared
+    by every snapshot; without, they are the node's own objects."""
+    hull, medial = computeHullAxis(node.nodeID, node, tailCutOff=False)
+    f = freeze if frozen else (lambda v: v)
+    return NodeData(
+        aHull=f(hull),
+        medialAxis=f(medial),
+        numLeafs=node.getNumLeafs(),
+        faceDir=node.faceDir,
+        isBowtie=node.isBowtie,
+        medialLongPaths=f(node.medialLongPaths),
+        correctedPosture=f(node.getStableGPACPosture()),
+        isFeatureless=node.getIsFeatureless(),
+        frontProbeError=f(node.frontProbeError),
+        backProbeError=f(node.backProbeError),
+        travelDir=node.travelDir,
+        spatialFeatures=f(node.spatialFeatures),
+    )
+
+
 class PoseData:
     def __init__(self):
 
@@ -77,21 +138,11 @@ class PoseData:
         # node IDs of each stop, in sweep order; the first is the stop's anchor
         self.stops: list[list[int]] = []
 
-        self.medialAxes = {}
-        self.aHulls = {}
-        self.isBowties = {}
-        self.faceDirs = {}
-        self.travelDirs = {}
-        self.medialLongPaths = {}
-        self.numLeafs = {}
-        self.correctedPostures = {}
-        self.isNodeFeatureless = {}
-        self.frontProbeError = {}
-        self.backProbeError = {}
-        self.spatialFeatures = {}
+        self.nodes: dict[int, NodeData] = {}
         # stops placed by odometry: per forward node, its odometry displacement from the previous
-        # forward node in that node's GPAC frame (None for the first). A node in it marks the
-        # stop as placed by odometry; empty for the snake
+        # forward node in that node's GPAC frame (None for the first). Only some nodes have an
+        # entry and a node in it marks the stop as placed by odometry, so it is not a NodeData
+        # field; empty for the snake
         self.odomDeltas = {}
         self.odomNoise = 0.0
 

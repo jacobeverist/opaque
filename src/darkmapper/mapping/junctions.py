@@ -4,8 +4,6 @@ import logging
 from copy import deepcopy
 from math import fabs, sqrt
 
-import pylab
-
 from darkmapper import output as run_output
 from darkmapper.errors import NoSolutionError
 from darkmapper.mapping.branches import batchJointBranch
@@ -16,6 +14,7 @@ from darkmapper.mapping.paths import addPath
 from darkmapper.mapping.pool import JobFailed
 from darkmapper.mapping.skeleton_paths import computeGlobalControlPoses, getSkeletonPath
 from darkmapper.mapping.spline_fit import SplineFit
+from darkmapper.viz import debug_plots
 
 logger = logging.getLogger(__name__)
 
@@ -249,57 +248,8 @@ def batchPrecomputeBranches(mapState, jointComboControlSets):
 
         mapState.jointBranchEvaluations[arcTuple] = branchResult
 
-    if True:
-        parentPathIDs = mapState.getParentHash()
-
-        if run_output.plots:
-            pylab.clf()
-
-            for arcTuple, branchResult in mapState.jointBranchEvaluations.items():
-                controlPoses_L = branchResult["controlSet"]
-                controlPoses_G = computeGlobalControlPoses(controlPoses_L, parentPathIDs)
-
-                branchPoses_L = branchResult["branchPoses_L"]
-
-                allSplices = []
-                splices_G = branchResult["splices_G"]
-                allSplices = splices_G
-
-                for path in allSplices:
-                    xP = []
-                    yP = []
-                    for p in path:
-                        xP.append(p[0])
-                        yP.append(p[1])
-
-                    pylab.plot(xP, yP, color="k", zorder=9, alpha=0.10)
-
-                xC = []
-                yC = []
-                xB = []
-                yB = []
-                for pathID in branchPathIDs:
-                    controlPose_G = controlPoses_G[pathID]
-                    currFrame = Pose(controlPose_G)
-
-                    xC.append(controlPose_G[0])
-                    yC.append(controlPose_G[1])
-
-                    branchPose_L = branchPoses_L[pathID]
-                    branchPose_G = currFrame.convertLocalOffsetToGlobal(branchPose_L)
-
-                    xB.append(branchPose_G[0])
-                    yB.append(branchPose_G[1])
-
-                pylab.scatter(xB, yB, color="y", zorder=8)
-                pylab.scatter(xC, yC, color="k", zorder=8)
-
-            pylab.title("nodeID: %d hyp: %d" % (len(mapState.nodePoses), mapState.hypothesisID))
-            pylab.savefig(
-                "all_branch_plot_%04u_%02u_%04u.png"
-                % (len(mapState.nodePoses), mapState.hypothesisID, mapState.tempCount)
-            )
-        mapState.tempCount += 1
+    if run_output.plots:
+        debug_plots.all_branch_plot(mapState, branchPathIDs)
 
 
 def checkUniqueBranch2(mapState, parentPathID, nodeID1, depAngle, depPoint):

@@ -78,7 +78,7 @@ def global_maps(runs: Path) -> None:
         snap = sorted((runs / robot).glob("map_*.obj"))[-1]
         with open(snap, "rb") as f:
             mapper = pickle.load(f)
-        hyp = next(iter(mapper.mapHyps.values()))  # one hypothesis in these runs
+        hyp = mapper.mapState
         ids = sorted(hyp.nodePoses)
         gnd0 = _se2(np.asarray(hyp.gndPoses[0]))
         to_map = _se2(np.asarray(hyp.nodePoses[0])) @ np.linalg.inv(gnd0)
@@ -88,7 +88,7 @@ def global_maps(runs: Path) -> None:
             ax.plot(g[:, 0], g[:, 1], color="0.5", lw=2)
         mapped = []
         for k in ids:
-            hull = mapper.poseData.aHulls.get(k)
+            hull = getattr(mapper.poseData.nodes.get(k), "aHull", None)
             if hull is None or not len(hull):
                 continue
             p = np.asarray(hull, float)[:, :2]
