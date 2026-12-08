@@ -1,5 +1,6 @@
 import logging
 import random
+from collections import OrderedDict
 from copy import copy
 from math import ceil, cos, floor, sin, sqrt
 from random import gauss
@@ -17,9 +18,21 @@ from .functions import diffAngle
 
 logger = logging.getLogger(__name__)
 
+# The state of each fit by input: a fit seeds random with 0, so equal inputs give equal
+# fits. Instances of one input share their state, so precompute and getUniformSamples
+# run once per input. ponytail: LRU of 256 per process, raise it if misses show.
+_FITS: OrderedDict = OrderedDict()
+_FITS_MAX = 256
+
 
 class SplineFit:
     def __init__(self, points, smooth=0.1, kp=5):
+        key = (tuple(map(tuple, points)), smooth, kp)
+        state = _FITS.get(key)
+        if state is not None:
+            _FITS.move_to_end(key)
+            self.__dict__ = state
+            return
 
         rState = random.getstate()
 
@@ -107,8 +120,13 @@ class SplineFit:
         self.distPoints = []
         self.denseAngles = []
         self.denseTree: Any = None
+        self.samples = {}
 
         random.setstate(rState)
+
+        _FITS[key] = self.__dict__
+        if len(_FITS) > _FITS_MAX:
+            _FITS.popitem(last=False)
 
     def findU(self, point):
 
@@ -117,6 +135,10 @@ class SplineFit:
         return uVal
 
     def getUniformSamples(self, spacing=0.04, numSamples=20, interpAngle=False):
+
+        cached = self.samples.get((spacing, interpAngle))
+        if cached is not None:
+            return [list(p) for p in cached]
 
         if len(self.distPoints) == 0:
             self.precompute()
@@ -133,6 +155,7 @@ class SplineFit:
         sample_points = self.makePosesUniform(
             sample_points, max_spacing=spacing, interpAngle=interpAngle
         )
+        self.samples[(spacing, interpAngle)] = [list(p) for p in sample_points]
         return sample_points
 
     def makePosesUniform(self, points, max_spacing=0.04, interpAngle=False):
