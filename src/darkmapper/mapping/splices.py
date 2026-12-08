@@ -472,8 +472,8 @@ def getMultiDeparturePoint(
 
 def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 
-    globalPathReverse = deepcopy(globalPath)
-    globalPathReverse.reverse()
+    # read only: SplineFit keeps its points and does not change them
+    globalPathReverse = globalPath[::-1]
 
     refSpline1 = SplineFit(globalRefPath, smooth=0.1)
     globalSpline = SplineFit(globalPath, smooth=0.1)
@@ -482,50 +482,39 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
     pathPoints = globalSpline.getUniformSamples()
     pathPointsReverse = globalSplineReverse.getUniformSamples()
 
-    overlapMatch = []
     angleSum1 = 0.0
     angleSum2 = 0.0
 
-    kdInput = []
-    for j in range(0, len(globalPath)):
-        p_2 = globalPath[j]
-        kdInput.append(p_2[0:2])
-    kdTree = KDTree(array(kdInput))
+    kdTree = KDTree(array([p[0:2] for p in globalPath]))
 
-    for i in range(0, len(globalRefPath)):
-        p_1 = globalRefPath[i]
+    # the closest path point of each reference point, and the u and tangent of each matched pair,
+    # in one batch per spline: per point the same searches and arithmetic
+    queryPoints = array([p[0:2] for p in globalRefPath], dtype=float).reshape(-1, 2)
+    minDists, nearest = (numpy.asarray(v) for v in kdTree.query(queryPoints))
+    matched = [i for i in range(len(globalRefPath)) if minDists[i] < dist_thresh]
+    points1 = [globalRefPath[i] for i in matched]
+    points2 = [globalPath[nearest[i]] for i in matched]
+    vecs1 = refSpline1.getUVectorSet(refSpline1.findUSet(points1))
+    vecs2 = globalSpline.getUVectorSet(globalSpline.findUSet(points2))
+    vecs2_R = globalSplineReverse.getUVectorSet(globalSplineReverse.findUSet(points2))
 
-        queryPoint = p_1[0:2]
-        minDist, j = kdTree.query(array(queryPoint))
-        p_2 = globalPath[j]
+    for pathVec1, pathVec2, pathVec2_R in zip(vecs1, vecs2, vecs2_R, strict=True):
+        val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
+        if val1 > 1.0:
+            val1 = 1.0
+        elif val1 < -1.0:
+            val1 = -1.0
+        ang1 = acos(val1)
 
-        if minDist < dist_thresh:
-            overlapMatch.append((i, j, minDist))
+        val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
+        if val2 > 1.0:
+            val2 = 1.0
+        elif val2 < -1.0:
+            val2 = -1.0
+        ang2 = acos(val2)
 
-            pathU1 = refSpline1.findU(p_1)
-            pathU2 = globalSpline.findU(p_2)
-            pathU2_R = globalSplineReverse.findU(p_2)
-
-            pathVec1 = refSpline1.getUVector(pathU1)
-            pathVec2 = globalSpline.getUVector(pathU2)
-            pathVec2_R = globalSplineReverse.getUVector(pathU2_R)
-
-            val1 = pathVec1[0] * pathVec2[0] + pathVec1[1] * pathVec2[1]
-            if val1 > 1.0:
-                val1 = 1.0
-            elif val1 < -1.0:
-                val1 = -1.0
-            ang1 = acos(val1)
-
-            val2 = pathVec1[0] * pathVec2_R[0] + pathVec1[1] * pathVec2_R[1]
-            if val2 > 1.0:
-                val2 = 1.0
-            elif val2 < -1.0:
-                val2 = -1.0
-            ang2 = acos(val2)
-
-            angleSum1 += ang1
-            angleSum2 += ang2
+        angleSum1 += ang1
+        angleSum2 += ang2
 
     # select global path orientation based on which has the smallest angle between tangent vectors
     logger.debug("%s %s %s %s", "angleSum1 =", angleSum1, "angleSum2 =", angleSum2)
@@ -540,12 +529,8 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     # orientation detection without SplineFit object
 
-    globalPathReverse = deepcopy(globalPath)
-    globalPathReverse.reverse()
-
-    for p in globalPathReverse:
-        currAng = p[2]
-        p[2] = normalizeAngle(currAng + pi)
+    # new point lists: the path points are flat [x, y, angle]
+    globalPathReverse = [[*p[:2], normalizeAngle(p[2] + pi), *p[3:]] for p in reversed(globalPath)]
 
     pathPoints = globalPath
     pathPointsReverse = globalPathReverse
