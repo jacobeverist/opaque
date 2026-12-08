@@ -8,6 +8,7 @@ from math import sqrt
 from numpy import matrix
 
 from darkmapper import output as run_output
+from darkmapper.errors import NoSolutionError
 from darkmapper.mapping import gen_icp, icp_geometry
 from darkmapper.mapping.functions import diffAngle
 from darkmapper.mapping.legacy_pose import Pose
@@ -853,7 +854,7 @@ def makeMedialOverlapConstraint(
         u2 = medialSpline2.findU(points2[i_2])
 
         if u2 > 0.9 or u2 < 0.1:
-            raise RuntimeError("makeMedialOverlapConstraint: u2 > 0.9 or u2 < 0.1")
+            raise NoSolutionError("makeMedialOverlapConstraint: u2 > 0.9 or u2 < 0.1")
 
     u1 = originU1
     angGuess = 0.0

@@ -675,7 +675,7 @@ def findClosestPointInA(a_trans, b):
     if minPoint is not None:
         return minPoint, min_i, minDist
     else:
-        raise RuntimeError("findClosestPointInA: not (minPoint is not None)")
+        raise DegenerateInputError("findClosestPointInA: not (minPoint is not None)")
 
 
 def getCurveOverlap(curve1, curve2, plotIter=False, overlapPlotCount=0):

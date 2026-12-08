@@ -339,7 +339,7 @@ def computeAllSplices2(mapState, plotIter=False):
                         dataVal["minDist"] = None
                         mapState.pathTermsData[next(_TERM_IDS)] = dataVal
 
-                except Exception:
+                except KeyError:
                     # no other matches, create new one
                     dataVal = {}
                     dataVal["frameID"] = pathID
@@ -733,98 +733,92 @@ def delPath(mapState, pathID, mergeTargetID):
     partSetControlPoses_G = []
 
     logger.debug("%s %s %s %s", "deleting path", pathID, "merging to path", mergeTargetID)
-    try:
-        del mapState.pathClasses[pathID]
-        del mapState.localLeaf2LeafPathJunctions[pathID]
+    del mapState.pathClasses[pathID]
+    del mapState.localLeaf2LeafPathJunctions[pathID]
 
-        for part in particleDist2:
-            partControlPoses = part.getControlPoses()
-            partControlPoses_G = computeGlobalControlPoses(partControlPoses, parentPathIDs)
+    for part in particleDist2:
+        partControlPoses = part.getControlPoses()
+        partControlPoses_G = computeGlobalControlPoses(partControlPoses, parentPathIDs)
 
-            partSetControlPoses_G.append(partControlPoses_G)
+        partSetControlPoses_G.append(partControlPoses_G)
 
-            del part.junctionData[pathID]
+        del part.junctionData[pathID]
 
-            branchTupleIndex = part.maxLikelihoodBranch
+        branchTupleIndex = part.maxLikelihoodBranch
 
-            newTupleIndex = []
-            for k in range(len(branchPathIDs)):
-                indexID = branchPathIDs[k]
-                if indexID != pathID:
-                    newTupleIndex.append(branchTupleIndex[k])
+        newTupleIndex = []
+        for k in range(len(branchPathIDs)):
+            indexID = branchPathIDs[k]
+            if indexID != pathID:
+                newTupleIndex.append(branchTupleIndex[k])
 
-            newTupleIndex = tuple(newTupleIndex)
+        newTupleIndex = tuple(newTupleIndex)
 
-            if len(newTupleIndex) > 0:
-                part.maxLikelihoodBranch = newTupleIndex
-            else:
-                part.maxLikelihoodBranch = None
+        if len(newTupleIndex) > 0:
+            part.maxLikelihoodBranch = newTupleIndex
+        else:
+            part.maxLikelihoodBranch = None
 
-            logger.debug("%s %s %s", "oldTuple, newTuple:", branchTupleIndex, newTupleIndex)
+        logger.debug("%s %s %s", "oldTuple, newTuple:", branchTupleIndex, newTupleIndex)
 
-        for childPathID, pathClass in mapState.pathClasses.items():
-            if pathClass["parentID"] == pathID:
-                # mapState.pathClasses[newPathID] = {"parentID" : controlParentID,
-                # 				"branchNodeID" : branchNodeID,
-                # 				"localDivergencePose" : localDivergencePose_R,
-                # 				"localJunctionPose" : junctionPose_C,
-                # 				"tipPoint_L" : tipPoint_C,
-                # 				"sameProb" : {},
-                # 				"nodeSet" : [branchNodeID,],
-                # 				"localNodePoses" : {branchNodeID : nodePose_C},
-                # 				"globalJunctionPose" : newGlobJuncPose_G,
-                # 				"controlPose" : controlPose_P }
+    for childPathID, pathClass in mapState.pathClasses.items():
+        if pathClass["parentID"] == pathID:
+            # mapState.pathClasses[newPathID] = {"parentID" : controlParentID,
+            # 				"branchNodeID" : branchNodeID,
+            # 				"localDivergencePose" : localDivergencePose_R,
+            # 				"localJunctionPose" : junctionPose_C,
+            # 				"tipPoint_L" : tipPoint_C,
+            # 				"sameProb" : {},
+            # 				"nodeSet" : [branchNodeID,],
+            # 				"localNodePoses" : {branchNodeID : nodePose_C},
+            # 				"globalJunctionPose" : newGlobJuncPose_G,
+            # 				"controlPose" : controlPose_P }
 
-                # controlPose_G, controlParentID, tipPoint_G, branchPose_G
-                # = getInitSkeletonBranchPoint(globalJunctionPose_G,
-                # pathID, globalLongPath_G, parentPathIDs,
-                # localPathSegsByID, mapState.localPaths,
-                # globalControlPoses_G, plotIter = False, hypothesisID =
-                # mapState.hypothesisID, nodeID = branchNodeID)
+            # controlPose_G, controlParentID, tipPoint_G, branchPose_G
+            # = getInitSkeletonBranchPoint(globalJunctionPose_G,
+            # pathID, globalLongPath_G, parentPathIDs,
+            # localPathSegsByID, mapState.localPaths,
+            # globalControlPoses_G, plotIter = False, hypothesisID =
+            # mapState.hypothesisID, nodeID = branchNodeID)
 
-                pathClass["parentID"] = mergeTargetID
+            pathClass["parentID"] = mergeTargetID
 
-                oldControlPose_G = globalControlPoses_G[childPathID]
+            oldControlPose_G = globalControlPoses_G[childPathID]
 
-                # compute the control pose relative to the parent
-                parentControlPose_G = globalControlPoses_G[mergeTargetID]
-                parentFrame = Pose(parentControlPose_G)
+            # compute the control pose relative to the parent
+            parentControlPose_G = globalControlPoses_G[mergeTargetID]
+            parentFrame = Pose(parentControlPose_G)
+
+            controlPose_P = parentFrame.convertGlobalPoseToLocal(oldControlPose_G)
+            pathClass["controlPose"] = controlPose_P
+
+            Pose(oldControlPose_G)
+
+            for nodeID in pathClass["nodeSet"]:
+                nodePose_G = mapState.getNodePose(nodeID)
+
+                mapState.setNodePose(nodeID, nodePose_G)
+
+            logger.debug("%s %s %s", "reparented pathClass:", childPathID, pathClass)
+
+            for k in range(len(particleDist2)):
+                part = particleDist2[k]
+
+                # partControlPoses = part.getControlPoses()
+                # print parentPathIDs, partControlPoses
+                # partControlPoses_G =
+                # computeGlobalControlPoses(partControlPoses,
+                # parentPathIDs)
+
+                partControlPoses_G = partSetControlPoses_G[k]
+
+                partParentControlPose_G = partControlPoses_G[mergeTargetID]
+                parentFrame = Pose(partParentControlPose_G)
 
                 controlPose_P = parentFrame.convertGlobalPoseToLocal(oldControlPose_G)
-                pathClass["controlPose"] = controlPose_P
+                part.junctionData[childPathID]["controlPose"] = controlPose_P
 
-                Pose(oldControlPose_G)
-
-                for nodeID in pathClass["nodeSet"]:
-                    nodePose_G = mapState.getNodePose(nodeID)
-
-                    mapState.setNodePose(nodeID, nodePose_G)
-
-                logger.debug("%s %s %s", "reparented pathClass:", childPathID, pathClass)
-
-                for k in range(len(particleDist2)):
-                    part = particleDist2[k]
-
-                    # partControlPoses = part.getControlPoses()
-                    # print parentPathIDs, partControlPoses
-                    # partControlPoses_G =
-                    # computeGlobalControlPoses(partControlPoses,
-                    # parentPathIDs)
-
-                    partControlPoses_G = partSetControlPoses_G[k]
-
-                    partParentControlPose_G = partControlPoses_G[mergeTargetID]
-                    parentFrame = Pose(partParentControlPose_G)
-
-                    controlPose_P = parentFrame.convertGlobalPoseToLocal(oldControlPose_G)
-                    part.junctionData[childPathID]["controlPose"] = controlPose_P
-
-                    part.junctionData[childPathID]["parentID"] = mergeTargetID
-
-    except Exception:
-        logger.debug("FAIL to delete path!")
-        raise
-        pass
+                part.junctionData[childPathID]["parentID"] = mergeTargetID
 
     # part.addPath(newPathID, controlParentID, branchNodeID, nodePose_C,
     # localDivergencePose_R, modJunctionPose_G, localJunctionPose_C,

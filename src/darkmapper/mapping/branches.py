@@ -4,6 +4,7 @@ import logging
 import math
 from copy import deepcopy
 from math import sqrt
+from typing import Any
 
 import pylab
 
@@ -52,8 +53,8 @@ def computeJointBranch(
 
     logger.debug("%s %s", "computeJointBranch()", numNodes)
 
-    newBranchPoses_L = {0: None}
-    newBranchPoses_G = {0: None}
+    newBranchPoses_L: dict[Any, Any] = {0: None}
+    newBranchPoses_G: dict[Any, Any] = {0: None}
     trimmedPaths = {}
     longestPaths = {0: localPaths[0]}
     arcDist = 0.0
@@ -238,8 +239,8 @@ def computeJointBranch(
                 pylab.plot(xP, yP, color="k", alpha=0.8, zorder=8)
 
             for edge in spliceSkeleton_G.edges():
-                globalNodePoint1 = edge[0]
-                globalNodePoint2 = edge[1]
+                globalNodePoint1: Any = edge[0]  # skeleton nodes are (x, y) tuples
+                globalNodePoint2: Any = edge[1]
 
                 xP = [globalNodePoint1[0], globalNodePoint2[0]]
                 yP = [globalNodePoint1[1], globalNodePoint2[1]]
@@ -293,6 +294,7 @@ def computeJointBranch(
             "hyp %d nodeID %d %d %1.2f" % (hypothesisID, numNodes, totalMatchCount, distSum)
         )
 
+        pathID = branchPathIDs[-1] if branchPathIDs else 0
         nameStr = "computeJointBranch_%04u_%04u_%04u"
         arcDistList = []
         for pathID in branchPathIDs:

@@ -57,7 +57,8 @@ include = ["src/darkmapper/**/*.py", "tests/**/*.py", "tools/**/*.py"]
 extend-exclude = ["tools/analysis"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "NPY"]
+# BLE001, S110: no blind or silent except; catch what is expected (doc/failure-audit.md)
+select = ["E", "F", "W", "I", "UP", "B", "NPY", "BLE001", "S110"]
 
 [tool.ruff.lint.per-file-ignores]
 # moved legacy mapping, estimation and control code: long lines are notes and old code kept in comments,
@@ -69,15 +70,5 @@ select = ["E", "F", "W", "I", "UP", "B", "NPY"]
 [tool.pyright]
 # tools/record_fixtures.py imports the legacy code and is not type checked
 include = ["src/darkmapper", "tests"]
-# Moved legacy modules not type checked (23 errors, December 2026): return values that are None
-# on some paths (getUOfDist, departure tuples), loop variables read after their loop, and dicts
-# filled with None placeholders. ruff F821 still checks them for undefined names.
-exclude = [
-    "src/darkmapper/estimation/pose_particles.py",
-    "src/darkmapper/mapping/branches.py",
-    "src/darkmapper/mapping/branch_points.py",
-    "src/darkmapper/mapping/spline_fit.py",
-    "src/darkmapper/mapping/gen_icp.py",
-]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"

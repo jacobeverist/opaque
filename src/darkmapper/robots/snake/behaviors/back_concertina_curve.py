@@ -6,6 +6,7 @@ import pylab
 from numpy import arange
 
 from darkmapper import output as run_output
+from darkmapper.errors import InvariantError, NoSolutionError
 
 logger = logging.getLogger(__name__)
 
@@ -221,7 +222,7 @@ class BackConcertinaCurve:
         # if we go beyond the curve, raise an exception
         p3 = self.control["p3"]
         if curvePoint1[0] > p3[0]:
-            raise RuntimeError("computeX: curvePoint1[0] > p3[0]")
+            raise NoSolutionError("computeX: curvePoint1[0] > p3[0]")
 
         return curvePoint1
 
@@ -298,7 +299,7 @@ class BackConcertinaCurve:
 
         else:
             logger.debug("points not in expected configuration")
-            raise RuntimeError("findClosestPoint: not (point[0] >= p3[0])")
+            raise InvariantError("findClosestPoint: not (point[0] >= p3[0])")
 
         # Hypothesis 3: closest point on the leading edge
         if point[0] <= p1[0]:
@@ -315,7 +316,7 @@ class BackConcertinaCurve:
 
         else:
             logger.debug("points not in expected configuration")
-            raise RuntimeError("findClosestPoint: not (point[0] >= pA[0])")
+            raise InvariantError("findClosestPoint: not (point[0] >= pA[0])")
 
         min = 0.0
         pnt = []

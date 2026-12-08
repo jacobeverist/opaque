@@ -3,6 +3,7 @@ from copy import copy
 from math import acos, asin, cos, fabs, pi, sin, sqrt
 from typing import Any
 
+from darkmapper.errors import InvariantError
 from darkmapper.robots.snake.behaviors.behavior import Behavior
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,7 @@ class GlobalCurveFit(Behavior):
             logger.debug(
                 "%s %s %s", "Nodes out of bounds for fitBody:", self.startNode, self.endNode
             )
-            raise RuntimeError(
+            raise InvariantError(
                 "step: self.startNode < 0 or self.startNode >= self.numJoints or self.endNode < 0 or (self.endNode >= self.numJoints)"
             )
 

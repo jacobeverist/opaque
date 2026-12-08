@@ -4,6 +4,7 @@ from typing import Any
 
 from numpy import arange
 
+from darkmapper.errors import InvariantError, NoSolutionError
 from darkmapper.mapping.functions import LeftOnEdge
 from darkmapper.robots.snake.behaviors.behavior import Behavior
 
@@ -134,7 +135,7 @@ class FastLocalCurveFit(Behavior):
                 peakIndex = i
 
         if peakIndex == -1:
-            raise RuntimeError("getSolidIndex: peakIndex == -1")
+            raise InvariantError("getSolidIndex: peakIndex == -1")
         else:
             return peakIndex
 
@@ -351,7 +352,7 @@ class FastLocalCurveFit(Behavior):
                                             [samples[-1][0], samples[-2][0], avgPoint]
                                         )
 
-                        except Exception:
+                        except NoSolutionError:  # computeX: x past the end of the curve
                             # x point is beyond curve range
                             # breaking assumption only works if tail is straight
                             # print "exception"
@@ -560,7 +561,7 @@ class FastLocalCurveFit(Behavior):
                                             [samples[-1][0], samples[-2][0], avgPoint]
                                         )
 
-                        except Exception:
+                        except NoSolutionError:  # computeX: x past the end of the curve
                             # x point is beyond curve range
                             # breaking assumption only works if tail is straight
                             breakFromFit = True

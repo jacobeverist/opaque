@@ -218,7 +218,7 @@ def findClosestPointInB(b_data, a, offset):
     if minPoint is not None:
         return copy(minPoint), minDist
     else:
-        raise RuntimeError("findClosestPointInB: not (minPoint is not None)")
+        raise DegenerateInputError("findClosestPointInB: not (minPoint is not None)")
 
 
 def addGPACVectorCovariance(points, high_var=1.0, low_var=0.001):

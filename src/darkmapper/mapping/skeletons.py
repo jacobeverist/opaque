@@ -12,7 +12,7 @@ import PIL.Image as Image
 import pylab
 
 from darkmapper import output as run_output
-from darkmapper.errors import DegenerateInputError
+from darkmapper.errors import DegenerateInputError, InvariantError
 from darkmapper.geometry import graph
 
 from . import icp_geometry
@@ -373,7 +373,7 @@ def computePathSegments(juncIDs, leafIDs, tree, gridHash, vertices):
 
         else:
             logger.debug("%s %s %s %s %s", len(path), path[0], path[-1], juncIDs, leafIDs)
-            raise RuntimeError(
+            raise InvariantError(
                 "computePathSegments: not (path[0] in juncIDs and path[-1] in juncIDs)"
             )
 
@@ -519,7 +519,7 @@ def getSegPaths(node, juncIDs, leafIDs, currPath, tree, isVisited):
     logger.debug("%s %s", "nextPath:", nextPath)
     logger.debug("%s %s", "juncIDs:", juncIDs)
     logger.debug("%s %s", "leafIDs:", leafIDs)
-    raise RuntimeError("getSegPaths: unexpected state")
+    raise DegenerateInputError("getSegPaths: unexpected state")
     return nextPath
 
 
@@ -698,7 +698,7 @@ def _shoot_leaf_to_leaf_tuples(
                     for junc in allJunctions:
                         try:
                             index = nPath.index(junc[0])
-                        except Exception:
+                        except ValueError:  # the junction is not on this path
                             juncIndices.append(None)
                         else:
                             juncIndices.append(index)
@@ -827,7 +827,7 @@ def _shoot_extend_long_paths(
         for jPoint in jReals:
             try:
                 index = mLongPath.index(jPoint)
-            except Exception:
+            except ValueError:  # the junction is not on this path
                 jIndices.append(None)
             else:
                 jIndices.append(index)
@@ -922,6 +922,8 @@ def _shoot_junction_points(
         juncPnts = []
         juncArmPnts = []
         for index in juncInds:
+            if index is None:  # the junction is not on this long path
+                continue
             jPnt = copy(medialLongPaths[k][index])
 
             jaPnt1 = medialLongPaths[k][index + 1]
@@ -934,13 +936,7 @@ def _shoot_junction_points(
             juncPnts.append(jPnt)
             juncArmPnts.append((jaPnt1, jaPnt2))
 
-            try:
-                juncDesc[jPnt].append(jaPnt1)
-                juncDesc[jPnt].append(jaPnt2)
-            except Exception:
-                juncDesc[jPnt] = []
-                juncDesc[jPnt].append(jaPnt1)
-                juncDesc[jPnt].append(jaPnt2)
+            juncDesc.setdefault(jPnt, []).extend((jaPnt1, jaPnt2))
 
         juncPoints.append(juncPnts)
         juncArmPoints.append(juncArmPnts)
