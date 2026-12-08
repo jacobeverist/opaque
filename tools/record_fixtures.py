@@ -103,13 +103,17 @@ def main() -> None:
     )
     samples, frame_count, robot_info = _record_postures(navigator, opts.robot)
 
-    signal.signal(signal.SIGALRM, _timeout)
-    signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
+    # the time cap needs SIGALRM, which Windows does not have: there the run is not capped
+    alarm = hasattr(signal, "SIGALRM")
+    if alarm:
+        signal.signal(signal.SIGALRM, _timeout)
+        signal.alarm(TIME_LIMIT_S * max(1, opts.max_poses // 3))
     start = time.time()
     try:
         cli.run(navigator, [])  # returns once numNodes > max_poses
     finally:
-        signal.alarm(0)
+        if alarm:
+            signal.alarm(0)
     print(f"run finished in {time.time() - start:.1f} s, {frame_count[0]} frames")
 
     map_user = navigator.mapGraph

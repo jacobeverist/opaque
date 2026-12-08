@@ -15,6 +15,7 @@ import logging
 from collections.abc import Generator, Iterator
 from typing import Any
 
+from darkmapper import fallbacks
 from darkmapper.mapping.map_user import MapUser
 from darkmapper.robot import Observation, Robot, RunFinished
 
@@ -35,6 +36,8 @@ def stop(robot: Robot, cfg: Any, travel: bool) -> Generator[None, None, Observat
     robot.reset_pose(m.getMaxPose())
     m.saveLocalMap()
     m.saveState()
+    # so far, so a run that hangs or is killed still leaves its fallbacks
+    fallbacks.write("fallbacks.json")
     logger.info("stop: %d nodes, %d paths", m.numNodes, len(m.getMaxHyp().paths))
     if m.numNodes > cfg.max_poses:
         raise RunFinished()

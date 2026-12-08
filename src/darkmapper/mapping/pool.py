@@ -5,8 +5,10 @@ import atexit
 import os
 from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from typing import Any
 
+from darkmapper import fallbacks
 from darkmapper import output as run_output
 
 _executor: ProcessPoolExecutor | None = None
@@ -35,11 +37,22 @@ def shutdown() -> None:
         _executor = None
 
 
+def _tracked(fn: Callable[[Any], Any], job: Any) -> tuple[Any, list[dict[str, Any]]]:
+    """Run ``fn(job)`` in a worker and return the fallbacks it recorded with the result."""
+    result = fn(job)
+    return result, fallbacks.drain()
+
+
 def map_jobs(fn: Callable[[Any], Any], jobs: Iterable[Any]) -> list[Any]:
     """``[fn(job) for job in jobs]`` in worker processes, in job order. A worker exception is
-    raised here. Chunk size as in the legacy pools: jobs per worker, at least 2."""
+    raised here. The workers' fallback records (``darkmapper.fallbacks``) are merged into this
+    process's. Chunk size as in the legacy pools: jobs per worker, at least 2."""
     jobs = list(jobs)
     if not jobs:
         return []
     chunk = max(2, len(jobs) // num_workers())
-    return list(executor().map(fn, jobs, chunksize=chunk))
+    results = []
+    for result, records in executor().map(partial(_tracked, fn), jobs, chunksize=chunk):
+        fallbacks.merge(records)
+        results.append(result)
+    return results

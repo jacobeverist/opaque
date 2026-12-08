@@ -8,6 +8,7 @@ darkmapper.perception. This class keeps the method names MapUser and BayesMapper
 import logging
 from copy import copy, deepcopy
 
+from darkmapper import fallbacks
 from darkmapper.errors import DegenerateInputError
 from darkmapper.geometry.pose import Pose, legacy_normalize
 from darkmapper.perception import io as node_io
@@ -216,9 +217,7 @@ class LocalNode:
             try:
                 self.a_vert = map_hull(self.maps.occ, self.grid)
             except DegenerateInputError as err:
-                logger.warning(
-                    "node %d: occupancy hull failed (%s), using posture hull", self.nodeID, err
-                )
+                fallbacks.fallback("occupancy_hull", err, self.nodeID, "using the posture hull")
                 self.computeStaticAlphaBoundary()
                 self.a_vert = self.c_vert
             self.hullAComputed = True
@@ -254,7 +253,7 @@ class LocalNode:
                     hull, self.getStableGPACPosture(), self.nodeID, self.useBloom, self.useBend
                 )
             except DegenerateInputError as err:
-                logger.warning("node %d: skeleton failed (%s), using the posture", self.nodeID, err)
+                fallbacks.fallback("skeleton", err, self.nodeID, "using the posture")
                 sk = posture_skeleton(self.getStableGPACPosture())
             self._skeletons[static] = sk
         self.longPaths = sk.long_paths

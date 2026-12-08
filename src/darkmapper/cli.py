@@ -3,25 +3,43 @@
 Builds the robot (``ROBOTS``) in a wall map and steps the simulation until
 the map has more than ``max_poses`` nodes. Plots and map state files are written into a run
 directory (``runs/<timestamp>/`` by default) together with the config used.
+
+The run ends with ``run_status.json`` (``finished``, ``error``, ``os_error`` or ``interrupted``,
+with the exception) and ``fallbacks.json`` (``darkmapper.fallbacks``). A bug ends the run with
+its traceback and exit code 1; an OS error (a full disk, a lost pool worker, no memory) with exit
+code 3.
 """
 
 from __future__ import annotations
 
 import argparse
+import faulthandler
+import json
 import logging
 import os
 import sys
 import time
+import traceback
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from darkmapper import config as cfg_mod
+from darkmapper import fallbacks
 from darkmapper import output as run_output
 from darkmapper.config import RunConfig
 from darkmapper.robots import arm, ideal, snake
 
 ROBOTS = {"arm": arm.build, "ideal": ideal.build, "snake": snake.build}
+
+logger = logging.getLogger(__name__)
+
+OS_ERRORS = (OSError, MemoryError, BrokenProcessPool)
+OS_ERROR_EXIT = 3
+# seconds; when set, every thread's stack is written to stderr after this long, so a run that a
+# supervisor (tools/soak.py) kills for taking too long leaves where it was
+HANG_DUMP_ENV = "DARKMAPPER_HANG_DUMP"
 
 
 def build(cfg: RunConfig) -> Any:
@@ -68,6 +86,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--rerun", help='rerun.io logging: "spawn" or a path to an .rrd file')
     p.add_argument("--plots", action="store_true", help="write debug plots and map snapshots")
     p.add_argument(
+        "--strict", action="store_true", help="raise instead of recovering (darkmapper.fallbacks)"
+    )
+    p.add_argument(
         "-v", "--verbose", action="store_true", help="print the mapping and control trace"
     )
     return parser
@@ -112,6 +133,9 @@ def run_main(argv: list[str] | None = None) -> Any:
     matplotlib.use("Agg")
     sys.setrecursionlimit(10000)
     run_output.set_plots(args.plots)
+    if args.strict:
+        fallbacks.set_strict(True)
+    fallbacks.clear()
 
     out = args.out or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     record = str(Path(args.record).resolve()) if args.record else None
@@ -124,8 +148,57 @@ def run_main(argv: list[str] | None = None) -> Any:
     # before the process pool starts: its workers take the level from the environment
     run_output.setup_logging(logging.DEBUG if args.verbose else logging.INFO, "run.log")
     print("run directory:", Path.cwd())
+    hang = os.environ.get(HANG_DUMP_ENV)
+    if hang:
+        faulthandler.dump_traceback_later(float(hang), exit=False)
 
-    navigator = build(cfg)
+    navigator = None
+    try:
+        navigator = build(cfg)
+        run(navigator, _visualizers(navigator, args, record, rerun))
+    except OS_ERRORS as err:
+        logger.error("run stopped by an OS error: %s", err, exc_info=True)
+        write_status("os_error", navigator, err)
+        from darkmapper.mapping import pool
+
+        pool.shutdown()
+        raise SystemExit(OS_ERROR_EXIT) from err
+    except KeyboardInterrupt as err:
+        write_status("interrupted", navigator, err)
+        raise
+    except Exception as err:  # recorded, then re-raised: a bug ends the run
+        write_status("error", navigator, err)
+        raise
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    write_status("finished", navigator)
+    return navigator
+
+
+def write_status(status: str, navigator: Any, err: BaseException | None = None) -> None:
+    """``run_status.json`` and ``fallbacks.json`` in the run directory. Best effort: after an
+    OS error the disk may be full, so a failed write is reported on stderr, not raised."""
+    graph = getattr(navigator, "mapGraph", None)
+    data: dict[str, Any] = {
+        "status": status,
+        "nodes": getattr(graph, "numNodes", 0),
+        "fallbacks": fallbacks.counts(),
+    }
+    if err is not None:
+        data["error"] = type(err).__name__
+        data["message"] = str(err)
+        data["traceback"] = traceback.format_exception(err)
+    for name, write in (
+        ("run_status.json", lambda p: Path(p).write_text(json.dumps(data, indent=1))),
+        ("fallbacks.json", fallbacks.write),
+    ):
+        try:
+            write(name)
+        except OSError as werr:
+            print(f"could not write {name}: {werr}", file=sys.stderr)
+
+
+def _visualizers(navigator: Any, args: argparse.Namespace, record: Any, rerun: Any) -> list:
     visualizers: list = []
     sim, track = navigator.sim, navigator.camera_body
     if args.viewer:
@@ -140,8 +213,7 @@ def run_main(argv: list[str] | None = None) -> Any:
         from darkmapper.viz.rerun_log import RerunLog
 
         visualizers.append(RerunLog(navigator, navigator.truth.walls(), rerun))
-    run(navigator, visualizers)
-    return navigator
+    return visualizers
 
 
 if __name__ == "__main__":
