@@ -4,13 +4,11 @@ from copy import copy, deepcopy
 from math import fabs, sqrt
 from typing import Any
 
-import numpy
-import pylab
-
 from darkmapper import output as run_output
 from darkmapper.errors import InvariantError
 from darkmapper.estimation.motion import getInPlaceGuess, getStepGuess
 from darkmapper.geometry.pose import Pose as GeoPose
+from darkmapper.viz import debug_plots
 
 from . import bayes_mapper as BayesMapper
 from .legacy_pose import Pose
@@ -61,8 +59,6 @@ class MapUser:
 
         self.pixelSize = PIXELSIZE
 
-        self.navPlotCount = 0
-
     def drawConstraints(self, id=None):
 
         if not run_output.plots:
@@ -73,59 +69,9 @@ class MapUser:
 
         if not run_output.plots:
             return
-        pylab.clf()
-
-        # ground truth (walls, actual posture) in black, the estimated posture in blue
-        if self.truth is not None:
-            for wall in self.truth.walls():
-                w = numpy.asarray(wall, dtype=float)
-                pylab.plot(w[:, 0], w[:, 1], color="k", alpha=0.5)
-            actual = numpy.asarray(self.truth.posture(), dtype=float)
-            pylab.plot(actual[:, 0], actual[:, 1], color="k", alpha=0.3, linewidth=4)
-        est = self.body.est_posture()
-        if est is not None:
-            e = numpy.asarray(est, dtype=float)
-            pylab.plot(e[:, 0], e[:, 1], color="b", alpha=0.3, linewidth=4)
-
-        if len(path) > 0:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, color="r", linewidth=2, zorder=2)
-
-        if len(goalPoint) > 0:
-            pylab.scatter(
-                [
-                    goalPoint[0],
-                ],
-                [
-                    goalPoint[1],
-                ],
-                color="k",
-                zorder=3,
-            )
-
         mapState = self.mapAlgorithm.mapState
-        if len(mapState.nodePoses) > 0:
-            allSplices = mapState.getAllSplices2()
-            for sPath in allSplices:
-                path = sPath["skelPath"]
-
-                xP = []
-                yP = []
-                for p in path:
-                    xP.append(p[0])
-                    yP.append(p[1])
-                pylab.plot(xP, yP, color="g", linewidth=2, zorder=1)
-
-        if run_output.plots:
-            pylab.gca().invert_yaxis()
-            pylab.axis("equal")
-            pylab.savefig("navEstimate_%04u.png" % self.navPlotCount)
-        self.navPlotCount += 1
+        allSplices = mapState.getAllSplices2() if len(mapState.nodePoses) > 0 else []
+        debug_plots.navigation(self.truth, self.body.est_posture(), path, goalPoint, allSplices)
 
     def stopNode(self, faceDir) -> LocalNode | None:
         """The current stop's first node facing ``faceDir``, None when it has none."""

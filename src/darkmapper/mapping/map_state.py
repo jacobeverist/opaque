@@ -460,7 +460,7 @@ class MapState:
     def getPath(self, pathID):
         return self.pathClasses[pathID]
 
-    def getAllSplices2(self, plotIter=False):
+    def getAllSplices2(self):
         if not self.isChanged:
             logger.debug("returning without computing, not isChanged")
             return self.allSplices2

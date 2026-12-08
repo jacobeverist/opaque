@@ -3,11 +3,9 @@
 import logging
 from math import acos, fabs, sqrt
 
-import pylab
 from numpy import array
 from scipy.spatial import cKDTree  # pyright: ignore[reportAttributeAccessIssue]
 
-from darkmapper import output as run_output
 from darkmapper.errors import DegenerateInputError, InvariantError, NoSolutionError
 
 from . import icp_geometry
@@ -24,10 +22,6 @@ def getSoupDivergence(
     pointSoup,
     path2,
     angThresh=0.8,
-    hypothesisID=0,
-    numNodes=0,
-    pathID=0,
-    plotIter=False,
 ):
     # return exception if we receive an invalid path
     if len(path2) == 0:
@@ -64,7 +58,6 @@ def getSoupDivergence(
 
     frontPoint = pointSoup[indices[currI]]
     frontIndex = currI
-    frontDist = distances[0]
 
     currI = len(distances) - 1
     while currI >= 0 and distances[currI] > DIST_THRESH:
@@ -75,7 +68,6 @@ def getSoupDivergence(
 
     backPoint = pointSoup[indices[currI]]
     backIndex = currI
-    backDist = distances[-1]
 
     juncDist1 = sqrt(
         (globalJunctionPose[0] - frontPoint[0]) ** 2 + (globalJunctionPose[1] - frontPoint[1]) ** 2
@@ -158,39 +150,6 @@ def getSoupDivergence(
         globalJunctionPose,
     )
 
-    if plotIter:
-        pylab.clf()
-
-        xP = []
-        yP = []
-        for p in pointSoup:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.scatter(xP, yP, color="k", linewidth=1, alpha=0.1)
-
-        xP = []
-        yP = []
-        for p in pathPoints2:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="r", linewidth=1)
-
-        xP = [frontPose[0], backPose[0]]
-        yP = [frontPose[1], backPose[1]]
-
-        pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
-
-        pylab.axis("equal")
-        pylab.title(
-            "hyp %d nodeID %d %d %d %1.2f %1.2f"
-            % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge, frontDist, backDist)
-        )
-        nameStr = "soupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
-
-        if run_output.plots:
-            pylab.savefig(nameStr)
-            logger.debug("%s %s", "saving", nameStr)
-
     return frontNoDiverge, backNoDiverge
 
 
@@ -200,10 +159,6 @@ def getSimpleSoupDeparture(
     pointSoup,
     path2,
     angThresh=0.8,
-    hypothesisID=0,
-    numNodes=0,
-    pathID=0,
-    plotIter=False,
 ):
     # return exception if we receive an invalid path
     if len(path2) == 0:
@@ -347,38 +302,6 @@ def getSimpleSoupDeparture(
         pathPoints2[0],
         pathPoints2[-1],
     )
-
-    if plotIter:
-        pylab.clf()
-
-        xP = []
-        yP = []
-        for p in pointSoup:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.scatter(xP, yP, color="k", linewidth=1, alpha=0.1)
-
-        xP = []
-        yP = []
-        for p in pathPoints2:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color="r", linewidth=1)
-
-        xP = [frontPose[0], backPose[0]]
-        yP = [frontPose[1], backPose[1]]
-
-        pylab.scatter(xP, yP, color="b", linewidth=1, zorder=2)
-
-        pylab.axis("equal")
-        pylab.title(
-            "hyp %d nodeID %d %d %d" % (hypothesisID, numNodes, frontNoDiverge, backNoDiverge)
-        )
-        nameStr = "simpleSoupDivergence_%04u_%04u_%04u.png" % (hypothesisID, numNodes, pathID)
-
-        if run_output.plots:
-            pylab.savefig(nameStr)
-            logger.debug("%s %s", "saving", nameStr)
 
     if tipPoint_G is not None:
         if tipDist1 < tipDist2:

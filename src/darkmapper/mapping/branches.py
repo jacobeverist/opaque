@@ -6,11 +6,10 @@ from copy import deepcopy
 from math import sqrt
 from typing import Any
 
-import pylab
-
 from darkmapper import output as run_output
+from darkmapper.viz import debug_plots
 
-from . import gen_icp, icp_geometry
+from . import icp_geometry
 from .branch_points import trimBranch
 from .constants import LANDMARK_THRESH
 from .icp_compat import matchErrors
@@ -24,8 +23,6 @@ from .skeleton_paths import (
 from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
-
-globalPlotCount = 0
 
 
 def _joint_branch_job(job):
@@ -105,9 +102,7 @@ def computeJointBranch(
         parentPathSegs = localPathSegsByID[parentID]
 
         # evaluate overlap of parent and child skeleton
-        lastCost1, matchCount1 = skeletonOverlapCost(
-            childPathSegs_P, parentPathSegs, plotIter=False, n1=0, n2=0, arcDist=0.0
-        )
+        lastCost1, matchCount1 = skeletonOverlapCost(childPathSegs_P, parentPathSegs)
 
         # get the trimmed child shoot at the new designated branch point from parent
         trimPath_L, tipPoint_L, branchPose_L, longPath_L, isNoDiverge = trimBranch(
@@ -120,7 +115,6 @@ def computeJointBranch(
             localPaths,
             parentPathIDs,
             controlPoses_G,
-            plotIter=False,
             arcDist=arcDist,
             nodeID=numNodes,
             hypothesisID=hypothesisID,
@@ -205,100 +199,23 @@ def computeJointBranch(
     branchResult["landmarks_G"] = landmarks_G
 
     if run_output.plots:
-        pylab.clf()
-
-        for pathID in branchPathIDs:
-            childFrame = Pose(controlPoses_G[pathID])
-
-            trimPath_L = trimmedPaths[pathID]
-
-            for splicePath in splicedPaths_G:
-                xP = []
-                yP = []
-                for p in splicePath:
-                    xP.append(p[0])
-                    yP.append(p[1])
-                pylab.plot(xP, yP, color="r", zorder=10, alpha=0.3)
-
-            xP = []
-            yP = []
-            for p in trimPath_L:
-                p1 = childFrame.convertLocalToGlobal(p)
-                xP.append(p1[0])
-                yP.append(p1[1])
-                pylab.plot(xP, yP, color="k", alpha=0.8, zorder=8)
-
-            for edge in spliceSkeleton_G.edges():
-                globalNodePoint1: Any = edge[0]  # skeleton nodes are (x, y) tuples
-                globalNodePoint2: Any = edge[1]
-
-                xP = [globalNodePoint1[0], globalNodePoint2[0]]
-                yP = [globalNodePoint1[1], globalNodePoint2[1]]
-
-                pylab.plot(xP, yP, color="k", alpha=0.2)
-
-            for tipPoint_G in tipPoints_G:
-                xP = [
-                    tipPoint_G[0],
-                ]
-                yP = [
-                    tipPoint_G[1],
-                ]
-
-                pylab.scatter(xP, yP, color="b", zorder=9)
-
-            for tipPoint_G in oldTipPoints_G:
-                xP = [
-                    tipPoint_G[0],
-                ]
-                yP = [
-                    tipPoint_G[1],
-                ]
-
-                pylab.scatter(xP, yP, color="y", zorder=9)
-
-            pylab.scatter(
-                [
-                    newBranchPoses_G[pathID][0],
-                ],
-                [
-                    newBranchPoses_G[pathID][1],
-                ],
-                color="m",
-                zorder=9,
-            )
-
-        xP = []
-        yP = []
-        for pathID in allPathIDs:
-            currFrame = Pose(controlPoses_G[pathID])
-            for point_L, pointThresh, pointName in landmarks[pathID]:
-                point_G = currFrame.convertLocalToGlobal(point_L)
-                xP.append(point_G[0])
-                yP.append(point_G[1])
-
-        pylab.scatter(xP, yP, color="k", zorder=9)
-
-        pylab.axis("equal")
-        pylab.title(
-            "hyp %d nodeID %d %d %1.2f" % (hypothesisID, numNodes, totalMatchCount, distSum)
+        debug_plots.joint_branch(
+            hypothesisID,
+            numNodes,
+            branchPathIDs,
+            allPathIDs,
+            arcDists,
+            controlPoses_G,
+            trimmedPaths,
+            splicedPaths_G,
+            spliceSkeleton_G,
+            tipPoints_G,
+            oldTipPoints_G,
+            newBranchPoses_G,
+            landmarks,
+            totalMatchCount,
+            distSum,
         )
-
-        pathID = branchPathIDs[-1] if branchPathIDs else 0
-        nameStr = "computeJointBranch_%04u_%04u_%04u"
-        arcDistList = []
-        for pathID in branchPathIDs:
-            nameStr += "_%1.1f"
-            arcDistList.append(arcDists[pathID])
-        nameStr += ".png"
-
-        arcDistTuple = tuple(arcDistList)
-        arcTuple = (hypothesisID, numNodes, pathID) + arcDistTuple
-        nameStr = nameStr % arcTuple
-
-        if run_output.plots:
-            pylab.savefig(nameStr)
-            logger.debug("%s %s", "saving", nameStr)
 
     return branchResult
 
@@ -486,9 +403,7 @@ def computeAllSplices2(controlPoses_G, localTerms, localSegments, spliceSkeleton
     return finalResults
 
 
-def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=0, arcDist=0.0):
-
-    global globalPlotCount
+def skeletonOverlapCost(childPathSegs, parentPathSegs):
 
     def computeMatchError(a, b, Ca, Cb):
 
@@ -588,51 +503,5 @@ def skeletonOverlapCost(childPathSegs, parentPathSegs, plotIter=False, n1=0, n2=
     sum1 = sum(vals, 0.0)
 
     newCost = sum1
-
-    # draw final position
-    if plotIter:
-        pylab.clf()
-        pylab.axes()
-        match_global = []
-
-        for pair in match_pairs:
-            p1 = pair[0]
-            p2 = pair[1]
-
-            match_global.append([p1, p2])
-
-        gen_icp.draw_matches(match_global, [0.0, 0.0, 0.0])
-
-        for path in childPathSegs:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-            pylab.plot(xP, yP, linewidth=1, color=(0.0, 0.0, 1.0))
-
-        xP = []
-        yP = []
-        for path in parentPathSegs:
-            xP = []
-            yP = []
-            for p in path:
-                xP.append(p[0])
-                yP.append(p[1])
-
-        pylab.plot(xP, yP, linewidth=1, color=(1.0, 0.0, 0.0))
-
-        gen_icp.plotEnv()
-        if run_output.plots:
-            pylab.title("%u -- %s , %.1f, %d" % (n1, repr(n2), newCost, len(match_pairs)))
-
-            pylab.xlim(-6, 10)
-            pylab.ylim(-8, 8)
-            pylab.savefig("cost_plot_%1.2f_%04u.png" % (arcDist, globalPlotCount))
-        pylab.clf()
-
-        # save inputs
-        globalPlotCount += 1
 
     return newCost, len(match_pairs)

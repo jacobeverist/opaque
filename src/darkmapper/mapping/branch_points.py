@@ -3,7 +3,6 @@
 import logging
 from math import pi, sqrt
 
-import pylab
 from numpy import array
 from scipy.spatial import KDTree
 
@@ -28,8 +27,6 @@ from .spline_fit import SplineFit
 
 logger = logging.getLogger(__name__)
 
-pathPlotCount = 0
-
 
 def getInitSkeletonBranchPoint(
     globalJunctionPose,
@@ -41,10 +38,6 @@ def getInitSkeletonBranchPoint(
     localTerms,
     localSkeletons,
     globalControlPoses,
-    plotIter=False,
-    hypothesisID=0,
-    nodeID=0,
-    arcDist=0.0,
 ):
     """
     1)  get the control point, common length between current and most senior parent
@@ -307,10 +300,7 @@ def getSkeletonBranchPoint(
     localPaths,
     globalControlPoses,
     angThresh=0.8,
-    plotIter=False,
-    hypothesisID=0,
     nodeID=0,
-    arcDist=0.0,
 ):
     """
     2)  branch point is the part of current skeleton that diverges from all non-descendent skeletons
@@ -426,10 +416,6 @@ def getSkeletonBranchPoint(
                 ancestorPointSoup_G,
                 seg_G,
                 angThresh=angThresh,
-                plotIter=plotIter,
-                hypothesisID=hypothesisID,
-                numNodes=nodeID,
-                pathID=int(arcDist),
             )
             logger.debug(
                 "%s %s %s %s %s %s %s",
@@ -459,10 +445,6 @@ def getSkeletonBranchPoint(
                         allPointSoup_G,
                         seg_G,
                         angThresh=angThresh,
-                        plotIter=plotIter,
-                        hypothesisID=hypothesisID,
-                        numNodes=nodeID,
-                        pathID=int(arcDist),
                     )
                     logger.debug("%s %s %s %s", "returned", k, frontNoDiverge, backNoDiverge)
                     minIsNoDiverge = frontNoDiverge and backNoDiverge
@@ -503,13 +485,10 @@ def trimBranch(
     localPaths,
     parentPathIDs,
     controlPoses_G,
-    plotIter=False,
     hypothesisID=0,
     nodeID=0,
     arcDist=0.0,
 ):
-
-    global pathPlotCount
 
     localFrame = Pose(controlPose_P)
 
@@ -530,10 +509,7 @@ def trimBranch(
             localPathSegsByID,
             localPaths,
             controlPoses_G,
-            plotIter=plotIter,
-            hypothesisID=hypothesisID,
             nodeID=nodeID,
-            arcDist=arcDist,
         )
     except (DegenerateInputError, NoSolutionError) as err:
         fallbacks.fallback("branch_point", err, nodeID, "retrying with any departure angle")
@@ -546,10 +522,7 @@ def trimBranch(
             localPaths,
             controlPoses_G,
             angThresh=pi,
-            plotIter=plotIter,
-            hypothesisID=hypothesisID,
             nodeID=nodeID,
-            arcDist=arcDist,
         )
 
     branchPose_L = currFrame.convertGlobalPoseToLocal(branchPose_G)
@@ -560,7 +533,6 @@ def trimBranch(
 
     # get trimmed path
 
-    path1 = localPaths[parentPathID]
     path2 = localPaths[pathID]
 
     particlePath2 = []
@@ -612,62 +584,6 @@ def trimBranch(
 
     # convert path so that the points are uniformly distributed
     newPath3 = ensureEnoughPoints(newPath2, max_spacing=0.08, minPoints=5)
-
-    if plotIter:
-        pylab.clf()
-        xP = []
-        yP = []
-        for p in newPath3:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color=(0.0, 0.0, 1.0), zorder=9)
-
-        xP = []
-        yP = []
-        for p in path1:
-            xP.append(p[0])
-            yP.append(p[1])
-        pylab.plot(xP, yP, color=(1.0, 0.5, 0.5))
-
-        xP = []
-        yP = []
-        for p in particlePath2:
-            xP.append(p[0])
-            yP.append(p[1])
-            pylab.plot(xP, yP, color="m", alpha=0.5, zorder=8)
-
-        pylab.scatter(
-            [
-                branchPose_P[0],
-            ],
-            [
-                branchPose_P[1],
-            ],
-            color="r",
-        )
-        pylab.scatter(
-            [
-                controlPose_P[0],
-            ],
-            [
-                controlPose_P[1],
-            ],
-            color="b",
-        )
-
-        pylab.axis("equal")
-        pylab.title("hyp %d nodeID %d %1.2f" % (hypothesisID, nodeID, branchPose_G[2]))
-        pylab.savefig(
-            "trimDeparture_%04u_%04u_%1.1f_%d.png" % (hypothesisID, nodeID, arcDist, pathPlotCount)
-        )
-
-        logger.debug(
-            "%s",
-            "saving trimDeparture_%04u_%04u_%1.1f_%d.png"
-            % (hypothesisID, nodeID, arcDist, pathPlotCount),
-        )
-
-        pathPlotCount += 1
 
     # convert back to local coordinate system for each shoot
 
