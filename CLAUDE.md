@@ -131,13 +131,35 @@ The default map is `src/darkmapper/data/curve_junction.txt` (points carry 4 valu
 
 ### Setup
 
-Tested on macOS (Apple Silicon) with Python 3.13:
+Tested on macOS (Apple Silicon) and Windows 10 with Python 3.13 (see macOS and Windows below):
 
 ```bash
 uv sync --python 3.13                    # darkmapper, mujoco, numba and dev tools
 ```
 
 On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+
+### macOS and Windows
+
+The code runs on both; the commands in this file are written for macOS (`.venv/bin/...`). Tested on an Apple Silicon Mac and on a Windows 10 machine with 8 cores and 24 GB (Python 3.13.18 from uv, mujoco 4.1, numpy 2.5, numba 0.68).
+
+| | macOS | Windows |
+|---|---|---|
+| Venv tools | `.venv/bin/darkmapper`, `.venv/bin/python` | `.venv/Scripts/darkmapper.exe`, `.venv/Scripts/python.exe` |
+| Shell for `tools/*.sh` and `.githooks` | any POSIX shell | Git Bash (`git config core.hooksPath .githooks` works there too); PowerShell for the rest |
+| `uv` | on PATH | may be missing (`winget install astral-sh.uv`); `tools/check.sh` then runs the venv's tools directly |
+| pyright outside `check.sh` | `uv run pyright` | `.venv/Scripts/pyright --pythonpath .venv/Scripts/python.exe` (otherwise it picks the system Python) |
+| Viewer | `mjpython`, on the python.org framework Python (above) | `darkmapper run --viewer` with the plain interpreter (`mjpython` is macOS only); not yet tried |
+| `record_fixtures.py` 180 s cap | `SIGALRM` | none (no `SIGALRM`) |
+| Pool workers | spawned | spawned (no fork on Windows): job functions must be module-level on both |
+| Soak timeout kill | process group | `taskkill /T` (the run and its pool workers) |
+| Line endings | LF | `core.autocrlf=true` checks out CRLF; git's "LF will be replaced by CRLF" warnings are harmless (no `.gitattributes`) |
+
+Results differ between the two:
+- **Floats in the last bit**: numpy and libm round some transcendental results differently, so a value recorded on macOS is not bitwise equal on Windows. The legacy-match tests compare with the `close` fixture (Testing). Over a run the differences grow: a snake fixture set recorded on Windows differs from the committed (macOS) one in all four files (posture sequence, nodes, ICP calls, map state). To see whether a change alters results, record before and after on the same machine (`tools/compare_fixtures.py`); the committed fixtures are recorded on macOS.
+- **Timing** (Windows, December 2026): `tools/check.sh --fast` about 50 s, the full test suite about 100 s, `record_fixtures.py` (3 snake poses) about 30 s, a 300-pose arm run 12 to 21 minutes. Timings elsewhere in this file are the Mac's.
+- **Memory**: each run has its own process pool of one worker per core. On the 24 GB Windows machine three arm runs at once (or two plus the test suite) ended in `BrokenProcessPool` (`os_error`, exit code 3): run soaks, evaluations and the tests one at a time. A soak runs `darkmapper` from the source tree, so edits during a soak reach its later runs: soak a frozen copy (`git archive` into a directory, `PYTHONPATH` at its `src`) when working at the same time.
+- **Disk**: a failed 300-pose run keeps every stop's saved state (about 600 MB); `tools/soak.py` stops below `--min-free-gb` (2 GB).
 
 Nothing is compiled. Removed or replaced dependencies:
 - CGAL, OpenCV, python-graph and pca_module: replaced by `darkmapper.geometry` (see Physics and Geometry).
@@ -166,7 +188,7 @@ Python 2 behaviours that 2to3 does not handle, and how they were fixed (look for
 
 ### Process Pool
 
-`darkmapper.mapping.pool.map_jobs(fn, jobs)` runs the branch and particle batches on one `ProcessPoolExecutor`, created on first use and shut down at exit. Results come back in job order and worker exceptions are raised in the caller, except that with `failed_kind` a job raising `NoSolutionError` or `DegenerateInputError` gives a `pool.JobFailed` in its place, recorded as that fallback kind; the three batches use it (`particle_displacement`, `particle_localization`, `branch_candidate`) and drop the failed results. Workers are spawned (macOS), so job functions must be module-level. A job is the keyword-argument dict of its target function (`particle_filter._displace_job`, `_localize_job`), so a misnamed field fails at the call.
+`darkmapper.mapping.pool.map_jobs(fn, jobs)` runs the branch and particle batches on one `ProcessPoolExecutor`, created on first use and shut down at exit. Results come back in job order and worker exceptions are raised in the caller, except that with `failed_kind` a job raising `NoSolutionError` or `DegenerateInputError` gives a `pool.JobFailed` in its place, recorded as that fallback kind; the three batches use it (`particle_displacement`, `particle_localization`, `branch_candidate`) and drop the failed results. Workers are spawned (macOS and Windows), so job functions must be module-level. A job is the keyword-argument dict of its target function (`particle_filter._displace_job`, `_localize_job`), so a misnamed field fails at the call.
 
 ## Key Algorithms
 
@@ -194,7 +216,7 @@ The code sets `sys.setrecursionlimit(10000)` due to deep recursion in mapping al
 
 ## Testing
 
-Check changes with the tests; do not run long simulations to verify a change. `tools/check.sh` runs `ruff check`, `ruff format --check`, `pyright` and `pytest` (about 70 s); `tools/check.sh --fast` skips the tests marked `slow` (about 20 s). Install the pre-commit hook that runs `--fast` once per clone: `git config core.hooksPath .githooks`. pytest fails a test after 120 s (`pytest-timeout`), so an unbounded loop shows as a failure. `tests/test_scenario.py` calls `darkmapper.cli.run_main` in-process for a 4-node snake run and a 10-pose arm run; `tests/robots` drives both robots.
+Check changes with the tests; do not run long simulations to verify a change. `tools/check.sh` runs `ruff check`, `ruff format --check`, `pyright` and `pytest` (about 70 s); `tools/check.sh --fast` skips the tests marked `slow` (about 20 s). Install the pre-commit hook that runs `--fast` once per clone: `git config core.hooksPath .githooks`. pytest fails a test after 120 s (`pytest-timeout`), so an unbounded loop shows as a failure. `tests/test_scenario.py` calls `darkmapper.cli.run_main` in-process for a 4-node snake run and a 10-pose arm run; `tests/robots` drives both robots. `tests/test_mapping_properties.py` feeds the geometry entry points arbitrary points (Hypothesis); `tests/test_fallbacks.py` and `tests/test_algorithm_fallbacks.py` test the recoveries in-process, the latter with in-process ideal-robot runs whose displacement or localization jobs are made to fail.
 
 Float comparisons with recorded or reference values use the `close` fixture (`tests/conftest.py`): structure, bools, ints and strings exactly, floats to 1e-9 relative (`rel=` widens it for an ill-conditioned value, such as the second differences in skeleton widths and features). Bitwise equality holds only on the platform that recorded a fixture: Windows rounds some results in the last bit differently from macOS.
 
@@ -208,7 +230,6 @@ Failure handling (`darkmapper.errors`, `darkmapper.fallbacks`): crash on bugs, r
 - `DARKMAPPER_HANG_DUMP=<seconds>` writes every thread's stack to stderr after that long (`faulthandler`), so a run killed for taking too long shows where it was.
 - `particles_all_zero` (every displaced particle has weight 0, particle 0 kept) is an event; it was at every arm stop until the odometry particles were fitted (`doc/failure-audit.md`).
 - `doc/failure-audit.md`: every broad catch and generic raise the audit found, its kind and the action taken, and the bugs found. ruff `BLE001` and `S110` reject a blind or silent `except`.
-- Run arm soaks and evaluations one at a time: three runs at once on a 24 GB Windows machine end in `BrokenProcessPool`.
 
 Long runs: `tools/soak.py` runs `darkmapper run` per map and seed with a timeout per run (default 300 poses) and writes `runs/soak/<timestamp>/summary.json` with the status (`ok`, `error`, `os_error`, `timeout`), node count, fallback counts, traceback and the command that reproduces each failure. A timed-out run dumps its stacks at 90% of the timeout; `--strict` makes every fallback an error; the soak stops when the disk has less than `--min-free-gb` (2 GB) free. It takes hours; the user runs it.
 

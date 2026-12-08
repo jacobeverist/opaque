@@ -38,9 +38,9 @@ The system uses a **physics-based simulator** (MuJoCo; Bullet in the original wo
 
 ### Prerequisites
 
-The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13; the setup below is tested on macOS (Apple Silicon) with Homebrew.
+The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13 on macOS (Apple Silicon) and Windows 10; see macOS and Windows below for the differences.
 
-- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+- Python 3.13 and [uv](https://docs.astral.sh/uv/) (on Windows: `winget install astral-sh.uv`)
 
 Physics runs on MuJoCo (`mujoco` from PyPI); the Bullet wrapper was removed (see the `legacy-py3` tag).
 
@@ -56,6 +56,20 @@ uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
 ```
 
 On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+
+### macOS and Windows
+
+The commands below are for macOS. On Windows:
+
+- The venv's programs are in `.venv\Scripts\` (`.venv\Scripts\darkmapper.exe`, `.venv\Scripts\python.exe`), not `.venv/bin/`.
+- `tools/check.sh` and the pre-commit hook run in Git Bash. Without `uv` on the PATH, `check.sh` runs ruff, pyright and pytest from the venv.
+- The viewer runs with the plain interpreter (`darkmapper run --viewer`); `mjpython` is only needed on macOS. This has not been tried on Windows yet.
+- `tools/record_fixtures.py` has no 180 s time limit (Windows has no `SIGALRM`).
+- Floats can differ in the last bit from macOS, and the differences grow over a run. The committed fixtures were recorded on macOS. To see whether a change alters results, record fixtures before and after on the same machine.
+- Each run starts a process pool with one worker per core. On a 24 GB machine, three runs at once ended with `BrokenProcessPool`, so run long runs one at a time.
+- Measured on an 8-core Windows machine: `tools/check.sh --fast` about 50 s, the full test suite about 100 s, a 300-pose arm run 12 to 21 minutes.
+
+`CLAUDE.md` (macOS and Windows) has the full list.
 
 ### Running
 
@@ -83,10 +97,11 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 - `--num-particles <int>`: pose particles per map hypothesis (default: 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: bloom and bend spatial features
 - `--start-offset <float>`: probe start displacement
-- `--robot snake|arm`: robot (default: arm)
+- `--robot arm|ideal|snake`: robot (default: arm)
 - `--out <dir>`: run directory
 - `-v` / `--verbose`: log the mapping and control trace
 - `--plots`: write the debug plots and mapper snapshots
+- `--strict`: raise instead of recovering (see Testing)
 - `--viewer`, `--realtime`, `--record <file.mp4>`, `--record-every N`: MuJoCo viewer and offscreen video
 - `--rerun spawn|<file.rrd>`: rerun.io logging
 
@@ -95,7 +110,7 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 ```
 opaque/
 ├── src/                    # All source code
-│   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors), cli (`darkmapper run`), config, data (wall maps)
+│   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), robots (arm, ideal and snake: navigators and behaviors), explore (the exploration loop), errors and fallbacks, cli (`darkmapper run`), config, data (wall maps)
 ├── tests/                 # pytest suite, fixtures recorded from bounded runs
 ├── tools/                 # checks, fixture recording and comparison, soak runs, test maps, geometry benchmarks
 │   └── analysis/          # code of the analysis studies
@@ -153,9 +168,9 @@ The figures come from two bounded runs on `short_junction.txt` and `tools/doc_fi
 
 ### Navigation Behaviors
 
-The arm robot uses `Sweep` and `DriveTo` (`darkmapper/control/arm_behaviors.py`), run by `ArmNavigator` (`darkmapper/control/arm_navigator.py`): it sweeps a node pair per stop, drives 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends.
+The arm robot uses `Sweep` and `DriveTo` (`darkmapper/robots/arm/behaviors.py`), run by `ArmNavigator` (`darkmapper/robots/arm/navigator.py`): it sweeps a node pair per stop, drives 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends.
 
-The snake uses hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkmapper/control/navigator.py`:
+The snake uses hierarchical motion primitives (`darkmapper/robots/snake/behaviors/`), run by `darkmapper/robots/snake/navigator.py`:
 - **AdaptiveStep**: Adaptive stepping for general navigation
 - **PathStep**: Follow computed paths through the map
 - **PokeWalls**: Tactile wall exploration
@@ -164,7 +179,7 @@ The snake uses hierarchical motion primitives (`darkmapper/control/behaviors/`),
 
 ### Parallelization
 
-Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper/mapping/pool.py`), created on first use and shut down at exit. Results come back in job order, and worker exceptions are raised in the caller.
+Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper/mapping/pool.py`), created on first use and shut down at exit. Results come back in job order, and worker exceptions are raised in the caller. A particle or branch job that finds no answer is dropped from its batch and recorded, instead of failing the batch.
 
 ## Python 3 Migration
 
@@ -182,7 +197,9 @@ See `CLAUDE.md` for developer notes.
 
 ## Testing
 
-`tools/check.sh` runs ruff, the format check, pyright and pytest (about 70 s); `tools/check.sh --fast` skips the slow tests (about 20 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, both robots in the test maps (`tests/control`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it. Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError`; a node whose hull or skeleton fails falls back to its posture, with a warning.
+`tools/check.sh` runs ruff, the format check, pyright and pytest (about 70 s); `tools/check.sh --fast` skips the slow tests (about 20 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, the robots in the test maps (`tests/robots`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it.
+
+Failure handling (`darkmapper/errors.py`, `darkmapper/fallbacks.py`, `doc/failure-audit.md`): a bug ends the run; input the code cannot handle (`DegenerateInputError`) and an algorithm with no answer (`NoSolutionError`) are recovered from with a cruder value, and each recovery is logged and counted. A node whose hull or skeleton fails uses its posture; a particle job with no answer is dropped from its batch; a stop whose localization has no answer keeps its earlier poses. A disk, memory or process pool failure ends the run with exit code 3. Each run directory gets `fallbacks.json` (the recoveries) and `run_status.json` (`finished`, `error`, `os_error` or `interrupted`). `--strict` (and every test) turns each recovery back into an exception. In December 2026 a soak of 9 arm runs of 300 poses (3 maps, 3 seeds) finished all of them, with 5 recoveries.
 
 ## Known Limitations
 
