@@ -540,12 +540,8 @@ def orientPath(globalPath, globalRefPath, dist_thresh=0.5):
 def orientPathLean(globalPath, globalRefPath, dist_thresh=0.5):
     # orientation detection without SplineFit object
 
-    globalPathReverse = deepcopy(globalPath)
-    globalPathReverse.reverse()
-
-    for p in globalPathReverse:
-        currAng = p[2]
-        p[2] = normalizeAngle(currAng + pi)
+    # new point lists: the path points are flat [x, y, angle]
+    globalPathReverse = [[*p[:2], normalizeAngle(p[2] + pi), *p[3:]] for p in reversed(globalPath)]
 
     pathPoints = globalPath
     pathPointsReverse = globalPathReverse

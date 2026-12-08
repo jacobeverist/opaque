@@ -25,3 +25,12 @@ def test_pose_matches_legacy(close: Callable[..., bool]) -> None:
         q = list(rng.normal(size=3))
         assert close(new.global_pose_to_local(q), old.convertGlobalPoseToLocal(q))
         assert close(new.local_offset_to_global(q), old.convertLocalOffsetToGlobal(q))
+
+
+def test_local_points_to_global_is_local_to_global() -> None:
+    rng = np.random.default_rng(1)
+    for k in range(200):
+        pose = [0.0, 0.0, 0.0] if k % 4 == 0 else list(rng.normal(size=3) * 2)
+        pts = (rng.normal(size=(13, 2)) * 0.5).tolist()
+        want = Pose(pose).local_to_global(np.array(pts)).tolist()
+        assert Pose(pose).local_points_to_global(pts) == want

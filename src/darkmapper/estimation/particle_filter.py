@@ -787,7 +787,8 @@ class Particle:
         newParticle.junctionData = deepcopy(self.junctionData)
 
         newParticle.spliceName = deepcopy(self.spliceName)
-        newParticle.spliceCurve = deepcopy(self.spliceCurve)
+        # shared: a splice curve is replaced whole, never changed in place
+        newParticle.spliceCurve = self.spliceCurve
 
         newParticle.prevPose0 = deepcopy(self.prevPose0)
         newParticle.prevPose1 = deepcopy(self.prevPose1)

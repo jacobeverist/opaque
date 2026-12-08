@@ -77,6 +77,21 @@ class Pose:
         ux = ux + self.dist
         return np.stack(_apply(self.fore_r, ux, uy), axis=-1).reshape(p.shape)
 
+    def local_points_to_global(self, pts: Sequence[Sequence[float]]) -> list[list[float]]:
+        """``local_to_global`` of a list of (x, y) points, on floats: the same operations in the
+        same order, faster than numpy for a few dozen points."""
+        (a, b), (c, d) = self.r.T.tolist()
+        (e, f), (g, h) = self.back_r.tolist()
+        (i, j), (k, m) = self.fore_r.tolist()
+        dist = self.dist
+        out = []
+        for x, y in pts:
+            tx, ty = a * x + b * y, c * x + d * y
+            ux, uy = e * tx + f * ty, g * tx + h * ty
+            ux = ux + dist
+            out.append([i * ux + j * uy, k * ux + m * uy])
+        return out
+
     def global_pose_to_local(self, pose: Sequence[float]) -> list[float]:
         x, y = self.global_to_local([pose[0], pose[1]])
         return [float(x), float(y), legacy_normalize(pose[2] - self.est_pose[2])]
