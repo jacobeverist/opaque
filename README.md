@@ -36,44 +36,100 @@ The system uses a **physics-based simulator** (MuJoCo; Bullet in the original wo
 
 ## Quick Start
 
-### Prerequisites
+The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13 and is tested on macOS (Apple Silicon) and Windows 10. Nothing is compiled: no C++ compiler or Visual Studio is needed. Physics runs on MuJoCo (`mujoco` from PyPI; the Bullet wrapper was removed, see the `legacy-py3` tag). CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cython modules were replaced by numpy and numba code in `src/darkmapper/geometry/`, and Ogre3D visualization by the MuJoCo viewer (`--viewer`, `--record`).
 
-The code was developed on Windows with Visual Studio C++ and Python 2. It now runs on Python 3.13; the setup below is tested on macOS (Apple Silicon) with Homebrew.
+[uv](https://docs.astral.sh/uv/) installs Python 3.13 and the dependencies into `.venv` in the repository, and `uv run` runs a program from it, so most commands below are the same on both systems.
 
-- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+### 1. Install the tools
 
-Physics runs on MuJoCo (`mujoco` from PyPI); the Bullet wrapper was removed (see the `legacy-py3` tag).
-
-No compiler is needed. CGAL, OpenCV, Ogre3D, python-graph, pca_module and the Cython modules were replaced:
-
-- Geometry (joint chain poses, stability windows, ICP, alpha shapes, medial axis, graphs, principal axes) is in `src/darkmapper/geometry/`, in numpy and numba.
-- Ogre3D visualization was replaced by the MuJoCo viewer (`--viewer`, `--record`).
-
-### Setup
+**macOS**
 
 ```bash
-uv sync --python 3.13     # .venv with darkmapper, mujoco and numba
+xcode-select --install                             # git, if not installed already
+curl -LsSf https://astral.sh/uv/install.sh | sh    # uv (or: brew install uv)
 ```
 
-On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python: uv's own Python builds fail in `mjpython` with `Library not loaded: @executable_path/../lib/libpython3.13.dylib`. Use `uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13`, or `uv venv --clear --python <that path>` and `uv sync` to rebuild an existing venv.
+For the live viewer, also install Python 3.13 from [python.org](https://www.python.org/downloads/macos/) (the framework build; see step 2).
 
-### Running
+**Windows** (PowerShell)
 
-**Run** (headless; node and map state files and the config used go to `runs/<timestamp>/`; add `--plots` for the debug plots):
-```bash
-.venv/bin/darkmapper run --max-poses 10
+```powershell
+winget install Git.Git          # git, and Git Bash for tools/*.sh
+winget install astral-sh.uv     # uv
 ```
 
-**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error; on macOS the viewer needs `mjpython`. `--record run.mp4` writes a video instead, for headless runs. `--rerun spawn` (or `--rerun run.rrd`) logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io.
+Open a new terminal afterwards, so that `git` and `uv` are on the PATH.
+
+**Linux**: install git and uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`) and follow the macOS steps without `mjpython`. Not tested.
+
+### 2. Get the code and build the environment
+
+Same on both systems (Terminal on macOS; PowerShell or Git Bash on Windows):
+
 ```bash
+git clone https://github.com/jacobeverist/opaque.git
+cd opaque
+uv sync --python 3.13     # .venv with darkmapper, mujoco, numba and the dev tools
+```
+
+`uv sync` downloads Python 3.13 if it is missing. Run it again after pulling changes to `pyproject.toml`.
+
+macOS viewer only: `mjpython` fails on uv's own Python builds (`Library not loaded: @executable_path/../lib/libpython3.13.dylib`), so build the venv on the python.org framework Python instead:
+
+```bash
+uv sync --python /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+# to rebuild an existing venv: uv venv --clear --python <that path>, then uv sync
+```
+
+### 3. Run a simulation
+
+A run is headless: the node and map state files, per-node PNG maps, `run.log` and the settings used go to `runs/<timestamp>/` (or `--out DIR`). These work on both systems:
+
+```bash
+uv run darkmapper run --max-poses 10                     # the arm robot in the default map
+uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
+uv run darkmapper run --robot ideal --map src/darkmapper/data/short_junction.txt --max-poses 10
+uv run darkmapper run --robot snake --max-poses 4
+uv run darkmapper run --max-poses 10 --record run.mp4    # offscreen video
+uv run darkmapper run --max-poses 10 --rerun spawn       # rerun.io viewer
+```
+
+`short_junction.txt` is a T-junction; in 10 poses the arm robot maps its side branch as a second path. The default robot is a disk base with a front and a back arm, `--robot ideal` the same robot with an ideal sensing arm, `--robot snake` the dissertation's snake (see Robot Model). `--plots` adds the debug plots. Without `uv run`, the programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows (`.venv/bin/darkmapper`, `.venv\Scripts\darkmapper.exe`).
+
+**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error (`--realtime` runs it at simulated speed).
+
+```bash
+# macOS: the viewer needs mjpython (and the framework-Python venv of step 2)
 .venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer
-.venv/bin/darkmapper run --max-poses 10 --record run.mp4 --rerun spawn
 ```
 
-**Robots**: the default robot is a disk base with a front and a back arm (see Robot Model); `--robot snake` runs the snake. `src/darkmapper/data/short_junction.txt` is a T-junction; in 10 poses the robot maps its side branch as a second path:
-```bash
-.venv/bin/darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 10
+```powershell
+# Windows: the plain interpreter
+uv run darkmapper run --max-poses 10 --viewer
 ```
+
+`--rerun` logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io (`--rerun spawn` opens the viewer, `--rerun run.rrd` writes a file).
+
+### 4. Check a change
+
+```bash
+tools/check.sh --fast     # ruff, format, pyright, tests not marked slow
+tools/check.sh            # everything
+git config core.hooksPath .githooks    # once per clone: the fast checks before each commit
+```
+
+On Windows run `tools/check.sh` in Git Bash (`sh tools/check.sh --fast`); the hook runs there too. Without uv on the PATH, `check.sh` runs the tools from the venv. Measured times: about 20 s and 70 s on the Mac, 50 s and 2 minutes on an 8-core Windows machine.
+
+### Differences between macOS and Windows
+
+- **Viewer**: `mjpython` on macOS, the plain interpreter on Windows (above).
+- **Paths**: the venv's programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows; `uv run` hides the difference.
+- **Results**: floats can differ in the last bit between the two, and the difference grows over a run. The committed fixtures were recorded on macOS; to see whether a change alters results, record fixtures before and after on the same machine (`tools/record_fixtures.py`, `tools/compare_fixtures.py`). On Windows `record_fixtures.py` has no 180 s time limit (no `SIGALRM`).
+- **Memory**: each run starts a process pool with one worker per core. On a 24 GB Windows machine three runs at once ended with `BrokenProcessPool` (exit code 3); run long runs one at a time.
+- **Speed**: a 300-pose arm run takes 12 to 21 minutes on the 8-core Windows machine; the Mac is faster.
+- **Line endings**: git on Windows checks files out with CRLF and warns "LF will be replaced by CRLF"; the warnings are harmless.
+
+`CLAUDE.md` (Development Workflow, macOS and Windows) has the details.
 
 ### Command-Line Options
 
@@ -83,10 +139,11 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 - `--num-particles <int>`: pose particles per map hypothesis (default: 40)
 - `--bloom` / `--no-bloom`, `--bend` / `--no-bend`: bloom and bend spatial features
 - `--start-offset <float>`: probe start displacement
-- `--robot snake|arm`: robot (default: arm)
+- `--robot arm|ideal|snake`: robot (default: arm)
 - `--out <dir>`: run directory
 - `-v` / `--verbose`: log the mapping and control trace
 - `--plots`: write the debug plots and mapper snapshots
+- `--strict`: raise instead of recovering (see Testing)
 - `--viewer`, `--realtime`, `--record <file.mp4>`, `--record-every N`: MuJoCo viewer and offscreen video
 - `--rerun spawn|<file.rrd>`: rerun.io logging
 
@@ -95,7 +152,7 @@ On macOS the viewer (`mjpython`) needs a venv on the python.org framework Python
 ```
 opaque/
 ├── src/                    # All source code
-│   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), control (probe, navigator, behaviors), cli (`darkmapper run`), config, data (wall maps)
+│   └── darkmapper/        # sim, viz, geometry, perception, mapping (Bayesian mapping, path graphs), estimation (pose from proprioception, particle filter), robots (arm, ideal and snake: navigators and behaviors), explore (the exploration loop), errors and fallbacks, cli (`darkmapper run`), config, data (wall maps)
 ├── tests/                 # pytest suite, fixtures recorded from bounded runs
 ├── tools/                 # checks, fixture recording and comparison, soak runs, test maps, geometry benchmarks
 │   └── analysis/          # code of the analysis studies
@@ -153,9 +210,9 @@ The figures come from two bounded runs on `short_junction.txt` and `tools/doc_fi
 
 ### Navigation Behaviors
 
-The arm robot uses `Sweep` and `DriveTo` (`darkmapper/control/arm_behaviors.py`), run by `ArmNavigator` (`darkmapper/control/arm_navigator.py`): it sweeps a node pair per stop, drives 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends.
+The arm robot uses `Sweep` and `DriveTo` (`darkmapper/robots/arm/behaviors.py`), run by `ArmNavigator` (`darkmapper/robots/arm/navigator.py`): it sweeps a node pair per stop, drives 0.3 m per stop until blocked, then steps along map paths toward unvisited path ends.
 
-The snake uses hierarchical motion primitives (`darkmapper/control/behaviors/`), run by `darkmapper/control/navigator.py`:
+The snake uses hierarchical motion primitives (`darkmapper/robots/snake/behaviors/`), run by `darkmapper/robots/snake/navigator.py`:
 - **AdaptiveStep**: Adaptive stepping for general navigation
 - **PathStep**: Follow computed paths through the map
 - **PokeWalls**: Tactile wall exploration
@@ -164,7 +221,7 @@ The snake uses hierarchical motion primitives (`darkmapper/control/behaviors/`),
 
 ### Parallelization
 
-Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper/mapping/pool.py`), created on first use and shut down at exit. Results come back in job order, and worker exceptions are raised in the caller.
+Branch computation and particle displacement and localization run as batches on one `ProcessPoolExecutor` (`darkmapper/mapping/pool.py`), created on first use and shut down at exit. Results come back in job order, and worker exceptions are raised in the caller. A particle or branch job that finds no answer is dropped from its batch and recorded, instead of failing the batch.
 
 ## Python 3 Migration
 
@@ -182,7 +239,9 @@ See `CLAUDE.md` for developer notes.
 
 ## Testing
 
-`tools/check.sh` runs ruff, the format check, pyright and pytest (about 70 s); `tools/check.sh --fast` skips the slow tests (about 20 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, both robots in the test maps (`tests/control`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it. Code that cannot handle an input (too few or coincident points, a zero-length curve) raises `darkmapper.errors.DegenerateInputError`; a node whose hull or skeleton fails falls back to its posture, with a warning.
+`tools/check.sh` runs ruff, the format check, pyright and pytest (about 70 s); `tools/check.sh --fast` skips the slow tests (about 20 s). Run `git config core.hooksPath .githooks` once per clone to run the fast checks before each commit. The tests are unit, property (Hypothesis) and fixture tests, the robots in the test maps (`tests/robots`), and bounded runs in-process (`tests/test_scenario.py`). `tools/soak.py` runs long runs per map and seed and records each failure with the command that reproduces it.
+
+Failure handling (`darkmapper/errors.py`, `darkmapper/fallbacks.py`, `doc/failure-audit.md`): a bug ends the run; input the code cannot handle (`DegenerateInputError`) and an algorithm with no answer (`NoSolutionError`) are recovered from with a cruder value, and each recovery is logged and counted. A node whose hull or skeleton fails uses its posture; a particle job with no answer is dropped from its batch; a stop whose localization has no answer keeps its earlier poses. A disk, memory or process pool failure ends the run with exit code 3. Each run directory gets `fallbacks.json` (the recoveries) and `run_status.json` (`finished`, `error`, `os_error` or `interrupted`). `--strict` (and every test) turns each recovery back into an exception. In December 2026 a soak of 9 arm runs of 300 poses (3 maps, 3 seeds) finished all of them, with 5 recoveries.
 
 ## Known Limitations
 
