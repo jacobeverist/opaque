@@ -166,13 +166,7 @@ class Curl(Behavior):
                 self.stabilityY.setThresh(1e-3)
 
                 # if self.val == 0:
-                # self.stabilityX.setThresh(1e-7)
-                # self.stabilityY.setThresh(1e-7)
-                # self.stabilityX.setThresh(1e-4)
-                # self.stabilityY.setThresh(1e-4)
                 # else:
-                # self.stabilityX.setThresh(1e-4)
-                # self.stabilityY.setThresh(1e-4)
 
                 maxError = 0.0
                 errors = probeState["errors"]

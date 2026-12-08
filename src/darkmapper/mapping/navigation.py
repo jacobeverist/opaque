@@ -19,7 +19,6 @@ def computeNavigationPath(mapState, startPose, endPose):
 
     # get splice of origin and target path
     # splice minJ1 and minJ2
-    # orderPathIDs = mapState.getPathPath(minI1, minI2)
 
     allSplices = mapState.getAllSplices2()
 
@@ -87,17 +86,14 @@ def computeNavigationPath(mapState, startPose, endPose):
 
 
 def computeEval(mapState):
+    """Set ``mapState.rejectReason``: None for a valid map, otherwise the check that rejected it."""
 
-    mapState.getParentHash()
-
-    totalSum = 0.0
+    reason = None
 
     if False in list(mapState.branchDiverges.values()):
-        totalSum = 1e100
+        reason = "branch does not diverge"
 
     # look for outlier landmarks to invalidate a map state
-    # OUTLIER_THRESH = 1.5
-    # OUTLIER_THRESH = 0.4
 
     logger.debug("%s %s", "controlPoses_L:", mapState.getControlPoses())
 
@@ -196,7 +192,7 @@ def computeEval(mapState):
                 isReject = True
 
     if isReject:
-        totalSum = 5e100
+        reason = "landmark outlier"
 
     logger.debug("%s %s", mapState.hypothesisID, "bloom/bend neighbors:")
     for result in allNearestNeighbors:
@@ -212,8 +208,8 @@ def computeEval(mapState):
                 isReject = True
 
     if isReject:
-        totalSum = 6e100
+        reason = "bloom/bend outlier"
 
-    mapState.mapOverlapSum = totalSum
+    mapState.rejectReason = reason
 
-    return totalSum
+    return reason

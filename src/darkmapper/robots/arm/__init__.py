@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from darkmapper import config as cfg_mod
@@ -36,6 +35,6 @@ def make_arm(cfg: Any, a: Any = None) -> tuple[Any, list]:
         odom_noise=a.odom_noise,
     )
     walls = cfg_mod.load_walls(cfg.map_file)
-    seed = int(os.environ.get("DARKMAPPER_SEED", "0"))
+    seed = cfg_mod.seed()
     start = [a.start[0] + cfg.start_offset, a.start[1], a.start[2]]
     return MuJoCoArm(params, walls, start, seed=seed), walls

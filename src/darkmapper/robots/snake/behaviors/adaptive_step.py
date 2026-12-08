@@ -200,12 +200,6 @@ class AdaptiveStep(Behavior):
 
         result = [None for i in range(self.numJoints)]
 
-        # if not self.concertinaFit.isJointSolid(self.spliceJoint):
-        # 	newJointVal = joints1[self.spliceJoint] + joints2[self.spliceJoint]
-        # 	self.lastSpliceAngle = newJointVal
-        # else:
-        # 	newJointVal = self.lastSpliceAngle
-
         joints1 = self.frontAnchorFit.getJoints()
         joints2 = self.concertinaFit.getJoints()
 
@@ -239,10 +233,6 @@ class AdaptiveStep(Behavior):
     def computeCenterPoints(self):
 
         self.computeCmdSegPoints()
-
-        # points = [[self.adaptiveCurve.ampSpacing/2.0 + i *
-        # self.adaptiveCurve.ampSpacing, -self.frontCurve.peakAmp[0]] for i in
-        # range(self.frontCurve.numPeaks)]
 
         points = [
             [0.0, 0.0],
@@ -295,13 +285,6 @@ class AdaptiveStep(Behavior):
 
         if self.direction:
             # the configuration of the snake as we've commanded it
-            # self.cmdSegPoints = [[-self.segLength,0.0,0.0]]
-
-            # if not self.concertinaFit.isJointSolid(self.spliceJoint):
-            # 	spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi /180.0
-            # 	self.lastDrawSpliceAngle = spliceJointAngle
-            # else:
-            # 	spliceJointAngle = self.lastDrawSpliceAngle
 
             spliceJointAngle = self.concertinaFit.getJoints()[self.spliceJoint] * pi / 180.0
 
@@ -448,7 +431,6 @@ class AdaptiveStep(Behavior):
         nextVal = currAmp
 
         # draw the state of the curve fitting
-        # self.drawFit()
 
         if not self.isJerking:
             # perform amplitude operation here
@@ -673,7 +655,6 @@ class AdaptiveStep(Behavior):
             self.torques[i] = self.maxTorque
 
         # weaken head joints
-        # 30*2.5 is maximum
         anchorJoints = self.frontAnchorFit.getPeakJoints()
 
         # Lead joints of the snake are weakened when not part of front-anchoring
@@ -701,9 +682,6 @@ class AdaptiveStep(Behavior):
 
     def doBackConcertina(self):
 
-        self.probeState["joints"]
-        self.probeState["cmdJoints"]
-
         self.transDone = False
 
         # compute the maximum error of the joints in the current peak
@@ -721,7 +699,6 @@ class AdaptiveStep(Behavior):
                 maxError = fabs(err)
 
         # draw the state of the curve fitting
-        # self.drawFit()
 
         currAmp = self.adaptiveCurve.getPeakAmp(self.currPeak)
         nextVal = currAmp
@@ -795,7 +772,6 @@ class AdaptiveStep(Behavior):
         self.concertinaFit.step(self.probeState)
 
         # weaken the feeder joints
-        # 30*2.5 is maximum
         peakJoints = self.concertinaFit.getPeakJoints(self.currPeak + 1)
         if len(peakJoints) > 0:
             if self.direction:
@@ -925,10 +901,6 @@ class AdaptiveStep(Behavior):
             self.frontAnchorFit.lastPosition
         ):
             # if we've exhausted too many joints, lets just quit with what we have
-            # if self.direction and self.spliceJoint >= 15:
-            # 	self.frontAnchoringDone = True
-            # elif not self.direction and self.spliceJoint <= 23:
-            # 	self.frontAnchoringDone = True
 
             if self.lastAttempt:
                 self.frontAnchoringDone = False
@@ -969,7 +941,6 @@ class AdaptiveStep(Behavior):
                 self.computeCurve()
 
                 # compute the mask
-                # self.computeMaskAndOutput()
 
         if isDone:
             self.computeCenterPoints()
@@ -1018,7 +989,6 @@ class AdaptiveStep(Behavior):
 
         if self.frontAnchoringState and self.frontExtendDone:
             # collect joint settings for both behaviors
-            # joints2 = self.globalCurveFit.getJoints()
 
             joints2 = [0.0 for i in range(self.numJoints)]
 

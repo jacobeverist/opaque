@@ -11,3 +11,8 @@ BEND_THRESH = 0.9  # spatial feature bend threshold
 JOINT_DIST = 3.0  # max distance between junctions considered for joint branching
 LANDMARK_THRESH = 7.0  # landmark cost threshold
 VAR_WIDTH = 40  # width of the medial curvature variance window (points)
+# covariance of a curve sample in ICP (m^2): high along the curve, low across it, so a point
+# matches anywhere along the other curve but not off it (addGPACVectorCovariance)
+CURVE_HIGH_VAR = 0.05
+CURVE_LOW_VAR = 0.001
+ICP_MAX_ITERATIONS = 10  # iterations of one ICP fit before it stops without converging

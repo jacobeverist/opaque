@@ -108,7 +108,6 @@ class BackConcertinaCurve:
         self.tail_len = length
 
         if True:
-            self.control["p1"]
             pA = self.control["pA"]
             p2 = self.control["p2"]
             p3 = self.control["p3"]
@@ -145,7 +144,6 @@ class BackConcertinaCurve:
         self.peakAmp[index] = amplitude
 
         if True:
-            self.control["p1"]
             pA = self.control["pA"]
             p2 = self.control["p2"]
             p3 = self.control["p3"]
@@ -243,7 +241,6 @@ class BackConcertinaCurve:
 
         # Hypothesis 1: closest point on the cosine curve
         # evenly sample the cosine curve to find the closest point
-        # newSamples = arange(0.0,self.x_len + self.sampleResolution, self.sampleResolution)
         newSamples = arange(
             self.head_len, self.x_len + self.sampleResolution, self.sampleResolution
         )
@@ -280,9 +277,6 @@ class BackConcertinaCurve:
             if dist < min1:
                 min1 = dist
                 curvePoint1 = [x_samp, varZ]
-
-            if x_samp == samples[-1]:
-                pass
 
         # Hypothesis 2: closest point on the trailing edge
         if point[0] <= p2[0]:

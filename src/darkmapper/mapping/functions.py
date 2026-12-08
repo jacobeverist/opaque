@@ -35,71 +35,6 @@ def diffAngle(angle1, angle2):
     return tempAngle1 - tempAngle2
 
 
-def findClosestPoint(a_trans, b):
-
-    minDist = 1e100
-    minPoint = None
-    min_i = 0
-
-    for i in range(len(a_trans)):
-        p = a_trans[i]
-
-        dist = sqrt((p[0] - b[0]) ** 2 + (p[1] - b[1]) ** 2)
-        if dist < minDist:
-            minPoint = copy(p)
-            minDist = dist
-            min_i = i
-
-    if minPoint is not None:
-        return minPoint, min_i, minDist
-    else:
-        raise DegenerateInputError("findClosestPoint: not (minPoint is not None)")
-
-
-def makePosesUniform(points, max_spacing=0.04, interpAngle=False):
-    # make the points uniformly distributed
-
-    new_points = []
-
-    for i in range(len(points) - 1):
-        p0 = points[i]
-        p1 = points[i + 1]
-        dist = sqrt((p0[0] - p1[0]) ** 2 + (p0[1] - p1[1]) ** 2)
-
-        vec = [p1[0] - p0[0], p1[1] - p0[1]]
-        vec[0] /= dist
-        vec[1] /= dist
-
-        new_points.append(copy(p0))
-
-        ang0 = p0[2]
-        ang1 = p1[2]
-
-        if dist > max_spacing:
-            # cut into pieces max_spacing length or less
-            numCount = int(floor(dist / max_spacing))
-
-            angStep = diffAngle(ang0, ang1) / float(numCount + 1)
-
-            for j in range(1, numCount + 1):
-                if interpAngle:
-                    newP = [
-                        j * max_spacing * vec[0] + p0[0],
-                        j * max_spacing * vec[1] + p0[1],
-                        p0[2] + j * angStep,
-                    ]
-                else:
-                    newP = [
-                        j * max_spacing * vec[0] + p0[0],
-                        j * max_spacing * vec[1] + p0[1],
-                        p0[2],
-                    ]
-
-                new_points.append(newP)
-
-    return new_points
-
-
 def makePolygonUniform(a_vert, max_spacing=0.04):
     # make the vertices uniformly distributed
 
@@ -145,12 +80,6 @@ def LeftOnEdge(edge, point):
 
 
 # determine if point is located within a bounding box specified by vertices RectVert
-# def IsContained(RectVert, Point):
-# 	for i in range(4):
-# 		if not (LeftOn(RectVert[i%4][0],RectVert[i%4][1],
-# 					   RectVert[(i+1)%4][0],RectVert[(i+1)%4][1], Point[0], Point[1])):
-# 			return False
-# 	return True
 
 
 def Intersect(seg1, seg2):

@@ -22,8 +22,8 @@ def selectCommonOrigin(globalPath1, globalPath2):
     # current location
     # alternately, make a new function that gives the option to enforce locality to common pair
 
-    globalSpline1 = SplineFit(globalPath1, smooth=0.1)
-    globalSpline2 = SplineFit(globalPath2, smooth=0.1)
+    globalSpline1 = SplineFit(globalPath1)
+    globalSpline2 = SplineFit(globalPath2)
 
     globalSamples1 = globalSpline1.getUniformSamples(spacing=0.04)
     globalSamples2 = globalSpline2.getUniformSamples(spacing=0.04)
@@ -154,8 +154,8 @@ def selectLocalCommonOrigin(globalPath, medial1, estPose1):
     # current location
     # alternately, make a new function that gives the option to enforce locality to common pair
 
-    globalSpline = SplineFit(globalPath, smooth=0.1)
-    medialSpline1 = SplineFit(medial1, smooth=0.1)
+    globalSpline = SplineFit(globalPath)
+    medialSpline1 = SplineFit(medial1)
 
     globalSamples = globalSpline.getUniformSamples(spacing=0.04)
     medialSamples = medialSpline1.getUniformSamples(spacing=0.04)

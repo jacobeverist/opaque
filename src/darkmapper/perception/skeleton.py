@@ -173,7 +173,7 @@ def _tail_cut(medial: list[Any], from_end: bool) -> list[Any]:
 
 def medial_widths(medial: list[Any], p: Any, q: Any) -> list[dict[str, Any]]:
     """Width of the hull to the right and left of the medial spline every 0.04 of arc length."""
-    spline = MedialSpline(medial, smooth=0.1)
+    spline = MedialSpline(medial)
     us = spline.u_steps(WIDTH_SPACING)
     pts = spline.points(us)
     vecs = spline.unit_vectors(us)
@@ -530,7 +530,7 @@ def posture_skeleton(stable_posture: Sequence[Sequence[float]]) -> Skeleton:
 def is_featureless(medial: Sequence[Sequence[float]]) -> bool:
     """True when samples of the medial axis lie on average within 0.04 of their fitted line
     (``LocalNode.getIsFeatureless``)."""
-    pts = np.asarray(MedialSpline(medial, smooth=0.1).uniform_points(spacing=0.1))
+    pts = np.asarray(MedialSpline(medial).uniform_points(spacing=0.1))
     if len(pts) < 2:
         return True  # shorter than one 0.1 sample step: no feature to find
     a, b = np.polyfit(pts[:, 0], pts[:, 1], 1)

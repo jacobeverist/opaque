@@ -54,6 +54,7 @@ from darkmapper import output as run_output
 
 from . import functions
 from . import icp_compat as nelminICP
+from .constants import CURVE_HIGH_VAR, CURVE_LOW_VAR, ICP_MAX_ITERATIONS
 from .icp_compat import matchErrors, matchPairs, pairArray, shapeCostC
 from .icp_geometry import (
     addGPACVectorCovariance,
@@ -89,11 +90,13 @@ def _spline_samples(path, medial: bool) -> tuple:
     if hit is None:
         if len(_SPLINES) >= 256:  # one batch uses a few dozen
             _SPLINES.clear()
-        spline = SplineFit(path, smooth=0.1)
+        spline = SplineFit(path)
         poses = spline.getUVecSet(_U_SET)
         samples = spline.getUniformSamples()
         if medial:
-            samples = addGPACVectorCovariance(samples, high_var=0.05, low_var=0.001)
+            samples = addGPACVectorCovariance(
+                samples, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+            )
         hit = (spline, poses, samples, [[p[0], p[1]] for p in samples])
         _SPLINES[key] = hit
     return hit
@@ -187,8 +190,6 @@ def overlapHistogram(params, match_pairs, medialSpline1, medialSpline2, u1):
     for pair in match_pairs:
         a = pair[0]
         b = pair[1]
-        pair[2]
-        pair[3]
 
         ax = a[0]
         ay = a[1]
@@ -243,8 +244,8 @@ def _overlap_icp_setup(
 
     currU = u2
     currAng = initGuess[2]
-    medialSpline1 = SplineFit(medialPoints1, smooth=0.1)
-    medialSpline2 = SplineFit(medialPoints2, smooth=0.1)
+    medialSpline1 = SplineFit(medialPoints1)
+    medialSpline2 = SplineFit(medialPoints2)
 
     uSet = [i * 0.01 for i in range(100)]
     poses_1 = medialSpline1.getUVecSet(uSet)
@@ -290,10 +291,10 @@ def _overlap_icp_setup(
     # augment points with point-to-line covariances
     # treat the points with the point-to-line constraint
     points1 = addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -360,7 +361,6 @@ def _overlap_icp_match_pairs(
 
         if isInCircle(p_2, radius1, center1):
             # for every transformed point of A, find it's closest neighbor in B
-            # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
             p_1, i_1, minDist = findClosestPointInA(points1, p_2)
 
             if minDist <= minMatchDist:
@@ -629,7 +629,10 @@ def overlapICP(
 
         # check for convergence condition, different between last and current cost is
         # below threshold
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             break
 
         # update after check for termination condition
@@ -689,8 +692,8 @@ def overlapICP_GPU2(
 
     currU = u2
     currAng = initGuess[2]
-    medialSpline1 = SplineFit(medialPoints1, smooth=0.1)
-    medialSpline2 = SplineFit(medialPoints2, smooth=0.1)
+    medialSpline1 = SplineFit(medialPoints1)
+    medialSpline2 = SplineFit(medialPoints2)
 
     uSet = [i * 0.01 for i in range(100)]
     poses_1 = medialSpline1.getUVecSet(uSet)
@@ -738,10 +741,10 @@ def overlapICP_GPU2(
     # treat the points with the point-to-line constraint
 
     points1 = addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
     points2 = addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=0.05, low_var=0.001
+        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
     )
 
     # transform pose 2 by initial offset guess
@@ -783,7 +786,6 @@ def overlapICP_GPU2(
 
             if isInCircle(p_2, radius1, center1):
                 # for every transformed point of A, find it's closest neighbor in B
-                # p_1, minDist = findClosestPointInB(points1, p_2, [0.0,0.0,0.0])
                 i_1, minDist = closest_index(xs1, ys1, p_2[0], p_2[1])
                 p_1 = copy(points1[i_1])
 
@@ -870,7 +872,10 @@ def overlapICP_GPU2(
 
         # check for convergence condition, different between last and current cost is
         # below threshold
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             break
 
         # update after check for termination condition
@@ -1013,7 +1018,9 @@ def _global_icp2_setup(
     poses_3 = p3Origin.convertLocalOffsetsToGlobal(poses_1)
     localPathPoints = p3Origin.convertLocalOffsetsToGlobal(globalPoints)
 
-    localPathPoints = addGPACVectorCovariance(localPathPoints, high_var=0.05, low_var=0.001)
+    localPathPoints = addGPACVectorCovariance(
+        localPathPoints, high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+    )
 
     if u3 >= 1.0:
         pose3 = poses_3[-1]
@@ -1239,7 +1246,10 @@ def _global_icp2_iterate(
         # below threshold
 
         isTerminate = False
-        if abs(lastCost - newCost) < costThresh or (numIterations - startIteration) > 10:
+        if (
+            abs(lastCost - newCost) < costThresh
+            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
+        ):
             isTerminate = True
             logger.debug(
                 "%s %s %s %s %s",
@@ -1683,11 +1693,3 @@ def draw_matches(match_pairs, offset, axes: Any = 0):
             b = pair[1]
 
             axes.plot([a_off[0], b[0]], [a_off[1], b[1]], color="k")
-
-
-class ControlError(Exception):
-    def __init__(self, value):
-        self.value = value
-
-    def __str__(self):
-        return repr(self.value)
