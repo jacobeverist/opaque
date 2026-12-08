@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The exploration tree (darkmapper.explore). BehaviorTree.CPP v4 format: open and edit it in
+     Groot2; RunConfig.tree_file (the tree option of darkmapper run) runs another file. Leaves
+     are the IDs in TreeNodesModel. -->
+<root BTCPP_format="4" main_tree_to_execute="explore">
+  <BehaviorTree ID="explore">
+    <Sequence name="explore">
+      <Start name="start"/>
+      <MakeMap name="make map"/>
+      <Sequence name="forward">
+        <ForceSuccess name="forward steps">
+          <KeepRunningUntilFailure name="loop">
+            <Sequence name="forward step">
+              <Stop name="stop"/>
+              <AheadClear name="ahead clear?"/>
+              <MoveForward name="move forward"/>
+              <MoveClear name="move clear?"/>
+            </Sequence>
+          </KeepRunningUntilFailure>
+        </ForceSuccess>
+        <Fallback name="move clear? or stop">
+          <MoveClear name="move clear?"/>
+          <Stop name="stop"/>
+        </Fallback>
+      </Sequence>
+      <KeepRunningUntilFailure name="path steps">
+        <Sequence name="path step">
+          <SelectDestination name="select destination"/>
+          <MoveToEnd name="move to end"/>
+          <Fallback name="move clear? or mark end visited">
+            <MoveClear name="move clear?"/>
+            <MarkEndVisited name="mark end visited"/>
+          </Fallback>
+          <Stop name="stop"/>
+          <Fallback name="end open? or mark end visited">
+            <EndOpen name="end open?"/>
+            <MarkEndVisited name="mark end visited"/>
+          </Fallback>
+        </Sequence>
+      </KeepRunningUntilFailure>
+    </Sequence>
+  </BehaviorTree>
+
+  <TreeNodesModel>
+    <Action ID="Start" description="start the robot: anchor and settle the estimator"/>
+    <Action ID="MakeMap" description="create the mapper (MapUser); no simulator step"/>
+    <Action ID="Stop" description="one sweep per face, map and localize the stop, reset the estimate"/>
+    <Action ID="MoveForward" description="one step forward"/>
+    <Action ID="SelectDestination" description="pick the next unvisited path end and the map path to it; no simulator step"/>
+    <Action ID="MoveToEnd" description="one step along the map path toward the selected end"/>
+    <Action ID="MarkEndVisited" description="mark the selected path end visited; no simulator step"/>
+    <Condition ID="AheadClear" description="the last stop's sweep facing the travel direction was not blocked"/>
+    <Condition ID="MoveClear" description="the last move was not blocked (true before any move)"/>
+    <Condition ID="EndOpen" description="false when the move toward the end was clear but the sweep after it was blocked"/>
+  </TreeNodesModel>
+</root>

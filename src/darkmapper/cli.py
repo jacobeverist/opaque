@@ -72,6 +72,12 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("run", help="explore a wall map and build a map")
     p.add_argument("--config", type=Path, help="TOML run config (see darkmapper.config)")
     p.add_argument("--map", dest="map_file", help="wall map file (default: the junction map)")
+    p.add_argument(
+        "--tree",
+        dest="tree_file",
+        help="behaviour tree file, BehaviorTree.CPP v4 XML as Groot2 saves it "
+        "(default: darkmapper/data/explore.xml)",
+    )
     p.add_argument("--max-poses", type=int, help="stop after this many nodes (+1)")
     p.add_argument("--num-particles", type=int, help="pose particles per map hypothesis")
     p.add_argument("--bloom", action=argparse.BooleanOptionalAction, default=None)
@@ -109,6 +115,7 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
         k: getattr(args, k)
         for k in (
             "map_file",
+            "tree_file",
             "max_poses",
             "num_particles",
             "bloom",
@@ -118,8 +125,9 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
         )
         if getattr(args, k) is not None
     }
-    if overrides.get("map_file"):
-        overrides["map_file"] = str(Path(overrides["map_file"]).resolve())
+    for k in ("map_file", "tree_file"):
+        if overrides.get(k):
+            overrides[k] = str(Path(overrides[k]).resolve())
     cfg = replace(cfg, **overrides)
     if cfg.robot_type not in ROBOTS:
         raise SystemExit(f"robot_type {cfg.robot_type!r}: not one of {sorted(ROBOTS)}")

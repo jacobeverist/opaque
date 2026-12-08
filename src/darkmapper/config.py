@@ -64,6 +64,8 @@ class RunConfig:
     start_offset: float = 0.0
     # wall file; empty means the junction map shipped in darkmapper/data
     map_file: str = ""
+    # behaviour tree file (BehaviorTree.CPP v4 XML); empty means darkmapper/data/explore.xml
+    tree_file: str = ""
     # "arm", "ideal" (the arm robot with ideal sweeps, its settings in [arm]), "longarm" (its
     # settings in [longarm]) or "snake"
     robot_type: str = "arm"
