@@ -63,7 +63,6 @@ from .icp_geometry import (
     computeOffset,
     dispOffset,
     dispPoint,
-    findClosestPointInA,
     isInCircle,
     xy_arrays,
 )
@@ -247,9 +246,8 @@ def _overlap_icp_setup(
     medialSpline1 = SplineFit(medialPoints1)
     medialSpline2 = SplineFit(medialPoints2)
 
-    uSet = [i * 0.01 for i in range(100)]
-    poses_1 = medialSpline1.getUVecSet(uSet)
-    poses_2 = medialSpline2.getUVecSet(uSet)
+    poses_1 = medialSpline1.getUVecSet(_U_SET)
+    poses_2 = medialSpline2.getUVecSet(_U_SET)
 
     if u1 >= 1.0:
         pose1 = poses_1[-1]
@@ -355,13 +353,16 @@ def _overlap_icp_match_pairs(
     # get the circles and radii
     radius2, center2 = computeEnclosingCircle(points2_offset)
     radius1, center1 = computeEnclosingCircle(points1)
+    xs1, ys1 = xy_arrays(points1)
+    xs2, ys2 = xy_arrays(points2_offset)
 
     for i in range(len(points2_offset)):
         p_2 = poly2[i]
 
         if isInCircle(p_2, radius1, center1):
             # for every transformed point of A, find it's closest neighbor in B
-            p_1, i_1, minDist = findClosestPointInA(points1, p_2)
+            i_1, minDist = closest_index(xs1, ys1, p_2[0], p_2[1])
+            p_1 = copy(points1[i_1])
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -378,7 +379,7 @@ def _overlap_icp_match_pairs(
 
         if isInCircle(p_1, radius2, center2):
             # for every point of B, find it's closest neighbor in transformed A
-            p_2, i_2, minDist = findClosestPointInA(points2_offset, p_1)
+            i_2, minDist = closest_index(xs2, ys2, p_1[0], p_1[1])
 
             if minDist <= minMatchDist:
                 # add to the list of match pairs less than 1.0 distance apart
@@ -487,32 +488,16 @@ def _overlap_icp_plot(
     pylab.clf()
 
 
-def _overlap_icp_optimize(
-    currU,
-    currAng,
-    match_pairs,
-    poses_1,
-    poses_2,
-    uHigh,
-    uLow,
+def _overlap_icp_step(
+    newU,
+    newAng,
+    newCost,
     u1,
     medialSpline1,
     medialSpline2,
     inPlace,
 ):
-    """Minimize the overlap cost over (U, angle) and compute the new offset."""
-    newParam = scipy.optimize.fmin(
-        medialOverlapCostFunc,
-        [currU, currAng],
-        (match_pairs, poses_1, poses_2, uHigh, uLow, u1),
-        disp=0,
-    )
-    newU = newParam[0]
-    newAng = newParam[1]
-
-    # get the current cost
-    newCost = medialOverlapCostFunc([newU, newAng], match_pairs, poses_1, poses_2, uHigh, uLow, u1)
-
+    """New (angle, U, cost, offset, point1, point2) from the minimizer's (U, angle) and cost."""
     # set the current parameters
     currAng = functions.normalizeAngle(newAng)
     currU = newU
@@ -545,25 +530,61 @@ def _overlap_icp_optimize(
 
     newOffset = computeOffset(point1, point2, ang1, ang2 + currAng)
 
-    # save the current offset and cost
-    offset = newOffset
-    return currAng, currU, newCost, offset, point1, point2
+    return currAng, currU, newCost, newOffset, point1, point2
 
 
-def overlapICP(
+def _overlap_icp_fmin(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow, u1):
+    """Minimize the overlap cost over (U, angle) with scipy's Nelder-Mead from the current
+    (U, angle): the minimizer of overlapICP."""
+    newParam = scipy.optimize.fmin(
+        medialOverlapCostFunc,
+        [currU, currAng],
+        (match_pairs, poses_1, poses_2, uHigh, uLow, u1),
+        disp=0,
+    )
+    newCost = medialOverlapCostFunc(
+        [newParam[0], newParam[1]], match_pairs, poses_1, poses_2, uHigh, uLow, u1
+    )
+    return newParam[0], newParam[1], newCost
+
+
+def _overlap_icp_icpmin(initGuess, match_pairs, poses_1, poses_2, uHigh, uLow):
+    """Minimize with ``nelminICP.ICPmin`` from the initial guess: the minimizer of
+    overlapICP_GPU2."""
+    # the 12 fields of each pair (a, Ca, b, Cb) as the (12, N) array ICPmin takes
+    flatMatchPairs = pairArray(match_pairs)
+    c_poses_1 = [item for sublist in poses_1 for item in sublist]
+    c_poses_2 = [item for sublist in poses_2 for item in sublist]
+    newParam, newCost = nelminICP.ICPmin(
+        flatMatchPairs,
+        len(match_pairs),
+        initGuess,
+        uHigh,
+        uLow,
+        c_poses_1,
+        c_poses_2,
+        len(poses_1),
+    )
+    return newParam[0], newParam[1], newCost
+
+
+def _overlap_icp_loop(
     estPose1,
     initGuess,
     medialPoints1,
     medialPoints2,
-    rootPose1,
-    rootPose2,
-    inPlace=False,
-    plotIter=False,
-    n1: Any = 0,
-    n2: Any = 0,
-    uRange=1.5,
+    inPlace,
+    uRange,
+    minimize,
+    plot=None,
 ):
+    """The ICP iteration of overlapICP and overlapICP_GPU2: match pairs, minimize, new offset,
+    until the cost change is below the threshold.
 
+    ``minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow)`` returns the new
+    (U, angle, cost). ``plot(suffix, state)``, if given, is called with "0" after matching and
+    "1" after the convergence check, ``state`` being a dict of the loop's variables. Returns the
+    final state."""
     global numIterations
 
     (
@@ -592,39 +613,12 @@ def overlapICP(
     while True:
         match_pairs = _overlap_icp_match_pairs(points1, points2, poly1, offset, minMatchDist)
 
-        if plotIter:
-            _overlap_icp_plot(
-                estPose1,
-                match_pairs,
-                offset,
-                poly1,
-                points2,
-                point1,
-                point2,
-                rootPose1,
-                rootPose2,
-                currU,
-                currAng,
-                medialSpline1,
-                medialSpline2,
-                u1,
-                n1,
-                n2,
-                "0",
-            )
+        if plot is not None:
+            plot("0", locals())
 
-        currAng, currU, newCost, offset, point1, point2 = _overlap_icp_optimize(
-            currU,
-            currAng,
-            match_pairs,
-            poses_1,
-            poses_2,
-            uHigh,
-            uLow,
-            u1,
-            medialSpline1,
-            medialSpline2,
-            inPlace,
+        newU, newAng, newCost = minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow)
+        currAng, currU, newCost, offset, point1, point2 = _overlap_icp_step(
+            newU, newAng, newCost, u1, medialSpline1, medialSpline2, inPlace
         )
 
         # check for convergence condition, different between last and current cost is
@@ -639,33 +633,69 @@ def overlapICP(
         lastCost = newCost
 
         # optionally draw the position of the points in current transform
-        if plotIter:
-            _overlap_icp_plot(
-                estPose1,
-                match_pairs,
-                offset,
-                poly1,
-                points2,
-                point1,
-                point2,
-                rootPose1,
-                rootPose2,
-                currU,
-                currAng,
-                medialSpline1,
-                medialSpline2,
-                u1,
-                n1,
-                n2,
-                "1",
-            )
+        if plot is not None:
+            plot("1", locals())
 
         numIterations += 1
 
-        # reduce the minMatch distance for each step down to a floor value
+    return locals()
 
-    histogram = overlapHistogram([currU, currAng], match_pairs, medialSpline1, medialSpline2, u1)
 
+def overlapICP(
+    estPose1,
+    initGuess,
+    medialPoints1,
+    medialPoints2,
+    rootPose1,
+    rootPose2,
+    inPlace=False,
+    plotIter=False,
+    n1: Any = 0,
+    n2: Any = 0,
+    uRange=1.5,
+):
+    def minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow):
+        return _overlap_icp_fmin(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow, u1)
+
+    u1 = initGuess[0]
+
+    def plot(suffix, v):
+        _overlap_icp_plot(
+            estPose1,
+            v["match_pairs"],
+            v["offset"],
+            v["poly1"],
+            v["points2"],
+            v["point1"],
+            v["point2"],
+            rootPose1,
+            rootPose2,
+            v["currU"],
+            v["currAng"],
+            v["medialSpline1"],
+            v["medialSpline2"],
+            u1,
+            n1,
+            n2,
+            suffix,
+        )
+
+    v = _overlap_icp_loop(
+        estPose1,
+        initGuess,
+        medialPoints1,
+        medialPoints2,
+        inPlace,
+        uRange,
+        minimize,
+        plot if plotIter else None,
+    )
+
+    histogram = overlapHistogram(
+        [v["currU"], v["currAng"]], v["match_pairs"], v["medialSpline1"], v["medialSpline2"], u1
+    )
+
+    offset = v["offset"]
     offset[2] = functions.normalizeAngle(offset[2])
     return offset, histogram
 
@@ -683,205 +713,23 @@ def overlapICP_GPU2(
     n2: Any = 0,
     uRange=1.5,
 ):
-
     global numIterations
     global globalPlotCount
 
-    u1 = initGuess[0]
-    u2 = initGuess[1]
+    def minimize(currU, currAng, match_pairs, poses_1, poses_2, uHigh, uLow):
+        return _overlap_icp_icpmin(initGuess, match_pairs, poses_1, poses_2, uHigh, uLow)
 
-    currU = u2
-    currAng = initGuess[2]
-    medialSpline1 = SplineFit(medialPoints1)
-    medialSpline2 = SplineFit(medialPoints2)
-
-    uSet = [i * 0.01 for i in range(100)]
-    poses_1 = medialSpline1.getUVecSet(uSet)
-    poses_2 = medialSpline2.getUVecSet(uSet)
-
-    uHigh = medialSpline2.getUOfDist(u2, uRange, distIter=0.001)
-    uLow = medialSpline2.getUOfDist(u2, -uRange, distIter=0.001)
-
-    if inPlace:
-        uHigh = u2 + 0.08
-        uLow = u2 - 0.08
-
-    if u1 >= 1.0:
-        pose1 = poses_1[-1]
-    elif u1 < 0.0:
-        pose1 = poses_1[0]
-    else:
-        pose1 = poses_1[int(u1 * 100)]
-
-    if currU >= 1.0:
-        pose2 = poses_2[-1]
-    elif currU < 0.0:
-        pose2 = poses_2[0]
-    else:
-        pose2 = poses_2[int(currU * 100)]
-
-    point1 = [pose1[0], pose1[1]]
-    point2 = [pose2[0], pose2[1]]
-    ang1 = pose1[2]
-    ang2 = pose2[2]
-
-    offset = computeOffset(point1, point2, ang1, ang2 + currAng)
-
-    costThresh = 0.004
-    minMatchDist = 2.0
-    lastCost = 1e100
-
-    startIteration = numIterations
-
-    # set the initial guess
-    poseOrigin = Pose(estPose1)
-
-    # sample a series of points from the medial curves
-    # augment points with point-to-line covariances
-    # treat the points with the point-to-line constraint
-
-    points1 = addGPACVectorCovariance(
-        medialSpline1.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
+    v = _overlap_icp_loop(
+        estPose1, initGuess, medialPoints1, medialPoints2, inPlace, uRange, minimize
     )
-    points2 = addGPACVectorCovariance(
-        medialSpline2.getUniformSamples(), high_var=CURVE_HIGH_VAR, low_var=CURVE_LOW_VAR
-    )
-
-    # transform pose 2 by initial offset guess
-    # transform the new pose
-    points2_offset = []
-    for p in points2:
-        result = dispPoint(p, offset)
-        points2_offset.append(result)
-
-    poly1 = []
-    for p in points1:
-        poly1.append([p[0], p[1]])
-
-    # points1 does not change in the loop
-    xs1, ys1 = xy_arrays(points1)
-    radius1, center1 = computeEnclosingCircle(points1)
-
-    while True:
-        # find the matching pairs
-        match_pairs = []
-
-        # transform the target Hull with the latest offset
-        points2_offset = []
-        for p in points2:
-            result = dispPoint(p, offset)
-            points2_offset.append(result)
-
-        # transformed points without associated covariance
-        poly2 = []
-        for p in points2_offset:
-            poly2.append([p[0], p[1]])
-
-        # get the circles and radii
-        radius2, center2 = computeEnclosingCircle(points2_offset)
-        xs2, ys2 = xy_arrays(points2_offset)
-
-        for i in range(len(points2_offset)):
-            p_2 = poly2[i]
-
-            if isInCircle(p_2, radius1, center1):
-                # for every transformed point of A, find it's closest neighbor in B
-                i_1, minDist = closest_index(xs1, ys1, p_2[0], p_2[1])
-                p_1 = copy(points1[i_1])
-
-                if minDist <= minMatchDist:
-                    # add to the list of match pairs less than 1.0 distance apart
-                    # keep A points and covariances untransformed
-                    C2 = points2[i][2]
-                    C1 = p_1[2]
-
-                    # we store the untransformed point, but the transformed
-                    # covariance of the A point
-                    match_pairs.append([points2[i], p_1, C2, C1])
-
-        for i in range(len(points1)):
-            p_1 = poly1[i]
-
-            if isInCircle(p_1, radius2, center2):
-                # for every point of B, find it's closest neighbor in transformed A
-                i_2, minDist = closest_index(xs2, ys2, p_1[0], p_1[1])
-
-                if minDist <= minMatchDist:
-                    # add to the list of match pairs less than 1.0 distance apart
-                    # keep A points and covariances untransformed
-                    C2 = points2[i_2][2]
-
-                    C1 = points1[i][2]
-
-                    # we store the untransformed point, but the transformed
-                    # covariance of the A point
-                    match_pairs.append([points2[i_2], points1[i], C2, C1])
-
-        # the 12 fields of each pair (a, Ca, b, Cb) as the (12, N) array ICPmin takes
-        flatMatchPairs = pairArray(match_pairs)
-        c_poses_1 = [item for sublist in poses_1 for item in sublist]
-        c_poses_2 = [item for sublist in poses_2 for item in sublist]
-        newParam, newCost = nelminICP.ICPmin(
-            flatMatchPairs,
-            len(match_pairs),
-            initGuess,
-            uHigh,
-            uLow,
-            c_poses_1,
-            c_poses_2,
-            len(poses_1),
-        )
-
-        newU = newParam[0]
-        newAng = newParam[1]
-
-        # set the current parameters
-        currAng = functions.normalizeAngle(newAng)
-        currU = newU
-
-        if inPlace:
-            logger.debug(
-                "%s %s %s %s %s %s", "currU =", currU, "currAng =", currAng, "newCost =", newCost
-            )
-
-        # compute offset from newU and newAng
-
-        if u1 + 0.02 > 1.0:
-            pose1 = medialSpline1.getUVecSet([0.98, 1.0])[0]
-        elif u1 < 0.0:
-            pose1 = medialSpline1.getUVecSet([0.0, 0.02])[0]
-        else:
-            pose1 = medialSpline1.getUVecSet([u1, u1 + 0.02])[0]
-
-        if currU + 0.02 > 1.0:
-            pose2 = medialSpline2.getUVecSet([0.98, 1.0])[0]
-        elif currU < 0.0:
-            pose2 = medialSpline2.getUVecSet([0.0, 0.02])[0]
-        else:
-            pose2 = medialSpline2.getUVecSet([currU, currU + 0.02])[0]
-
-        point1 = [pose1[0], pose1[1]]
-        point2 = [pose2[0], pose2[1]]
-        ang1 = pose1[2]
-        ang2 = pose2[2]
-
-        newOffset = computeOffset(point1, point2, ang1, ang2 + currAng)
-
-        # save the current offset and cost
-        offset = newOffset
-
-        # check for convergence condition, different between last and current cost is
-        # below threshold
-        if (
-            abs(lastCost - newCost) < costThresh
-            or (numIterations - startIteration) > ICP_MAX_ITERATIONS
-        ):
-            break
-
-        # update after check for termination condition
-        lastCost = newCost
-
-        numIterations += 1
+    u1 = v["u1"]
+    currU = v["currU"]
+    currAng = v["currAng"]
+    offset = v["offset"]
+    poly1 = v["poly1"]
+    points2 = v["points2"]
+    point1 = v["point1"]
+    point2 = v["point2"]
 
     if plotIter:
         # set the origin of pose 1
@@ -945,7 +793,9 @@ def overlapICP_GPU2(
 
         numIterations += 1
 
-    histogram = overlapHistogram([currU, currAng], match_pairs, medialSpline1, medialSpline2, u1)
+    histogram = overlapHistogram(
+        [currU, currAng], v["match_pairs"], v["medialSpline1"], v["medialSpline2"], u1
+    )
 
     offset[2] = functions.normalizeAngle(offset[2])
     return offset, histogram
