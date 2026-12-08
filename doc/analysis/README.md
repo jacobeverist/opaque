@@ -10,6 +10,8 @@ Studies of the mapping method, separate from the code that runs it. Each study h
 
 Proposed experiments, none implemented: `proposed_experiments.md`.
 
+Tool: `tools/analysis/run_overlay/run_overlay.py OUT.png RUN_DIR...` draws the global map of finished `darkmapper run` outputs (each node's occupancy map at its mapped pose, over the true walls) and prints the mapped pose error against the simulator, after the rigid transform that best fits all node positions (`--align node0` aligns on node 0 instead). Use it to compare robots, for example `--robot ideal` against `--robot arm`. It needs only the package's dependencies.
+
 The research guide for this work is the project skill `.claude/skills/proprioceptive-mapping-research/SKILL.md`. The primary methodological reference is `doc/Everist_Dissertation_2015.pdf`; page citations are printed pages, PDF page = printed page + 12.
 
 The analysis code has its own dependencies (pandas, openpyxl, requests) that the package does not install, and ruff does not check it (`tools/analysis` is excluded in `pyproject.toml`). Install them into the venv with `uv pip install pandas openpyxl requests` before running a study.
