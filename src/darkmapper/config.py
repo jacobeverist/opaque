@@ -39,6 +39,9 @@ class ArmConfig:
     link_width: float = 0.0375
     max_torque: float = 2.0
     odom_noise: float = 0.02
+    control_dt: float = 1.0 / 60.0  # control period (s)
+    timestep: float = 1.0 / 240.0  # physics step (s); must divide control_dt
+    latency: int = 0  # control steps between a command and the actuators receiving it
     start: list[float] = field(default_factory=lambda: [1.65, 0.0, 0.0])
     # sweeps per stop, in order: True the front arm, False the back arm. The first must be the
     # front arm (the stop's anchor) and both arms must sweep; a repeated arm adds to its node

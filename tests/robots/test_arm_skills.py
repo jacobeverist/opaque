@@ -12,7 +12,7 @@ from darkmapper.config import RunConfig
 from darkmapper.robots.arm import make_arm, skills
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import ArmBody
-from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
+from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector, frames_at
 from darkmapper.sim.mujoco_arm import MuJoCoArm
 from darkmapper.skills import Outcome
 
@@ -138,3 +138,9 @@ def test_contact_detector_precision_against_the_simulator(robot: str) -> None:
                 detected.append(any(recent))
             recent = []
     assert detected and all(detected)
+
+
+def test_frame_counts_scale_with_the_control_period() -> None:
+    assert frames_at(120, 1 / 60) == 120
+    assert frames_at(120, 1 / 120) == 240
+    assert frames_at(5, 1 / 10) == 1

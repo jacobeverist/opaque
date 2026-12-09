@@ -33,6 +33,9 @@ def make_arm(cfg: Any, a: Any = None) -> tuple[Any, list]:
         link_width=a.link_width,
         max_torque=a.max_torque,
         odom_noise=a.odom_noise,
+        control_dt=a.control_dt,
+        timestep=a.timestep,
+        latency=a.latency,
     )
     walls = cfg_mod.load_walls(cfg.map_file)
     seed = cfg_mod.seed()

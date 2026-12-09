@@ -45,7 +45,7 @@ def sweep_ends(
     n = arm.params.num_links
     links = range(0, n) if face else range(n, 2 * n)
     sweep = Sweep(arm, fan(face, n), lambda: None, lambda: None)
-    sweep.detector = JointContactDetector(arm.arm_angles(), error=error)
+    sweep.detector = JointContactDetector(arm.arm_angles(), error=error, dt=arm.dt)
     ends = []
     index = sweep.index
     recent: list[bool] = []

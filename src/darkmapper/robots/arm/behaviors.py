@@ -15,11 +15,12 @@ from collections.abc import Callable, Iterator
 
 import numpy as np
 
-from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
+from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector, frames_at
 from darkmapper.robots.arm.io import ArmIO
 from darkmapper.skills import Outcome
 
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
+# frame counts at the detectors' reference period (60 Hz), scaled to ``ArmIO.dt``
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
 DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
@@ -75,7 +76,9 @@ class Sweep:
         self.ends: Counter[Outcome] = Counter()
         self.outcome: Outcome | None = None
         self.last_end: Outcome | None = None  # how the last target ended
-        self.detector = JointContactDetector(arm.arm_angles())
+        self.detector = JointContactDetector(arm.arm_angles(), dt=arm.dt)
+        self.max_frames = frames_at(MAX_FRAMES, arm.dt)
+        self.sample_every = frames_at(SAMPLE_EVERY, arm.dt)
         arm.set_base_velocity(0.0, 0.0, 0.0)
         if targets:
             arm.set_arm_targets(targets[0])
@@ -88,7 +91,7 @@ class Sweep:
 
     def _after_step(self) -> None:
         self.frames += 1
-        if self.frames % SAMPLE_EVERY == 0:
+        if self.frames % self.sample_every == 0:
             self.on_sample()
         err = self.arm.arm_errors()
         contact = self.detector.update(self.arm.arm_angles(), err)
@@ -98,7 +101,7 @@ class Sweep:
             end = Outcome.CONTACT
         elif err.max() < SETTLE_ERROR:
             end = Outcome.SETTLED
-        elif self.frames >= MAX_FRAMES:
+        elif self.frames >= self.max_frames:
             end = Outcome.TIMEOUT
         else:
             end = None
@@ -138,7 +141,7 @@ class DriveTo:
         self.reached = False
         self.blocked = False
         self.outcome: Outcome | None = None
-        self.detector = BaseStallDetector()
+        self.detector = BaseStallDetector(dt=arm.dt)
         self._frames = 0
         x, y, _ = est_pose()
         dist = math.hypot(goal[0] - x, goal[1] - y)

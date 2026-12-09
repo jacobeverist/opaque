@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 
@@ -49,3 +50,44 @@ def test_odometry_noise() -> None:
 
     assert run(0.0) < 1e-6
     assert run(0.2) > 1e-3
+
+
+def test_control_period_does_not_change_the_physics() -> None:
+    """A held target reached in 1 s at 60 Hz and at 120 Hz control (same physics step)."""
+    target = [0.5] + [0.0] * 11
+    angles = []
+    for control_dt, steps in ((1 / 60, 60), (1 / 120, 120)):
+        arm = MuJoCoArm(ArmParams(control_dt=control_dt))
+        arm.set_arm_targets(target)
+        for _ in range(steps):
+            arm.step()
+        assert arm.time == pytest.approx(1.0)
+        angles.append(arm.arm_angles())
+    assert np.allclose(angles[0], angles[1], atol=1e-9)
+
+
+def test_timestep_must_divide_control_period() -> None:
+    with pytest.raises(ValueError, match="does not divide"):
+        MuJoCoArm(ArmParams(control_dt=1 / 100))
+
+
+def test_latency_delays_commands() -> None:
+    def first_motion(latency: int) -> int:
+        arm = MuJoCoArm(ArmParams(latency=latency))
+        arm.set_arm_targets([0.5] + [0.0] * 11)
+        for k in range(1, 20):
+            arm.step()
+            if arm.arm_angles()[0] > 1e-6:
+                return k
+        raise AssertionError("joint did not move")
+
+    assert first_motion(3) == first_motion(0) + 3
+
+
+def test_arm_efforts_hold_against_a_wall() -> None:
+    wall = [np.array([[-2.0, 0.5], [2.0, 0.5]])]
+    arm = MuJoCoArm(walls=wall)
+    arm.set_arm_targets([math.pi / 2] + [0.0] * 11)
+    for _ in range(300):
+        arm.step()
+    assert np.abs(arm.arm_efforts()).max() > 0.5  # servos push against the wall
