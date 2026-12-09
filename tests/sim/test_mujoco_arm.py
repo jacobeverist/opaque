@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
+from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm, build_mjcf
 
 
 def drive(arm: MuJoCoArm, target: np.ndarray, frames: int = 600) -> None:
@@ -91,3 +91,41 @@ def test_arm_efforts_hold_against_a_wall() -> None:
     for _ in range(300):
         arm.step()
     assert np.abs(arm.arm_efforts()).max() > 0.5  # servos push against the wall
+
+
+def test_ideal_servo_adds_nothing_to_the_model() -> None:
+    xml = build_mjcf(ArmParams(), [], (0.0, 0.0, 0.0))
+    for attr in ("armature", "frictionloss", 'condim="3"'):
+        assert attr not in xml
+    assert 'kp="20.0" forcelimited' in xml  # no velocity gain on the position servos
+
+
+def test_encoder_quantizes_angles() -> None:
+    arm = MuJoCoArm(ArmParams(encoder_counts=4096))
+    arm.set_arm_targets([0.3] + [0.0] * 11)
+    for _ in range(30):
+        arm.step()
+    counts = arm.arm_angles() / (2 * math.pi / 4096)
+    assert np.allclose(counts, np.round(counts), atol=1e-9)
+
+
+def test_wall_friction_uses_frictional_contacts() -> None:
+    xml = build_mjcf(ArmParams(wall_friction=0.5), [np.array([[0.0, 1.0], [1.0, 1.0]])], (0, 0, 0))
+    assert 'condim="1"' not in xml and 'friction="0.5 0.005 0.0001"' in xml
+
+
+def test_base_acceleration_and_speed_limits() -> None:
+    arm = MuJoCoArm(ArmParams(base_max_accel=0.6, base_max_speed=0.2))
+    arm.set_base_velocity(1.0, 0.0, 0.0)
+    arm.step()
+    assert arm._base_vel[0] == pytest.approx(0.6 / 60)
+    for _ in range(60):
+        arm.step()
+    assert arm._base_vel[0] == pytest.approx(0.2)
+    assert arm.base_speed() == pytest.approx(0.2, abs=0.01)
+
+
+def test_odometry_scale_error() -> None:
+    arm = MuJoCoArm(ArmParams(odom_scale_error=0.1))
+    drive(arm, np.array([0.5, 0.0, 0.0]), frames=300)
+    assert arm.odometry()[0] == pytest.approx(1.1 * arm.base_pose()[0], rel=1e-6)

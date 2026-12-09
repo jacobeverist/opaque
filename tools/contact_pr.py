@@ -8,11 +8,16 @@ that ends with ``CONTACT`` is a detection; precision is the fraction of detectio
 wall, recall the fraction of touching ends detected.
 
     .venv/bin/python tools/contact_pr.py [--robots arm longarm] [--errors 0.15 0.2 0.3 0.4 0.5]
+        [--config run.toml]
+
+``--config`` takes the robots' settings (``[arm]``, ``[longarm]``, their ``actuator`` tables) from
+a run config, for example the ``xm430`` actuator preset.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 from pathlib import Path
 
 from darkmapper import config
@@ -34,11 +39,12 @@ CASES = [
 
 
 def sweep_ends(
-    robot: str, map_file: str, start: tuple, face: bool, error: float
+    robot: str, map_file: str, start: tuple, face: bool, error: float, base: RunConfig
 ) -> list[tuple[bool, bool]]:
     """(detected, touching) at the end of each target of one sweep of ``robot`` (``arm`` or
     ``longarm``)."""
-    cfg = RunConfig(robot_type=robot, map_file=str(DATA / map_file))
+    cfg = copy.deepcopy(base)
+    cfg.robot_type, cfg.map_file, cfg.start_offset = robot, str(DATA / map_file), 0.0
     arm_cfg = getattr(cfg, robot)
     arm_cfg.start = list(start)
     arm, _ = make_arm(cfg, arm_cfg)
@@ -63,7 +69,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--robots", nargs="+", default=["arm", "longarm"])
     ap.add_argument("--errors", type=float, nargs="+", default=[0.15, 0.2, 0.3, 0.4, 0.5])
+    ap.add_argument("--config", help="run config with the robots' settings")
     args = ap.parse_args()
+    base = config.load(args.config) if args.config else RunConfig()
     head = ("robot", "error", "ends", "touch", "det", "prec", "recall")
     print("{:>8} {:>6} {:>5} {:>5} {:>4} {:>5} {:>6}".format(*head))
     for robot, error in ((r, e) for r in args.robots for e in args.errors):
@@ -71,7 +79,7 @@ def main() -> None:
             e
             for m, start in CASES
             for face in (True, False)
-            for e in sweep_ends(robot, m, start, face, error)
+            for e in sweep_ends(robot, m, start, face, error, base)
         ]
         tp = sum(d and t for d, t in ends)
         det = sum(d for d, _ in ends)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,51 @@ class RobotConfig:
 
 
 @dataclass
+class ActuatorConfig:
+    """The arm's joint servos (``darkmapper.sim.mujoco_arm``). ``preset`` gives the defaults
+    (``ACTUATOR_PRESETS``); the table's other keys override them."""
+
+    preset: str = "ideal"
+    max_torque: float = 2.0  # torque limit (N m)
+    kp: float = 20.0  # position gain (N m / rad)
+    kv: float = 0.0  # velocity gain of the position servo (N m s / rad)
+    damping: float = 0.5  # joint damping (N m s / rad)
+    armature: float = 0.0  # reflected rotor inertia (kg m^2)
+    frictionloss: float = 0.0  # dry friction (N m)
+    encoder_counts: int = 0  # angle readings quantized to this many counts per turn; 0 exact
+    effort_noise: float = 0.0  # standard deviation of the torque reading (N m)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> ActuatorConfig:
+        preset = d.get("preset", "ideal")
+        if preset not in ACTUATOR_PRESETS:
+            raise ValueError(f"actuator preset {preset!r}: one of {sorted(ACTUATOR_PRESETS)}")
+        return replace(ACTUATOR_PRESETS[preset], **d)
+
+
+# Dynamixel XM430-W350 at 12 V (ROBOTIS e-Manual): stall torque 4.1 N m, no-load speed 46 rpm
+# (4.82 rad/s), gear ratio 353.5:1, 4096 counts per turn, current reading about 2.69 mA per count
+# (about 0.005 N m at 4.1 N m / 2.3 A). The damping is the motor's torque-speed slope (4.1 / 4.82
+# N m s / rad), which also limits the joint speed to the no-load speed. kp, kv, armature,
+# frictionloss and effort_noise are not on the datasheet: initial guesses, unfitted until a
+# system identification on hardware.
+ACTUATOR_PRESETS = {
+    "ideal": ActuatorConfig(),
+    "xm430": ActuatorConfig(
+        preset="xm430",
+        max_torque=4.1,
+        kp=40.0,
+        kv=0.0,
+        damping=0.85,
+        armature=0.0125,  # about 1e-7 kg m^2 of rotor times 353.5^2
+        frictionloss=0.05,
+        encoder_counts=4096,
+        effort_noise=0.02,
+    ),
+}
+
+
+@dataclass
 class ArmConfig:
     """The base + arm robot (``darkmapper.sim.mujoco_arm``); ``start`` is the base's x, y, yaw."""
 
@@ -37,8 +82,11 @@ class ArmConfig:
     num_links: int = 6
     link_length: float = 0.15
     link_width: float = 0.0375
-    max_torque: float = 2.0
     odom_noise: float = 0.02
+    odom_scale_error: float = 0.0  # fixed relative error of the odometry's distances (wheel radius)
+    wall_friction: float = 0.0  # friction of robot-wall contacts; 0 frictionless
+    base_max_accel: float = 0.0  # base acceleration limit (m/s^2, rad/s^2); 0 none
+    base_max_speed: float = 0.0  # base speed limit (m/s); 0 none
     control_dt: float = 1.0 / 60.0  # control period (s)
     timestep: float = 1.0 / 240.0  # physics step (s); must divide control_dt
     latency: int = 0  # control steps between a command and the actuators receiving it
@@ -46,6 +94,7 @@ class ArmConfig:
     # sweeps per stop, in order: True the front arm, False the back arm. The first must be the
     # front arm (the stop's anchor) and both arms must sweep; a repeated arm adds to its node
     faces: list[bool] = field(default_factory=lambda: [True, False])
+    actuator: ActuatorConfig = field(default_factory=ActuatorConfig)
 
 
 @dataclass
@@ -80,13 +129,19 @@ class RunConfig:
 def load(path: str | Path) -> RunConfig:
     data = tomllib.loads(Path(path).read_text())
     robot = RobotConfig(**data.pop("robot", {}))
-    arm = ArmConfig(**data.pop("arm", {}))
-    longarm = LongArmConfig(**data.pop("longarm", {}))
+    arm = _arm(ArmConfig, data.pop("arm", {}))
+    longarm = _arm(LongArmConfig, data.pop("longarm", {}))
     known = {f.name for f in fields(RunConfig)}
     unknown = set(data) - known
     if unknown:
         raise ValueError(f"unknown config keys: {sorted(unknown)}")
     return RunConfig(**data, robot=robot, arm=arm, longarm=longarm)
+
+
+def _arm(cls: type, d: dict[str, Any]) -> Any:
+    d = dict(d)
+    actuator = ActuatorConfig.from_dict(d.pop("actuator", {}))
+    return cls(**d, actuator=actuator)
 
 
 def to_toml(cfg: RunConfig) -> str:
@@ -103,7 +158,10 @@ def to_toml(cfg: RunConfig) -> str:
     tables = {name: d.pop(name) for name in ("robot", "arm", "longarm")}
     lines = [f"{k} = {value(v)}" for k, v in d.items()]
     for name, table in tables.items():
+        subs = {k: table.pop(k) for k, v in list(table.items()) if isinstance(v, dict)}
         lines += ["", f"[{name}]"] + [f"{k} = {value(v)}" for k, v in table.items()]
+        for sub, t in subs.items():
+            lines += ["", f"[{name}.{sub}]"] + [f"{k} = {value(v)}" for k, v in t.items()]
     return "\n".join(lines) + "\n"
 
 
