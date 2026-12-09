@@ -19,10 +19,10 @@ The estimated pose is the odometry, corrected by ``reset_pose``.
 from __future__ import annotations
 
 import math
-from typing import Any
 
 from darkmapper.geometry.pose import Pose
 from darkmapper.robot import Piece, Quad
+from darkmapper.robots.arm.io import ArmIO, ArmTruth
 
 
 def _wrap(a: float) -> float:
@@ -42,7 +42,7 @@ def _rect(x0: float, y0: float, a: float, length: float, width: float) -> Quad:
 
 
 class ArmBody:
-    def __init__(self, arm: Any):
+    def __init__(self, arm: ArmIO):
         self.arm = arm
         p = arm.params
         self.seg_length = p.link_length
@@ -139,7 +139,7 @@ class ArmBody:
 class ArmGroundTruth:
     """``darkmapper.robot.GroundTruth`` for the arm robot, read from the simulator."""
 
-    def __init__(self, arm: Any, body: ArmBody, walls: list):
+    def __init__(self, arm: ArmTruth, body: ArmBody, walls: list):
         self.arm = arm
         self.body = body
         self._walls = walls

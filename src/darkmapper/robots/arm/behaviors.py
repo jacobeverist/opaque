@@ -2,7 +2,8 @@
 simulator step, yields, and reads the sensors after the caller has stepped the simulator. It
 returns when the motion is done.
 
-They command ``darkmapper.sim.mujoco_arm.MuJoCoArm`` (or any object with its methods); the
+They command an ``darkmapper.robots.arm.io.ArmIO`` (``darkmapper.sim.mujoco_arm.MuJoCoArm`` in
+simulation); the
 snake's ``Behavior`` base class describes a joint chain the arm does not have.
 """
 
@@ -11,12 +12,11 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable, Iterator
-from typing import Any
 
 import numpy as np
 
 from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
-from darkmapper.sim.robot import FRAME_DT
+from darkmapper.robots.arm.io import ArmIO
 from darkmapper.skills import Outcome
 
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
@@ -60,7 +60,7 @@ class Sweep:
 
     def __init__(
         self,
-        arm: Any,
+        arm: ArmIO,
         targets: list[list[float]],
         on_sample: Callable[[], None],
         on_contact: Callable[[], None],
@@ -121,7 +121,7 @@ class DriveTo:
 
     def __init__(
         self,
-        arm: Any,
+        arm: ArmIO,
         goal: tuple[float, float],
         est_pose: Callable[[], list[float]],
         speed: float = 0.3,
@@ -144,7 +144,7 @@ class DriveTo:
         dist = math.hypot(goal[0] - x, goal[1] - y)
         # the base can keep moving without closing on the goal (sliding along a wall), so the
         # stall check alone may never end the drive
-        self._max_frames = int((DRIVE_SLACK * dist / speed + 1.0) / FRAME_DT)
+        self._max_frames = int((DRIVE_SLACK * dist / speed + 1.0) / arm.dt)
         arm.set_arm_targets([0.0] * arm.params.num_joints)
 
     def run(self) -> Iterator[None]:

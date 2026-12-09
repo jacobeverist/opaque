@@ -9,10 +9,11 @@ from typing import Any
 import numpy as np
 
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep
+from darkmapper.robots.arm.io import ArmIO
 from darkmapper.skills import Check, Outcome, Skill
 
 
-def _finite(arm: Any) -> Check:
+def _finite(arm: ArmIO) -> Check:
     def check() -> str | None:
         if not np.isfinite(arm.arm_angles()).all():
             return "arm angles not finite"
@@ -23,12 +24,12 @@ def _finite(arm: Any) -> Check:
     return check
 
 
-def _stop_base(arm: Any) -> Callable[[], None]:
+def _stop_base(arm: ArmIO) -> Callable[[], None]:
     return lambda: arm.set_base_velocity(0.0, 0.0, 0.0)
 
 
 def sweep(
-    arm: Any,
+    arm: ArmIO,
     targets: list[list[float]],
     on_sample: Callable[[], None],
     on_contact: Callable[[], None],
@@ -55,7 +56,7 @@ def sweep(
 
 
 def drive_to(
-    arm: Any, goal: tuple[float, float], est_pose: Callable[[], list[float]], **kw: Any
+    arm: ArmIO, goal: tuple[float, float], est_pose: Callable[[], list[float]], **kw: Any
 ) -> Skill:
     """``DriveTo`` as a skill: ``SUCCESS`` when it reaches the goal, ``FAILURE`` (outcome
     ``STALLED`` or ``TIMEOUT``) when blocked. Precondition: a finite goal and pose estimate."""

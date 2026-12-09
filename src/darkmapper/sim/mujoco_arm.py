@@ -65,11 +65,17 @@ class ArmParams:
         """Bodies coloured by the viewer: the base and the links (``viz.mujoco_view``)."""
         return self.num_joints + 1
 
+    def joint_names(self) -> list[str]:
+        """Arm joint (and actuator) names, front arm then back arm, from the base outward."""
+        n = self.num_links
+        return [f"front_j{j}" for j in range(n)] + [f"back_j{j}" for j in range(n)]
+
 
 def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[float]) -> str:
     p = params
     hl, hw, hz = p.link_length / 2, p.link_width / 2, 0.05
     lim = math.degrees(p.joint_limit)
+    names = p.joint_names()
     arm = ""
     for side, (x0, yaw0) in enumerate(((p.base_radius, 0), (-p.base_radius, 180))):
         for j in range(p.num_links):
@@ -78,7 +84,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
             limit = "" if j == 0 else f' limited="true" range="{-lim} {lim}"'
             arm += (
                 f'<body name="link{i}" pos="{pos}">'
-                f'<joint name="a{i}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
+                f'<joint name="{names[i]}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
                 f"{limit}/>"
                 f'<geom type="box" pos="{hl} 0 0" size="{hl} {hw} {hz}" mass="{p.link_mass}" '
                 f'rgba="0.2 0.5 0.8 1"{ROBOT_CONTACT}/>'
@@ -101,7 +107,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
         f'forcerange="{-p.base_torque} {p.base_torque}"/>'
     )
     act += "".join(
-        f'<position name="p{i}" joint="a{i}" kp="{p.kp}" forcelimited="true" '
+        f'<position name="{names[i]}" joint="{names[i]}" kp="{p.kp}" forcelimited="true" '
         f'forcerange="{-p.max_torque} {p.max_torque}"/>'
         for i in range(p.num_joints)
     )
@@ -127,7 +133,10 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
 
 
 class MuJoCoArm:
-    """The base and arm. ``start`` is the base's (x, y, yaw); ``seed`` seeds the odometry noise."""
+    """The base and arm, ``darkmapper.robots.arm.io.SimArm``. ``start`` is the base's (x, y, yaw);
+    ``seed`` seeds the odometry noise."""
+
+    dt = FRAME_DT  # control period (s)
 
     def __init__(
         self,
@@ -142,7 +151,7 @@ class MuJoCoArm:
         jid = [self.model.joint(n).id for n in ("base_x", "base_y", "base_yaw")]
         self._base_q = np.array([self.model.jnt_qposadr[j] for j in jid])
         self._base_v = np.array([self.model.jnt_dofadr[j] for j in jid])
-        aid = [self.model.joint(f"a{i}").id for i in range(self.params.num_joints)]
+        aid = [self.model.joint(name).id for name in self.params.joint_names()]
         self._arm_q = np.array([self.model.jnt_qposadr[j] for j in aid])
         self._links = np.array(
             [self.model.body(f"link{i}").id for i in range(self.params.num_joints)]
@@ -233,6 +242,14 @@ class MuJoCoArm:
 
     def arm_targets(self) -> np.ndarray:
         return self._targets.copy()
+
+    def joint_names(self) -> list[str]:
+        return self.params.joint_names()
+
+    def arm_efforts(self) -> np.ndarray:
+        """Arm joint torques from the servos (N m)."""
+        n = self.params.num_joints
+        return self.data.actuator_force[3 : 3 + n].copy()
 
     def arm_errors(self) -> np.ndarray:
         """|target - angle| per arm joint; large where a link is held off its target."""
