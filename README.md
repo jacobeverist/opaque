@@ -92,28 +92,65 @@ uv run darkmapper run --robot ideal --map src/darkmapper/data/short_junction.txt
 uv run darkmapper run --robot snake --max-poses 4
 uv run darkmapper run --max-poses 10 --record run.mp4    # offscreen video
 uv run darkmapper run --max-poses 10 --rerun spawn       # rerun.io viewer
-uv run darkmapper run --max-poses 10 --rerun web --control   # rerun in the browser, with pause and step
+uv run darkmapper run --max-poses 10 --rerun web --control   # rerun in the browser, with pause and step (below)
 ```
 
 `short_junction.txt` is a T-junction; in 10 poses the arm robot maps its side branch as a second path. The default robot is a disk base with a front and a back arm, `--robot ideal` the same robot with an ideal sensing arm, `--robot snake` the dissertation's snake (see Robot Model). `--plots` adds the debug plots. Without `uv run`, the programs are in `.venv/bin/` on macOS and `.venv\Scripts\` on Windows (`.venv/bin/darkmapper`, `.venv\Scripts\darkmapper.exe`).
 
-**Watch the robot**: `--viewer` opens the MuJoCo viewer following the robot, segments shaded red by joint error (`--realtime` runs it at simulated speed).
+#### Watch a run
+
+| Feature | Option | Shows |
+|---|---|---|
+| MuJoCo viewer | `--viewer` (`--realtime` at simulated speed) | the simulation in 3D, following the robot, segments shaded red by joint error |
+| Video | `--record run.mp4` (`--record-every N`, default 4) | the same view, offscreen, as an MP4 file |
+| rerun desktop viewer | `--rerun spawn` | the views below, in rerun's own window |
+| rerun in the browser | `--rerun web` | the same views in a browser tab |
+| rerun recording | `--rerun run.rrd` | the same views, saved; open later with `.venv/bin/rerun run.rrd` |
+| Pause and step | `--control` | a browser page with Run/Pause, 1 frame, 100 frames, Next tree change and Quit |
+
+The rerun views:
+- **Robot (3D)**: the MuJoCo scene, following the robot, so rerun shows the robot without the MuJoCo viewer or `mjpython`.
+- **Map (2D)**: the walls and the actual posture (ground truth), and the estimated posture, node poses, paths, particles, hulls and medial axes (what the robot knows, in the map frame).
+- **Exploration tree**: the behaviour tree's nodes coloured by status: running yellow, success green, failure red, not yet ticked grey.
+- **Inspector** (a tab next to **Tree status**): the running skills, each with its source file and line, its state (for a sweep: its targets, target index, frames and contacts; the shared `ExploreState`) and the functions it is paused in, down to the line that produced the current frame, with their local variables.
+
+rerun logs the tree and the inspector at each frame where a node of the tree starts or ends, and, with `--control`, at each frame where the run is paused. Dragging rerun's timeline replays the logged frames; rerun's own pause button pauses only that replay, not the run.
+
+`--control` starts the run paused, so press Run or a step button to begin. With `--rerun web` the page shows the rerun viewer under its buttons. Next tree change runs until a node of the tree starts or ends. When the run ends, the page and the viewer stay up until Quit or Ctrl-C.
+
+Common combinations:
 
 ```bash
-# macOS: the viewer needs mjpython (and the framework-Python venv of step 2)
-.venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer
+# step through a run and inspect the tree, all in one browser tab
+uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 20 --rerun web --control
+
+# rerun's desktop viewer, with the pause page in the browser
+uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 20 --rerun spawn --control
+
+# save a recording to look at later
+uv run darkmapper run --max-poses 20 --rerun run.rrd
+.venv/bin/rerun run.rrd
 ```
 
-```powershell
-# Windows: the plain interpreter
-uv run darkmapper run --max-poses 10 --viewer
+The MuJoCo viewer needs `mjpython` on macOS (and the framework-Python venv of step 2); on Windows it runs with the plain interpreter:
+
+```bash
+.venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer          # macOS
+uv run darkmapper run --max-poses 10 --viewer                              # Windows
+.venv/bin/mjpython -m darkmapper.cli run --max-poses 10 --viewer --control # macOS, with pause and step
 ```
 
-`--rerun` logs the walls, actual and estimated posture, node poses, paths, particles, hulls and medial axes to rerun.io (`--rerun spawn` opens the viewer, `--rerun web` serves it in the browser, `--rerun run.rrd` writes a file). It also logs the MuJoCo scene in 3D, followed by the camera, and the exploration tree with each node's status, so it shows the robot without the MuJoCo viewer or `mjpython`.
+Rerun analytics: the desktop viewer and the SDK follow the machine's setting; turn it off once with `.venv/bin/rerun analytics disable`. The browser viewer is opened with analytics off.
 
-**Pause and step a run**: `--control` serves a page (http://127.0.0.1:9800/, or a free port) with Run/Pause, 1 frame, 100 frames, Next tree change and Quit. The run starts paused. With `--rerun web` the page embeds the rerun viewer, and both stay up after the run until Quit or Ctrl-C.
+#### Edit the exploration tree
 
-**Edit the exploration tree**: the robot's exploration loop is a behaviour tree in `src/darkmapper/data/explore.xml`, BehaviorTree.CPP v4 XML. Edit it in Groot2 (Windows, Linux) or the [behaviortrees](https://github.com/behaviortrees/behaviortrees) browser editor (any system; see CLAUDE.md for running it locally and where its import and export are), save it to a new file and run it with `--tree <file.xml>`.
+The robot's exploration loop is a behaviour tree in `src/darkmapper/data/explore.xml`, BehaviorTree.CPP v4 XML. Edit it in Groot2 (Windows, Linux) or the [behaviortrees](https://github.com/behaviortrees/behaviortrees) browser editor (any system; CLAUDE.md says how to run it locally and where its import and export are). Save it to a new file, not over `explore.xml`, and run it with `--tree`:
+
+```bash
+uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 20 --tree my_tree.xml --rerun web --control
+```
+
+A tree that names a node the code does not have stops the run at start with `ValueError`, listing the known nodes.
 
 ### 4. Check a change
 
