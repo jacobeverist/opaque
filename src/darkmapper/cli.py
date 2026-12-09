@@ -227,6 +227,7 @@ def _visualizers(navigator: Any, args: argparse.Namespace, record: Any, rerun: A
 
         visualizers.append(VideoRecorder(sim, record, every=args.record_every, segment=track))
     web_url = None
+    log = None
     if rerun:
         from darkmapper.viz.rerun_log import RerunLog
 
@@ -238,7 +239,8 @@ def _visualizers(navigator: Any, args: argparse.Namespace, record: Any, rerun: A
         from darkmapper.viz.control import Control
 
         # last, so a paused run has shown its frame in the other visualizers
-        visualizers.append(Control(navigator, viewer_url=web_url))
+        on_pause = log.inspect if log is not None else None
+        visualizers.append(Control(navigator, viewer_url=web_url, on_pause=on_pause))
     elif web_url:
         import webbrowser
 

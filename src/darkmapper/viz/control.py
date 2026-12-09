@@ -12,7 +12,8 @@ Buttons: run/pause, one frame, 100 frames, and next tree change: run until a nod
 exploration tree (``darkmapper.explore``) changes status, which is where a skill or a leaf
 starts or ends. Quit ends the run (status ``interrupted``) and the page. The page shows the
 frame, the state and the running nodes. Closing the page leaves the run as it is; opening the
-address again gets it back.
+address again gets it back. ``on_pause`` is called at each frame where the run waits, before it
+waits (``RerunLog.inspect`` logs the tree inspector there).
 
 When the run ends (``close``), the page and the viewers its process serves (``--rerun web``)
 stay up until Quit or Ctrl-C, so the final map and tree can still be looked at; a run ended by
@@ -29,6 +30,7 @@ import queue
 import sys
 import threading
 import webbrowser
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -93,12 +95,19 @@ def active(root: Any) -> str:
 
 class Control:
     """Pause and step state, and the page's server (none with ``show=False``, for tests).
-    ``viewer_url`` is a rerun web viewer to show in the page."""
+    ``viewer_url`` is a rerun web viewer to show in the page; ``on_pause`` is called at each
+    frame where the run waits."""
 
     def __init__(
-        self, navigator: Any, show: bool = True, port: int = PORT, viewer_url: str | None = None
+        self,
+        navigator: Any,
+        show: bool = True,
+        port: int = PORT,
+        viewer_url: str | None = None,
+        on_pause: Callable[[], None] | None = None,
     ):
         self.nav = navigator
+        self.on_pause = on_pause
         self.frame = 0
         self.paused = True  # a run starts paused, so the viewers can be arranged first
         self.frames_left = 0  # frames to run before pausing; 0: no limit
@@ -138,6 +147,8 @@ class Control:
         self._apply()
         if self.paused or self.frame % STATUS_EVERY == 0:
             self._publish()
+        if self.paused and self.on_pause is not None:
+            self.on_pause()
         while self.paused and self.server is not None:
             try:
                 self._do(*self.commands.get(timeout=0.1))
