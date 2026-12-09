@@ -48,3 +48,13 @@ def test_randomize_off_by_default(tmp_path: Path) -> None:
     assert not cfg.arm.randomize.enabled
     arm, _ = make_arm(cfg)
     assert arm.params.kp == cfg.arm.actuator.kp
+
+
+def test_export_model(tmp_path: Path) -> None:
+    from darkmapper.cli import run_main
+    from darkmapper.sim.mujoco_arm import mujoco
+
+    out = tmp_path / "longarm.xml"
+    run_main(["export-model", "--robot", "longarm", "--out", str(out)])
+    model = mujoco.MjModel.from_xml_path(str(out))
+    assert model.njnt == 3 + 4 and model.joint("back_j1").id >= 0

@@ -69,6 +69,12 @@ def run(navigator: Any, visualizers: list) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="darkmapper", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    e = sub.add_parser(
+        "export-model", help="write the arm robot's MuJoCo model (MJCF, no walls) to a file"
+    )
+    e.add_argument("--robot", dest="robot_type", choices=["arm", "longarm"], default="arm")
+    e.add_argument("--config", type=Path, help="TOML run config (its [arm] or [longarm] table)")
+    e.add_argument("--out", type=Path, required=True, help="MJCF file to write")
     p = sub.add_parser("run", help="explore a wall map and build a map")
     p.add_argument("--config", type=Path, help="TOML run config (see darkmapper.config)")
     p.add_argument("--map", dest="map_file", help="wall map file (default: the junction map)")
@@ -142,6 +148,8 @@ def main(argv: list[str] | None = None) -> None:
 def run_main(argv: list[str] | None = None) -> Any:
     """Run ``darkmapper`` with ``argv``; returns the navigator (its ``mapGraph`` holds the map)."""
     args = _parser().parse_args(argv)
+    if args.command == "export-model":
+        return export_model(args)
     cfg = config_from_args(args)
     # plots are only saved to files; a GUI backend fails when mjpython runs this off the main
     # thread for --viewer
@@ -191,6 +199,19 @@ def run_main(argv: list[str] | None = None) -> Any:
         faulthandler.cancel_dump_traceback_later()
     write_status("finished", navigator)
     return navigator
+
+
+def export_model(args: argparse.Namespace) -> Path:
+    """Write the MJCF of ``args.robot_type`` at the origin without walls, as configured (the
+    model a ``mujoco_ros2_control`` setup loads; ``doc/ros2.md``)."""
+    from darkmapper.sim.mujoco_arm import build_mjcf
+
+    cfg = cfg_mod.load(args.config) if args.config else RunConfig()
+    cfg = replace(cfg, robot_type=args.robot_type, map_file="")
+    arm_sim, _ = arm.make_arm(cfg, getattr(cfg, args.robot_type))
+    args.out.write_text(build_mjcf(arm_sim.params, [], (0.0, 0.0, 0.0)))
+    print("wrote", args.out)
+    return args.out
 
 
 def _write_sim_params(navigator: Any) -> None:
