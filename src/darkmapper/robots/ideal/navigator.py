@@ -9,12 +9,13 @@ from collections.abc import Generator
 from typing import Any
 
 from darkmapper.robot import Observation, Piece
+from darkmapper.robots.arm.io import SimArm
 from darkmapper.robots.arm.navigator import ArmNavigator
 from darkmapper.robots.ideal.sensor import free_region, sense
 
 
 class IdealNavigator(ArmNavigator):
-    def __init__(self, arm: Any, walls: list, cfg: Any):
+    def __init__(self, arm: SimArm, walls: list, cfg: Any):
         super().__init__(arm, walls, cfg)
         self.free = free_region(walls)
         p = arm.params

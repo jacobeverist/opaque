@@ -2,7 +2,8 @@
 simulator step, yields, and reads the sensors after the caller has stepped the simulator. It
 returns when the motion is done.
 
-They command ``darkmapper.sim.mujoco_arm.MuJoCoArm`` (or any object with its methods); the
+They command an ``darkmapper.robots.arm.io.ArmIO`` (``darkmapper.sim.mujoco_arm.MuJoCoArm`` in
+simulation); the
 snake's ``Behavior`` base class describes a joint chain the arm does not have.
 """
 
@@ -11,15 +12,15 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable, Iterator
-from typing import Any
 
 import numpy as np
 
-from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector
-from darkmapper.sim.robot import FRAME_DT
+from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector, frames_at
+from darkmapper.robots.arm.io import ArmIO
 from darkmapper.skills import Outcome
 
 SETTLE_ERROR = 0.02  # rad; a target is reached when every joint is within this
+# frame counts at the detectors' reference period (60 Hz), scaled to ``ArmIO.dt``
 MAX_FRAMES = 120  # frames per sweep target before moving on
 SAMPLE_EVERY = 4  # frames between footprint samples
 DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
@@ -60,7 +61,7 @@ class Sweep:
 
     def __init__(
         self,
-        arm: Any,
+        arm: ArmIO,
         targets: list[list[float]],
         on_sample: Callable[[], None],
         on_contact: Callable[[], None],
@@ -75,7 +76,9 @@ class Sweep:
         self.ends: Counter[Outcome] = Counter()
         self.outcome: Outcome | None = None
         self.last_end: Outcome | None = None  # how the last target ended
-        self.detector = JointContactDetector(arm.arm_angles())
+        self.detector = JointContactDetector(arm.arm_angles(), dt=arm.dt)
+        self.max_frames = frames_at(MAX_FRAMES, arm.dt)
+        self.sample_every = frames_at(SAMPLE_EVERY, arm.dt)
         arm.set_base_velocity(0.0, 0.0, 0.0)
         if targets:
             arm.set_arm_targets(targets[0])
@@ -88,7 +91,7 @@ class Sweep:
 
     def _after_step(self) -> None:
         self.frames += 1
-        if self.frames % SAMPLE_EVERY == 0:
+        if self.frames % self.sample_every == 0:
             self.on_sample()
         err = self.arm.arm_errors()
         contact = self.detector.update(self.arm.arm_angles(), err)
@@ -98,7 +101,7 @@ class Sweep:
             end = Outcome.CONTACT
         elif err.max() < SETTLE_ERROR:
             end = Outcome.SETTLED
-        elif self.frames >= MAX_FRAMES:
+        elif self.frames >= self.max_frames:
             end = Outcome.TIMEOUT
         else:
             end = None
@@ -121,7 +124,7 @@ class DriveTo:
 
     def __init__(
         self,
-        arm: Any,
+        arm: ArmIO,
         goal: tuple[float, float],
         est_pose: Callable[[], list[float]],
         speed: float = 0.3,
@@ -138,13 +141,13 @@ class DriveTo:
         self.reached = False
         self.blocked = False
         self.outcome: Outcome | None = None
-        self.detector = BaseStallDetector()
+        self.detector = BaseStallDetector(dt=arm.dt)
         self._frames = 0
         x, y, _ = est_pose()
         dist = math.hypot(goal[0] - x, goal[1] - y)
         # the base can keep moving without closing on the goal (sliding along a wall), so the
         # stall check alone may never end the drive
-        self._max_frames = int((DRIVE_SLACK * dist / speed + 1.0) / FRAME_DT)
+        self._max_frames = int((DRIVE_SLACK * dist / speed + 1.0) / arm.dt)
         arm.set_arm_targets([0.0] * arm.params.num_joints)
 
     def run(self) -> Iterator[None]:
