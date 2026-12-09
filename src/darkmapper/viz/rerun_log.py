@@ -5,7 +5,10 @@ what the robot knows, in the map frame (estimated posture, node poses, paths, pa
 per node, the alpha hull and medial axis), which is anchored at the insertion pose and does not
 equal the world frame. ``tree/`` holds the exploration tree (``darkmapper.explore``): a
 graph of its nodes coloured by status and its text (``py_trees.display.unicode_tree``), logged
-at every frame where a node's status changes. ``sim/`` holds the MuJoCo scene in 3D
+at every frame where a node's status changes. Each graph node also carries its kind, status,
+skill outcome, source (file and line, and a ``pycharm://`` link), state and, while it runs,
+the generators it is suspended in (``darkmapper.viz.tree_info``); selecting a node in the graph
+shows them in the viewer's selection panel. ``sim/`` holds the MuJoCo scene in 3D
 (``darkmapper.viz.rerun_sim``), ground truth like ``world/``, every ``SIM_EVERY`` frames.
 """
 
@@ -27,6 +30,8 @@ import rerun as rr
 import rerun.blueprint as rrb
 import rerun_bindings
 from py_trees.common import Status
+
+from darkmapper.viz import tree_info
 
 logger = logging.getLogger(__name__)
 
@@ -86,19 +91,33 @@ def tree_graph(root: Any) -> dict[str, list]:
     (x the depth, y the row): ``ids`` (the child indices from the root), ``labels``,
     ``statuses``, ``positions`` and the parent-child ``edges``."""
     g: dict[str, list] = {k: [] for k in ("ids", "labels", "statuses", "positions", "edges")}
-
-    def walk(node: Any, nid: str, depth: int) -> None:
+    for row, (nid, depth, node) in enumerate(tree_info.nodes(root), start=1):
         g["ids"].append(nid)
         g["labels"].append(node.name)
         g["statuses"].append(node.status)
-        g["positions"].append((depth * 120.0, len(g["ids"]) * 30.0))
-        for i, child in enumerate(node.children):
-            cid = f"{nid}/{i}"
-            g["edges"].append((nid, cid))
-            walk(child, cid, depth + 1)
-
-    walk(root, "0", 0)
+        g["positions"].append((depth * 120.0, row * 30.0))
+        if "/" in nid:
+            g["edges"].append((nid.rsplit("/", 1)[0], nid))
     return g
+
+
+def node_values(root: Any) -> dict[str, Any]:
+    """Per graph node, in ``tree_graph`` order, the ``tree_info`` fields as text."""
+    rows = tree_info.tree(root)
+
+    def where(s: dict | None) -> str:
+        return f"{s['file']}:{s['line']} {s['name']}" if s else ""
+
+    return {
+        "kind": [n["kind"] for n in rows],
+        "status": [n["status"] for n in rows],
+        "outcome": [n["outcome"] or "" for n in rows],
+        "message": [n["message"] for n in rows],
+        "source": [where(n["source"]) for n in rows],
+        "source_link": [n["source"]["url"] if n["source"] else "" for n in rows],
+        "state": ["\n".join(f"{k} = {v}" for k, v in n["state"].items()) for n in rows],
+        "suspended_in": ["\n".join(where(f) for f in n["frames"]) for n in rows],
+    }
 
 
 class RerunLog:
@@ -195,6 +214,7 @@ class RerunLog:
                 positions=g["positions"],
                 show_labels=True,
             ),
+            rr.AnyValues(**node_values(root)),
         )
         rr.log("tree/graph", rr.GraphEdges(g["edges"], graph_type="directed"))
         rr.log("tree/text", rr.TextDocument(py_trees.display.unicode_tree(root, show_status=True)))

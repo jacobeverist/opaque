@@ -14,6 +14,12 @@ starts or ends. Quit ends the run (status ``interrupted``) and the page. The pag
 frame, the state and the running nodes. Closing the page leaves the run as it is; opening the
 address again gets it back.
 
+While paused, a panel lists the tree's nodes (``darkmapper.viz.tree_info``) with their status
+and a link that opens each node's source in PyCharm. Clicking a node shows its skill outcome,
+its state (the motion's attributes, the variables its function closes over) and, for a running
+skill, the generators it is suspended in down to the line that yielded the frame, each with a
+PyCharm link and its locals.
+
 When the run ends (``close``), the page and the viewers its process serves (``--rerun web``)
 stay up until Quit or Ctrl-C, so the final map and tree can still be looked at; a run ended by
 Ctrl-C or Quit exits at once.
@@ -35,6 +41,8 @@ from urllib.parse import parse_qs, urlparse
 
 from py_trees.common import Status
 
+from darkmapper.viz import tree_info
+
 logger = logging.getLogger(__name__)
 
 PORT = 9800
@@ -46,7 +54,18 @@ PAGE = """<!DOCTYPE html>
 body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
 #bar { padding: 8px; display: flex; gap: 6px; align-items: center; border-bottom: 1px solid #ccc; }
 #status { margin-left: 12px; font-family: monospace; white-space: pre; }
-iframe { flex: 1; border: 0; width: 100%; }
+#main { flex: 1; display: flex; min-height: 0; }
+iframe { flex: 1; border: 0; }
+#side { width: 34em; overflow: auto; border-left: 1px solid #ccc; padding: 6px;
+  font: 12px monospace; }
+#side:only-child { width: auto; flex: 1; }
+.node { cursor: pointer; white-space: nowrap; }
+.node.sel { background: #e8eefc; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 4px; }
+.RUNNING { background: #e6b428; } .SUCCESS { background: #3caa50; }
+.FAILURE { background: #d23c3c; } .INVALID { background: #969696; }
+#detail { margin-top: 8px; border-top: 1px solid #ccc; padding-top: 6px; }
+#detail td { vertical-align: top; padding-right: 8px; } #detail h4 { margin: 8px 0 2px; }
 </style></head>
 <body>
 <div id="bar">
@@ -57,8 +76,34 @@ iframe { flex: 1; border: 0; width: 100%; }
 <button onclick="cmd('quit')">Quit</button>
 <span id="status">waiting for the run</span>
 </div>
-VIEWER
+<div id="main">VIEWER<div id="side"><div id="nodes">tree shown while paused</div>
+<div id="detail"></div></div></div>
 <script>
+let sel = null, last = '';
+const ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'};
+const esc = s => String(s).replace(/[&<>"]/g, c => ESC[c]);
+const base = f => f.split('/').pop();
+const link = s => !s ? '' :
+  `<a href="${esc(s.url)}">${esc(base(s.file))}:${s.line}</a> ${esc(s.name)}`;
+const table = o => '<table>' + Object.entries(o).map(([k, v]) =>
+  `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('') + '</table>';
+function pick(id) { sel = id; last = ''; poll(); }
+function render(tree) {
+  document.getElementById('nodes').innerHTML = tree.length ? tree.map(n =>
+    `<div class="node${n.id === sel ? ' sel' : ''}" style="padding-left:${n.depth}em"
+      onclick="pick('${n.id}')"><span class="dot ${n.status}"></span>${esc(n.name)}
+      <span style="color:#888">${esc(n.kind)}${n.outcome ? ' ' + esc(n.outcome) : ''}</span>
+      ${n.source ? `<a href="${esc(n.source.url)}" onclick="event.stopPropagation()">src</a>` : ''}
+    </div>`).join('') : 'tree shown while paused';
+  const n = tree.find(n => n.id === sel);
+  document.getElementById('detail').innerHTML = !n ? '' :
+    `<b>${esc(n.name)}</b> ${esc(n.kind)}, ${n.status}` +
+    (n.outcome ? `, outcome ${esc(n.outcome)}` : '') + (n.message ? ` (${esc(n.message)})` : '') +
+    `<br>${link(n.source)}` +
+    (Object.keys(n.state).length ? '<h4>state</h4>' + table(n.state) : '') +
+    (n.frames.length ? '<h4>suspended in</h4>' + n.frames.map(f =>
+      `<div>${link(f)}</div>` + table(f.locals)).join('') : '');
+}
 function cmd(c, n) { fetch('/cmd?c=' + c + (n ? '&n=' + n : ''), {method: 'POST'}).then(poll); }
 function poll() {
   fetch('/status').then(r => r.json()).then(s => {
@@ -66,6 +111,8 @@ function poll() {
     const state = s.finished ? 'run ended' : (s.paused ? 'paused' : 'running');
     document.getElementById('status').textContent =
       'frame ' + s.frame + ', ' + state + '\\n' + s.active;
+    const key = JSON.stringify(s.tree);
+    if (key !== last) { last = key; render(s.tree); }
   }).catch(() => { document.getElementById('status').textContent = 'run closed'; });
 }
 setInterval(poll, 300); poll();
@@ -167,6 +214,8 @@ class Control:
             "paused": self.paused,
             "active": active(getattr(self.nav, "tree", None)),
             "finished": False,
+            # read here, on the run's thread; only while paused, as it walks every node
+            "tree": tree_info.tree(getattr(self.nav, "tree", None)) if self.paused else [],
         }
 
     def close(self) -> None:
@@ -174,6 +223,7 @@ class Control:
         if self.server is None:
             return
         if not isinstance(sys.exc_info()[1], KeyboardInterrupt):
+            self.paused = True  # so the status has the final tree
             self._publish()
             self.status.update(paused=True, finished=True)
             logger.info("run ended; %s stays up until Quit or Ctrl-C", self.url)

@@ -112,7 +112,13 @@ def test_control_page_takes_commands():
         c.update()
         assert c.paused and c.frame == 3
         with urllib.request.urlopen(f"{base}/status") as r:
-            assert json.load(r) == {"frame": 3, "paused": True, "active": "", "finished": False}
+            assert json.load(r) == {
+                "frame": 3,
+                "paused": True,
+                "active": "",
+                "finished": False,
+                "tree": [],
+            }
         bad = urllib.request.Request(f"{base}/cmd?c=bogus", method="POST")
         try:
             urllib.request.urlopen(bad)
@@ -134,3 +140,54 @@ def test_control_page_stays_up_after_the_run_until_quit():
     c.commands.put(("quit", 1))
     c.close()  # returns once Quit arrives
     assert c.server is None and c.status["finished"]
+
+
+def test_tree_info_shows_source_state_and_suspended_frames():
+    from dataclasses import dataclass
+
+    from darkmapper.viz import tree_info
+    from darkmapper.viz.rerun_log import node_values, tree_graph
+
+    @dataclass
+    class Shared:
+        steps: int = 0
+
+    s = Shared()
+
+    def inner():
+        here = "inner"  # noqa: F841 - a local the frames show
+        yield
+
+    def walk():
+        s.steps += 1
+        yield from inner()
+
+    root = py_trees.composites.Sequence(
+        "root", memory=True, children=[_step("walk", walk), Check("done?", lambda: s.steps > 0)]
+    )
+    before = tree_info.tree(root)
+    # a skill not started yet: the generator its motion will run
+    assert before[1]["source"]["name"].endswith("walk")
+    ticks = tick(root)
+    next(ticks)  # walk runs, suspended in inner
+    rows = tree_info.tree(root)
+    assert [(r["id"], r["depth"], r["status"]) for r in rows] == [
+        ("0", 0, "RUNNING"),
+        ("0/0", 1, "RUNNING"),
+        ("0/1", 1, "INVALID"),
+    ]
+    walk_row = rows[1]
+    assert walk_row["kind"] == "Skill"
+    assert walk_row["source"]["file"] == __file__
+    assert walk_row["source"]["url"].startswith("pycharm://open?file=")
+    assert walk_row["state"] == {"s.steps": "1"}
+    names = [f["name"].rsplit(".", 1)[-1] for f in walk_row["frames"]]
+    assert names == ["run", "walk", "inner"]  # Motion.run, then the leaf's generators
+    assert walk_row["frames"][-1]["locals"] == {"here": "'inner'"}
+    assert rows[2]["source"]["name"].endswith("<lambda>")
+    for _ in ticks:
+        pass
+    assert tree_info.tree(root)[1]["outcome"] == "done"
+    values = node_values(root)
+    assert len(values["status"]) == len(tree_graph(root)["ids"]) == 3
+    assert values["source"][1].startswith(f"{__file__}:")
