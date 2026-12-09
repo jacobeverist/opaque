@@ -118,6 +118,16 @@ rerun logs the tree and the inspector at each frame where a node of the tree sta
 
 `--control` starts the run paused, so press Run or a step button to begin. With `--rerun web` the page shows the rerun viewer under its buttons. Next tree change runs until a node of the tree starts or ends. When the run ends, the page and the viewer stay up until Quit or Ctrl-C.
 
+Record, then inspect: this is how rerun is meant to be used. Run without a viewer and save a recording into the run directory; then open the recording, as often as needed, and drag the timeline to any frame of the 3D view, map, tree and inspector:
+
+```bash
+uv run darkmapper run --robot longarm --map src/darkmapper/data/short_junction.txt --max-poses 20 \
+    --out runs/longarm-20 --rerun runs/longarm-20/run.rrd
+.venv/bin/rerun runs/longarm-20/run.rrd
+```
+
+The run takes about 12 s on the Mac and writes a recording of about 2.4 MB next to the run's `run.log`, `config.toml`, maps and state files. Without `--control` the inspector is logged only at frames where a node of the tree starts or ends; between them it shows the last logged state. The 3D scene is logged every 4th frame and the map every 30th. Use `--control` when you want to stop the run itself, for example to read a skill's locals at a given frame.
+
 Common combinations:
 
 ```bash
@@ -126,10 +136,6 @@ uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 2
 
 # rerun's desktop viewer, with the pause page in the browser
 uv run darkmapper run --map src/darkmapper/data/short_junction.txt --max-poses 20 --rerun spawn --control
-
-# save a recording to look at later
-uv run darkmapper run --max-poses 20 --rerun run.rrd
-.venv/bin/rerun run.rrd
 ```
 
 The MuJoCo viewer needs `mjpython` on macOS (and the framework-Python venv of step 2); on Windows it runs with the plain interpreter:
