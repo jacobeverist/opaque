@@ -5,11 +5,12 @@ what the robot knows, in the map frame (estimated posture, node poses, paths, pa
 per node, the alpha hull and medial axis), which is anchored at the insertion pose and does not
 equal the world frame. ``tree/`` holds the exploration tree (``darkmapper.explore``): a
 graph of its nodes coloured by status and its text (``py_trees.display.unicode_tree``), logged
-at every frame where a node's status changes. Each graph node also carries its kind, status,
-skill outcome, source (file and line, and a ``pycharm://`` link), state and, while it runs,
-the generators it is suspended in (``darkmapper.viz.tree_info``); selecting a node in the graph
-shows them in the viewer's selection panel. ``sim/`` holds the MuJoCo scene in 3D
-(``darkmapper.viz.rerun_sim``), ground truth like ``world/``, every ``SIM_EVERY`` frames.
+at every frame where a node's status changes. ``tree/inspect`` is the inspector
+(``darkmapper.viz.tree_info.markdown``): the running skills with a ``pycharm://`` link to their
+source, their state and the generators they are suspended in with their locals, logged at
+every tree change and, with ``--control``, at every frame where the run waits. ``sim/``
+holds the MuJoCo scene in 3D (``darkmapper.viz.rerun_sim``), ground truth like ``world/``,
+every ``SIM_EVERY`` frames.
 """
 
 from __future__ import annotations
@@ -79,7 +80,10 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
             ),
             rrb.Vertical(
                 rrb.GraphView(origin="/tree/graph", name="Exploration tree"),
-                rrb.TextDocumentView(origin="/tree/text", name="Tree status"),
+                rrb.Tabs(
+                    rrb.TextDocumentView(origin="/tree/inspect", name="Inspector"),
+                    rrb.TextDocumentView(origin="/tree/text", name="Tree status"),
+                ),
             ),
             column_shares=[3, 2],
         ),
@@ -101,25 +105,6 @@ def tree_graph(root: Any) -> dict[str, list]:
     return g
 
 
-def node_values(root: Any) -> dict[str, Any]:
-    """Per graph node, in ``tree_graph`` order, the ``tree_info`` fields as text."""
-    rows = tree_info.tree(root)
-
-    def where(s: dict | None) -> str:
-        return f"{s['file']}:{s['line']} {s['name']}" if s else ""
-
-    return {
-        "kind": [n["kind"] for n in rows],
-        "status": [n["status"] for n in rows],
-        "outcome": [n["outcome"] or "" for n in rows],
-        "message": [n["message"] for n in rows],
-        "source": [where(n["source"]) for n in rows],
-        "source_link": [n["source"]["url"] if n["source"] else "" for n in rows],
-        "state": ["\n".join(f"{k} = {v}" for k, v in n["state"].items()) for n in rows],
-        "suspended_in": ["\n".join(where(f) for f in n["frames"]) for n in rows],
-    }
-
-
 class RerunLog:
     """Visualizer with the ``update``/``close`` interface of ``LiveViewer``. ``target`` is
     "spawn" (open the rerun viewer), "web" (serve the rerun web viewer, its address in
@@ -136,6 +121,7 @@ class RerunLog:
         self.frame = 0
         self.logged_nodes = -1
         self.logged_tree: tuple | None = None
+        self.inspected = -1  # the frame of the last tree/inspect
         self.web = target == "web"
         self.hold = hold
         if rerun_bindings.analytics_allowed():
@@ -214,10 +200,21 @@ class RerunLog:
                 positions=g["positions"],
                 show_labels=True,
             ),
-            rr.AnyValues(**node_values(root)),
         )
         rr.log("tree/graph", rr.GraphEdges(g["edges"], graph_type="directed"))
         rr.log("tree/text", rr.TextDocument(py_trees.display.unicode_tree(root, show_status=True)))
+        self.inspect()
+
+    def inspect(self) -> None:
+        """Log the tree inspector (``tree/inspect``, ``tree_info.markdown``) at this frame, once:
+        at every tree change, and from ``Control`` at each frame where the run waits."""
+        root = getattr(self.nav, "tree", None)
+        if root is None or self.inspected == self.frame:
+            return
+        self.inspected = self.frame
+        rr.set_time("frame", sequence=self.frame)
+        text = tree_info.markdown(tree_info.tree(root), self.frame)
+        rr.log("tree/inspect", rr.TextDocument(text, media_type=rr.MediaType.MARKDOWN))
 
     def _log_map(self, mapper: Any) -> None:
         bayes = mapper.mapAlgorithm

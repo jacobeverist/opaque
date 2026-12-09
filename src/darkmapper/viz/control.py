@@ -12,13 +12,8 @@ Buttons: run/pause, one frame, 100 frames, and next tree change: run until a nod
 exploration tree (``darkmapper.explore``) changes status, which is where a skill or a leaf
 starts or ends. Quit ends the run (status ``interrupted``) and the page. The page shows the
 frame, the state and the running nodes. Closing the page leaves the run as it is; opening the
-address again gets it back.
-
-While paused, a panel lists the tree's nodes (``darkmapper.viz.tree_info``) with their status
-and a link that opens each node's source in PyCharm. Clicking a node shows its skill outcome,
-its state (the motion's attributes, the variables its function closes over) and, for a running
-skill, the generators it is suspended in down to the line that yielded the frame, each with a
-PyCharm link and its locals.
+address again gets it back. ``on_pause`` is called at each frame where the run waits, before it
+waits (``RerunLog.inspect`` logs the tree inspector there).
 
 When the run ends (``close``), the page and the viewers its process serves (``--rerun web``)
 stay up until Quit or Ctrl-C, so the final map and tree can still be looked at; a run ended by
@@ -35,13 +30,12 @@ import queue
 import sys
 import threading
 import webbrowser
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from py_trees.common import Status
-
-from darkmapper.viz import tree_info
 
 logger = logging.getLogger(__name__)
 
@@ -54,18 +48,7 @@ PAGE = """<!DOCTYPE html>
 body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; }
 #bar { padding: 8px; display: flex; gap: 6px; align-items: center; border-bottom: 1px solid #ccc; }
 #status { margin-left: 12px; font-family: monospace; white-space: pre; }
-#main { flex: 1; display: flex; min-height: 0; }
-iframe { flex: 1; border: 0; }
-#side { width: 34em; overflow: auto; border-left: 1px solid #ccc; padding: 6px;
-  font: 12px monospace; }
-#side:only-child { width: auto; flex: 1; }
-.node { cursor: pointer; white-space: nowrap; }
-.node.sel { background: #e8eefc; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 4px; }
-.RUNNING { background: #e6b428; } .SUCCESS { background: #3caa50; }
-.FAILURE { background: #d23c3c; } .INVALID { background: #969696; }
-#detail { margin-top: 8px; border-top: 1px solid #ccc; padding-top: 6px; }
-#detail td { vertical-align: top; padding-right: 8px; } #detail h4 { margin: 8px 0 2px; }
+iframe { flex: 1; border: 0; width: 100%; }
 </style></head>
 <body>
 <div id="bar">
@@ -76,34 +59,8 @@ iframe { flex: 1; border: 0; }
 <button onclick="cmd('quit')">Quit</button>
 <span id="status">waiting for the run</span>
 </div>
-<div id="main">VIEWER<div id="side"><div id="nodes">tree shown while paused</div>
-<div id="detail"></div></div></div>
+VIEWER
 <script>
-let sel = null, last = '';
-const ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'};
-const esc = s => String(s).replace(/[&<>"]/g, c => ESC[c]);
-const base = f => f.split('/').pop();
-const link = s => !s ? '' :
-  `<a href="${esc(s.url)}">${esc(base(s.file))}:${s.line}</a> ${esc(s.name)}`;
-const table = o => '<table>' + Object.entries(o).map(([k, v]) =>
-  `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('') + '</table>';
-function pick(id) { sel = id; last = ''; poll(); }
-function render(tree) {
-  document.getElementById('nodes').innerHTML = tree.length ? tree.map(n =>
-    `<div class="node${n.id === sel ? ' sel' : ''}" style="padding-left:${n.depth}em"
-      onclick="pick('${n.id}')"><span class="dot ${n.status}"></span>${esc(n.name)}
-      <span style="color:#888">${esc(n.kind)}${n.outcome ? ' ' + esc(n.outcome) : ''}</span>
-      ${n.source ? `<a href="${esc(n.source.url)}" onclick="event.stopPropagation()">src</a>` : ''}
-    </div>`).join('') : 'tree shown while paused';
-  const n = tree.find(n => n.id === sel);
-  document.getElementById('detail').innerHTML = !n ? '' :
-    `<b>${esc(n.name)}</b> ${esc(n.kind)}, ${n.status}` +
-    (n.outcome ? `, outcome ${esc(n.outcome)}` : '') + (n.message ? ` (${esc(n.message)})` : '') +
-    `<br>${link(n.source)}` +
-    (Object.keys(n.state).length ? '<h4>state</h4>' + table(n.state) : '') +
-    (n.frames.length ? '<h4>suspended in</h4>' + n.frames.map(f =>
-      `<div>${link(f)}</div>` + table(f.locals)).join('') : '');
-}
 function cmd(c, n) { fetch('/cmd?c=' + c + (n ? '&n=' + n : ''), {method: 'POST'}).then(poll); }
 function poll() {
   fetch('/status').then(r => r.json()).then(s => {
@@ -111,8 +68,6 @@ function poll() {
     const state = s.finished ? 'run ended' : (s.paused ? 'paused' : 'running');
     document.getElementById('status').textContent =
       'frame ' + s.frame + ', ' + state + '\\n' + s.active;
-    const key = JSON.stringify(s.tree);
-    if (key !== last) { last = key; render(s.tree); }
   }).catch(() => { document.getElementById('status').textContent = 'run closed'; });
 }
 setInterval(poll, 300); poll();
@@ -140,12 +95,19 @@ def active(root: Any) -> str:
 
 class Control:
     """Pause and step state, and the page's server (none with ``show=False``, for tests).
-    ``viewer_url`` is a rerun web viewer to show in the page."""
+    ``viewer_url`` is a rerun web viewer to show in the page; ``on_pause`` is called at each
+    frame where the run waits."""
 
     def __init__(
-        self, navigator: Any, show: bool = True, port: int = PORT, viewer_url: str | None = None
+        self,
+        navigator: Any,
+        show: bool = True,
+        port: int = PORT,
+        viewer_url: str | None = None,
+        on_pause: Callable[[], None] | None = None,
     ):
         self.nav = navigator
+        self.on_pause = on_pause
         self.frame = 0
         self.paused = True  # a run starts paused, so the viewers can be arranged first
         self.frames_left = 0  # frames to run before pausing; 0: no limit
@@ -185,6 +147,8 @@ class Control:
         self._apply()
         if self.paused or self.frame % STATUS_EVERY == 0:
             self._publish()
+        if self.paused and self.on_pause is not None:
+            self.on_pause()
         while self.paused and self.server is not None:
             try:
                 self._do(*self.commands.get(timeout=0.1))
@@ -214,8 +178,6 @@ class Control:
             "paused": self.paused,
             "active": active(getattr(self.nav, "tree", None)),
             "finished": False,
-            # read here, on the run's thread; only while paused, as it walks every node
-            "tree": tree_info.tree(getattr(self.nav, "tree", None)) if self.paused else [],
         }
 
     def close(self) -> None:
@@ -223,7 +185,6 @@ class Control:
         if self.server is None:
             return
         if not isinstance(sys.exc_info()[1], KeyboardInterrupt):
-            self.paused = True  # so the status has the final tree
             self._publish()
             self.status.update(paused=True, finished=True)
             logger.info("run ended; %s stays up until Quit or Ctrl-C", self.url)

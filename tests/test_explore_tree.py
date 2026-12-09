@@ -65,13 +65,15 @@ def test_control_pauses_after_frames_and_at_tree_changes():
     from darkmapper.viz.control import Control, active
 
     nav = SimpleNamespace(tree=None)
-    c = Control(nav, show=False)
+    pauses = []
+    c = Control(nav, show=False, on_pause=lambda: pauses.append(c.frame))
     c.step(3)
     for _ in range(2):
         c.update()
     assert not c.paused
     c.update()
     assert c.paused
+    assert pauses == [3]  # called at the frame where the run waits, not while running
 
     def two_steps():
         yield
@@ -112,13 +114,7 @@ def test_control_page_takes_commands():
         c.update()
         assert c.paused and c.frame == 3
         with urllib.request.urlopen(f"{base}/status") as r:
-            assert json.load(r) == {
-                "frame": 3,
-                "paused": True,
-                "active": "",
-                "finished": False,
-                "tree": [],
-            }
+            assert json.load(r) == {"frame": 3, "paused": True, "active": "", "finished": False}
         bad = urllib.request.Request(f"{base}/cmd?c=bogus", method="POST")
         try:
             urllib.request.urlopen(bad)
@@ -146,7 +142,6 @@ def test_tree_info_shows_source_state_and_suspended_frames():
     from dataclasses import dataclass
 
     from darkmapper.viz import tree_info
-    from darkmapper.viz.rerun_log import node_values, tree_graph
 
     @dataclass
     class Shared:
@@ -176,6 +171,10 @@ def test_tree_info_shows_source_state_and_suspended_frames():
         ("0/0", 1, "RUNNING"),
         ("0/1", 1, "INVALID"),
     ]
+    text = tree_info.markdown(rows, 7)
+    assert text.startswith("**frame 7**: root › walk")
+    assert "### walk (Skill)" in text and "| s.steps | `1` |" in text
+    assert "(pycharm://open?file=" in text
     walk_row = rows[1]
     assert walk_row["kind"] == "Skill"
     assert walk_row["source"]["file"] == __file__
@@ -188,6 +187,3 @@ def test_tree_info_shows_source_state_and_suspended_frames():
     for _ in ticks:
         pass
     assert tree_info.tree(root)[1]["outcome"] == "done"
-    values = node_values(root)
-    assert len(values["status"]) == len(tree_graph(root)["ids"]) == 3
-    assert values["source"][1].startswith(f"{__file__}:")

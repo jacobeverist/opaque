@@ -17,6 +17,7 @@ import dataclasses
 import functools
 import inspect
 import reprlib
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -166,3 +167,38 @@ def info(nid: str, depth: int, node: Any) -> dict[str, Any]:
 def tree(root: Any) -> list[dict[str, Any]]:
     """``info`` for every node of the tree (empty without one)."""
     return [info(*n) for n in nodes(root)] if root is not None else []
+
+
+def _link(s: dict[str, Any] | None) -> str:
+    if not s:
+        return ""
+    return f"[{Path(s['file']).name}:{s['line']}]({s['url']}) `{s['name']}`"
+
+
+def _table(values: dict[str, str]) -> list[str]:
+    def cell(v: str) -> str:
+        return "`" + v.replace("`", "'").replace("|", "\\|").replace("\n", " ") + "`"
+
+    rows = [f"| {k} | {cell(v)} |" for k, v in values.items()]
+    return ["| name | value |", "|---|---|", *rows, ""]
+
+
+def markdown(rows: list[dict[str, Any]], frame: int) -> str:
+    """The inspector as markdown: the running nodes, and for each running node with state or
+    frames (the skills), its source, state and the frames it is suspended in with their locals."""
+    running = [n for n in rows if n["status"] == "RUNNING"]
+    out = [f"**frame {frame}**: " + (" › ".join(n["name"] for n in running) or "not running"), ""]
+    for n in running:
+        if not n["state"] and not n["frames"]:
+            continue
+        outcome = f", last outcome {n['outcome']}" if n["outcome"] else ""
+        out += [f"### {n['name']} ({n['kind']}{outcome})", "", _link(n["source"]), ""]
+        if n["state"]:
+            out += ["**state**", "", *_table(n["state"])]
+        if n["frames"]:
+            out += ["**suspended in**", ""]
+            for f in n["frames"]:
+                out += [_link(f), ""]
+                if f["locals"]:
+                    out += _table(f["locals"])
+    return "\n".join(out)
