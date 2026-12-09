@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
+
+import numpy as np
 
 from darkmapper import config as cfg_mod
 
@@ -50,5 +53,29 @@ def make_arm(cfg: Any, a: Any = None) -> tuple[Any, list]:
     )
     walls = cfg_mod.load_walls(cfg.map_file)
     seed = cfg_mod.seed()
+    if a.randomize.enabled:
+        params = randomized(params, a.randomize, seed)
     start = [a.start[0] + cfg.start_offset, a.start[1], a.start[2]]
     return MuJoCoArm(params, walls, start, seed=seed), walls
+
+
+RELATIVE = ("link_mass", "kp", "max_torque", "armature", "frictionloss", "wall_friction")
+
+
+def randomized(params: Any, r: Any, seed: int) -> Any:
+    """``params`` (``ArmParams``) with the plant drawn within the spreads of ``r`` (a
+    ``RandomizeConfig``) from a stream of ``seed`` apart from the odometry noise's, so the same
+    seed gives the same plant and the odometry draws do not shift."""
+    rng = np.random.default_rng([seed, 1])
+
+    def scale(spread: float) -> float:
+        return float(rng.uniform(1.0 - spread, 1.0 + spread))
+
+    changes = {name: getattr(params, name) * scale(getattr(r, name)) for name in RELATIVE}
+    changes["joint_damping"] = params.joint_damping * scale(r.damping)
+    changes["odom_noise"] = params.odom_noise * scale(r.odom_noise)
+    changes["odom_scale_error"] = params.odom_scale_error + float(
+        rng.uniform(-r.odom_scale_error, r.odom_scale_error)
+    )
+    changes["latency"] = params.latency + int(rng.integers(0, r.latency + 1))
+    return dataclasses.replace(params, **changes)

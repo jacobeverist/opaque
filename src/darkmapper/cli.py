@@ -21,7 +21,7 @@ import sys
 import time
 import traceback
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import replace
+from dataclasses import asdict, is_dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -172,6 +172,7 @@ def run_main(argv: list[str] | None = None) -> Any:
     navigator = None
     try:
         navigator = build(cfg)
+        _write_sim_params(navigator)
         run(navigator, _visualizers(navigator, args, record, rerun))
     except OS_ERRORS as err:
         logger.error("run stopped by an OS error: %s", err, exc_info=True)
@@ -190,6 +191,14 @@ def run_main(argv: list[str] | None = None) -> Any:
         faulthandler.cancel_dump_traceback_later()
     write_status("finished", navigator)
     return navigator
+
+
+def _write_sim_params(navigator: Any) -> None:
+    """``sim_params.json``: the simulated arm's parameters as drawn for this run (after
+    ``[arm.randomize]``); the snake has none."""
+    params = getattr(getattr(navigator, "arm", None), "params", None)
+    if is_dataclass(params) and not isinstance(params, type):
+        Path("sim_params.json").write_text(json.dumps(asdict(params), indent=1))
 
 
 def write_status(status: str, navigator: Any, err: BaseException | None = None) -> None:

@@ -88,6 +88,8 @@ def run_one(map_file: str, seed: int, args: argparse.Namespace, out: Path) -> di
     run_dir = out / f"{Path(map_file).stem}_seed{seed}"
     argv = [sys.executable, "-m", "darkmapper.cli", "run", "--map", str(DATA / map_file)]
     argv += ["--max-poses", str(args.max_poses), "--out", str(run_dir), "--robot", args.robot]
+    if args.config:
+        argv += ["--config", str(args.config.resolve())]
     env = {
         **os.environ,
         "DARKMAPPER_SEED": str(seed),
@@ -136,6 +138,9 @@ def main() -> None:
     p.add_argument("--timeout", type=float, default=3600.0, help="seconds per run")
     p.add_argument("--robot", default="arm", choices=["arm", "ideal", "longarm", "snake"])
     p.add_argument("--strict", action="store_true", help="every fallback raises")
+    p.add_argument(
+        "--config", type=Path, help="run config, e.g. with [arm.randomize] enabled = true"
+    )
     p.add_argument("--min-free-gb", type=float, default=2.0, help="stop below this much free disk")
     p.add_argument(
         "--keep-states",

@@ -75,6 +75,26 @@ ACTUATOR_PRESETS = {
 
 
 @dataclass
+class RandomizeConfig:
+    """Per-run randomization of the arm's simulated plant (domain randomization), drawn once per
+    run from the run's seed (``seed()``). Spreads are relative: a value is multiplied by a
+    uniform draw in [1 - spread, 1 + spread], so a value of 0 stays 0;
+    ``odom_scale_error`` is absolute (added) and ``latency`` adds 0 to that many control steps."""
+
+    enabled: bool = False
+    link_mass: float = 0.2
+    kp: float = 0.2
+    max_torque: float = 0.1
+    damping: float = 0.3
+    armature: float = 0.3
+    frictionloss: float = 0.5
+    wall_friction: float = 0.5
+    odom_noise: float = 0.5
+    odom_scale_error: float = 0.02
+    latency: int = 2
+
+
+@dataclass
 class ArmConfig:
     """The base + arm robot (``darkmapper.sim.mujoco_arm``); ``start`` is the base's x, y, yaw."""
 
@@ -95,6 +115,7 @@ class ArmConfig:
     # front arm (the stop's anchor) and both arms must sweep; a repeated arm adds to its node
     faces: list[bool] = field(default_factory=lambda: [True, False])
     actuator: ActuatorConfig = field(default_factory=ActuatorConfig)
+    randomize: RandomizeConfig = field(default_factory=RandomizeConfig)
 
 
 @dataclass
@@ -141,7 +162,8 @@ def load(path: str | Path) -> RunConfig:
 def _arm(cls: type, d: dict[str, Any]) -> Any:
     d = dict(d)
     actuator = ActuatorConfig.from_dict(d.pop("actuator", {}))
-    return cls(**d, actuator=actuator)
+    randomize = RandomizeConfig(**d.pop("randomize", {}))
+    return cls(**d, actuator=actuator, randomize=randomize)
 
 
 def to_toml(cfg: RunConfig) -> str:
