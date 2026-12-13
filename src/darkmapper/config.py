@@ -161,7 +161,12 @@ def load(path: str | Path) -> RunConfig:
 
 def _arm(cls: type, d: dict[str, Any]) -> Any:
     d = dict(d)
-    actuator = ActuatorConfig.from_dict(d.pop("actuator", {}))
+    act = dict(d.pop("actuator", {}))
+    if "max_torque" in d:
+        # configs written before the [arm.actuator] table (every earlier run's config.toml) have
+        # the torque limit in [arm]; the actuator table's own value wins
+        act.setdefault("max_torque", d.pop("max_torque"))
+    actuator = ActuatorConfig.from_dict(act)
     randomize = RandomizeConfig(**d.pop("randomize", {}))
     return cls(**d, actuator=actuator, randomize=randomize)
 

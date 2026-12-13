@@ -82,6 +82,7 @@ class Sweep:
         arm.set_base_velocity(0.0, 0.0, 0.0)
         if targets:
             arm.set_arm_targets(targets[0])
+            self.detector.reset(arm.params.latency)
 
     def run(self) -> Iterator[None]:
         while self.index < len(self.targets):
@@ -112,6 +113,7 @@ class Sweep:
             self.frames = 0
             if self.index < len(self.targets):
                 self.arm.set_arm_targets(self.targets[self.index])
+                self.detector.reset(self.arm.params.latency)
 
 
 class DriveTo:

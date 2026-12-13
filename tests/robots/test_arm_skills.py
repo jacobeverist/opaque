@@ -13,7 +13,7 @@ from darkmapper.robots.arm import make_arm, skills
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import ArmBody
 from darkmapper.robots.arm.detectors import BaseStallDetector, JointContactDetector, frames_at
-from darkmapper.sim.mujoco_arm import MuJoCoArm
+from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 from darkmapper.skills import Outcome
 
 DEAD_END = str(Path(config.__file__).parent / "data" / "short_dead_end.txt")
@@ -38,6 +38,26 @@ def test_contact_needs_the_arm_stopped_with_an_error() -> None:
     assert not any(d.update(np.array([0.09, 0.0]), small) for _ in range(10))
     # stopped with a large error: a contact on the third frame
     assert [d.update(np.array([0.09, 0.0]), big) for _ in range(3)] == [False, False, True]
+
+
+def test_contact_detector_reset_waits_out_the_command_delay() -> None:
+    """After a contact, a new target that leaves the arm still for the command delay is not a
+    contact at once: ``reset`` restarts the count and skips ``grace`` still frames."""
+    d = JointContactDetector(np.zeros(2), frames=3)
+    still, big = np.zeros(2), np.array([0.5, 0.0])
+    assert [d.update(still, big) for _ in range(3)][-1]  # a contact
+    d.reset(grace=2)
+    assert [d.update(still, big) for _ in range(5)] == [False] * 4 + [True]
+
+
+def test_sweep_with_latency_reports_no_contact_in_free_space() -> None:
+    """Commands delayed by 6 control steps, more than the detector's stall frames: a sweep that
+    touches nothing reports no contact."""
+    arm = MuJoCoArm(ArmParams(latency=6))
+    sweep = Sweep(arm, fan(True, num_links=6), lambda: None, lambda: None)
+    for _ in sweep.run():
+        arm.step()
+    assert sweep.contacts == 0
 
 
 def test_base_stall_waits_for_warmup() -> None:

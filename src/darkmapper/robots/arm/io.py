@@ -29,6 +29,8 @@ class ArmSpec(Protocol):
     def link_width(self) -> float: ...
     @property
     def odom_noise(self) -> float: ...  # odometry noise the estimator assumes, per metre
+    @property
+    def latency(self) -> int: ...  # control steps before a command reaches the actuators
 
 
 class ArmIO(Protocol):

@@ -46,6 +46,13 @@ class JointContactDetector:
         self._prev = np.asarray(angles, dtype=float)
         self._stopped = 0
 
+    def reset(self, grace: int = 0) -> None:
+        """A new target: restart the stall count, and do not count the next ``grace`` frames
+        in which the joints do not move (the command delay, before the actuators have the new
+        target). Without it a target set after a contact, or a delayed command, reads as the
+        arm stopped with a large error: a contact before the arm has moved."""
+        self._stopped = -grace
+
     def update(self, angles: np.ndarray, errors: np.ndarray) -> bool:
         angles = np.asarray(angles, dtype=float)
         moving = np.abs(angles - self._prev).max() > self.speed

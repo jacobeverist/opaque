@@ -19,6 +19,16 @@ def test_round_trip_with_actuator_preset(tmp_path: Path) -> None:
     assert config.load(path) == cfg
 
 
+def test_loads_configs_from_before_the_actuator_table(tmp_path: Path) -> None:
+    """Run configs written before ``[arm.actuator]`` have ``max_torque`` in ``[arm]``; they
+    still load, with the actuator table's own value winning when both are given."""
+    path = tmp_path / "config.toml"
+    path.write_text("[arm]\nmax_torque = 3.0\nodom_noise = 0.02\n")
+    assert config.load(path).arm.actuator.max_torque == 3.0
+    path.write_text("[longarm]\nmax_torque = 3.0\n[longarm.actuator]\nmax_torque = 2.5\n")
+    assert config.load(path).longarm.actuator.max_torque == 2.5
+
+
 def test_unknown_actuator_preset(tmp_path: Path) -> None:
     path = tmp_path / "run.toml"
     path.write_text('[arm.actuator]\npreset = "nope"\n')
