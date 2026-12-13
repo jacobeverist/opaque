@@ -95,7 +95,7 @@ class LiveViewer:
             return
         now = time.perf_counter()
         if self.realtime:
-            wait = self._last + FRAME_DT - now
+            wait = self._last + getattr(self.snake, "dt", FRAME_DT) - now
             if wait > 0:
                 time.sleep(wait)
         elif now - self._last < self.min_dt:
@@ -112,7 +112,7 @@ class LiveViewer:
 class VideoRecorder:
     """Offscreen renderer writing every ``every``-th frame to ``path`` (mp4 or gif).
 
-    The video plays at simulated speed: fps = 60 / every.
+    The video plays at simulated speed: fps = 1 / (control period * every).
     """
 
     def __init__(
@@ -129,7 +129,7 @@ class VideoRecorder:
         self.renderer = mujoco.Renderer(snake.model, height=size[0], width=size[1])
         self.cam = mujoco.MjvCamera()
         _track(self.cam, snake, segment, distance)
-        fps = 1.0 / (FRAME_DT * every)
+        fps = 1.0 / (getattr(snake, "dt", FRAME_DT) * every)
         self.path = Path(path)
         if self.path.suffix.lower() == ".gif":
             self.writer = imageio.get_writer(self.path, mode="I", duration=1000 / fps)

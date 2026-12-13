@@ -4,6 +4,7 @@ tube (walls at y = +-0.2, closed at x = 2.6)."""
 import math
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -189,8 +190,9 @@ def test_repeated_sweep_adds_to_its_node(tmp_path, monkeypatch) -> None:
 
 def test_drive_to_ends_when_the_base_moves_without_closing_on_the_goal() -> None:
     """A base that keeps moving but never gets closer (sliding along a wall) is blocked."""
-    arm = SimpleNamespace(
+    arm: Any = SimpleNamespace(
         params=SimpleNamespace(num_joints=12),
+        dt=1.0 / 60.0,
         set_arm_targets=lambda t: None,
         set_base_velocity=lambda vx, vy, wz: None,
         base_speed=lambda: 0.1,

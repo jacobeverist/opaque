@@ -8,18 +8,25 @@
   link counter-clockwise: heading[i] = yaw + mount + sum(angle[:i+1]) within an arm, with mount
   0 for the front arm and pi for the back arm. Joints are force-limited position servos, so a
   link pressed against a wall stops short of its target and the joint error (target - angle)
-  is the contact signal.
+  is the contact signal. The servo model (gains, torque limit, armature, friction, encoder
+  quantization, torque reading noise) comes from ``darkmapper.config.ActuatorConfig``; the
+  defaults are an ideal servo.
 - The robot does not collide with itself (contype 2, conaffinity 1; walls 1 and 2); there is no
-  gravity and no ground, as in the snake model. Contacts are frictionless.
+  gravity and no ground, as in the snake model. Contacts are frictionless unless
+  ``wall_friction`` is set.
+- The base's velocity command can be limited in acceleration and speed.
 - Odometry integrates the base's actual displacement per frame in the base frame, with Gaussian
-  noise proportional to it, from the start pose.
+  noise proportional to it and a fixed scale error, from the start pose.
 
-Frames are 1/60 s of four substeps, as in ``mujoco_snake``.
+A control step (``step``, one frame) is ``control_dt`` (default 1/60 s, as in ``mujoco_snake``)
+of physics steps of ``timestep`` (default a quarter of it). Commands reach the actuators
+``latency`` control steps after they are set: the round-trip delay of a servo bus.
 """
 
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -54,6 +61,28 @@ class ArmParams:
     base_kv: float = 100.0
     yaw_kv: float = 10.0
     odom_noise: float = 0.0  # odometry noise, standard deviation per metre (and per radian)
+    control_dt: float = FRAME_DT  # control period (s), one ``step``
+    timestep: float = FRAME_DT / SUBSTEPS  # physics step (s); must divide control_dt
+    latency: int = 0  # control steps between setting a command and the actuators receiving it
+    kv: float = 0.0  # arm position servo velocity gain (N m s / rad)
+    armature: float = 0.0  # arm joint reflected rotor inertia (kg m^2)
+    frictionloss: float = 0.0  # arm joint dry friction (N m)
+    encoder_counts: int = 0  # arm angle readings quantized to this many counts per turn; 0 exact
+    effort_noise: float = 0.0  # standard deviation of the arm torque readings (N m)
+    wall_friction: float = 0.0  # friction coefficient of robot-wall contacts; 0 frictionless
+    base_max_accel: float = 0.0  # base command acceleration limit per axis (m/s^2, rad/s^2); 0 none
+    base_max_speed: float = 0.0  # base translational speed limit (m/s); 0 none
+    odom_scale_error: float = 0.0  # fixed relative error of odometry distances
+
+    @property
+    def substeps(self) -> int:
+        """Physics steps per control step."""
+        n = round(self.control_dt / self.timestep)
+        if n < 1 or abs(n * self.timestep - self.control_dt) > 1e-9 * self.control_dt:
+            raise ValueError(
+                f"timestep {self.timestep} does not divide control_dt {self.control_dt}"
+            )
+        return n
 
     @property
     def num_joints(self) -> int:
@@ -65,11 +94,26 @@ class ArmParams:
         """Bodies coloured by the viewer: the base and the links (``viz.mujoco_view``)."""
         return self.num_joints + 1
 
+    def joint_names(self) -> list[str]:
+        """Arm joint (and actuator) names, front arm then back arm, from the base outward."""
+        n = self.num_links
+        return [f"front_j{j}" for j in range(n)] + [f"back_j{j}" for j in range(n)]
+
 
 def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[float]) -> str:
     p = params
     hl, hw, hz = p.link_length / 2, p.link_width / 2, 0.05
     lim = math.degrees(p.joint_limit)
+    names = p.joint_names()
+    extra = (f' armature="{p.armature}"' if p.armature else "") + (
+        f' frictionloss="{p.frictionloss}"' if p.frictionloss else ""
+    )
+    kv = f' kv="{p.kv}"' if p.kv else ""
+    robot_contact, wall_contact = ROBOT_CONTACT, WALL_CONTACT
+    if p.wall_friction > 0.0:
+        friction = f' condim="3" friction="{p.wall_friction} 0.005 0.0001"'
+        robot_contact = ROBOT_CONTACT.replace(' condim="1"', friction)
+        wall_contact = WALL_CONTACT.replace(' condim="1"', friction)
     arm = ""
     for side, (x0, yaw0) in enumerate(((p.base_radius, 0), (-p.base_radius, 180))):
         for j in range(p.num_links):
@@ -78,10 +122,10 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
             limit = "" if j == 0 else f' limited="true" range="{-lim} {lim}"'
             arm += (
                 f'<body name="link{i}" pos="{pos}">'
-                f'<joint name="a{i}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
-                f"{limit}/>"
+                f'<joint name="{names[i]}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
+                f"{extra}{limit}/>"
                 f'<geom type="box" pos="{hl} 0 0" size="{hl} {hw} {hz}" mass="{p.link_mass}" '
-                f'rgba="0.2 0.5 0.8 1"{ROBOT_CONTACT}/>'
+                f'rgba="0.2 0.5 0.8 1"{robot_contact}/>'
             )
         arm += "</body>" * p.num_links
     base = (
@@ -90,7 +134,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
         '<joint name="base_y" type="slide" axis="0 1 0"/>'
         '<joint name="base_yaw" type="hinge" axis="0 0 1"/>'
         f'<geom type="cylinder" size="{p.base_radius} {hz}" mass="{p.base_mass}" '
-        f'rgba="0.8 0.5 0.2 1"{ROBOT_CONTACT}/>' + arm + "</body>"
+        f'rgba="0.8 0.5 0.2 1"{robot_contact}/>' + arm + "</body>"
     )
     act = (
         f'<velocity name="vx" joint="base_x" kv="{p.base_kv}" forcelimited="true" '
@@ -101,12 +145,12 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
         f'forcerange="{-p.base_torque} {p.base_torque}"/>'
     )
     act += "".join(
-        f'<position name="p{i}" joint="a{i}" kp="{p.kp}" forcelimited="true" '
+        f'<position name="{names[i]}" joint="{names[i]}" kp="{p.kp}"{kv} forcelimited="true" '
         f'forcerange="{-p.max_torque} {p.max_torque}"/>'
         for i in range(p.num_joints)
     )
     return f"""<mujoco model="arm">
-  <option timestep="{FRAME_DT / SUBSTEPS}" gravity="0 0 0" integrator="implicitfast"/>
+  <option timestep="{p.timestep}" gravity="0 0 0" integrator="implicitfast"/>
   <visual>
     <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
     <global offwidth="1280" offheight="720"/>
@@ -119,7 +163,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
   <worldbody>
     <geom name="floor" type="plane" size="20 20 0.1" pos="0 0 {-hz}" material="grid"
       contype="0" conaffinity="0"/>
-    {"".join(wall_geoms(walls, WALL_CONTACT))}
+    {"".join(wall_geoms(walls, wall_contact))}
     {base}
   </worldbody>
   <actuator>{act}</actuator>
@@ -127,7 +171,8 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
 
 
 class MuJoCoArm:
-    """The base and arm. ``start`` is the base's (x, y, yaw); ``seed`` seeds the odometry noise."""
+    """The base and arm, ``darkmapper.robots.arm.io.SimArm``. ``start`` is the base's (x, y, yaw);
+    ``seed`` seeds the odometry noise."""
 
     def __init__(
         self,
@@ -137,12 +182,19 @@ class MuJoCoArm:
         seed: int = 0,
     ) -> None:
         self.params = params or ArmParams()
+        self.dt = self.params.control_dt
+        self._substeps = self.params.substeps
+        if self.params.latency < 0:
+            raise ValueError(f"latency {self.params.latency}: must be at least 0")
+        # commands set but not yet at the actuators: (arm targets, base command, hold reset)
+        self._pending: deque[tuple[np.ndarray, np.ndarray, bool]] = deque()
+        self._reset_hold = False
         self.model = mujoco.MjModel.from_xml_string(build_mjcf(self.params, walls, start))
         self.data = mujoco.MjData(self.model)
         jid = [self.model.joint(n).id for n in ("base_x", "base_y", "base_yaw")]
         self._base_q = np.array([self.model.jnt_qposadr[j] for j in jid])
         self._base_v = np.array([self.model.jnt_dofadr[j] for j in jid])
-        aid = [self.model.joint(f"a{i}").id for i in range(self.params.num_joints)]
+        aid = [self.model.joint(name).id for name in self.params.joint_names()]
         self._arm_q = np.array([self.model.jnt_qposadr[j] for j in aid])
         self._links = np.array(
             [self.model.body(f"link{i}").id for i in range(self.params.num_joints)]
@@ -154,6 +206,8 @@ class MuJoCoArm:
         self._hold: tuple[float, float, float] | None = None  # pose held while the command is zero
         self._targets = np.zeros(self.params.num_joints)
         self._rng = np.random.default_rng(seed)
+        self._sensor_rng = np.random.default_rng([seed, 2])  # a stream apart from the odometry's
+        self._base_vel = np.zeros(3)  # base velocity command after the limits
         self._odom = np.array(start, dtype=float)
         mujoco.mj_forward(self.model, self.data)
         self.time = 0.0
@@ -162,7 +216,7 @@ class MuJoCoArm:
     def set_base_velocity(self, vx: float, vy: float, wz: float) -> None:
         """Base velocity command in the base frame (m/s, m/s, rad/s)."""
         self._base_cmd[:] = (vx, vy, wz)
-        self._hold = None
+        self._reset_hold = True
 
     def set_arm_targets(self, angles: Sequence[float]) -> None:
         self._targets[:] = angles
@@ -174,10 +228,19 @@ class MuJoCoArm:
         ix, iy, iyaw = (int(i) for i in self._base_q)
         x0, y0, yaw0 = float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
         n = self.params.num_joints
-        self.data.ctrl[3 : 3 + n] = self._targets
-        vx, vy, wz = (float(v) for v in self._base_cmd)
+        self._pending.append((self._targets.copy(), self._base_cmd.copy(), self._reset_hold))
+        self._reset_hold = False
+        targets, base_cmd, reset_hold = (
+            self._pending.popleft()
+            if len(self._pending) > self.params.latency
+            else (self.data.ctrl[3 : 3 + n].copy(), np.zeros(3), False)
+        )
+        if reset_hold:
+            self._hold = None
+        self.data.ctrl[3 : 3 + n] = targets
+        vx, vy, wz = self._limit_base(base_cmd)
         holding = vx == 0.0 and vy == 0.0 and wz == 0.0
-        for _ in range(SUBSTEPS):
+        for _ in range(self._substeps):
             yaw = float(qpos[iyaw])
             if holding:
                 # a zero command holds the pose where the base stopped against arm reactions
@@ -197,7 +260,24 @@ class MuJoCoArm:
         self._integrate_odometry(
             x0, y0, yaw0, float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
         )
-        self.time += FRAME_DT
+        self.time += self.dt
+
+    def _limit_base(self, cmd: np.ndarray) -> tuple[float, float, float]:
+        """The base command after the acceleration and speed limits."""
+        p = self.params
+        if not p.base_max_accel and not p.base_max_speed:
+            return float(cmd[0]), float(cmd[1]), float(cmd[2])
+        v = self._base_vel
+        if p.base_max_accel:
+            # ponytail: per-axis limit, a vector limit if the base's diagonal acceleration matters
+            dv = p.base_max_accel * self.dt
+            v += np.clip(cmd - v, -dv, dv)
+        else:
+            v[:] = cmd
+        speed = math.hypot(v[0], v[1])
+        if p.base_max_speed and speed > p.base_max_speed:
+            v[:2] *= p.base_max_speed / speed
+        return float(v[0]), float(v[1]), float(v[2])
 
     def _integrate_odometry(
         self, x0: float, y0: float, yaw0: float, x1: float, y1: float, yaw1: float
@@ -206,6 +286,9 @@ class MuJoCoArm:
         c, s = math.cos(yaw0), math.sin(yaw0)
         dx, dy = x1 - x0, y1 - y0
         d0, d1, d2 = c * dx + s * dy, -s * dx + c * dy, _wrap(yaw1 - yaw0)
+        if self.params.odom_scale_error:
+            k = 1.0 + self.params.odom_scale_error
+            d0, d1 = k * d0, k * d1
         sigma = self.params.odom_noise
         if sigma > 0.0:
             n0, n1, n2 = self._rng.normal(0.0, 1.0, 3).tolist()
@@ -229,10 +312,27 @@ class MuJoCoArm:
         return self._odom.copy()
 
     def arm_angles(self) -> np.ndarray:
-        return self.data.qpos[self._arm_q].copy()
+        """Measured arm angles, quantized to the encoder's counts when it has a count."""
+        q = self.data.qpos[self._arm_q]  # fancy indexing copies
+        counts = self.params.encoder_counts
+        if counts:
+            res = 2.0 * math.pi / counts
+            q = np.round(q / res) * res
+        return q
 
     def arm_targets(self) -> np.ndarray:
         return self._targets.copy()
+
+    def joint_names(self) -> list[str]:
+        return self.params.joint_names()
+
+    def arm_efforts(self) -> np.ndarray:
+        """Arm joint torques from the servos (N m)."""
+        n = self.params.num_joints
+        effort = self.data.actuator_force[3 : 3 + n].copy()
+        if self.params.effort_noise:
+            effort += self._sensor_rng.normal(0.0, self.params.effort_noise, n)
+        return effort
 
     def arm_errors(self) -> np.ndarray:
         """|target - angle| per arm joint; large where a link is held off its target."""

@@ -19,6 +19,7 @@ from darkmapper.robot import GroundTruth, MoveResult, Observation
 from darkmapper.robots.arm import skills
 from darkmapper.robots.arm.behaviors import fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
+from darkmapper.robots.arm.io import ArmIO, SimArm
 from darkmapper.skills import Outcome, run
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.nd
 
 
 def observe(
-    arm: Any, body: ArmBody, truth: GroundTruth, face: bool, travel_dir: bool
+    arm: ArmIO, body: ArmBody, truth: GroundTruth, face: bool, travel_dir: bool
 ) -> Generator[None, None, Observation]:
     """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
     ``Observation``: the state at the start, a footprint every few frames and one at the end,
@@ -80,7 +81,7 @@ class ArmNavigator:
     """``darkmapper.robot.Robot`` for the base + two-arm robot. ``arm_cfg`` is its
     ``ArmConfig`` (default ``cfg.arm``; ``cfg.longarm`` for the long-link robot)."""
 
-    def __init__(self, arm: Any, walls: list, cfg: Any, arm_cfg: Any = None):
+    def __init__(self, arm: SimArm, walls: list, cfg: Any, arm_cfg: Any = None):
         self.arm = arm
         self.sim = arm  # the MuJoCo model the viewer and recorder show
         self.camera_body = 0  # the base
