@@ -129,3 +129,50 @@ Held-out results:
 - Wall friction: frictionless M2 resolves 90% of events with unchanged coverage; the friction-cone fit resolves 96% at the cost of wider sets (90th percentile 12 cm, because a cone admits more points).
 
 Gate (plan): report each degradation, no retuning on held-out data. Done; the degradations are the xm430 resolution rate of M2 and the held-arm contacts under friction.
+
+## Stage 4: event records and the wall/frontier consumer
+
+Source change (commit "Arm sweep: record each target end in the observation"): `Sweep` takes an optional `on_end` callback; the arm's `observe` records time, outcome, angles, targets and efforts of every target end in `Observation.events`, and `LocalNode.events` keeps them. Nothing in mapping or estimation reads them; the arm and snake fixtures re-recorded after the change are identical to the committed ones, and `tools/check.sh` passes.
+
+Script: `tools/analysis/contact_methods/route.py`. It runs `darkmapper run` (arm, ideal actuators, 8 poses, 10 nodes) in-process per route and labels each node's hull vertices (`LocalNode.a_vert`) as wall or frontier:
+
+| Rule | Wall when | Source |
+|---|---|---|
+| B_free | never | self-occupancy only (Everist 2015, §2.2) |
+| B_reach | the vertex is nearer the swept arm's mount than 0.8 m (reach 0.9 m minus 0.1 m) | this project's rule |
+| M0 | within 5 cm of a CONTACT end's tip-ahead quad | legacy cue |
+| M2 | within 5 cm of an M2 candidate after M4, from the node's event records | Popov et al. 2021, eq. 4 |
+| B_reach\|M2 | either rule | chosen on the dev routes |
+
+The event records hold only the end state, so M2 here takes the velocity as zero and uses D1 in a one-frame form: a CONTACT or TIMEOUT end whose largest static servo torque exceeds 0.4 N m. Truth: a vertex placed in the world through the node's true root pose is a wall within 5 cm of a map wall and open beyond 15 cm (between: not scored). A path end (`mapState.pathTerms` at the end of the run, placed in the world by the least-squares alignment of mapped to true node poses) is closed when a 0.4 m ray from it, pointing away from the nearest node, meets a wall; a rule calls it closed when one of its wall vertices lies within 0.4 m ahead and 0.15 m to the side.
+
+Routes: dev, `short_dead_end` (starts (1.0, 0, 0) and (0.8, 0.02, 0.05)) and `short_junction` ((1.65, 0, 0) and (1.4, −0.02, −0.04)), seeds 0 and 1; held-out, `curve_junction` from (1.65, 0, 0), seeds 0 and 1. The seed changes only the odometry noise, so the two held-out routes are nearly the same route. Mapped node positions after alignment are within 0.7 cm of the true ones on every route, so the end placement is not limited by the map.
+
+Hull vertices:
+
+| Split | Rule | Scored vertices | Wall precision | Wall recall | F1 |
+|---|---|---:|---:|---:|---:|
+| dev | B_reach | 4548 | 0.731 | 0.809 | 0.768 |
+| dev | M0 | 4548 | 0.979 | 0.465 | 0.630 |
+| dev | M2 | 4548 | 1.000 | 0.482 | 0.651 |
+| dev | B_reach\|M2 | 4548 | 0.756 | 0.922 | 0.831 |
+| held-out | B_reach | 2289 | 0.709 | 0.823 | 0.762 |
+| held-out | M0 | 2289 | 1.000 | 0.503 | 0.670 |
+| held-out | M2 | 2289 | 1.000 | 0.541 | 0.702 |
+| held-out | B_reach\|M2 | 2289 | 0.737 | 0.944 | 0.828 |
+
+Path ends (all ends unvisited at the end of the runs):
+
+| Split | Rule | Ends | Truly closed | Called closed | Correct | False closed |
+|---|---|---:|---:|---:|---:|---:|
+| dev | B_free | 10 | 4 | 0 | 6 | 0 |
+| dev | B_reach | 10 | 4 | 2 | 8 | 0 |
+| dev | M0, M2, B_reach\|M2 | 10 | 4 | 4 | 8 | 1 |
+| held-out | B_free | 4 | 1 | 0 | 3 | 0 |
+| held-out | B_reach, M2, B_reach\|M2 | 4 | 1 | 1 | 2 | 1 |
+| held-out | M0 | 4 | 1 | 2 | 3 | 1 |
+
+- Every vertex M2 or M0 calls a wall is within 5 cm of a true wall on the held-out routes (precision 1.000), but each contact marks only a few vertices, so on its own a contact rule finds about half of the wall boundary. Reach explains the rest of the boundary with more errors; the union keeps B_reach's precision and raises recall from 0.823 to 0.944.
+- Path ends are too few to rank the rules: 14 ends in all, 4 held-out. The held-out false closed end (route seed 1) is called closed by every rule except B_free; the ray truth is weak in a curved tube, where a 0.4 m ray from an open end can meet the outer wall of the bend. Counterfactual drives toward ends a rule called closed were not run.
+
+Gate (plan): the best method beats B_reach on held-out vertex F1 (B_reach|M2 0.828 against 0.762: passed) and on end classification with zero or reported false closed ends (2 of 4 correct for both, one false closed end each: not passed; the end sample does not separate them).
