@@ -1,8 +1,8 @@
 """Record arm sweeps for the contact-methods comparison, with sensor and truth data in separate
 files.
 
-For each case of a case list (JSON: name, map file in src/darkmapper/data or null, base start,
-split), builds the arm from a run config (default settings, or ``--config run.toml`` for an
+For each case of a case list (JSON: name, map file in tools/analysis/contact_methods/maps or
+src/darkmapper/data, or null, base start, split), builds the arm from a run config (default settings, or ``--config run.toml`` for an
 actuator preset or wall friction), sweeps the front arm then the back arm (sequential, no reset,
 as in the contact localization study) and writes to ``--out``:
 
@@ -52,6 +52,7 @@ from darkmapper.robots.arm.behaviors import Sweep, fan  # noqa: E402
 from darkmapper.robots.arm.body import ArmBody  # noqa: E402
 
 DATA = Path(config.__file__).parent / "data"
+MAPS = Path(__file__).resolve().parent / "maps"  # scenarios.py; looked up before DATA
 ROOT = HERE.parents[2]
 SENSOR_KEYS = ("run", "frame", "target", "time", "command", "actual", "effort", "odometry")
 
@@ -60,7 +61,8 @@ def sweep_case(cfg: RunConfig, case: dict, first_run: int) -> tuple[dict, dict, 
     """Front then back sweep of one case: sensor rows, truth rows, run descriptions."""
     cfg = copy.deepcopy(cfg)
     # a case without walls starts far from the walls of a short map: reach is under 1.1 m
-    cfg.map_file = str(DATA / (case["map"] or "short_dead_end.txt"))
+    name = case["map"] or "short_dead_end.txt"
+    cfg.map_file = str(MAPS / name if (MAPS / name).exists() else DATA / name)
     cfg.start_offset = 0.0
     cfg.arm.start = list(case["start"])
     sim, _ = make_arm(cfg)

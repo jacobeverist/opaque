@@ -11,7 +11,8 @@ Inference reads only ``sensors.npz`` and the manifest's servo and geometry param
   native contact points of the latest frame in the window with a swept-arm contact, in the root
   frame of the true base pose (body-relative error).
 
-Writes ``events.csv`` (one row per declared end and method) and ``summary.md`` to ``--out``.
+Writes ``events.csv`` (one row per declared end and method), ``detection.csv`` (one row per
+target end) and ``summary.md`` to ``--out``.
 
     .venv/bin/python tools/analysis/contact_methods/evaluate.py RUN_DIR --split dev
         --params params.json --out OUT
@@ -238,7 +239,7 @@ def summary(rows: list[dict], df: pd.DataFrame) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--split", required=True, choices=["dev", "test"])
+    ap.add_argument("--split", required=True, help="a split of the manifest (dev, test or a scenario)")
     ap.add_argument("--params", type=Path, default=HERE / "params.json")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--calibrate-d1", action="store_true",
@@ -257,7 +258,9 @@ def main() -> None:
     label(rows, sens, truth, man)
     df = table(rows)
     args.out.mkdir(parents=True, exist_ok=True)
-    df.drop(columns=[]).to_csv(args.out / "events.csv", index=False)
+    df.to_csv(args.out / "events.csv", index=False)
+    pd.DataFrame([{k: r[k] for k in ("run", "target", "outcome", "touching", "m0_detect", "d1_detect")}
+                  for r in rows]).to_csv(args.out / "detection.csv", index=False)
     text = f"# {args.run_dir.name}, split {args.split}\n\nParameters: `{json.dumps(prm)}`\n\n" + summary(rows, df)
     (args.out / "summary.md").write_text(text)
     print(text)
