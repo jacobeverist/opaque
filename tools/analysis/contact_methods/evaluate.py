@@ -170,6 +170,15 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
                     row[key] = (cp, cl)
                     keep_ = m4_keep(cp, rel[last], quads, occ, grid, prm)
                     row[key + "_m4"] = (cp[keep_], cl[keep_])
+                if d2:  # M2p: two contacts where the single-contact observer fit has no answer
+                    keep, floor = m2_limits(prm, sv, n, False)
+                    cp, cl = row["m2o"]
+                    if len(cp) == 0:
+                        cp, cl = M.fit_pair(obs[last][sl], joints, p.link_length, p.link_width,
+                                            keep, floor, prm["m2_force"])
+                    row["m2p"] = (cp, cl)
+                    keep_ = m4_keep(cp, rel[last], quads, occ, grid, prm)
+                    row["m2p_m4"] = (cp[keep_], cl[keep_])
                 quad_pts = quad_samples(row["m0_quad"])
                 row["m0_m4"] = quad_pts[m4_keep(quad_pts, rel[last], quads, occ, grid, prm)]
             out.append(row)
@@ -261,6 +270,7 @@ def label(rows: list[dict], sens: dict, truth: dict, man: dict) -> None:
         m = (pi == f) & (truth["point_link"] >= lo) & (truth["point_link"] < lo + n)
         base = truth["base"][f]
         row["truth_links"] = set(int(k) - lo for k in truth["point_link"][m])
+        row["truth_point_links"] = truth["point_link"][m] - lo
         row["truth_xy"] = inverse(truth["point_xy"][m], [base[0], base[1], base[2] + np.pi])
 
 
@@ -271,6 +281,14 @@ def score_points(cp: np.ndarray, txy: np.ndarray) -> dict:
     extent = float(np.linalg.norm(cp[:, None, :] - cp[None], axis=2).max())  # widest pair
     return dict(resolved=True, covered=bool(d.min() <= COVER), gap=float(d.min()),
                 extent=extent, size=len(cp), false_frac=float((d > FALSE).mean()))
+
+
+def covered_all(cp: np.ndarray, txy: np.ndarray, tlinks: np.ndarray) -> bool:
+    """Every contacting link has a candidate within COVER of one of its contact points."""
+    if len(cp) == 0:
+        return False
+    d = np.linalg.norm(txy[:, None] - cp[None], axis=2).min(1)
+    return all((d[tlinks == k] <= COVER).any() for k in set(tlinks.tolist()))
 
 
 def table(rows: list[dict]) -> pd.DataFrame:
@@ -292,11 +310,13 @@ def table(rows: list[dict]) -> pd.DataFrame:
         recs.append(base | dict(method="M1", resolved=link is not None, links=[] if link is None else [link],
                                 bound_ok=link is not None and link <= max(row["truth_links"])))
         for key, name in (("m2", "M2"), ("m2_m4", "M2+M4"), ("m2e", "M2e"), ("m2e_m4", "M2e+M4"),
-                          ("m2f", "M2f"), ("m2f_m4", "M2f+M4"), ("m2o", "M2o"), ("m2o_m4", "M2o+M4")):
+                          ("m2f", "M2f"), ("m2f_m4", "M2f+M4"), ("m2o", "M2o"), ("m2o_m4", "M2o+M4"),
+                          ("m2p", "M2p"), ("m2p_m4", "M2p+M4")):
             if key not in row:
                 continue
             cp, cl = row[key]
             recs.append(base | dict(method=name, links=sorted(set(int(k) for k in cl)),
+                                    covered_all=covered_all(cp, txy, row["truth_point_links"]),
                                     **score_points(cp, txy)))
     df = pd.DataFrame(recs)
     df["link_exact"] = [len(lk) == 1 and lk[0] in set(t) for lk, t in zip(df.links, df.truth_links)]

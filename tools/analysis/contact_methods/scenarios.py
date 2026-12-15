@@ -18,6 +18,7 @@ each aims at one property of the methods:
 
     .venv/bin/python tools/analysis/contact_methods/scenarios.py maps [--plot FILE]
     .venv/bin/python tools/analysis/contact_methods/scenarios.py summary RUN_DIR...
+    .venv/bin/python tools/analysis/contact_methods/scenarios.py ci RUN_DIR EVAL_GLOB...
 """
 
 from __future__ import annotations
@@ -134,19 +135,62 @@ def summary(run_dirs: list[Path]) -> str:
                        m0_false=int((det.m0_detect & ~det.touching).sum()),
                        intermediate=float((m0.cls == "intermediate").mean()),
                        multi_link=float((d[d.method == "M2"].truth_links.str.count(",") > 0).mean()))
-            for method in ("M0", "M2", "M2+M4", "M2o", "M2f"):
+            for method in ("M0", "M2", "M2+M4", "M2o", "M2p", "M2f"):
                 g = d[d.method == method]
                 if g.empty:
                     continue
                 r = g[g.resolved]
                 row[f"{method}_resolved"] = g.resolved.mean()
                 row[f"{method}_covered"] = r.covered.mean() if len(r) else float("nan")
+            g = d[(d.method == "M2p") & d.resolved & (d.truth_links.str.count(",") > 0)]
+            row["M2p_multi_covered_all"] = g.covered_all.mean() if len(g) else float("nan")
             rows.append(row)
     t = pd.DataFrame(rows)
     fmt = [f"{v:.3f}" if isinstance(v, float) else str(v) for v in t.to_numpy().ravel()]
     cells = np.array(fmt, dtype=object).reshape(t.shape)
     lines = ["| " + " | ".join(t.columns) + " |", "|" + "---|" * len(t.columns)]
     return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in cells]) + "\n"
+
+
+def _metrics(det: pd.DataFrame, ev: pd.DataFrame) -> dict:
+    t = det[det.touching]
+    out = {"M0 recall": t.m0_detect.mean(), "D1 recall": t.d1_detect.mean()}
+    if det.d2_detect.notna().any():
+        out["D2 recall"] = t.d2_detect.astype(bool).mean()
+        out["D2 - D1 recall"] = out["D2 recall"] - out["D1 recall"]
+    for m in ("M0", "M2o", "M2p", "M2f"):
+        g = ev[ev.method == m]
+        if len(g):
+            out[f"{m} resolved"] = g.resolved.mean()
+            out[f"{m} covered"] = g[g.resolved].covered.mean()
+    return out
+
+
+def bootstrap(eval_dirs: list[Path], manifest: Path, reps: int = 2000, seed: int = 0) -> str:
+    """95% intervals of the pooled rates over ``eval_dirs`` (one recording), resampling cases
+    (a case's two sweeps and all their target ends together) with replacement: events of one
+    case are correlated, so the case is the unit."""
+    case = {r["run"]: r["case"] for r in json.loads(manifest.read_text())["runs"]}
+    det = pd.concat([pd.read_csv(d / "detection.csv") for d in eval_dirs])
+    ev = pd.concat([pd.read_csv(d / "events.csv") for d in eval_dirs])
+    det["case"], ev["case"] = det.run.map(case), ev.run.map(case)
+    cases = sorted(det.case.unique())
+    by_det = {c: g for c, g in det.groupby("case")}
+    by_ev = {c: g for c, g in ev.groupby("case")}
+    point = _metrics(det, ev)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(reps):
+        pick = rng.choice(cases, len(cases))
+        draws.append(_metrics(pd.concat([by_det[c] for c in pick]),
+                              pd.concat([by_ev[c] for c in pick if c in by_ev])))
+    draws = pd.DataFrame(draws)
+    lines = [f"{len(cases)} cases, {len(det)} target ends, {reps} resamples", "",
+             "| rate | value | 95% interval |", "|---|---:|---|"]
+    for k, v in point.items():
+        lo, hi = np.nanpercentile(draws[k], [2.5, 97.5])
+        lines.append(f"| {k} | {v:.3f} | {lo:.3f} to {hi:.3f} |")
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
@@ -156,7 +200,14 @@ def main() -> None:
     m.add_argument("--plot", type=Path)
     s = sub.add_parser("summary")
     s.add_argument("runs", type=Path, nargs="+")
+    b = sub.add_parser("ci", help="case bootstrap intervals over a recording's eval directories")
+    b.add_argument("run", type=Path)
+    b.add_argument("evals", nargs="+", help="eval directory names, e.g. eval-test-d2 or eval-*")
     args = ap.parse_args()
+    if args.cmd == "ci":
+        dirs = sorted({d for e in args.evals for d in args.run.glob(e)})
+        print(bootstrap(dirs, args.run / "manifest.json"))
+        return
     if args.cmd == "maps":
         write_maps()
         if args.plot:

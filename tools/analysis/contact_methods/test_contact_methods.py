@@ -221,3 +221,21 @@ def test_momentum_observer_is_small_in_free_motion_and_static_at_rest(short_case
     rest = (np.abs(vel[:, :6]).max(1) < 0.01) & (np.abs(static[:, :6]).max(1) > 1.0)
     assert rest.sum() > 10
     assert np.median(np.abs(r[rest, :6] - static[rest, :6]).max(1)) < 0.05
+
+
+def test_pair_fit_recovers_two_contacts_the_single_fit_cannot():
+    joints = M.links(BODY, BENT, True)
+    pts, tau = [], np.zeros(6)
+    for k, s, f in ((1, 0.5, 4.0), (4, 0.7, 3.0)):
+        x, y, h = joints[k]
+        d = np.array([np.cos(h), np.sin(h)])
+        n = np.array([-d[1], d[0]])
+        p = np.array([x, y]) + s * P.link_length * d + P.link_width / 2 * n
+        pts.append(p)
+        tau += f * M.point_torques(joints, k, p[None], n[None])[0]
+    _, _, res, _ = M.fit_contact(tau, joints, P.link_length, P.link_width)
+    assert res.min() > 0.1  # no single compressive contact explains it
+    cp, cl = M.fit_pair(tau, joints, P.link_length, P.link_width, 0.02, 0.1, 0.5)
+    assert {1, 4} <= set(cl.tolist())
+    for p in pts:
+        assert np.linalg.norm(cp - p, axis=1).min() < 0.02

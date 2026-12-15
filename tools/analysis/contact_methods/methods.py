@@ -229,6 +229,42 @@ def _line_fit(tau, joints, k, p, d):
     return np.linalg.norm(tau[None, :] - lam[:, None] * a, axis=1), lam
 
 
+def fit_pair(tau: np.ndarray, joints, length: float, width: float, keep: float, floor: float,
+             min_force: float, min_gap: float = 0.03):
+    """Two simultaneous compressive contacts (Popov et al. 2021: several contacts appear as
+    several minima of the residual; Pang et al. 2021 on when the solution is unique): for
+    every pair of surface samples at least ``min_gap`` apart, the two forces that best explain
+    ``tau`` (a 2 x 2 least-squares solve) and the residual. Pairs with both forces at least
+    ``min_force``, a residual within ``keep`` of the best pair's and under ``floor`` are kept.
+
+    Returns (points (m, 2), links (m,)) of the kept pairs' samples; empty means unresolved."""
+    pts, lks, cols = [], [], []
+    for k, p, n in surface(joints, length, width):
+        pts.append(p)
+        lks.append(np.full(len(p), k))
+        cols.append(point_torques(joints, k, p, n))
+    P, L, A = np.vstack(pts), np.concatenate(lks), np.vstack(cols)
+    G = A @ A.T
+    b = A @ tau
+    d = np.diag(G)
+    det = d[:, None] * d[None, :] - G * G
+    ok = det > 1e-9
+    safe = np.where(ok, det, 1.0)
+    li = (d[None, :] * b[:, None] - G * b[None, :]) / safe
+    lj = (d[:, None] * b[None, :] - G * b[:, None]) / safe
+    res2 = tau @ tau - (li * b[:, None] + lj * b[None, :])
+    res = np.sqrt(np.maximum(res2, 0.0))
+    far = np.linalg.norm(P[:, None] - P[None], axis=2) >= min_gap
+    valid = ok & far & (li >= min_force) & (lj >= min_force) & np.triu(np.ones_like(ok), 1)
+    if not valid.any():
+        return np.zeros((0, 2)), np.zeros(0, int)
+    best = res[valid].min()
+    keep_ = valid & (res <= best + keep) & (res <= floor)
+    i, j = np.nonzero(keep_)
+    sel = np.unique(np.concatenate([i, j]))
+    return P[sel], L[sel]
+
+
 def candidates(points, links_, res, lam, keep: float, floor: float, min_force: float):
     """Candidate set of a fit: samples whose residual is within ``keep`` (N m) of the best and
     under ``floor``, with a force of at least ``min_force`` N. Empty means unresolved."""

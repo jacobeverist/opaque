@@ -374,3 +374,36 @@ Geometry scenarios, D2 recall (D1 in brackets):
 - The observer uses the simulator's own model, so model error is zero here. On hardware M, the bias forces and the damping need identification, and the servo law is assumed known.
 
 Figures: `figures/geometry/ideal/<scenario>.png` (detection panel: D1, D2 only, M0 only, missed; right panel: M2o) and the three overviews (M2o, or M2f for friction) are re-rendered.
+
+## Two-contact fit (M2p)
+
+M2p fits two simultaneous compressive contacts where the single-contact observer fit (M2o) has no answer (`methods.fit_pair`). For every pair of surface samples at least 3 cm apart it solves the two forces that best explain the observer residual (a 2 × 2 least-squares solve), and keeps the pairs with both forces at least 0.5 N, a residual within 0.02 N m of the best pair and under the floor. These are the frozen M2 settings; the 3 cm gap was set before any score. Several contacts appear as several minima of the residual in Popov et al. 2021, and Pang et al. 2021 show that the solution need not be unique. A stricter score counts a two-link event as fully placed when every contacting link has a candidate within 2 cm.
+
+Events M2p recovers (M2o unresolved), over the held-out split and the 27 geometry evaluations:
+
+| Plant | Recovered events | Two-link among them | Covered | Both contacts placed, two-link | Candidates farther than 5 cm from any contact | Extent, median |
+|---|---:|---:|---:|---:|---:|---:|
+| ideal | 135 | 83 | 0.948 | 0.663 | 36% | 0.165 m |
+| xm430 | 103 | 60 | 0.903 | 0.700 | 30% | 0.155 m |
+| friction | 441 | 181 | 0.939 | 0.718 | 41% | 0.170 m |
+
+- With M2p, resolution rises to 0.92–1.00 per scenario (M2o: 0.68–1.00), and coverage of all resolved events stays at 0.95–1.00.
+- The recovered sets are wider than M2o's (median extent 16 cm against under 1 mm) and a third of their points are false. A pair of points explains six joint torques too easily: many pairs fit, and the kept pairs often join the true contact to a wrong second point. M2p is a lower-confidence answer: it says where one contact is in about 93% of the cases it adds, and where both are in about 70% of the two-link ones.
+- The largest gains are with friction, where a tangential force looks like a second contact: in narrow_tube resolution rises from 0.676 to 0.934 and in sawtooth from 0.738 to 0.916. The friction-cone fit (M2f) resolves 0.914 overall with tighter sets.
+
+## Uncertainty
+
+`scenarios.py ci` gives 95% intervals by resampling cases (a case's two sweeps and all their target ends together, 2000 resamples), because target ends of one case are correlated. Full tables: `runs/bootstrap.md` (not committed); the main differences:
+
+| Set | Cases | D1 recall | D2 recall | D2 − D1 | M0 covered | M2o covered |
+|---|---:|---|---|---|---|---|
+| ideal geometries | 27 | 0.919 (0.901–0.935) | 0.966 (0.957–0.974) | 0.047 (0.030–0.067) | 0.437 (0.415–0.458) | 0.993 (0.988–0.997) |
+| ideal held-out | 11 | 0.953 (0.934–0.969) | 0.973 (0.958–0.987) | 0.020 (0.011–0.029) | 0.421 (0.406–0.435) | 0.981 (0.961–0.996) |
+| xm430 geometries | 27 | 0.919 (0.905–0.932) | 0.964 (0.952–0.976) | 0.045 (0.033–0.059) | 0.432 (0.408–0.455) | 0.981 (0.972–0.989) |
+| xm430 held-out | 11 | 0.936 (0.922–0.951) | 0.969 (0.958–0.979) | 0.034 (0.022–0.045) | 0.418 (0.403–0.432) | 0.974 (0.948–0.992) |
+| friction geometries | 27 | 0.868 (0.840–0.892) | 0.971 (0.962–0.981) | 0.103 (0.077–0.135) | 0.427 (0.403–0.450) | 0.989 (0.983–0.995) |
+| friction held-out | 11 | 0.925 (0.912–0.938) | 0.980 (0.970–0.989) | 0.055 (0.041–0.068) | 0.425 (0.410–0.437) | 0.979 (0.957–0.996) |
+
+- D2's recall gain over D1 excludes zero in every set; the smallest lower bound is 0.011 (ideal held-out).
+- M2o's coverage interval stays above 0.94, and M0's below 0.46, in every set.
+- M2o's resolution rate varies most with friction (0.831, interval 0.769–0.887, on the geometries), because it depends on a few cases (narrow_tube, sawtooth).

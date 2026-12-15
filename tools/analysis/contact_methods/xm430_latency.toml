@@ -1,0 +1,5 @@
+[arm]
+latency = 2
+
+[arm.actuator]
+preset = "xm430"
