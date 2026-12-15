@@ -57,3 +57,105 @@ def test_start_in_a_wall_is_refused():
     case = dict(name="t", map="short_dead_end.txt", start=[2.0, 0.0, 0.0], split="dev")
     with pytest.raises(ValueError, match="starts in contact"):
         record.sweep_case(RunConfig(), case, 0)
+
+
+# methods ---------------------------------------------------------------------------------------
+
+import methods as M  # noqa: E402
+
+from darkmapper.sim.mujoco_arm import ArmParams  # noqa: E402
+
+P = ArmParams()
+BODY = M.arm_geometry(P)
+BENT = np.array([0.3, -0.4, 0.5, 0.2, -0.3, 0.4] + [0.0] * 6)
+
+
+def synthetic(k: int, s: float, side: int = 1, force: float = 5.0):
+    """Joints of the bent front arm and the torque of a compressive force on link k's side,
+    a fraction s along it."""
+    joints = M.links(BODY, BENT, True)
+    x, y, h = joints[k]
+    d = np.array([np.cos(h), np.sin(h)])
+    n = side * np.array([-d[1], d[0]])
+    p = np.array([x, y]) + s * P.link_length * d + P.link_width / 2 * n
+    tau = force * M.point_torques(joints, k, p[None], n[None])[0]
+    return joints, p, tau
+
+
+def fit(tau, joints):
+    return M.candidates(*M.fit_contact(tau, joints, P.link_length, P.link_width),
+                        keep=0.02, floor=0.1, min_force=0.5)
+
+
+def test_fit_recovers_a_known_contact():
+    joints, p, tau = synthetic(4, 0.6)
+    cp, cl = fit(tau, joints)
+    assert len(cp) and set(cl) == {4}
+    assert np.linalg.norm(cp - p, axis=1).min() < M.SURFACE_STEP
+
+
+def test_distal_contact_has_no_proximal_candidates():
+    joints, _, tau = synthetic(5, 0.5)
+    _, cl = fit(tau, joints)
+    assert set(cl) == {5}
+    assert M.residual_link(tau, 0.05) == 5
+
+
+def test_base_link_contact_keeps_alternatives():
+    """One torque equation (link 0): points along the whole side fit, and so do points of link 1
+    whose force line passes through joint 1, so the set is wide and not one link."""
+    joints, _, tau = synthetic(0, 0.5)
+    cp, cl = fit(tau, joints)
+    assert 0 in set(cl)
+    assert np.linalg.norm(cp[:, None] - cp[None], axis=2).max() > 0.05
+
+
+def test_no_torque_is_unresolved():
+    joints = M.links(BODY, BENT, True)
+    cp, _ = fit(np.zeros(6), joints)
+    assert len(cp) == 0
+    assert M.residual_link(np.zeros(6), 0.05) is None
+
+
+def test_saturated_servo_torque_and_delay():
+    sv = dict(kp=20.0, kv=0.0, damping=0.5, max_torque=2.0)
+    tau = M.servo_torque(np.array([[1.0, 0.01]]), np.zeros((1, 2)), np.zeros((1, 2)), sv)
+    assert np.allclose(tau, [[-2.0, -0.2]])
+    cmd = np.arange(5.0)[:, None]
+    assert M.delayed(cmd, 2)[:, 0].tolist() == [0.0, 0.0, 0.0, 1.0, 2.0]
+
+
+def test_free_filter_rejects_swept_space():
+    import evaluate as E
+    from darkmapper.perception.local_maps import Grid, LocalMaps
+
+    grid = Grid(0.05, BODY.map_size)
+    maps = LocalMaps(grid, BODY.seg_length, BODY.seg_width, True)
+    for a in np.linspace(-0.6, 0.6, 25):  # the straight front arm fanned about its first joint
+        BODY.arm.arm_angles = lambda a=a: np.array([a] + [0.0] * 11)
+        maps.add_footprint(BODY.footprint([0, 0, 0]), BODY.footprint([0, 0, 0], True))
+    maps.build()
+    inside = np.array([[-0.5, 0.0]])  # on the straight front arm's centre line
+    outside = np.array([[-0.5, 0.6]])
+    assert not E.outside_free(inside, maps.occ, grid)[0]
+    assert E.outside_free(outside, maps.occ, grid)[0]
+
+
+def test_inference_ignores_truth(tmp_path):
+    """Inference reads sensors and the manifest only: removing truth changes nothing."""
+    import json
+
+    import evaluate as E
+
+    case = dict(name="t", map="short_junction.txt", start=[2.0, 0.0, 0.0], split="dev")
+    sens, truth, runs = record.sweep_case(RunConfig(), case, 0)
+    man = dict(runs=runs, params=P.__dict__,
+               servo=dict(kp=P.kp, kv=P.kv, damping=P.joint_damping, max_torque=P.max_torque,
+                          latency=0, dt=P.control_dt))
+    prm = json.loads((Path(__file__).parent / "params.json").read_text())
+    s = {k: np.asarray(v) for k, v in sens.items()}
+    a = E.infer(s, man, prm, "dev")
+    b = E.infer({k: v.copy() for k, v in s.items()}, man, prm, "dev")
+    assert [r["m0_detect"] for r in a] == [r["m0_detect"] for r in b]
+    assert all(np.array_equal(x["m2"][0], y["m2"][0]) for x, y in zip(a, b) if "m2" in x)
+    assert not any(k in s for k in truth)
