@@ -407,3 +407,48 @@ Events M2p recovers (M2o unresolved), over the held-out split and the 27 geometr
 - D2's recall gain over D1 excludes zero in every set; the smallest lower bound is 0.011 (ideal held-out).
 - M2o's coverage interval stays above 0.94, and M0's below 0.46, in every set.
 - M2o's resolution rate varies most with friction (0.831, interval 0.769–0.887, on the geometries), because it depends on a few cases (narrow_tube, sawtooth).
+
+## Harder plants and the long-link arm
+
+Four more recordings of the geometry cases, scored with the frozen parameters and the D1 and D2 calibration rule on each recording's own no-wall runs:
+
+| Recording | Config | Differs from what the methods assume |
+|---|---|---|
+| random0, random1 | `xm430_random.toml` (xm430 with `[arm.randomize]`), `DARKMAPPER_SEED` 0 and 1 | link mass, kp, torque limit, damping, armature, joint friction, wall friction, odometry noise and scale, and 0–2 steps of command latency, drawn once per recording; the methods read the nominal xm430 values (`record.py` writes the drawn ones under `plant`) |
+| latency | `xm430_latency.toml` (xm430, `latency = 2`) | nothing: the 2-step delay is known to the methods |
+| longarm | `record.py --robot longarm` (2 links of 0.45 m by 0.05 m per arm, ideal servos) | nothing; 2 joint torques per arm instead of 6 |
+
+The two draws (nominal → drawn): random0 link mass 0.2 → 0.231 kg, kp 40 → 40.9, damping 0.85 → 1.00, armature 0.0125 → 0.0159, joint friction 0.05 → 0.028 N m, latency 0 → 2; random1 link mass 0.2 → 0.187 kg, kp 40 → 41.8, damping 0.85 → 0.63, armature 0.0125 → 0.0099, joint friction 0.05 → 0.065 N m, latency 0 → 2.
+
+Pooled over the 27 cases, 95% case-bootstrap intervals (`runs/bootstrap-robust.md`):
+
+| Recording | D2 threshold | D1 recall | D2 recall | D2 − D1 | M0 covered | M2o resolved | M2o covered | M2p covered |
+|---|---:|---|---|---|---|---|---|---|
+| random0 | 0.4 N m | 0.937 (0.924–0.948) | 0.966 (0.953–0.979) | 0.029 (0.019–0.044) | 0.433 | 0.958 | 0.990 (0.984–0.994) | 0.988 |
+| random1 | 1.4 N m | 0.925 (0.913–0.936) | 0.928 (0.916–0.940) | 0.003 (−0.005–0.012) | 0.426 | 0.964 | 0.929 (0.920–0.938) | 0.925 |
+| latency | 0.5 N m | 0.912 (0.897–0.925) | 0.961 (0.950–0.972) | 0.049 (0.035–0.066) | 0.429 | 0.962 | 0.980 (0.971–0.989) | 0.978 |
+| longarm | 0.1 N m | 0.989 (0.980–0.996) | 0.992 (0.986–0.997) | 0.003 (0.000–0.008) | 0.902 (0.861–0.941) | 0.602 (0.533–0.684) | 0.819 (0.727–0.906) | 0.891 (0.815–0.949) |
+
+- Unknown latency and the random0 draw change little: D2 keeps its gain over D1, and M2o covers the contact in 99% of resolved events.
+- random1 loses D2's gain. Its damping is 25% below nominal, the observer uses the nominal damping, and in free motion the difference (up to about 1 N m at the sweep's joint speeds) raises the no-wall calibration to 1.4 N m. M2o's coverage falls to 0.929 for the same reason, since the observer residual carries the damping error into the fit. The static estimate at rest does not depend on damping, so D1 and the static M2 are unaffected. D2 and M2o need the damping identified, not only the servo gains.
+- The long-link arm touches the tube with both links at once in 49–55% of events in the tubes, junctions and bends (`multi_link`; 0–15% in wide_tube, post and funnel). With 2 joint torques per arm, a single contact cannot explain those events, so M2o resolves 0.46–0.53 of them; M2p places both contacts in 86–100% of the two-link events. 95% of its contacts involve the last link, where M1 names the link every time and the 0.45 m tip-ahead quad covers the contact in 0.947 of events, because the long link's tip is where it meets the wall. In the single-contact scenarios (wide_tube, post) M2p's coverage falls to 0.56–0.67, against M2o's resolved events; a two-point fit to two torques is underdetermined.
+- D2 on the long-link arm has 1–13 false alarms per scenario at its 0.1 N m threshold (l_bend 13), not yet examined.
+- `evaluate.table` classed every long-link event as intermediate, because the distal class tested for link 5; it now tests the arm's last link.
+
+## Routes on the geometry maps
+
+`route.py --split geometry` runs one 14-pose route (16 nodes) on each of the nine maps, from about 1 m before the map's feature, with the route rules as frozen on the dev routes (Stage 4). All nine runs finished. The aligned mapped node poses are within 1–8 cm of the true ones, except the room (0.34 m) and y_junction (0.36 m), where the mapper misplaces nodes (not investigated here); the vertex labels use each node's true pose and are not affected.
+
+Hull vertices, all nine routes (17,890 scored vertices):
+
+| Rule | Wall precision | Wall recall | F1 |
+|---|---:|---:|---:|
+| B_reach | 0.661 | 0.815 | 0.730 |
+| M0 | 0.984 | 0.446 | 0.613 |
+| M2 | 1.000 | 0.458 | 0.628 |
+| B_reach\|M2 | 0.688 | 0.922 | 0.788 |
+
+Path ends (19): B_free 12 correct and 0 false closed, B_reach 11 and 3, M0 11 and 4, M2 10 and 4, B_reach\|M2 11 and 4.
+
+- The vertex result of the short-map routes holds on the new geometries. M2's wall points are within 5 cm of a wall in every case, and adding them to the reach rule raises recall from 0.815 to 0.922 and F1 from 0.730 to 0.788.
+- Path ends still do not separate the rules: B_free, which never calls an end closed, is correct for 12 of 19. The truth for an end (a 0.4 m ray from the end, away from the nearest node, meets a wall) is weak. For example, the wide_tube end stops short of the dead end, so the ray misses it, while every contact rule calls it closed. An end truth from the map's free space, such as the free distance along the tube's medial axis beyond the end, would be needed before end classification can rank the rules.

@@ -291,21 +291,21 @@ def covered_all(cp: np.ndarray, txy: np.ndarray, tlinks: np.ndarray) -> bool:
     return all((d[tlinks == k] <= COVER).any() for k in set(tlinks.tolist()))
 
 
-def table(rows: list[dict]) -> pd.DataFrame:
+def table(rows: list[dict], num_links: int = 6) -> pd.DataFrame:
     recs = []
     for row in rows:
         if not ("m0_quad" in row and row["touching"]):
             continue
         txy = row["truth_xy"]
-        cls = "distal" if (max(row["truth_links"]) == 5) else "intermediate"
+        cls = "distal" if max(row["truth_links"]) == num_links - 1 else "intermediate"
         base = dict(run=row["run"], target=row["target"], outcome=row["outcome"], cls=cls,
                     truth_links=sorted(row["truth_links"]))
         quad = Polygon(row["m0_quad"])
         gap = min(quad.distance(Point(*x)) for x in txy)
         recs.append(base | dict(method="M0", resolved=True, covered=gap <= COVER, gap=gap,
                                 extent=float(np.linalg.norm(np.subtract(row["m0_quad"][0], row["m0_quad"][2]))),
-                                false_frac=float(np.nan), links=[5]))
-        recs.append(base | dict(method="M0+M4", links=[5], **score_points(row["m0_m4"], txy)))
+                                false_frac=float(np.nan), links=[num_links - 1]))
+        recs.append(base | dict(method="M0+M4", links=[num_links - 1], **score_points(row["m0_m4"], txy)))
         link = row["m1_link"]
         recs.append(base | dict(method="M1", resolved=link is not None, links=[] if link is None else [link],
                                 bound_ok=link is not None and link <= max(row["truth_links"])))
@@ -373,7 +373,7 @@ def main() -> None:
     rows = infer(sens, man, prm, args.split)
     truth = dict(np.load(args.run_dir / "truth.npz"))  # evaluation only, after inference
     label(rows, sens, truth, man)
-    df = table(rows)
+    df = table(rows, man["params"]["num_links"])
     args.out.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out / "events.csv", index=False)
     pd.DataFrame([{k: r.get(k) for k in ("run", "target", "outcome", "touching", "m0_detect",
