@@ -53,6 +53,19 @@ def servo_torque(command, angles, velocity, servo, effort=None) -> np.ndarray:
     return -(act - servo["damping"] * velocity)
 
 
+def torque_error(servo, effort: bool = False) -> float:
+    """Bound on one joint's static error of the torque estimate (N m), from the servo's own
+    parameters: half an encoder count times kp (the servo-law track reads quantized angles; the
+    effort track does not) or one standard deviation of the effort noise, plus the joint's dry
+    friction, which holds up to ``frictionloss`` of torque at rest. 0 for the ideal servo."""
+    counts = servo.get("encoder_counts", 0)
+    if effort:
+        reading = servo.get("effort_noise", 0.0)
+    else:
+        reading = servo["kp"] * np.pi / counts if counts else 0.0
+    return float(reading + servo.get("frictionloss", 0.0))
+
+
 def velocity(angles: np.ndarray, dt: float) -> np.ndarray:
     """Joint velocity by backward differences, rows of frames (first row zero)."""
     v = np.zeros_like(angles)
