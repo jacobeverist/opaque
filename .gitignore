@@ -54,3 +54,8 @@ runs/
 !doc/analysis/**/*.png
 !doc/images/*.png
 tools/analysis/self_occupancy/reference/
+
+# contact localization study: third-party papers and the 23 MB trace file stay local
+doc/analysis/arm/contact_localization/literature/
+doc/analysis/arm/contact_localization/sweep_traces.npz
+doc/analysis/arm/contact_localization/runs/

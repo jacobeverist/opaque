@@ -1,0 +1,14 @@
+{
+  "upstream_commit": "4bf503d69be9e781e5299fb2329907d69999956e",
+  "seed": 0,
+  "fan_step_deg": 15.0,
+  "contact_window_frames": 5,
+  "grid_pixel_size_parameter_m": 0.05,
+  "cases": [
+    {"name": "straight_mid", "map": "short_dead_end.txt", "start": [1.0, 0.0, 0.0]},
+    {"name": "straight_near_end", "map": "short_dead_end.txt", "start": [1.5, 0.0, 0.0]},
+    {"name": "junction_approach", "map": "short_junction.txt", "start": [2.0, 0.0, 0.0]},
+    {"name": "junction_mouth", "map": "short_junction.txt", "start": [2.4, 0.0, 0.0]},
+    {"name": "no_wall_control", "map": null, "start": [0.0, 0.0, 0.0]}
+  ]
+}

@@ -1,0 +1,249 @@
+{
+  "upstream_commit": "4bf503d69be9e781e5299fb2329907d69999956e",
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "platform": "Linux-6.12.119-fly-x86_64-with-glibc2.43",
+  "versions": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "shapely": "2.2.0",
+    "numba": "0.68.1",
+    "openpyxl": "3.1.5",
+    "matplotlib": "3.11.2",
+    "mujoco": "4.1.0"
+  },
+  "parameters": {
+    "base_radius": 0.12,
+    "base_mass": 5.0,
+    "num_links": 6,
+    "link_length": 0.15,
+    "link_width": 0.0375,
+    "link_mass": 0.2,
+    "joint_limit": 2.6179938779914944,
+    "max_torque": 2.0,
+    "kp": 20.0,
+    "joint_damping": 0.5,
+    "base_force": 40.0,
+    "base_torque": 5.0,
+    "base_kv": 100.0,
+    "yaw_kv": 10.0,
+    "odom_noise": 0.02,
+    "control_dt": 0.016666666666666666,
+    "timestep": 0.004166666666666667,
+    "latency": 0,
+    "kv": 0.0,
+    "armature": 0.0,
+    "frictionloss": 0.0,
+    "encoder_counts": 0,
+    "effort_noise": 0.0,
+    "wall_friction": 0.0,
+    "base_max_accel": 0.0,
+    "base_max_speed": 0.0,
+    "odom_scale_error": 0.0
+  },
+  "config": {
+    "upstream_commit": "4bf503d69be9e781e5299fb2329907d69999956e",
+    "seed": 0,
+    "fan_step_deg": 15.0,
+    "contact_window_frames": 5,
+    "grid_pixel_size_parameter_m": 0.05,
+    "cases": [
+      {
+        "name": "straight_mid",
+        "map": "short_dead_end.txt",
+        "start": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "straight_near_end",
+        "map": "short_dead_end.txt",
+        "start": [
+          1.5,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "junction_approach",
+        "map": "short_junction.txt",
+        "start": [
+          2.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "junction_mouth",
+        "map": "short_junction.txt",
+        "start": [
+          2.4,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "no_wall_control",
+        "map": null,
+        "start": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "source_sha256": {
+    "tools/analysis/contact_localization.py": "6b44ed507e1a7d4e64bd7cbc681cc9e3e4c125cd49401328e80b8205fa3f3de6",
+    "tools/analysis/contact_localization_config.json": "dbe620522ee8dc61cec7e70fe72990f449fa9f445b230d9c4f4f6c439e8871df",
+    "src/darkmapper/robots/arm/behaviors.py": "64643b6e8e84f68bce98ac760c784b89702590831eeb531d7d39663b91e7eee9",
+    "src/darkmapper/robots/arm/body.py": "432d8b10c28aff5f41a1ac939bbb76beb9b7584dfe9cb223be8a0549036a82b3",
+    "src/darkmapper/perception/local_maps.py": "8be63b1005c5ff3f446415161aaf6eca989c28e1940ec4167df791f49d1e9400",
+    "src/darkmapper/sim/mujoco_arm.py": "8f0347ff39848adc25a3d86c25735845364f34ac35064db666e669b3101160c8"
+  },
+  "runs": [
+    {
+      "run": "straight_mid:front",
+      "case": "straight_mid",
+      "arm": "front",
+      "frames": 4997,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.010671880687208217,
+      "anchor": [
+        1.0,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    {
+      "run": "straight_mid:back",
+      "case": "straight_mid",
+      "arm": "back",
+      "frames": 4996,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.011476694964109831,
+      "anchor": [
+        0.99977453903476,
+        0.001065315809839536,
+        -3.138271397710735
+      ]
+    },
+    {
+      "run": "straight_near_end:front",
+      "case": "straight_near_end",
+      "arm": "front",
+      "frames": 4997,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.010671880687208235,
+      "anchor": [
+        1.5,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    {
+      "run": "straight_near_end:back",
+      "case": "straight_near_end",
+      "arm": "back",
+      "frames": 4996,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.01147669496410948,
+      "anchor": [
+        1.4997745390347699,
+        0.0010653158098395496,
+        -3.138271397710734
+      ]
+    },
+    {
+      "run": "junction_approach:front",
+      "case": "junction_approach",
+      "arm": "front",
+      "frames": 5159,
+      "events": 35,
+      "targets": 84,
+      "max_base_drift_m": 0.01067004930037899,
+      "anchor": [
+        2.0,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    {
+      "run": "junction_approach:back",
+      "case": "junction_approach",
+      "arm": "back",
+      "frames": 4997,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.01090968841206947,
+      "anchor": [
+        1.9998587465606619,
+        0.000516656149671368,
+        -3.1394431831322667
+      ]
+    },
+    {
+      "run": "junction_mouth:front",
+      "case": "junction_mouth",
+      "arm": "front",
+      "frames": 4725,
+      "events": 27,
+      "targets": 84,
+      "max_base_drift_m": 0.01172967293649445,
+      "anchor": [
+        2.4,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    {
+      "run": "junction_mouth:back",
+      "case": "junction_mouth",
+      "arm": "back",
+      "frames": 4996,
+      "events": 38,
+      "targets": 84,
+      "max_base_drift_m": 0.011434283436327424,
+      "anchor": [
+        2.3996673130336683,
+        0.0009635654881950191,
+        -3.1394121211038053
+      ]
+    },
+    {
+      "run": "no_wall_control:front",
+      "case": "no_wall_control",
+      "arm": "front",
+      "frames": 4034,
+      "events": 0,
+      "targets": 84,
+      "max_base_drift_m": 0.00904430372876776,
+      "anchor": [
+        0.0,
+        0.0,
+        3.141592653589793
+      ]
+    },
+    {
+      "run": "no_wall_control:back",
+      "case": "no_wall_control",
+      "arm": "back",
+      "frames": 4035,
+      "events": 0,
+      "targets": 84,
+      "max_base_drift_m": 0.009248386348083844,
+      "anchor": [
+        -0.0009597241991448514,
+        -0.00014304742496326324,
+        -3.137567669854646
+      ]
+    }
+  ],
+  "truth": "Native MuJoCo contact points refreshed at control endpoints with mj_forward; no truth in SensorOnly",
+  "grid_note": "Grid pixel_size parameter .05 m gives .025 m centre spacing in the current legacy grid implementation"
+}
