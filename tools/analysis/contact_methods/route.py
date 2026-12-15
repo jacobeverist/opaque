@@ -63,7 +63,15 @@ ROUTES = [
     ("test", "curve_junction.txt", [1.65, 0.0, 0.0], 0),
     ("test", "curve_junction.txt", [1.65, 0.0, 0.0], 1),
 ]
+# the geometry maps (scenarios.py), from about 1 m before each map's feature, with the rules as
+# frozen on the dev routes; GEOMETRY_POSES poses (7 stops, about 1.8 m of driving)
+ROUTES += [("geometry", f"{m}.txt", s, 0) for m, s in (
+    ("narrow_tube", [-0.5, 0.0, 0.0]), ("wide_tube", [-0.5, 0.0, 0.0]), ("room", [-1.0, 0.0, 0.0]),
+    ("l_bend", [-0.8, 0.0, 0.0]), ("oblique_end", [-0.6, 0.0, 0.0]),
+    ("sawtooth", [-1.5, 0.03, 0.0]), ("post", [-0.8, 0.2, 0.0]), ("funnel", [-1.2, 0.0, 0.0]),
+    ("y_junction", [-0.5, 0.0, 0.0]))]
 MAX_POSES = 8
+GEOMETRY_POSES = 14
 REACH_MARGIN = 0.1  # m
 NEAR = 0.05  # m: a vertex this close to a wall point of a rule is a wall
 TRUE_WALL, TRUE_OPEN = 0.05, 0.15  # m from the true walls
@@ -71,14 +79,18 @@ END_RAY, END_WIDTH = 0.4, 0.3  # m
 RULES = ("B_free", "B_reach", "M0", "M2", "B_reach|M2")
 
 
-def run_route(map_name: str, start: list[float], seed: int, out: Path):
+def map_path(name: str) -> Path:
+    return HERE / "maps" / name if (HERE / "maps" / name).exists() else DATA / name
+
+
+def run_route(map_name: str, start: list[float], seed: int, out: Path, poses: int = MAX_POSES):
     out.mkdir(parents=True, exist_ok=False)
     cfg = out / "route.toml"
     cfg.write_text(f"[arm]\nstart = {start}\n")
     os.environ["DARKMAPPER_SEED"] = str(seed)
     cwd = os.getcwd()
     try:
-        nav = cli.run_main(["run", "--map", str(DATA / map_name), "--max-poses", str(MAX_POSES),
+        nav = cli.run_main(["run", "--map", str(map_path(map_name)), "--max-poses", str(poses),
                             "--config", str(cfg), "--out", str(out / "run")])
     finally:
         os.chdir(cwd)
@@ -143,7 +155,7 @@ def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dic
     servo = dict(kp=p.kp, kv=p.kv, damping=p.joint_damping, max_torque=p.max_torque)
     prm = json.loads((HERE / "params.json").read_text())
     walls = MultiLineString([LineString(np.asarray(w, float)[:, :2])
-                             for w in config.load_walls(str(DATA / map_name))])
+                             for w in config.load_walls(str(map_path(map_name)))])
     vrows, wall_map = [], {r: [np.zeros((0, 2))] for r in RULES}
     for node in m.localNodes:
         node.computeAlphaBoundary()
@@ -209,15 +221,22 @@ def summary(v: pd.DataFrame, e: pd.DataFrame) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--split", choices=["dev", "test"])
+    ap.add_argument("--split", choices=["dev", "test", "geometry"])
     args = ap.parse_args()
     args.out = args.out.resolve()
     vrows, erows, runs = [], [], []
     for i, (split, map_name, start, seed) in enumerate(ROUTES):
         if args.split and split != args.split:
             continue
-        nav = run_route(map_name, start, seed, args.out / f"route{i:02d}")
-        v, e, info = score_route(nav, split, map_name, seed)
+        try:
+            nav = run_route(map_name, start, seed, args.out / f"route{i:02d}",
+                            GEOMETRY_POSES if split == "geometry" else MAX_POSES)
+            v, e, info = score_route(nav, split, map_name, seed)
+        except (Exception, SystemExit) as err:  # noqa: BLE001 - a failed route is a result
+            runs.append(dict(route=i, split=split, map=map_name, start=start, seed=seed,
+                             error=f"{type(err).__name__}: {err}"))
+            print("route", i, map_name, "failed:", err)
+            continue
         vrows += v
         erows += e
         runs.append(dict(route=i, split=split, map=map_name, start=start, seed=seed, **info))

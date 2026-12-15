@@ -66,6 +66,57 @@ def torque_error(servo, effort: bool = False) -> float:
     return float(reading + servo.get("frictionloss", 0.0))
 
 
+def momentum_residual(params, angles, odometry, command, servo, k_obs: float,
+                      effort=None) -> np.ndarray:
+    """D2, generalized-momentum observer (Haddadin, De Luca & Albu-Schaeffer 2017, Sec. III-C,
+    eqs. 29-31): r = K (p(t) - p(0) - integral(tau_act + tau_passive - bias + Mdot qdot + r)),
+    with p = M(q) qdot, evaluated on the robot's own model without walls (``build_mjcf``) at the
+    measured arm angles and the odometry base pose. Velocities are backward differences;
+    ``Mdot qdot`` is (M_k - M_k-1) / dt qdot_k. ``tau_act`` is the servo law (or ``effort``);
+    joint dry friction is not modelled. Returns r for the 12 arm joints, rows of frames, in the
+    sign of ``servo_torque`` (the torque the wall applies)."""
+    import mujoco
+
+    from darkmapper.sim.mujoco_arm import build_mjcf
+
+    model = mujoco.MjModel.from_xml_string(build_mjcf(params, [], (0.0, 0.0, 0.0)))
+    data = mujoco.MjData(model)
+    n = params.num_links
+    names = ["base_x", "base_y", "base_yaw"] + [f"front_j{k}" for k in range(n)] + \
+        [f"back_j{k}" for k in range(n)]
+    qadr = np.array([model.joint(x).qposadr[0] for x in names])
+    vadr = np.array([model.joint(x).dofadr[0] for x in names])
+    arm = vadr[3:]
+    dt = servo["dt"]
+    pos = np.column_stack([odometry, angles])
+    pos[:, 2] = np.unwrap(pos[:, 2])
+    vel = velocity(pos, dt)
+    if effort is None:
+        act = np.clip(servo["kp"] * (delayed(command, servo["latency"]) - angles)
+                      - servo["kv"] * vel[:, 3:], -servo["max_torque"], servo["max_torque"])
+    else:
+        act = effort
+    r = np.zeros_like(angles)
+    integral = np.zeros(len(arm))
+    mfull = np.zeros((model.nv, model.nv))
+    m_prev = None
+    p0 = None
+    for t in range(len(pos)):
+        data.qpos[qadr] = pos[t]
+        data.qvel[vadr] = vel[t]
+        mujoco.mj_forward(model, data)
+        mujoco.mj_fullM(model, data, mfull)
+        p = (mfull @ data.qvel)[arm]
+        mdot_v = np.zeros(len(arm)) if m_prev is None else ((mfull - m_prev) @ data.qvel)[arm] / dt
+        m_prev = mfull.copy()
+        if p0 is None:
+            p0 = p
+        integral += (act[t] + data.qfrc_passive[arm] - data.qfrc_bias[arm] + mdot_v + r[t - 1]
+                     if t else act[t] + data.qfrc_passive[arm] - data.qfrc_bias[arm]) * dt
+        r[t] = k_obs * (p - p0 - integral)
+    return r
+
+
 def velocity(angles: np.ndarray, dt: float) -> np.ndarray:
     """Joint velocity by backward differences, rows of frames (first row zero)."""
     v = np.zeros_like(angles)
@@ -176,6 +227,42 @@ def _line_fit(tau, joints, k, p, d):
     # a point whose force line passes within 1 mm of every loaded joint explains nothing
     lam = np.where(aa > 1e-6, np.maximum(0.0, (a @ tau) / np.where(aa > 1e-6, aa, 1.0)), 0.0)
     return np.linalg.norm(tau[None, :] - lam[:, None] * a, axis=1), lam
+
+
+def fit_pair(tau: np.ndarray, joints, length: float, width: float, keep: float, floor: float,
+             min_force: float, min_gap: float = 0.03):
+    """Two simultaneous compressive contacts (Popov et al. 2021: several contacts appear as
+    several minima of the residual; Pang et al. 2021 on when the solution is unique): for
+    every pair of surface samples at least ``min_gap`` apart, the two forces that best explain
+    ``tau`` (a 2 x 2 least-squares solve) and the residual. Pairs with both forces at least
+    ``min_force``, a residual within ``keep`` of the best pair's and under ``floor`` are kept.
+
+    Returns (points (m, 2), links (m,)) of the kept pairs' samples; empty means unresolved."""
+    pts, lks, cols = [], [], []
+    for k, p, n in surface(joints, length, width):
+        pts.append(p)
+        lks.append(np.full(len(p), k))
+        cols.append(point_torques(joints, k, p, n))
+    P, L, A = np.vstack(pts), np.concatenate(lks), np.vstack(cols)
+    G = A @ A.T
+    b = A @ tau
+    d = np.diag(G)
+    det = d[:, None] * d[None, :] - G * G
+    ok = det > 1e-9
+    safe = np.where(ok, det, 1.0)
+    li = (d[None, :] * b[:, None] - G * b[None, :]) / safe
+    lj = (d[:, None] * b[None, :] - G * b[:, None]) / safe
+    res2 = tau @ tau - (li * b[:, None] + lj * b[None, :])
+    res = np.sqrt(np.maximum(res2, 0.0))
+    far = np.linalg.norm(P[:, None] - P[None], axis=2) >= min_gap
+    valid = ok & far & (li >= min_force) & (lj >= min_force) & np.triu(np.ones_like(ok), 1)
+    if not valid.any():
+        return np.zeros((0, 2)), np.zeros(0, int)
+    best = res[valid].min()
+    keep_ = valid & (res <= best + keep) & (res <= floor)
+    i, j = np.nonzero(keep_)
+    sel = np.unique(np.concatenate([i, j]))
+    return P[sel], L[sel]
 
 
 def candidates(points, links_, res, lam, keep: float, floor: float, min_force: float):

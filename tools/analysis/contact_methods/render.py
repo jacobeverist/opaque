@@ -5,10 +5,11 @@ Per scenario (one recording), three panels in the world frame:
 
 - detection: the walls, the swept arms (true link poses every ``ARM_EVERY`` frames) and the true
   contact point of every touching target end, coloured by which detectors declared it (M0, the
-  legacy stall detector; D1, the residual threshold);
+  legacy stall detector; D1, the residual threshold at rest; D2, the momentum observer);
 - M0: the tip-ahead obstacle quad of each declared touching end, green when it covers the true
   contact (2 cm), red when not;
-- M2 (or M2f with ``--mu``): the candidates of each declared touching end, with a line from the
+- M2o (M2 on the observer residual; M2f, the friction cone, with ``--mu``): the candidates of
+  each declared touching end, with a line from the
   true contact to the nearest candidate; a cross marks a true contact the method left unresolved.
 
 Method outputs are body-relative (root frame); they are drawn through the true root pose at the
@@ -45,8 +46,16 @@ from contact_localization import transform  # noqa: E402
 from darkmapper import config  # noqa: E402
 
 ARM_EVERY = 60  # frames between drawn arm postures
-DET_COLOURS = {(True, True): "#2a9d8f", (False, True): "#457b9d", (True, False): "#e9c46a",
-               (False, False): "#d62828"}
+DET_COLOURS = {"D1": "#2a9d8f", "D2 only": "#457b9d", "M0 only": "#e9c46a", "missed": "#d62828"}
+
+
+def detected_by(r) -> str:
+    """D1 (with or without M0, which D1 includes on every recording), else D2, else M0."""
+    if r["d1_detect"]:
+        return "D1"
+    if r.get("d2_detect"):
+        return "D2 only"
+    return "M0 only" if r["m0_detect"] else "missed"
 
 
 def load(run_dir: Path, calibrate: bool, mu: float):
@@ -100,16 +109,13 @@ def panel_detection(ax, rows):
     for r in rows:
         if r["touching"]:
             p = transform(r["truth_xy"], r["root"])
-            ax.scatter(p[:, 0], p[:, 1], s=16, color=DET_COLOURS[(r["m0_detect"], r["d1_detect"])],
-                       zorder=3, lw=0)
+            ax.scatter(p[:, 0], p[:, 1], s=16, color=DET_COLOURS[detected_by(r)], zorder=3, lw=0)
     t = [r for r in rows if r["touching"]]
     rec = lambda k: np.mean([r[k] for r in t]) if t else np.nan  # noqa: E731
     ax.set_title(f"detection: {len(t)} touching ends, recall M0 {rec('m0_detect'):.2f}, "
-                 f"D1 {rec('d1_detect'):.2f}", fontsize=9)
-    ax.legend(handles=[Line2D([], [], marker="o", ls="", color=c, label=lab) for c, lab in
-                       ((DET_COLOURS[(True, True)], "M0 and D1"), (DET_COLOURS[(False, True)], "D1 only"),
-                        (DET_COLOURS[(True, False)], "M0 only"), (DET_COLOURS[(False, False)], "missed"))],
-              fontsize=7, loc="upper left")
+                 f"D1 {rec('d1_detect'):.2f}, D2 {rec('d2_detect'):.2f}", fontsize=9)
+    ax.legend(handles=[Line2D([], [], marker="o", ls="", color=c, label=lab)
+                       for lab, c in DET_COLOURS.items()], fontsize=7, loc="upper left")
 
 
 def declared(rows):
@@ -150,7 +156,7 @@ def panel_m2(ax, rows, key):
     if unres:
         u = np.array(unres)
         ax.scatter(u[:, 0], u[:, 1], marker="x", s=25, color="#d62828", zorder=5)
-    name = {"m2": "M2", "m2f": "M2f (friction cone)"}[key]
+    name = {"m2": "M2", "m2f": "M2f (friction cone)", "m2o": "M2o (observer)"}[key]
     ax.set_title(f"{name}: {len(ev) - len(unres)} resolved of {len(ev)}, {cov} covered; "
                  "x unresolved", fontsize=9)
 
@@ -165,7 +171,7 @@ def main() -> None:
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     man, prm, sens, truth = load(args.run_dir, args.calibrate_d1, args.mu)
-    key = "m2f" if args.mu else "m2"
+    key = "m2f" if args.mu else "m2o"
     tag = args.run_dir.name
     if args.overview:
         fig, axes = plt.subplots(3, 3, figsize=(16, 14))

@@ -16,7 +16,9 @@ as in the contact localization study) and writes to ``--out``:
   ``link_contact`` (12 bools, ``link_wall_contacts``), ``base_contact``. Native contact points:
   ``point_index`` (frame row), ``point_link`` (-1 base), ``point_xy``.
 - ``manifest.json``: run id to case, face, split and whether the case has walls (no-wall
-  cases calibrate detection thresholds); the actuator and control parameters the
+  cases calibrate detection thresholds); the nominal servo and geometry parameters the methods
+  read (``servo``, ``params``) and, apart, those the simulator ran (``plant``, different with
+  ``[arm.randomize]``); the actuator and control parameters the
   servo-law torque needs; settings, source revision, versions.
 
 Sweep and ArmBody see the simulator only through ``SensorOnly`` (tools/analysis/
@@ -137,10 +139,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--cases", type=Path, default=HERE / "cases.json")
     ap.add_argument("--config", type=Path, help="run config TOML ([arm] settings)")
+    ap.add_argument("--robot", choices=["arm", "longarm"], default="arm",
+                    help="longarm sweeps with the [longarm] settings (LongArmConfig)")
     args = ap.parse_args()
     if args.out.exists():
         sys.exit(f"{args.out} exists: choose a new output directory")
     cfg = config.load(str(args.config)) if args.config else RunConfig()
+    if args.robot == "longarm":
+        cfg.arm = cfg.longarm
     cases = json.loads(args.cases.read_text())
     sens: dict = {}
     truth: dict = {}
@@ -164,9 +170,15 @@ def main() -> None:
     np.savez_compressed(args.out / "sensors.npz", run_face=face, run_anchor=anchor,
                         **{k: np.asarray(v) for k, v in sens.items()})
     np.savez_compressed(args.out / "truth.npz", **{k: np.asarray(v) for k, v in truth.items()})
-    sim, _ = make_arm(cfg)
-    p = sim.params
+    plant = make_arm(cfg)[0].params
+    # the methods read the nominal parameters: with [arm.randomize] the plant differs from them
+    # (model mismatch); ``plant`` holds what the simulator ran
+    nominal = copy.deepcopy(cfg)
+    nominal.arm.randomize.enabled = False
+    p = make_arm(nominal)[0].params
     manifest = dict(
+        robot=args.robot,
+        plant={k: v for k, v in asdict(plant).items()},
         revision=revision(),
         config=str(args.config) if args.config else None,
         cases=str(args.cases),

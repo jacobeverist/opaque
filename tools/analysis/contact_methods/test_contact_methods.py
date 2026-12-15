@@ -183,3 +183,59 @@ def test_torque_error_is_zero_for_the_ideal_servo_and_bounds_xm430():
     assert M.torque_error(ideal) == 0.0 and M.torque_error(ideal, effort=True) == 0.0
     assert np.isclose(M.torque_error(xm), 40.0 * np.pi / 4096 + 0.05)
     assert np.isclose(M.torque_error(xm, effort=True), 0.07)
+
+
+def test_exact_free_filter_uses_margin_and_odometry():
+    import evaluate as E
+
+    square = [np.array([[0.0, 0.0], [0.1, 0.0], [0.1, 0.1], [0.0, 0.1]])]
+    pts = np.array([[0.05, 0.05], [0.005, 0.05], [0.2, 0.05]])
+    # deep inside: rejected; 5 mm inside with a 1 cm margin: kept; outside: kept
+    assert list(E.outside_swept(pts, square, 0.01)) == [False, True, True]
+    # a frame whose root moved 0.1 m along x: its point (0, 0.05) is at (0.1, 0.05) at the start
+    rel = E.sweep_poses(np.array([[0.0, 0.0, 0.0], [-0.1, 0.0, 0.0]]), True)
+    assert np.allclose(E.to_start(np.array([[0.0, 0.05]]), rel[1]), [[0.1, 0.05]])
+
+
+def test_momentum_observer_is_small_in_free_motion_and_static_at_rest(short_case):
+    """D2: in a no-wall sweep the observer residual stays well below the static estimate, which
+    counts the torque that accelerates the arm; at rest against a wall the two agree."""
+    case = dict(name="free", map=None, start=[0.0, 6.0, 0.0], split="dev")
+    sens, _, runs = record.sweep_case(RunConfig(), case, 0)
+    servo = dict(kp=P.kp, kv=P.kv, damping=P.joint_damping, max_torque=P.max_torque, latency=0,
+                 dt=P.control_dt)
+    s = {k: np.asarray(v) for k, v in sens.items()}
+    i = s["run"] == runs[0]["run"]
+    q = s["actual"][i]
+    r = M.momentum_residual(P, q, s["odometry"][i], s["command"][i], servo, 20.0)
+    static = M.servo_torque(s["command"][i], q, M.velocity(q, P.control_dt), servo)
+    assert np.percentile(np.abs(r[:, :6]).max(1), 99) < 1.0
+    assert np.percentile(np.abs(static[:, :6]).max(1), 99) > 2.0
+    sens, truth, runs = short_case
+    s = {k: np.asarray(v) for k, v in sens.items()}
+    i = s["run"] == runs[0]["run"]
+    q = s["actual"][i]
+    vel = M.velocity(q, P.control_dt)
+    r = M.momentum_residual(P, q, s["odometry"][i], s["command"][i], servo, 20.0)
+    static = M.servo_torque(s["command"][i], q, vel, servo)
+    rest = (np.abs(vel[:, :6]).max(1) < 0.01) & (np.abs(static[:, :6]).max(1) > 1.0)
+    assert rest.sum() > 10
+    assert np.median(np.abs(r[rest, :6] - static[rest, :6]).max(1)) < 0.05
+
+
+def test_pair_fit_recovers_two_contacts_the_single_fit_cannot():
+    joints = M.links(BODY, BENT, True)
+    pts, tau = [], np.zeros(6)
+    for k, s, f in ((1, 0.5, 4.0), (4, 0.7, 3.0)):
+        x, y, h = joints[k]
+        d = np.array([np.cos(h), np.sin(h)])
+        n = np.array([-d[1], d[0]])
+        p = np.array([x, y]) + s * P.link_length * d + P.link_width / 2 * n
+        pts.append(p)
+        tau += f * M.point_torques(joints, k, p[None], n[None])[0]
+    _, _, res, _ = M.fit_contact(tau, joints, P.link_length, P.link_width)
+    assert res.min() > 0.1  # no single compressive contact explains it
+    cp, cl = M.fit_pair(tau, joints, P.link_length, P.link_width, 0.02, 0.1, 0.5)
+    assert {1, 4} <= set(cl.tolist())
+    for p in pts:
+        assert np.linalg.norm(cp - p, axis=1).min() < 0.02
