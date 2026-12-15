@@ -8,16 +8,18 @@ Per scenario (one recording), three panels in the world frame:
   legacy stall detector; D1, the residual threshold at rest; D2, the momentum observer);
 - M0: the tip-ahead obstacle quad of each declared touching end, green when it covers the true
   contact (2 cm), red when not;
-- M2o (M2 on the observer residual; M2f, the friction cone, with ``--mu``): the candidates of
-  each declared touching end, with a line from the
-  true contact to the nearest candidate; a cross marks a true contact the method left unresolved.
+- M2o (M2 on the observer residual; M2f, the friction cone, with ``--mu``; or ``--method``,
+  e.g. m2p, the two-contact fit where M2o has no answer): the candidates of each declared
+  touching end, with a line from the true contact to the nearest candidate; a cross marks a true
+  contact the method left unresolved. With m2p, candidates of the events the pair fit added
+  (M2o unresolved) are purple.
 
 Method outputs are body-relative (root frame); they are drawn through the true root pose at the
 event, so the figures show localization error without base drift. ``--overview`` writes one 3 x 3
 figure of all scenarios instead.
 
     .venv/bin/python tools/analysis/contact_methods/render.py RUN_DIR --out DIR
-        [--calibrate-d1] [--mu 1.0] [--overview]
+        [--calibrate-d1] [--mu 1.0] [--method m2o|m2p|m2f|m2] [--overview]
 """
 
 from __future__ import annotations
@@ -142,6 +144,7 @@ def panel_m2(ax, rows, key):
     lines, unres, cov = [], [], 0
     for r in ev:
         cp = transform(r[key][0], r["root"]) if len(r[key][0]) else np.zeros((0, 2))
+        added = key == "m2p" and not len(r["m2o"][0])
         t = transform(r["truth_xy"], r["root"])
         ax.scatter(t[:, 0], t[:, 1], s=9, color="k", zorder=3, lw=0)
         if not len(cp):
@@ -151,12 +154,14 @@ def panel_m2(ax, rows, key):
         i, j = np.unravel_index(np.argmin(d), d.shape)
         cov += d[i, j] <= E.COVER
         lines.append((t[i], cp[j]))
-        ax.scatter(cp[:, 0], cp[:, 1], s=14, color="#457b9d", zorder=2, lw=0)
+        ax.scatter(cp[:, 0], cp[:, 1], s=14, color="#9b5de5" if added else "#457b9d", zorder=2,
+                   lw=0)
     ax.add_collection(LineCollection(lines, colors="#e76f51", lw=0.8, zorder=4))
     if unres:
         u = np.array(unres)
         ax.scatter(u[:, 0], u[:, 1], marker="x", s=25, color="#d62828", zorder=5)
-    name = {"m2": "M2", "m2f": "M2f (friction cone)", "m2o": "M2o (observer)"}[key]
+    name = {"m2": "M2", "m2f": "M2f (friction cone)", "m2o": "M2o (observer)",
+            "m2p": "M2p (pair fit added, purple)"}[key]
     ax.set_title(f"{name}: {len(ev) - len(unres)} resolved of {len(ev)}, {cov} covered; "
                  "x unresolved", fontsize=9)
 
@@ -167,12 +172,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--calibrate-d1", action="store_true")
     ap.add_argument("--mu", type=float, default=0.0)
+    ap.add_argument("--method", choices=["m2", "m2o", "m2p", "m2f"],
+                    help="right panel (default m2f with --mu, else m2o)")
     ap.add_argument("--overview", action="store_true")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     man, prm, sens, truth = load(args.run_dir, args.calibrate_d1, args.mu)
-    key = "m2f" if args.mu else "m2o"
-    tag = args.run_dir.name
+    key = args.method or ("m2f" if args.mu else "m2o")
+    tag = args.run_dir.name + (f"_{key}" if args.method else "")
     if args.overview:
         fig, axes = plt.subplots(3, 3, figsize=(16, 14))
     for i, name in enumerate(S.MAP_POLYGONS):
@@ -190,6 +197,8 @@ def main() -> None:
             draw(ax, rows)
             limits(ax, rows)
         fig.suptitle(f"{name} ({tag}): grey arms, black true contacts", fontsize=11)
+        if args.method:
+            name = f"{name}_{key}"
         fig.tight_layout()
         fig.savefig(args.out / f"{name}.png", dpi=90)
         plt.close(fig)
