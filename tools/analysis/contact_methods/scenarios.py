@@ -128,11 +128,13 @@ def summary(run_dirs: list[Path]) -> str:
             m0 = d[d.method == "M0"]
             row = dict(recording=run.name, scenario=scen, touching=len(touch),
                        m0_recall=touch.m0_detect.mean(), d1_recall=touch.d1_detect.mean(),
+                       d2_recall=touch.d2_detect.astype(bool).mean() if det.d2_detect.notna().any() else float("nan"),
                        d1_false=int((det.d1_detect & ~det.touching).sum()),
+                       d2_false=int((det.d2_detect.fillna(False).astype(bool) & ~det.touching).sum()),
                        m0_false=int((det.m0_detect & ~det.touching).sum()),
                        intermediate=float((m0.cls == "intermediate").mean()),
                        multi_link=float((d[d.method == "M2"].truth_links.str.count(",") > 0).mean()))
-            for method in ("M0", "M2", "M2+M4", "M2f"):
+            for method in ("M0", "M2", "M2+M4", "M2o", "M2f"):
                 g = d[d.method == method]
                 if g.empty:
                     continue

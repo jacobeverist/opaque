@@ -301,3 +301,76 @@ Geometry scenarios, xm430 (the plant's other columns in the earlier tables do no
 - xm430 now resolves at or above the ideal plant's rate in every scenario except narrow_tube (0.952 against 0.964) and sawtooth (0.887 against 0.944). Those two have the most two-link events on xm430 (10% and 15%), which a single-contact fit cannot explain.
 - The M4 free-space filter now removes the only candidates of 8 to 36% of xm430 events. In l_bend, 50 events lose all their candidates, all of them correct (gap 0); 38 of the 50 are TIMEOUT ends. The base drifts more during an xm430 sweep (90th percentile of the largest displacement within a sweep 3.8 cm, against 1.8 cm on the ideal plant, maximum 7.5 cm), and M4 places all of a sweep's footprints at the sweep's start pose, so earlier footprints come to cover the current contact. M4 needs the base motion within a sweep (odometry) before it can be used on this plant.
 - `figures/geometry/overview_geometry-xm430-01.png` is re-rendered with the new floor.
+
+## M4 with odometry, and the momentum observer (D2)
+
+Two changes, frozen on the Stage 1 dev splits of all three plants (commit "exact M4 with odometry, D2 momentum observer, frozen on dev") and then scored once on the held-out split and the 27 geometry evaluations.
+
+### M4 on exact footprints placed by odometry
+
+The Stage 2 filter rasterized every footprint of a sweep at the sweep's start pose and rejected a point whose 5 cm pixel and its 8 neighbours were all free. It failed in two ways. With xm430 the base drifts more during a sweep (above), so earlier footprints cover the current contact. On the ideal plant the decision depended on which side of a pixel edge a wall contact fell: the tube walls at y = ±0.2 lie on pixel edges, and a sub-millimetre shift of the start pose emptied 8 correct dev sets.
+
+The filter now keeps every sampled footprint rectangle (base and both arms), placed at its frame's odometry root pose relative to the sweep start, and rejects a point carried into the start frame by its own frame's odometry when it lies at least `m4_margin` inside one rectangle (`evaluate.outside_swept`, `sweep_poses`). Odometry matches the true base displacement within 1 mm on all three plants. The margin must be below half a link width (1.875 cm), since no point lies farther inside a link rectangle; at 2 cm the filter rejects nothing.
+
+| Dev split | M2 resolved | M2+M4, pixel test | M2+M4, exact, 0.5 cm | M2+M4, exact, 1 cm (frozen) |
+|---|---:|---:|---:|---:|
+| ideal | 0.967 | 0.967 | 0.916 | 0.967 |
+| xm430 | 0.986 | 0.864 | 0.938 | 0.980 |
+| friction | 0.983 | 0.909 | 0.957 | 0.983 |
+
+Geometry scenarios, all 27 evaluations, over the sets M2 resolves:
+
+| Plant | Resolved sets | Wrong sets (no candidate within 2 cm) | Wrong sets M4 empties | Correct sets M4 empties |
+|---|---:|---:|---:|---:|
+| ideal | 2095 | 20 | 14 | 26 |
+| xm430 | 2094 | 32 | 23 | 30 |
+| friction | 1888 | 26 | 15 | 15 |
+
+With odometry M4 no longer empties large numbers of correct xm430 sets: the gap between M2 and M2+M4 per xm430 scenario is 0.3 to 7.4 points, against 8 to 36 with the pixel test. M4 removes about 60% of M2's wrong sets and about 1.3% of its correct ones. M2's sets are rarely wrong (1 to 1.5%), so M4 changes little for M2; it matters for the M0 quads, which lie in swept space for about 20% of dev events.
+
+### D2: generalized-momentum observer
+
+D1's misses are not light static contacts. At the touching SETTLED ends of the dev splits the swept arm still moves at about 3.6 rad/s, and many missed TIMEOUT ends move as well. The static estimate counts the torque that accelerates the arm as contact torque, so D1 needs the arm at rest, and no threshold on the static estimate separates these ends from free motion.
+
+D2 is the generalized-momentum observer of Haddadin, De Luca & Albu-Schäffer 2017 (§III-C, eqs. 29–31):
+
+r = K (p(t) − p(0) − ∫ (τ_act + τ_passive − bias + Ṁ q̇ + r) dt), p = M(q) q̇
+
+M, the bias forces (Coriolis and centrifugal) and the passive (damping) forces are evaluated on the robot's own model without walls (`build_mjcf`), at the measured arm angles and the odometry base pose (`methods.momentum_residual`).
+- Velocities are backward differences, and Ṁ q̇ is the change of M over one control period times q̇.
+- τ_act is the servo law.
+- K = 20 per second (a 50 ms time constant), set before any score.
+- Joint dry friction is not modelled.
+
+At rest r equals the static estimate (median difference 0.001 N m on a dev wall sweep). In free motion its 99th percentile is 0.78 N m, against 3.0 N m for the static estimate.
+
+D2 declares a contact at a target end when some joint's |r| stays above `d2_torque` through the last 5 frames, with no rest condition. `d2_torque` follows D1's rule on the same recording's no-wall runs: 0.2 N m for ideal and friction, 0.4 N m for xm430. M2o is M2 fitted on r instead of the static estimate. Localization events now include the ends only D2 declares.
+
+Held-out split (Stage 1 cases):
+
+| Plant | M0 recall | D1 recall | D2 recall | D1 false alarms | D2 false alarms |
+|---|---:|---:|---:|---:|---:|
+| ideal | 0.695 | 0.953 | 0.973 | 0 / 840 | 16 / 840 |
+| xm430 | 0.520 | 0.936 | 0.969 | 0 / 838 | 3 / 838 |
+| friction | 0.691 | 0.925 | 0.980 | 12 / 828 | 4 / 828 |
+
+Geometry scenarios, D2 recall (D1 in brackets):
+
+| Scenario | ideal | xm430 | friction |
+|---|---|---|---|
+| narrow_tube | 0.940 (0.916) | 0.919 (0.905) | 0.954 (0.805) |
+| wide_tube | 0.965 (0.934) | 0.979 (0.870) | 0.969 (0.923) |
+| room | 0.903 (0.871) | 0.935 (0.710) | 0.903 (0.742) |
+| l_bend | 0.974 (0.935) | 0.977 (0.934) | 0.975 (0.908) |
+| oblique_end | 0.974 (0.961) | 0.977 (0.945) | 0.977 (0.922) |
+| sawtooth | 0.973 (0.839) | 0.970 (0.950) | 0.978 (0.797) |
+| post | 0.977 (0.876) | 0.972 (0.899) | 0.982 (0.843) |
+| funnel | 0.951 (0.932) | 0.958 (0.923) | 0.955 (0.898) |
+| y_junction | 0.986 (0.959) | 0.983 (0.931) | 0.990 (0.896) |
+
+- D2's recall is above D1's in every scenario and plant. The largest gains are where the arm does not come to rest against the wall: sawtooth on the ideal plant (+13 points) and with friction (+18), narrow_tube with friction (+15), and the room with xm430 (+23).
+- D2's false alarms (16 held-out on ideal, 13 in the ideal narrow_tube) are SETTLED ends whose swept arm touched a wall 5 to 7 frames before the end, just outside the 5-frame label window. They are contacts reported 1 to 2 frames late because of the observer's time constant, not detections without any contact. Counted strictly they are 1.9% of the ideal held-out non-touching ends, above the plan's 1% limit. A faster observer, or a label window that allows for the lag, would decide this; neither was tuned on held-out data.
+- With D2 the localization events include moving contacts. M2o resolves at least as many as M2 in 22 of the 27 geometry evaluations, and covers the contact in 95 to 100% of the events it resolves. Its lowest resolution rates are with friction in narrow_tube (0.676) and sawtooth (0.738), where two-link contacts and friction combine; the friction-cone fit (M2f) addresses the friction part.
+- The observer uses the simulator's own model, so model error is zero here. On hardware M, the bias forces and the damping need identification, and the servo law is assumed known.
+
+Figures: `figures/geometry/ideal/<scenario>.png` (detection panel: D1, D2 only, M0 only, missed; right panel: M2o) and the three overviews (M2o, or M2f for friction) are re-rendered.
