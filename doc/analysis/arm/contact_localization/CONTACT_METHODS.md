@@ -452,3 +452,12 @@ Path ends (19): B_free 12 correct and 0 false closed, B_reach 11 and 3, M0 11 an
 
 - The vertex result of the short-map routes holds on the new geometries. M2's wall points are within 5 cm of a wall in every case, and adding them to the reach rule raises recall from 0.815 to 0.922 and F1 from 0.730 to 0.788.
 - Path ends still do not separate the rules: B_free, which never calls an end closed, is correct for 12 of 19. The truth for an end (a 0.4 m ray from the end, away from the nearest node, meets a wall) is weak. For example, the wide_tube end stops short of the dead end, so the ray misses it, while every contact rule calls it closed. An end truth from the map's free space, such as the free distance along the tube's medial axis beyond the end, would be needed before end classification can rank the rules.
+
+## Figures of the two-contact fit and the long-link arm
+
+Every figure of this study, with its legend and an explanation, is in `FIGURES.md`.
+
+`render.py --method m2p` draws M2p in the right panel: blue candidates where M2o resolved the event, purple where the pair fit added it.
+
+- `figures/geometry/overview_geometry-ideal-01_m2p.png` and `overview_geometry-friction-01_m2p.png`: the nine scenarios. With friction the purple sets fill the narrow_tube, sawtooth and funnel, where M2o had no answer; most lie along the links between the two contacts, which is the 30–41% of points farther than 5 cm from any contact.
+- `figures/geometry/overview_geometry-longarm-01.png` (M2o) and `overview_geometry-longarm-01_m2p.png` (M2p); per scenario with the detection and M0 panels in `figures/geometry/longarm/<scenario>_m2p.png`. In the tubes the long-link arm wedges across the tube with both links touching. The added sets cover both links end to end, so a pair fit with two torques per arm places the contacts only to the links (median extent 0.03 m overall, 90th percentile 0.79 m). In the same figures the M0 quad at the tip covers every contact in narrow_tube.

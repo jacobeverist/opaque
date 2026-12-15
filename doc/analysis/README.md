@@ -6,6 +6,7 @@ Studies of the mapping method, separate from the code that runs it. Each study h
 |---|---|---|---|---|
 | Contact localization: declared sweep stalls against simulator wall contacts, and where the tip-ahead obstacle cue lands; literature review, assumptions and staged recommendations | arm | historical, run at `4bf503d` | `arm/contact_localization/` (start with `AGENTS.md`) | `tools/analysis/contact_localization.py` |
 | Contact methods: servo-law torque detection (D1), link isolation (M1) and contact-point search (M2) against the tip-ahead cue, offline on recorded sweeps, then wall/frontier labels on mapped routes | arm | current, run on branch `contact-methods` | `arm/contact_localization/CONTACT_METHODS.md` | `tools/analysis/contact_methods/` |
+| Contact methods, the figures: legends and explanation of every figure of the contact study and the method comparison | arm | current | `arm/contact_localization/FIGURES.md` | `tools/analysis/contact_methods/render.py` |
 | Holonomic mapping transition: 2015 dissertation method traced through the current code | arm | current, source inspection at `611f070` | `arm/holonomic_mapping_transition.md` | none |
 | Self-occupancy replay: sampled footprint union, raster and alpha-hull accounting | snake | historical, pinned to `12e51e1` | `snake/self_occupancy/` | `tools/analysis/self_occupancy/` |
 | Tube mapping stress test: 2009 contour method with a synthetic slip law | snake | synthetic, exploratory; see its scope | `snake/tube_mapping_2009/` | `tools/analysis/tube_mapping_2009/` |
