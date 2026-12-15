@@ -455,6 +455,8 @@ Path ends (19): B_free 12 correct and 0 false closed, B_reach 11 and 3, M0 11 an
 
 ## Figures of the two-contact fit and the long-link arm
 
+Every figure of this study, with its legend and an explanation, is in `FIGURES.md`.
+
 `render.py --method m2p` draws M2p in the right panel: blue candidates where M2o resolved the event, purple where the pair fit added it.
 
 - `figures/geometry/overview_geometry-ideal-01_m2p.png` and `overview_geometry-friction-01_m2p.png`: the nine scenarios. With friction the purple sets fill the narrow_tube, sawtooth and funnel, where M2o had no answer; most lie along the links between the two contacts, which is the 30–41% of points farther than 5 cm from any contact.
