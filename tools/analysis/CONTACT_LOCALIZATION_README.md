@@ -7,25 +7,22 @@
 - Upstream commit: `4bf503d69be9e781e5299fb2329907d69999956e` (merge of PR #70, sim-realism).
 - Existing simulator, detector, body kinematics, sweep targets and local-map code were **not edited**. This study adds only analysis files.
 - Runtime: Python 3.14.4, MuJoCo 4.1.0; remaining versions are pinned in [contact_localization_requirements.txt](contact_localization_requirements.txt).
-- This is a headless batch study, not a UI application. On Academia Co-scientist, its installed dependencies are recorded in `apps/arm-contact-localization/requirements.txt`.
+- This is a headless batch study, not a UI application.
 
-The entire checked-out project is retained under `opaque/`, with its original Git history tip and a separate analysis commit. No archive is necessary.
+The study ran in a separate clone at the upstream commit; its two analysis commits were cherry-picked onto this repository. Reports and results are in [`doc/analysis/arm/contact_localization/`](../../doc/analysis/arm/contact_localization/).
 
 ## Run
 
-From the retained repository root (`opaque/`), in an environment with the pinned requirements installed:
+From the repository root, in the repository venv with `uv pip install pandas shapely openpyxl`:
 
 ```bash
-PYTHONPATH=src NUMBA_CACHE_DIR=/tmp/arm-contact-numba \
-  python3 tools/analysis/contact_localization.py --output ..
+uv run python tools/analysis/contact_localization.py --output doc/analysis/arm/contact_localization/runs/<new-run-id>
 
-PYTHONPATH=src NUMBA_CACHE_DIR=/tmp/arm-contact-numba \
-  python3 -m pytest tests/sim/test_mujoco_arm.py \
-  tests/robots/test_arm_skills.py \
+uv run pytest tests/sim/test_mujoco_arm.py tests/robots/test_arm_skills.py \
   tools/analysis/test_contact_localization.py -q -o addopts=''
 ```
 
-The default output is the user-requested folder immediately above `opaque/`. Running again overwrites this study's generated result files there. Change `--output` to preserve them. `--config` selects another JSON configuration.
+Always pass `--output`: the default, `..`, was the study folder when the script ran from the separate clone, and from this repository's root it is the directory above the repository. `--output doc/analysis/arm/contact_localization` overwrites the study's original results. `--config` selects another JSON configuration.
 
 ## Analysis files
 
