@@ -66,6 +66,57 @@ def torque_error(servo, effort: bool = False) -> float:
     return float(reading + servo.get("frictionloss", 0.0))
 
 
+def momentum_residual(params, angles, odometry, command, servo, k_obs: float,
+                      effort=None) -> np.ndarray:
+    """D2, generalized-momentum observer (Haddadin, De Luca & Albu-Schaeffer 2017, Sec. III-C,
+    eqs. 29-31): r = K (p(t) - p(0) - integral(tau_act + tau_passive - bias + Mdot qdot + r)),
+    with p = M(q) qdot, evaluated on the robot's own model without walls (``build_mjcf``) at the
+    measured arm angles and the odometry base pose. Velocities are backward differences;
+    ``Mdot qdot`` is (M_k - M_k-1) / dt qdot_k. ``tau_act`` is the servo law (or ``effort``);
+    joint dry friction is not modelled. Returns r for the 12 arm joints, rows of frames, in the
+    sign of ``servo_torque`` (the torque the wall applies)."""
+    import mujoco
+
+    from darkmapper.sim.mujoco_arm import build_mjcf
+
+    model = mujoco.MjModel.from_xml_string(build_mjcf(params, [], (0.0, 0.0, 0.0)))
+    data = mujoco.MjData(model)
+    n = params.num_links
+    names = ["base_x", "base_y", "base_yaw"] + [f"front_j{k}" for k in range(n)] + \
+        [f"back_j{k}" for k in range(n)]
+    qadr = np.array([model.joint(x).qposadr[0] for x in names])
+    vadr = np.array([model.joint(x).dofadr[0] for x in names])
+    arm = vadr[3:]
+    dt = servo["dt"]
+    pos = np.column_stack([odometry, angles])
+    pos[:, 2] = np.unwrap(pos[:, 2])
+    vel = velocity(pos, dt)
+    if effort is None:
+        act = np.clip(servo["kp"] * (delayed(command, servo["latency"]) - angles)
+                      - servo["kv"] * vel[:, 3:], -servo["max_torque"], servo["max_torque"])
+    else:
+        act = effort
+    r = np.zeros_like(angles)
+    integral = np.zeros(len(arm))
+    mfull = np.zeros((model.nv, model.nv))
+    m_prev = None
+    p0 = None
+    for t in range(len(pos)):
+        data.qpos[qadr] = pos[t]
+        data.qvel[vadr] = vel[t]
+        mujoco.mj_forward(model, data)
+        mujoco.mj_fullM(model, data, mfull)
+        p = (mfull @ data.qvel)[arm]
+        mdot_v = np.zeros(len(arm)) if m_prev is None else ((mfull - m_prev) @ data.qvel)[arm] / dt
+        m_prev = mfull.copy()
+        if p0 is None:
+            p0 = p
+        integral += (act[t] + data.qfrc_passive[arm] - data.qfrc_bias[arm] + mdot_v + r[t - 1]
+                     if t else act[t] + data.qfrc_passive[arm] - data.qfrc_bias[arm]) * dt
+        r[t] = k_obs * (p - p0 - integral)
+    return r
+
+
 def velocity(angles: np.ndarray, dt: float) -> np.ndarray:
     """Joint velocity by backward differences, rows of frames (first row zero)."""
     v = np.zeros_like(angles)

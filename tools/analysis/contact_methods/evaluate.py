@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parent))
 import methods as M  # noqa: E402
 from contact_localization import inverse  # noqa: E402
 
+from darkmapper.geometry.pose import Pose  # noqa: E402
 from darkmapper.perception.local_maps import FREE, Grid, LocalMaps, obstacle_quad  # noqa: E402
 from darkmapper.sim.mujoco_arm import ArmParams  # noqa: E402
 
@@ -75,12 +76,40 @@ def m2_limits(prm: dict, servo: dict, n: int, effort: bool) -> tuple[float, floa
             prm["m2_floor"] + prm.get("m2_floor_noise", 0.0) * e)
 
 
+def no_wall_runs(man: dict) -> list[dict]:
+    """Dev runs without walls; recordings made before the manifest had ``no_walls`` name them
+    ``dev_free_*``."""
+    return [r for r in man["runs"] if r["split"] == "dev"
+            and r.get("no_walls", r["case"].startswith("dev_free"))]
+
+
+def d2_threshold(sens: dict, man: dict, prm: dict) -> float:
+    """D2 calibration, the rule of ``d1_threshold`` without the rest condition: the smallest
+    multiple of 0.1 N m above the largest window-held observer residual at any target end of
+    the dev no-wall runs."""
+    p = ArmParams(**man["params"])
+    sv = man["servo"]
+    n = p.num_links
+    top = 0.0
+    for r in no_wall_runs(man):
+        sl = slice(0, n) if r["face"] else slice(n, 2 * n)
+        idx = np.flatnonzero(sens["run"] == r["run"])
+        obs = M.momentum_residual(p, sens["actual"][idx], sens["odometry"][idx],
+                                  sens["command"][idx], sv, prm["d2_k"])
+        for f in sens["end_frame"][sens["end_run"] == r["run"]]:
+            top = max(top, float(np.abs(obs[f - WINDOW: f][:, sl]).min(0).max()))
+    return float(np.floor(top * 10 + 1) / 10)
+
+
 def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
     """Detections and candidates per target end, from sensor data only."""
     p = ArmParams(**man["params"])
     sv = man["servo"]
     n = p.num_links
     body = M.arm_geometry(p)
+    d2 = "d2_k" in prm
+    if d2 and "d2_torque" not in prm:
+        prm["d2_torque"] = d2_threshold(sens, man, prm)
     out = []
     for r in man["runs"]:
         if r["split"] != split:
@@ -92,8 +121,14 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
         vel = M.velocity(q, sv["dt"])
         tau = M.servo_torque(M.delayed(sens["command"][idx], sv["latency"]), q, vel, sv)
         tau_e = M.servo_torque(None, q, vel, sv, effort=sens["effort"][idx])
+        if d2:
+            obs = M.momentum_residual(p, q, sens["odometry"][idx], sens["command"][idx], sv,
+                                      prm["d2_k"])
         grid = Grid(prm["pixel"], body.map_size)
         maps = LocalMaps(grid, body.seg_length, body.seg_width, face)
+        exact = "m4_margin" in prm  # M4 on footprint rectangles placed by odometry
+        rel = sweep_poses(sens["odometry"][idx], exact)
+        quads = []
         ends = np.flatnonzero(sens["end_run"] == run)
         start = 0
         for e in ends:
@@ -101,8 +136,10 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
             for f in range(start, last + 1):
                 if (f + 1) % SAMPLE_EVERY == 0:
                     body.arm.arm_angles = lambda f=f: q[f]
-                    maps.add_footprint(body.footprint([0.0, 0.0, 0.0]),
-                                       body.footprint([0.0, 0.0, 0.0], face))
+                    occ_fp = body.footprint(rel[f])
+                    maps.add_footprint(occ_fp, body.footprint(rel[f], face))
+                    if exact:
+                        quads += [pc.quad for pc in occ_fp]
             start = last + 1
             w = slice(max(last - WINDOW + 1, 0), last + 1)
             T, Te = tau[last][sl], tau_e[last][sl]
@@ -111,7 +148,9 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
                        outcome=str(sens["end_outcome"][e]),
                        m0_detect=str(sens["end_outcome"][e]) == "contact",
                        d1_detect=bool(rest and np.abs(tau[w][:, sl]).min(0).max() > prm["d1_torque"]))
-            if row["m0_detect"] or row["d1_detect"]:
+            if d2:
+                row["d2_detect"] = bool(np.abs(obs[w][:, sl]).min(0).max() > prm["d2_torque"])
+            if row["m0_detect"] or row["d1_detect"] or row.get("d2_detect"):
                 joints = M.links(body, q[last], face)
                 maps.build()
                 occ = maps.occ
@@ -122,16 +161,65 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
                 fits = [("m2", T, 0.0, False), ("m2e", Te, 0.0, True)]
                 if prm.get("mu"):
                     fits.append(("m2f", T, prm["mu"], False))
+                if d2:
+                    fits.append(("m2o", obs[last][sl], 0.0, False))
                 for key, torque, mu, eff in fits:
                     pts, lks, res, lam = M.fit_contact(torque, joints, p.link_length, p.link_width, mu)
                     keep, floor = m2_limits(prm, sv, n, eff)
                     cp, cl = M.candidates(pts, lks, res, lam, keep, floor, prm["m2_force"])
                     row[key] = (cp, cl)
-                    row[key + "_m4"] = (cp[outside_free(cp, occ, grid)], cl[outside_free(cp, occ, grid)])
+                    keep_ = m4_keep(cp, rel[last], quads, occ, grid, prm)
+                    row[key + "_m4"] = (cp[keep_], cl[keep_])
                 quad_pts = quad_samples(row["m0_quad"])
-                row["m0_m4"] = quad_pts[outside_free(quad_pts, occ, grid)]
+                row["m0_m4"] = quad_pts[m4_keep(quad_pts, rel[last], quads, occ, grid, prm)]
             out.append(row)
     return out
+
+
+def sweep_poses(odometry: np.ndarray, use: bool) -> list[list[float]]:
+    """Root pose of each frame of a sweep in the root frame of its first frame: from the
+    odometry with ``use`` (exact M4), else the first pose throughout (M4 as frozen in Stage 2,
+    which assumes the base does not move during a sweep)."""
+    if not use:
+        return [[0.0, 0.0, 0.0]] * len(odometry)
+    roots = [[x, y, yaw + np.pi] for x, y, yaw in odometry]
+    start = Pose(roots[0])
+    return [list(start.global_pose_to_local(r)) for r in roots]
+
+
+def to_start(points: np.ndarray, rel: list[float]) -> np.ndarray:
+    """Points of a frame's root frame in the sweep's first root frame."""
+    if len(points) == 0 or not any(rel):
+        return points
+    return np.asarray(Pose(rel).local_points_to_global(np.asarray(points)), float).reshape(-1, 2)
+
+
+def m4_keep(points, rel, quads, occ, grid, prm) -> np.ndarray:
+    """M4 for points of the current frame: the pixel test (``outside_free``, Stage 2) without
+    ``m4_margin``, else ``outside_swept`` on the footprint rectangles."""
+    if "m4_margin" not in prm:
+        return outside_free(points, occ, grid)
+    return outside_swept(to_start(points, rel), quads, prm["m4_margin"])
+
+
+def outside_swept(points: np.ndarray, quads: list, margin: float) -> np.ndarray:
+    """M4 on exact footprints: True for points not ``margin`` or more inside any earlier
+    footprint rectangle (base and links, in the sweep's first root frame)."""
+    if len(points) == 0 or not quads:
+        return np.ones(len(points), bool)
+    q = np.asarray(quads, float)  # (k, 4, 2), corners in order
+    centre = q.mean(1)
+    near = np.linalg.norm(centre - points.mean(0), axis=1) < 0.3 + np.ptp(points, 0).max()
+    q = q[near]
+    if len(q) == 0:
+        return np.ones(len(points), bool)
+    edge = np.roll(q, -1, axis=1) - q  # (k, 4, 2)
+    normal = np.stack([-edge[..., 1], edge[..., 0]], -1) / np.linalg.norm(edge, axis=-1)[..., None]
+    sign = np.sign(((q.mean(1)[:, None] - q) * normal).sum(-1, keepdims=True))  # point inward
+    normal = normal * sign
+    d = ((points[:, None, None, :] - q[None]) * normal[None]).sum(-1)  # (p, k, 4)
+    inside = (d.min(-1) >= margin).any(1)
+    return ~inside
 
 
 def quad_samples(quad, step: float = 0.01) -> np.ndarray:
@@ -204,7 +292,7 @@ def table(rows: list[dict]) -> pd.DataFrame:
         recs.append(base | dict(method="M1", resolved=link is not None, links=[] if link is None else [link],
                                 bound_ok=link is not None and link <= max(row["truth_links"])))
         for key, name in (("m2", "M2"), ("m2_m4", "M2+M4"), ("m2e", "M2e"), ("m2e_m4", "M2e+M4"),
-                          ("m2f", "M2f"), ("m2f_m4", "M2f+M4")):
+                          ("m2f", "M2f"), ("m2f_m4", "M2f+M4"), ("m2o", "M2o"), ("m2o_m4", "M2o+M4")):
             if key not in row:
                 continue
             cp, cl = row[key]
@@ -217,18 +305,18 @@ def table(rows: list[dict]) -> pd.DataFrame:
 
 
 def summary(rows: list[dict], df: pd.DataFrame) -> str:
-    det = pd.DataFrame([{k: r[k] for k in ("outcome", "touching", "m0_detect", "d1_detect")}
-                        for r in rows])
+    keys = ["outcome", "touching", "m0_detect", "d1_detect"] + (["d2_detect"] if rows and "d2_detect" in rows[0] else [])
+    det = pd.DataFrame([{k: r[k] for k in keys} for r in rows])
     lines = ["## Detection (target ends)", "",
              "| detector | touching ends | detected | recall | non-touching ends | false alarms |",
              "|---|---:|---:|---:|---:|---:|"]
-    for d in ("m0_detect", "d1_detect"):
+    for d in keys[2:]:
         t, f = det[det.touching], det[~det.touching]
         lines.append(f"| {d[:2].upper()} | {len(t)} | {t[d].sum()} | {t[d].mean():.3f} | {len(f)} | {f[d].sum()} |")
     t = det[det.touching]
     lines += ["", "Recall by end outcome:", ""]
     for o, g in t.groupby("outcome"):
-        lines.append(f"- {o}: {len(g)} touching ends, M0 {g.m0_detect.sum()}, D1 {g.d1_detect.sum()}")
+        lines.append(f"- {o}: {len(g)} touching ends, " + ", ".join(f"{k[:2].upper()} {g[k].sum()}" for k in keys[2:]))
     lines += ["", "## Localization (declared and touching ends)", "",
               "| method | class | events | resolved | covered of resolved | median gap (m) | median extent (m) | median false fraction | exact link | link set contains truth |",
               "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -268,7 +356,8 @@ def main() -> None:
     df = table(rows)
     args.out.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out / "events.csv", index=False)
-    pd.DataFrame([{k: r[k] for k in ("run", "target", "outcome", "touching", "m0_detect", "d1_detect")}
+    pd.DataFrame([{k: r.get(k) for k in ("run", "target", "outcome", "touching", "m0_detect",
+                                          "d1_detect", "d2_detect")}
                   for r in rows]).to_csv(args.out / "detection.csv", index=False)
     text = f"# {args.run_dir.name}, split {args.split}\n\nParameters: `{json.dumps(prm)}`\n\n" + summary(rows, df)
     (args.out / "summary.md").write_text(text)
