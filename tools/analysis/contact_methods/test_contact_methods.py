@@ -175,3 +175,11 @@ def test_friction_cone_fit_explains_a_tangential_force():
     near = np.linalg.norm(pts - p, axis=1) < 1e-6
     assert res1[near].min() < 1e-9 and np.isclose(lam[near][np.argmin(res1[near])], 4.0)
     assert res0[near].min() > 0.05
+
+
+def test_torque_error_is_zero_for_the_ideal_servo_and_bounds_xm430():
+    ideal = dict(kp=20.0, encoder_counts=0, effort_noise=0.0, frictionloss=0.0)
+    xm = dict(kp=40.0, encoder_counts=4096, effort_noise=0.02, frictionloss=0.05)
+    assert M.torque_error(ideal) == 0.0 and M.torque_error(ideal, effort=True) == 0.0
+    assert np.isclose(M.torque_error(xm), 40.0 * np.pi / 4096 + 0.05)
+    assert np.isclose(M.torque_error(xm, effort=True), 0.07)

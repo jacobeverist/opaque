@@ -66,6 +66,15 @@ def d1_threshold(sens: dict, man: dict, prm: dict) -> float:
     return float(np.floor(top * 10 + 1) / 10)
 
 
+def m2_limits(prm: dict, servo: dict, n: int, effort: bool) -> tuple[float, float]:
+    """M2's residual band and floor: the values frozen on the ideal plant plus, scaled by the
+    params' ``m2_keep_noise`` and ``m2_floor_noise`` (0 when absent), the norm over the arm's
+    ``n`` joints of the per-joint torque error bound (``methods.torque_error``)."""
+    e = np.sqrt(n) * M.torque_error(servo, effort)
+    return (prm["m2_keep"] + prm.get("m2_keep_noise", 0.0) * e,
+            prm["m2_floor"] + prm.get("m2_floor_noise", 0.0) * e)
+
+
 def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
     """Detections and candidates per target end, from sensor data only."""
     p = ArmParams(**man["params"])
@@ -110,13 +119,13 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
                 row["m0_quad"] = obstacle_quad(tip[1], tip[2], tip[0], body.seg_length,
                                                body.seg_width)
                 row["m1_link"] = M.residual_link(T, prm["m1_torque"])
-                fits = [("m2", T, 0.0), ("m2e", Te, 0.0)]
+                fits = [("m2", T, 0.0, False), ("m2e", Te, 0.0, True)]
                 if prm.get("mu"):
-                    fits.append(("m2f", T, prm["mu"]))
-                for key, torque, mu in fits:
+                    fits.append(("m2f", T, prm["mu"], False))
+                for key, torque, mu, eff in fits:
                     pts, lks, res, lam = M.fit_contact(torque, joints, p.link_length, p.link_width, mu)
-                    cp, cl = M.candidates(pts, lks, res, lam, prm["m2_keep"], prm["m2_floor"],
-                                          prm["m2_force"])
+                    keep, floor = m2_limits(prm, sv, n, eff)
+                    cp, cl = M.candidates(pts, lks, res, lam, keep, floor, prm["m2_force"])
                     row[key] = (cp, cl)
                     row[key + "_m4"] = (cp[outside_free(cp, occ, grid)], cl[outside_free(cp, occ, grid)])
                 quad_pts = quad_samples(row["m0_quad"])
