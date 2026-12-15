@@ -1,0 +1,19 @@
+[
+ {"name": "dev_straight_mid", "map": "short_dead_end.txt", "start": [1.0, 0.0, 0.0], "split": "dev"},
+ {"name": "dev_straight_near_end", "map": "short_dead_end.txt", "start": [1.5, 0.0, 0.0], "split": "dev"},
+ {"name": "dev_junction_approach", "map": "short_junction.txt", "start": [2.0, 0.0, 0.0], "split": "dev"},
+ {"name": "dev_junction_mouth", "map": "short_junction.txt", "start": [2.4, 0.0, 0.0], "split": "dev"},
+ {"name": "dev_free_a", "map": null, "start": [0.0, 6.0, 0.0], "split": "dev"},
+ {"name": "dev_free_b", "map": null, "start": [0.0, 6.0, 1.2], "split": "dev"},
+ {"name": "test_dead_end", "map": "short_dead_end.txt", "start": [1.55, 0.0, 0.0], "split": "test"},
+ {"name": "test_straight_offset", "map": "short_dead_end.txt", "start": [1.2, 0.03, 0.05], "split": "test"},
+ {"name": "test_junction_under", "map": "short_junction.txt", "start": [2.55, 0.0, 0.0], "split": "test"},
+ {"name": "test_junction_offset", "map": "short_junction.txt", "start": [2.5, 0.02, 0.04], "split": "test"},
+ {"name": "test_junction_reversed", "map": "short_junction.txt", "start": [2.2, 0.0, 3.14159], "split": "test"},
+ {"name": "test_curve_entry", "map": "curve_junction.txt", "start": [2.9, 0.1, 0.262], "split": "test"},
+ {"name": "test_curve_rise", "map": "curve_junction.txt", "start": [4.6, 2.2, 1.571], "split": "test"},
+ {"name": "test_curve_upper", "map": "curve_junction.txt", "start": [4.4, 3.2, -1.309], "split": "test"},
+ {"name": "test_curve_top", "map": "curve_junction.txt", "start": [6.3, 7.7, -2.88], "split": "test"},
+ {"name": "test_curve_end", "map": "curve_junction.txt", "start": [9.3, 7.9, 0.0], "split": "test"},
+ {"name": "test_free", "map": null, "start": [0.0, -6.0, 2.0], "split": "test"}
+]

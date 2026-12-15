@@ -25,3 +25,20 @@ Revision: `contact-methods` branch from `main` at `98044f838`. Script: `tools/an
 - `|command − actual|` equals the stored `error` exactly in all 47,932 frames, so the signed command error, and with it the sign of the servo-law torque, is available from the existing traces.
 
 Limits: one seed, ideal actuators, frictionless walls, the study's four wall poses and one no-wall pose.
+
+## Stage 1: recordings
+
+Script: `tools/analysis/contact_methods/record.py` with the case list `tools/analysis/contact_methods/cases.json`. Each case sweeps the front arm, then the back arm, without a reset, as in the study. The script writes `sensors.npz` (what a method may read: commands, measured angles, `arm_efforts()` read before `mj_forward`, odometry, target ends, estimated root pose at each sweep's start), `truth.npz` (base and link poses, per-link wall contact, native contact points) and `manifest.json` (run id to case and split, servo parameters, revision, versions). Run and case names are only in the manifest. `Sweep` and `ArmBody` read the simulator through the study's `SensorOnly` adapter.
+
+Recording `runs/methods-ideal-01/` (gitignored; regenerate with `record.py --out <dir>`): ideal actuator, seed 0, 17 cases, 34 sweeps, 168,358 frames.
+
+| Split | Cases | Maps | Notes |
+|---|---|---|---|
+| dev | 4 wall poses, 2 no-wall poses | `short_dead_end`, `short_junction`; no walls | the study's four poses; no-wall poses calibrate thresholds |
+| test | 10 wall poses, 1 no-wall pose | the short maps (new poses, one reversed), `curve_junction` (5 poses along the curved tube) | held out: thresholds are frozen before these are scored |
+
+- The recorder reproduces the study's `straight_mid` front sweep: 4,997 frames, identical commands, measured angles within 3.5e-14 rad (the study ran on Linux, this on macOS).
+- A start pose must be collision-free with both arms straight, 1.02 m either side of the base centre, which excludes poses near the short maps' end walls and in the curved tube's bends. The straight-tube poses (`dev_straight_mid`, `dev_straight_near_end`, `test_dead_end`) give identical target ends: the 0.4 m tube is uniform there, so they are one geometry, not three trials.
+- Seeds change only the odometry noise in the ideal preset, so the trials differ by pose and map.
+
+Checks: `tools/analysis/contact_methods/test_contact_methods.py` (sensor rows carry no truth keys, target ends cover both sweeps, efforts are within the torque limit and saturate against walls, a start inside a wall is refused).
