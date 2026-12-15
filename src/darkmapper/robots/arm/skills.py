@@ -34,6 +34,7 @@ def sweep(
     on_sample: Callable[[], None],
     on_contact: Callable[[], None],
     name: str = "sweep",
+    on_end: Callable[[Outcome], None] | None = None,
 ) -> Skill:
     """``Sweep`` as a skill. Precondition: one or more targets, one angle per arm joint."""
     n = arm.params.num_joints
@@ -47,7 +48,7 @@ def sweep(
 
     return Skill(
         name,
-        lambda: Sweep(arm, targets, on_sample, on_contact),
+        lambda: Sweep(arm, targets, on_sample, on_contact, on_end),
         success=[Outcome.DONE],
         pre=pre,
         invariant=_finite(arm),

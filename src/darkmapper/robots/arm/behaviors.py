@@ -57,7 +57,8 @@ class Sweep:
     joint error above ``detectors.CONTACT_ERROR`` (a contact, from ``JointContactDetector``;
     ``on_contact`` is called once for it) or after ``MAX_FRAMES``; ``ends`` counts the targets
     by ``Outcome``. ``on_sample`` is called every ``SAMPLE_EVERY`` frames, to add the footprint
-    to a node."""
+    to a node, and ``on_end`` with the ``Outcome`` at each target's end, before the next target
+    is commanded."""
 
     def __init__(
         self,
@@ -65,11 +66,13 @@ class Sweep:
         targets: list[list[float]],
         on_sample: Callable[[], None],
         on_contact: Callable[[], None],
+        on_end: Callable[[Outcome], None] | None = None,
     ):
         self.arm = arm
         self.targets = targets
         self.on_sample = on_sample
         self.on_contact = on_contact
+        self.on_end = on_end
         self.index = 0
         self.frames = 0
         self.contacts = 0
@@ -109,6 +112,8 @@ class Sweep:
         if end is not None:
             self.ends[end] += 1
             self.last_end = end
+            if self.on_end is not None:
+                self.on_end(end)
             self.index += 1
             self.frames = 0
             if self.index < len(self.targets):

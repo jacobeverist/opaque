@@ -68,8 +68,24 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
+    def end(outcome: Outcome) -> None:
+        obs.events.append(
+            dict(
+                time=arm.time,
+                outcome=outcome.value,
+                angles=arm.arm_angles().copy(),
+                targets=arm.arm_targets().copy(),
+                efforts=arm.arm_efforts().copy(),
+            )
+        )
+
     skill = skills.sweep(
-        arm, fan(face, num_links=n), sample, contact, name="sweep front" if face else "sweep back"
+        arm,
+        fan(face, num_links=n),
+        sample,
+        contact,
+        name="sweep front" if face else "sweep back",
+        on_end=end,
     )
     yield from run(skill)
     logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
