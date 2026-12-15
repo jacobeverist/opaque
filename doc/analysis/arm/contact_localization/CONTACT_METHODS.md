@@ -263,3 +263,41 @@ What the figures show:
 - A few M2 candidate sets in sawtooth also contain points inside the tube, away from every wall: the set holds a second explanation of the torque besides the true contact. M4 removes those that lie in swept space.
 
 Not covered: route runs on these maps, other plants (randomized parameters, latency), and the long-link robot.
+
+## xm430 residual floor
+
+Stage 3 and the geometry scenarios showed M2 leaving 17 to 40% of xm430 events unresolved, most of them single-link contacts. The cause was the residual floor of 0.1 N m frozen on the ideal plant, which sat close to xm430's own torque errors. The floor is now set from the servo's parameters (`methods.torque_error`, `evaluate.m2_limits`):
+
+- per-joint error bound e = kp · π / encoder_counts (half a count, servo-law track) or the effort noise (effort track), plus the joint's dry friction `frictionloss`;
+- e is 0 for the ideal servo, 0.081 N m for xm430 (servo law) and 0.07 N m (effort);
+- M2 floor = 0.1 N m + m2_floor_noise · √6 · e; band = 0.02 N m + m2_keep_noise · √6 · e.
+
+On the xm430 dev split of `methods-xm430-01`:
+
+| Variant | M2 resolved | Covered | Extent, median | Extent, 90th percentile |
+|---|---:|---:|---:|---:|
+| frozen floor (before) | 0.658 | 0.991 | 0.000 m | 0.020 m |
+| floor scaled (m2_floor_noise 1) | 0.986 | 0.994 | 0.000 m | 0.012 m |
+| floor and band scaled (both 1) | 0.986 | 1.000 | 0.040 m | 0.095 m |
+
+The floor-only variant is frozen in `params.json` (`m2_floor_noise` 1.0, `m2_keep_noise` 0.0), because scaling the band widens the sets without resolving more events. The ideal and friction plants have no quantization or joint friction, so their results are unchanged; their re-evaluated `events.csv` files are byte-identical.
+
+Held-out split of `methods-xm430-01` (Stage 3 cases): M2 resolves 344 of 348 intermediate events (covered 0.977) and 593 of 597 distal ones (covered 0.985), against 0.696 of all events before. M2e resolves 344 and 592.
+
+Geometry scenarios, xm430 (the plant's other columns in the earlier tables do not change):
+
+| Scenario | M2 resolved before | M2e before | M2 resolved | M2e resolved | M2 covered | M2 extent, 90th percentile | M2+M4 resolved |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| narrow_tube | 0.600 | 0.597 | 0.952 | 0.946 | 0.962 | 0.012 m | 0.830 |
+| wide_tube | 0.826 | 0.898 | 1.000 | 1.000 | 1.000 | 0.020 m | 0.916 |
+| room | 0.818 | 0.909 | 1.000 | 1.000 | 1.000 | 0.010 m | 0.773 |
+| l_bend | 0.657 | 0.721 | 0.996 | 0.989 | 0.982 | 0.020 m | 0.820 |
+| oblique_end | 0.718 | 0.742 | 1.000 | 1.000 | 0.993 | 0.020 m | 0.897 |
+| sawtooth | 0.643 | 0.661 | 0.887 | 0.876 | 0.980 | 0.020 m | 0.643 |
+| post | 0.692 | 0.744 | 0.959 | 0.949 | 0.989 | 0.012 m | 0.805 |
+| funnel | 0.759 | 0.797 | 0.992 | 0.992 | 0.979 | 0.030 m | 0.805 |
+| y_junction | 0.693 | 0.733 | 0.996 | 0.996 | 1.000 | 0.020 m | 0.870 |
+
+- xm430 now resolves at or above the ideal plant's rate in every scenario except narrow_tube (0.952 against 0.964) and sawtooth (0.887 against 0.944). Those two have the most two-link events on xm430 (10% and 15%), which a single-contact fit cannot explain.
+- The M4 free-space filter now removes the only candidates of 8 to 36% of xm430 events. In l_bend, 50 events lose all their candidates, all of them correct (gap 0); 38 of the 50 are TIMEOUT ends. The base drifts more during an xm430 sweep (90th percentile of the largest displacement within a sweep 3.8 cm, against 1.8 cm on the ideal plant, maximum 7.5 cm), and M4 places all of a sweep's footprints at the sweep's start pose, so earlier footprints come to cover the current contact. M4 needs the base motion within a sweep (odometry) before it can be used on this plant.
+- `figures/geometry/overview_geometry-xm430-01.png` is re-rendered with the new floor.
