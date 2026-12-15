@@ -176,3 +176,74 @@ Path ends (all ends unvisited at the end of the runs):
 - Path ends are too few to rank the rules: 14 ends in all, 4 held-out. The held-out false closed end (route seed 1) is called closed by every rule except B_free; the ray truth is weak in a curved tube, where a 0.4 m ray from an open end can meet the outer wall of the bend. Counterfactual drives toward ends a rule called closed were not run.
 
 Gate (plan): the best method beats B_reach on held-out vertex F1 (B_reach|M2 0.828 against 0.762: passed) and on end classification with zero or reported false closed ends (2 of 4 correct for both, one false closed end each: not passed; the end sample does not separate them).
+
+## Geometry scenarios
+
+Nine maps (`tools/analysis/contact_methods/scenarios.py maps`, written to `tools/analysis/contact_methods/maps/`; figure `contact_geometries.png`), three base starts each, all with the straight arms clear of the walls at the start (`cases_geometry.json`). Each map targets one property of the methods:
+
+| Scenario | Geometry | Property tested |
+|---|---|---|
+| narrow_tube | 0.30 m tube, dead end | coiled arm touching both walls (multi-contact) |
+| wide_tube | 0.80 m tube, dead end | contacts at the tip, many targets settle free |
+| room | 2.4 m square off a 0.4 m tube | walls mostly beyond reach, few contacts |
+| l_bend | 90° corner, 0.4 m legs | inner corner vertex pressing on link sides |
+| oblique_end | dead end at 45° | contact normals oblique to the arm |
+| sawtooth | one wall of 0.10 m teeth, 0.20 m pitch | many vertex contacts |
+| post | 0.1 m spur to the centre line of a 0.8 m tube | convex obstacle inside reach |
+| funnel | taper from 0.8 m to 0.3 m | varying width |
+| y_junction | 0.4 m branch at 45°, acute corner | junction mouth, acute corner |
+
+Recorded with the ideal actuators, the xm430 preset and wall friction 0.5 (`geometry-<variant>-01`, 58 sweeps and about 300,000 frames each). Every case is scored, as a split of its own (`evaluate.py --split <scenario>`), with the parameters frozen in Stage 2; D1's threshold for xm430 and friction is set by the Stage 3 rule from two no-wall cases of the same recording (0.1 N m for xm430, 0.4 N m for friction). Nothing was tuned on these recordings. Table: `scenarios.py summary RUN_DIR...`.
+
+Ideal actuators ("covered": candidate within 2 cm of a native contact point, of resolved events; "multi": share of declared touching events with two or more contacting links):
+
+| Scenario | Touching ends | M0 recall | D1 recall | Intermediate share | Multi | M0 covered | M2 resolved | M2 covered |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| narrow_tube | 369 | 0.631 | 0.916 | 0.396 | 0.018 | 0.435 | 0.964 | 1.000 |
+| wide_tube | 198 | 0.591 | 0.934 | 0.492 | 0.022 | 0.519 | 0.978 | 1.000 |
+| room | 31 | 0.516 | 0.871 | 0.222 | 0.074 | 0.556 | 0.926 | 1.000 |
+| l_bend | 307 | 0.710 | 0.935 | 0.404 | 0.000 | 0.394 | 1.000 | 1.000 |
+| oblique_end | 307 | 0.710 | 0.961 | 0.369 | 0.027 | 0.431 | 0.959 | 1.000 |
+| sawtooth | 298 | 0.581 | 0.839 | 0.472 | 0.076 | 0.416 | 0.944 | 1.000 |
+| post | 218 | 0.606 | 0.876 | 0.382 | 0.063 | 0.429 | 0.942 | 0.994 |
+| funnel | 264 | 0.625 | 0.932 | 0.480 | 0.041 | 0.500 | 0.984 | 0.983 |
+| y_junction | 290 | 0.717 | 0.959 | 0.410 | 0.018 | 0.406 | 0.971 | 1.000 |
+
+M2 resolution (share of declared touching events with a candidate set) by plant; coverage of resolved events is 0.97 or more in every cell:
+
+| Scenario | ideal M2 | xm430 M2 | xm430 M2e | friction M2 | friction M2f (μ = 1) |
+|---|---:|---:|---:|---:|---:|
+| narrow_tube | 0.964 | 0.600 | | 0.752 | 0.852 |
+| wide_tube | 0.978 | 0.826 | | 0.895 | 0.994 |
+| room | 0.926 | 0.818 | | 0.783 | 1.000 |
+| l_bend | 1.000 | 0.657 | | 0.920 | 0.993 |
+| oblique_end | 0.959 | 0.718 | | 0.915 | 0.961 |
+| sawtooth | 0.944 | 0.643 | | 0.794 | 0.885 |
+| post | 0.942 | 0.692 | | 0.899 | 0.995 |
+| funnel | 0.984 | 0.759 | | 0.895 | 0.979 |
+| y_junction | 0.971 | 0.693 | | 0.924 | 0.978 |
+
+D1 and M0 recall by plant:
+
+| Scenario | ideal M0 / D1 | xm430 M0 / D1 | friction M0 / D1 |
+|---|---|---|---|
+| narrow_tube | 0.631 / 0.916 | 0.551 / 0.905 | 0.496 / 0.805 |
+| wide_tube | 0.591 / 0.934 | 0.323 / 0.870 | 0.571 / 0.923 |
+| room | 0.516 / 0.871 | 0.129 / 0.710 | 0.484 / 0.742 |
+| l_bend | 0.710 / 0.935 | 0.541 / 0.934 | 0.699 / 0.908 |
+| oblique_end | 0.710 / 0.961 | 0.552 / 0.945 | 0.682 / 0.922 |
+| sawtooth | 0.581 / 0.839 | 0.493 / 0.950 | 0.570 / 0.797 |
+| post | 0.606 / 0.876 | 0.433 / 0.899 | 0.561 / 0.843 |
+| funnel | 0.625 / 0.932 | 0.433 / 0.923 | 0.583 / 0.898 |
+| y_junction | 0.717 / 0.959 | 0.528 / 0.931 | 0.563 / 0.896 |
+
+Findings:
+- Localization: in all 27 scenario and plant combinations, M2's candidates cover the true contact in 97% or more of the events it resolves. What varies with geometry and plant is how often it resolves.
+- Ideal plant: M2 abstains on 0 to 7.4% of events. Most abstentions are events with two contacting links (in sawtooth 13 of 14, in post 8 of 11), which the single-contact fit cannot explain. Sawtooth and post have the highest multi-contact shares (7.6% and 6.3%), still well below the 30% at which the plan would build a two-contact fit.
+- xm430: M2 abstains on 17 to 40% of events, and most abstentions are single-link CONTACT ends (narrow_tube 65 of 134, l_bend 66 of 97). This is the residual floor set on the ideal plant, as in Stage 3, rather than geometry; narrow_tube also has the most multi-link events here (34).
+- Friction: frictionless M2 abstains on 8 to 25%, mostly single-link CONTACT ends; the friction-cone fit M2f resolves 85 to 100% with coverage 0.97 or more. narrow_tube and sawtooth stay lowest (0.852, 0.885), where multi-link events are 13% of events.
+- The legacy tip-ahead quad covers the contact in 36 to 56% of declared events in every geometry; about 40% of declared events touch only links 0 to 4 in every geometry except the room (22%).
+- D1: recall 0.84 to 0.96 on the ideal plant, against 0.52 to 0.72 for the legacy detector. Its misses are touching SETTLED ends (light contacts below the 0.4 N m threshold) except in sawtooth, where 40 of 48 are TIMEOUT ends: the arm does not come to rest against the teeth, so the rest condition fails. With friction, TIMEOUT misses rise in narrow_tube (55) and sawtooth (57) for the same reason. The room has few contacts (31), so its rates are coarse.
+- False alarms: none for either detector on the ideal plant; D1 has 5 in funnel and 5 in wide_tube with xm430 (threshold 0.1 N m), the first D1 false alarms in a frictionless recording, and M0 one in y_junction with friction.
+
+Not covered: route runs on these maps, other plants (randomized parameters, latency), and the long-link robot.
