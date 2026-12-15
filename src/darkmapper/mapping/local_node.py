@@ -93,6 +93,7 @@ class LocalNode:
         self.medialPathC = []
         self.numLeafs = 0
         self._reset()
+        self.events = []  # per target end of the node's sweeps (Observation.events); not saved
         self.add_sweep(obs)
 
     def add_sweep(self, obs):
@@ -103,6 +104,7 @@ class LocalNode:
             self.maps.add_footprint(occ, sweep)
         for tip in obs.contacts:
             self.maps.add_contact(*tip)
+        self.events.extend(obs.events)
         self.dirty = self.dirty or bool(obs.footprints)
         self._reset()
 

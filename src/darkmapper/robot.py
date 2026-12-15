@@ -49,6 +49,9 @@ class Observation:
     corrected_posture: list[Pose] | None = None
     probe_error: list[float] = field(default_factory=list)  # per-joint contact errors
     blocked: bool = False  # the sweep found the way ahead closed
+    # per sweep target end: time, outcome, measured angles, targets and efforts of all joints;
+    # analysis only (tools/analysis/contact_methods), the mapper does not read it
+    events: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass

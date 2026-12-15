@@ -86,6 +86,25 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
     # the hull spans the reach ahead of the base and the tube width
     span = hull.max(axis=0) - hull.min(axis=0)
     assert span.max() > 0.8 and span.min() < 0.6
+    # one event per target end, in order, with the joint state at the end; the node keeps them
+    assert len(obs.events) == len(fan(True, arm.params.num_links))
+    outcomes = [e["outcome"] for e in obs.events]
+    assert outcomes.count("contact") == len(obs.contacts)
+    assert {o: outcomes.count(o) for o in set(outcomes)} == {
+        o.value: c for o, c in node_ends(arm, body).items()
+    }
+    assert all(e["angles"].shape == (2 * arm.params.num_links,) for e in obs.events)
+    assert node.events == obs.events
+    times = [e["time"] for e in obs.events]
+    assert times == sorted(times)
+
+
+def node_ends(arm, body):
+    """The target ends of the same sweep repeated from the same start, from ``Sweep.ends``."""
+    arm2, _ = make()
+    sweep = Sweep(arm2, fan(True, arm2.params.num_links), lambda: None, lambda: None)
+    run(sweep, 20000)
+    return sweep.ends
 
 
 def sweep_stop(arm, mapper, faces=(True, False)) -> None:
