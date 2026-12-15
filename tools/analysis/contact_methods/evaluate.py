@@ -44,6 +44,27 @@ COVER = 0.02  # m: a candidate within this of a truth point covers it
 FALSE = 0.05  # m: a candidate farther than this from every truth point is false
 
 
+def d1_threshold(sens: dict, man: dict, prm: dict) -> float:
+    """D1 calibration: the smallest multiple of 0.1 N m above the largest static torque at any
+    target end of the dev no-wall runs (contact-free by construction; reads no truth)."""
+    sv = man["servo"]
+    n = man["params"]["num_links"]
+    top = 0.0
+    for r in man["runs"]:
+        if r["split"] != "dev" or not r.get("no_walls"):
+            continue
+        sl = slice(0, n) if r["face"] else slice(n, 2 * n)
+        idx = np.flatnonzero(sens["run"] == r["run"])
+        q = sens["actual"][idx]
+        vel = M.velocity(q, sv["dt"])
+        tau = M.servo_torque(M.delayed(sens["command"][idx], sv["latency"]), q, vel, sv)
+        for f in sens["end_frame"][sens["end_run"] == r["run"]]:
+            w = slice(f - WINDOW, f)
+            if np.abs(vel[w][:, sl]).max() < prm["d1_speed"]:
+                top = max(top, float(np.abs(tau[w][:, sl]).min(0).max()))
+    return float(np.floor(top * 10 + 1) / 10)
+
+
 def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
     """Detections and candidates per target end, from sensor data only."""
     p = ArmParams(**man["params"])
@@ -88,8 +109,11 @@ def infer(sens: dict, man: dict, prm: dict, split: str) -> list[dict]:
                 row["m0_quad"] = obstacle_quad(tip[1], tip[2], tip[0], body.seg_length,
                                                body.seg_width)
                 row["m1_link"] = M.residual_link(T, prm["m1_torque"])
-                for key, torque in (("m2", T), ("m2e", Te)):
-                    pts, lks, res, lam = M.fit_contact(torque, joints, p.link_length, p.link_width)
+                fits = [("m2", T, 0.0), ("m2e", Te, 0.0)]
+                if prm.get("mu"):
+                    fits.append(("m2f", T, prm["mu"]))
+                for key, torque, mu in fits:
+                    pts, lks, res, lam = M.fit_contact(torque, joints, p.link_length, p.link_width, mu)
                     cp, cl = M.candidates(pts, lks, res, lam, prm["m2_keep"], prm["m2_floor"],
                                           prm["m2_force"])
                     row[key] = (cp, cl)
@@ -169,7 +193,10 @@ def table(rows: list[dict]) -> pd.DataFrame:
         link = row["m1_link"]
         recs.append(base | dict(method="M1", resolved=link is not None, links=[] if link is None else [link],
                                 bound_ok=link is not None and link <= max(row["truth_links"])))
-        for key, name in (("m2", "M2"), ("m2_m4", "M2+M4"), ("m2e", "M2e"), ("m2e_m4", "M2e+M4")):
+        for key, name in (("m2", "M2"), ("m2_m4", "M2+M4"), ("m2e", "M2e"), ("m2e_m4", "M2e+M4"),
+                          ("m2f", "M2f"), ("m2f_m4", "M2f+M4")):
+            if key not in row:
+                continue
             cp, cl = row[key]
             recs.append(base | dict(method=name, links=sorted(set(int(k) for k in cl)),
                                     **score_points(cp, txy)))
@@ -214,10 +241,17 @@ def main() -> None:
     ap.add_argument("--split", required=True, choices=["dev", "test"])
     ap.add_argument("--params", type=Path, default=HERE / "params.json")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--calibrate-d1", action="store_true",
+                    help="set d1_torque from this recording's dev no-wall runs (d1_threshold)")
+    ap.add_argument("--mu", type=float, default=0.0, help="also score M2f, the friction-cone fit")
     args = ap.parse_args()
     man = json.loads((args.run_dir / "manifest.json").read_text())
     prm = json.loads(args.params.read_text())
     sens = dict(np.load(args.run_dir / "sensors.npz"))
+    if args.calibrate_d1:
+        prm["d1_torque"] = d1_threshold(sens, man, prm)
+    if args.mu:
+        prm["mu"] = args.mu
     rows = infer(sens, man, prm, args.split)
     truth = dict(np.load(args.run_dir / "truth.npz"))  # evaluation only, after inference
     label(rows, sens, truth, man)

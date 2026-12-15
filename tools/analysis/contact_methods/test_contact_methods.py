@@ -159,3 +159,19 @@ def test_inference_ignores_truth(tmp_path):
     assert [r["m0_detect"] for r in a] == [r["m0_detect"] for r in b]
     assert all(np.array_equal(x["m2"][0], y["m2"][0]) for x, y in zip(a, b) if "m2" in x)
     assert not any(k in s for k in truth)
+
+
+def test_friction_cone_fit_explains_a_tangential_force():
+    joints = M.links(BODY, BENT, True)
+    x, y, h = joints[3]
+    d = np.array([np.cos(h), np.sin(h)])
+    n = np.array([-d[1], d[0]])
+    p = np.array([x, y]) + 0.6 * P.link_length * d + P.link_width / 2 * n
+    # 4 N into the link plus 2 N along it (within a cone of mu = 1)
+    tau = 4.0 * M.point_torques(joints, 3, p[None], n[None])[0] + \
+        2.0 * M.point_torques(joints, 3, p[None], -d[None])[0]
+    pts, _, res0, _ = M.fit_contact(tau, joints, P.link_length, P.link_width)
+    pts, _, res1, lam = M.fit_contact(tau, joints, P.link_length, P.link_width, mu=1.0)
+    near = np.linalg.norm(pts - p, axis=1) < 1e-6
+    assert res1[near].min() < 1e-9 and np.isclose(lam[near][np.argmin(res1[near])], 4.0)
+    assert res0[near].min() > 0.05

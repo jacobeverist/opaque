@@ -116,24 +116,53 @@ def residual_link(tau: np.ndarray, threshold: float) -> int | None:
     return int(over[-1]) if len(over) else None
 
 
-def fit_contact(tau: np.ndarray, joints, length: float, width: float):
-    """M2, torque-consistent contact-point search (Popov et al. 2021, eq. 4), frictionless and
-    compressive: for every surface sample p with normal n on link k, the force -lam * n with
-    lam >= 0 that best explains ``tau``, and the residual |tau - lam * a(p)|.
+def fit_contact(tau: np.ndarray, joints, length: float, width: float, mu: float = 0.0):
+    """M2, torque-consistent contact-point search (Popov et al. 2021, eq. 4), compressive: for
+    every surface sample p with normal n on link k, the force that best explains ``tau`` and the
+    residual |tau - J(p)^T f|. Frictionless (``mu`` 0): f = -lam * n, lam >= 0. With friction,
+    f lies in the cone |tangential| <= mu * normal (Pang et al. 2021, eqs. 1-2): the
+    unconstrained two-component fit when it is inside the cone, else the better of the cone's
+    two edges.
 
-    Returns (points (m, 2), links (m,), residuals (m,), lam (m,)) over all samples."""
+    Returns (points (m, 2), links (m,), residuals (m,), normal force (m,)) over all samples."""
     pts, lks, res, lams = [], [], [], []
     for k, p, n in surface(joints, length, width):
-        a = point_torques(joints, k, p, n)
-        aa = (a * a).sum(1)
-        # a point whose force line passes within 1 mm of every loaded joint explains nothing
-        lam = np.where(aa > 1e-6, np.maximum(0.0, (a @ tau) / np.where(aa > 1e-6, aa, 1.0)), 0.0)
-        r = np.linalg.norm(tau[None, :] - lam[:, None] * a, axis=1)
+        t = np.column_stack([-n[:, 1], n[:, 0]])
+        dirs = [n] if mu == 0.0 else [n, (n - mu * t) / np.hypot(1, mu), (n + mu * t) / np.hypot(1, mu)]
+        best_r = np.full(len(p), np.inf)
+        best_l = np.zeros(len(p))
+        for d in dirs:
+            r, lam = _line_fit(tau, joints, k, p, d)
+            if d is not n:
+                lam = lam / np.hypot(1, mu)  # normal component of the edge force
+            better = r < best_r
+            best_r[better], best_l[better] = r[better], lam[better]
+        if mu > 0.0:
+            a_n = point_torques(joints, k, p, n)
+            a_t = point_torques(joints, k, p, -t)  # unit force along +t is -(-t)
+            for i in range(len(p)):
+                A = np.column_stack([a_n[i], a_t[i]])
+                if np.linalg.matrix_rank(A, 1e-6) < 2:
+                    continue
+                c, *_ = np.linalg.lstsq(A, tau, rcond=None)
+                if c[0] > 0 and abs(c[1]) <= mu * c[0]:
+                    r = np.linalg.norm(tau - A @ c)
+                    if r < best_r[i]:
+                        best_r[i], best_l[i] = r, c[0]
         pts.append(p)
         lks.append(np.full(len(p), k))
-        res.append(r)
-        lams.append(lam)
+        res.append(best_r)
+        lams.append(best_l)
     return np.vstack(pts), np.concatenate(lks), np.concatenate(res), np.concatenate(lams)
+
+
+def _line_fit(tau, joints, k, p, d):
+    """Residual and magnitude of the best compressive force along -d at each point."""
+    a = point_torques(joints, k, p, d)
+    aa = (a * a).sum(1)
+    # a point whose force line passes within 1 mm of every loaded joint explains nothing
+    lam = np.where(aa > 1e-6, np.maximum(0.0, (a @ tau) / np.where(aa > 1e-6, aa, 1.0)), 0.0)
+    return np.linalg.norm(tau[None, :] - lam[:, None] * a, axis=1), lam
 
 
 def candidates(points, links_, res, lam, keep: float, floor: float, min_force: float):

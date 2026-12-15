@@ -100,3 +100,32 @@ The dev split gives the same picture (M2 coverage 1.000 in both classes; D1 reca
 Gate (plan, held-out): M2 coverage at least 0.90 on resolved events (0.976 and 0.993), median extent at most 5 cm (under 1 mm), intermediate coverage within 10 points of distal (1.7 points): passed. D1 at least 10 points more recall than M0 at 1% false alarms or less (25.8 points, 0 false alarms): passed. M3 (velocity constraints) is therefore not built.
 
 Limits: ideal actuators (P servo with known gains, no friction loss, exact encoders), frictionless walls, no gravity, one seed, and target ends rather than physical contact episodes. The servo-law torque does not transfer to a servo with an integral term or to raw motor current. Stage 3 tests the xm430 preset and wall friction.
+
+## Stage 3: robustness
+
+Two recordings with the Stage 1 cases, each changing one setting (`tools/analysis/contact_methods/xm430.toml`: `[arm.actuator] preset = "xm430"`; `friction.toml`: `[arm] wall_friction = 0.5`). The parameters of `params.json` are unchanged, except D1's threshold, which each recording sets by the same rule from its own dev no-wall runs (`evaluate.py --calibrate-d1`: the smallest multiple of 0.1 N m above their largest static torque). The friction recording also scores M2f, M2 with a friction cone of μ = 1 (Pang et al. 2021, eqs. 1–2; `fit_contact(mu=1.0)`), which allows a tangential force up to the normal force.
+
+The xm430 preset sets kp 40, a 4.1 N m limit, joint damping 0.85, armature 0.0125, joint friction 0.05 N m, 4096-count encoders (0.0015 rad, 0.06 N m of servo torque per count) and effort noise 0.02 N m; the datasheet does not give kp, armature, friction or noise, so these are unfitted guesses (`config.py`).
+
+Held-out results:
+
+| Recording | D1 threshold | M0 recall | D1 recall | M0 false alarms | D1 false alarms |
+|---|---:|---:|---:|---:|---:|
+| ideal (Stage 2) | 0.4 N m | 0.695 | 0.953 | 0 / 840 | 0 / 840 |
+| xm430 | 0.1 N m | 0.520 | 0.936 | 0 / 838 | 0 / 838 |
+| wall friction 0.5 | 0.4 N m | 0.691 | 0.925 | 37 / 828 | 12 / 828 |
+
+| Recording | Method | Resolved (all events) | Covered, intermediate | Covered, distal | Extent, 90th percentile |
+|---|---|---:|---:|---:|---:|
+| ideal | M2 | 0.955 | 0.976 | 0.993 | 0.02 m |
+| xm430 | M2 | 0.696 | 0.979 | 0.995 | 0.02 m |
+| xm430 | M2e (effort) | 0.724 | 0.981 | 0.984 | 0.02 m |
+| wall friction 0.5 | M2 | 0.901 | 0.994 | 0.993 | 0.02 m |
+| wall friction 0.5 | M2f (μ = 1) | 0.961 | 0.997 | 0.991 | 0.12 m |
+
+- xm430: more targets end in TIMEOUT (443 touching, against 268 ideal), because the motor damping slows the arm, so the legacy detector's recall falls to 0.520 while D1 keeps 0.936. M2 still covers the contact in 98–99% of the events it resolves but resolves 70% of them: joint friction and encoder quantization add torque errors of the order of the 0.1 N m residual floor frozen on the ideal recording. A residual floor scaled to the servo's torque resolution is the evident next change; it was not made, because it would be tuned on held-out results.
+- xm430 effort track: `arm_efforts()` carries the noise but not the encoder quantization, and resolves slightly more events (0.724 against 0.696). This is still the simulator's servo law, not measured motor current.
+- Wall friction: every false alarm of both detectors (37 M0, 12 D1) is at a target end where the held arm touches a wall; the label counts only the swept arm's links. With friction the held arm presses on the tube wall while the swept arm pushes; in the frictionless recordings this never occurred (Stage 0). These are contacts on the wrong arm rather than detections without contact. The legacy detector reads both arms' joints, D1 only the swept arm's.
+- Wall friction: frictionless M2 resolves 90% of events with unchanged coverage; the friction-cone fit resolves 96% at the cost of wider sets (90th percentile 12 cm, because a cone admits more points).
+
+Gate (plan): report each degradation, no retuning on held-out data. Done; the degradations are the xm430 resolution rate of M2 and the held-arm contacts under friction.

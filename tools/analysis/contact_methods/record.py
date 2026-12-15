@@ -15,7 +15,8 @@ as in the contact localization study) and writes to ``--out``:
 - ``truth.npz``: evaluation only. Per frame: ``base`` pose, ``links`` (12 x (x, y, heading)),
   ``link_contact`` (12 bools, ``link_wall_contacts``), ``base_contact``. Native contact points:
   ``point_index`` (frame row), ``point_link`` (-1 base), ``point_xy``.
-- ``manifest.json``: run id to case, face and split; the actuator and control parameters the
+- ``manifest.json``: run id to case, face, split and whether the case has walls (no-wall
+  cases calibrate detection thresholds); the actuator and control parameters the
   servo-law torque needs; settings, source revision, versions.
 
 Sweep and ArmBody see the simulator only through ``SensorOnly`` (tools/analysis/
@@ -80,6 +81,7 @@ def sweep_case(cfg: RunConfig, case: dict, first_run: int) -> tuple[dict, dict, 
     for k, face in enumerate((True, False)):
         run = first_run + k
         runs.append(dict(run=run, case=case["name"], face=face, split=case["split"],
+                         no_walls=case["map"] is None,
                          anchor=[float(v) for v in body.est_root_pose()]))
         motion = Sweep(sensor, fan(face, n), lambda: None, lambda: None)
         gen = motion.run()
