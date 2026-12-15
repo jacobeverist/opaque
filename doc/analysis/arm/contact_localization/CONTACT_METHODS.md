@@ -246,4 +246,20 @@ Findings:
 - D1: recall 0.84 to 0.96 on the ideal plant, against 0.52 to 0.72 for the legacy detector. Its misses are touching SETTLED ends (light contacts below the 0.4 N m threshold) except in sawtooth, where 40 of 48 are TIMEOUT ends: the arm does not come to rest against the teeth, so the rest condition fails. With friction, TIMEOUT misses rise in narrow_tube (55) and sawtooth (57) for the same reason. The room has few contacts (31), so its rates are coarse.
 - False alarms: none for either detector on the ideal plant; D1 has 5 in funnel and 5 in wide_tube with xm430 (threshold 0.1 N m), the first D1 false alarms in a frictionless recording, and M0 one in y_junction with friction.
 
+### Figures
+
+`tools/analysis/contact_methods/render.py` draws, in the world frame, the walls, the swept arm (true link poses every 60 frames, grey) and the true contact points (black). Method outputs are body-relative and are drawn through the true root pose at each event, so the figures show localization error without base drift.
+
+- `figures/geometry/ideal/<scenario>.png`, one per scenario on the ideal plant, three panels:
+  - detection: each touching target end's true contact, coloured by the detectors that declared it (M0 and D1, D1 only, M0 only, missed);
+  - M0: the tip-ahead quad of each declared contact, green when it covers the true contact within 2 cm, red when not;
+  - M2: the candidates (blue), a line from each true contact to the nearest candidate, and a cross for each contact M2 left unresolved.
+- `figures/geometry/overview_geometry-<plant>-01.png`, all nine scenarios in one figure, with the M2 panel for ideal and xm430 and the M2f panel (friction cone) for friction.
+
+What the figures show:
+- M0's red quads sit in the middle of the tube, 0.15 m beyond a tip that has coiled back from the wall. Its green quads are contacts at the arm's full reach.
+- D1's misses (red, detection panel) are spread along the walls in most maps. In sawtooth they cluster in the valleys between teeth, where targets end in TIMEOUT.
+- M2's unresolved contacts in xm430 (crosses) are spread over every wall, not tied to one feature, which agrees with the residual floor as the cause. In the ideal sawtooth they sit in the valleys, where two links touch.
+- A few M2 candidate sets in sawtooth also contain points inside the tube, away from every wall: the set holds a second explanation of the torque besides the true contact. M4 removes those that lie in swept space.
+
 Not covered: route runs on these maps, other plants (randomized parameters, latency), and the long-link robot.
