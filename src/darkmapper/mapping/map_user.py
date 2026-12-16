@@ -45,6 +45,7 @@ class MapUser:
         walls = truth.walls() if truth is not None else []
         self.mapAlgorithm = BayesMapper.BayesMapper(walls, args=self.args)
         self.mapAlgorithm.poseData.odomNoise = body.odom_noise
+        self.mapAlgorithm.poseData.stableBase = body.stable_base
         # set once selectNextDestination has chosen a path end; getMaxPose reads the map after
         self.destSelected = False
         # the nodes of the current stop in sweep order (the first is the anchor), and of the

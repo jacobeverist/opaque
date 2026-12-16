@@ -81,7 +81,9 @@ class LocalNode:
             self.frontProbeError = list(obs.probe_error)
         else:
             self.backProbeError = list(obs.probe_error)
-        self.localGPACPose = gpac_pose(self.localPosture)
+        # the node frame in the root frame: the GPAC frame fitted to the posture for a body
+        # without a stable base (the snake), the root itself for one with a base (the arms)
+        self.localGPACPose = [0.0, 0.0, 0.0] if body.stable_base else gpac_pose(self.localPosture)
         self.rootPose = [0.0, 0.0, 0.0]
         self.gndRootPose = [0.0, 0.0, 0.0]
 

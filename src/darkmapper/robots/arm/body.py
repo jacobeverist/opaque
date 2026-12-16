@@ -11,7 +11,10 @@ Frames follow the snake's so the mapper needs no changes:
 - the front arm plays the snake's front half and the back arm its back half: the forward sweep
   footprint is the front arm's links, the backward one the back arm's, and the tips are the
   arms' tips;
-- the footprint is the base, as a square, plus one rectangle per arm link.
+- the footprint is the base, as a square, plus one rectangle per arm link;
+- a node's frame is the root itself (``stable_base``): the mapper's node pose is the estimated
+  base pose, and the two nodes of a stop share it. The snake's GPAC frame, fitted to the
+  posture, is for a body without a stable base.
 
 The estimated pose is the odometry, corrected by ``reset_pose``.
 """
@@ -50,6 +53,7 @@ class ArmBody:
         self.reach = p.base_radius + p.num_links * p.link_length  # centre to a straight arm's tip
         self.map_size = self.reach + 2.0
         self.odom_noise = p.odom_noise
+        self.stable_base = True  # node frame = the base (root) frame, not a posture fit
         # estimate = correction composed with the odometry, both as root poses
         self._correction = [0.0, 0.0, 0.0]
 

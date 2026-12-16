@@ -432,12 +432,12 @@ Pooled over the 27 cases, 95% case-bootstrap intervals (`runs/bootstrap-robust.m
 - Unknown latency and the random0 draw change little: D2 keeps its gain over D1, and M2o covers the contact in 99% of resolved events.
 - random1 loses D2's gain. Its damping is 25% below nominal, the observer uses the nominal damping, and in free motion the difference (up to about 1 N m at the sweep's joint speeds) raises the no-wall calibration to 1.4 N m. M2o's coverage falls to 0.929 for the same reason, since the observer residual carries the damping error into the fit. The static estimate at rest does not depend on damping, so D1 and the static M2 are unaffected. D2 and M2o need the damping identified, not only the servo gains.
 - The long-link arm touches the tube with both links at once in 49–55% of events in the tubes, junctions and bends (`multi_link`; 0–15% in wide_tube, post and funnel). With 2 joint torques per arm, a single contact cannot explain those events, so M2o resolves 0.46–0.53 of them; M2p places both contacts in 86–100% of the two-link events. 95% of its contacts involve the last link, where M1 names the link every time and the 0.45 m tip-ahead quad covers the contact in 0.947 of events, because the long link's tip is where it meets the wall. In the single-contact scenarios (wide_tube, post) M2p's coverage falls to 0.56–0.67, against M2o's resolved events; a two-point fit to two torques is underdetermined.
-- D2 on the long-link arm has 1–13 false alarms per scenario at its 0.1 N m threshold (l_bend 13), not yet examined.
+- D2 on the long-link arm has 1–13 false alarms per scenario at its 0.1 N m threshold (l_bend 13); see "D2 false alarms on the long-link arm".
 - `evaluate.table` classed every long-link event as intermediate, because the distal class tested for link 5; it now tests the arm's last link.
 
 ## Routes on the geometry maps
 
-`route.py --split geometry` runs one 14-pose route (16 nodes) on each of the nine maps, from about 1 m before the map's feature, with the route rules as frozen on the dev routes (Stage 4). All nine runs finished. The aligned mapped node poses are within 1–8 cm of the true ones, except the room (0.34 m) and y_junction (0.36 m), where the mapper misplaces nodes (not investigated here); the vertex labels use each node's true pose and are not affected.
+`route.py --split geometry` runs one 14-pose route (16 nodes) on each of the nine maps, from about 1 m before the map's feature, with the route rules as frozen on the dev routes (Stage 4). All nine runs finished (`runs/route-geometry-01`, before the mapper fix below). The aligned mapped node poses are within 1–8 cm of the true ones, except the room (0.34 m) and y_junction (0.36 m), where the mapper misplaces nodes (see "Node misplacement on the room and y_junction routes"); the vertex labels use each node's true pose and are not affected.
 
 Hull vertices, all nine routes (17,890 scored vertices):
 
@@ -452,6 +452,50 @@ Path ends (19): B_free 12 correct and 0 false closed, B_reach 11 and 3, M0 11 an
 
 - The vertex result of the short-map routes holds on the new geometries. M2's wall points are within 5 cm of a wall in every case, and adding them to the reach rule raises recall from 0.815 to 0.922 and F1 from 0.730 to 0.788.
 - Path ends still do not separate the rules: B_free, which never calls an end closed, is correct for 12 of 19. The truth for an end (a 0.4 m ray from the end, away from the nearest node, meets a wall) is weak. For example, the wide_tube end stops short of the dead end, so the ray misses it, while every contact rule calls it closed. An end truth from the map's free space, such as the free distance along the tube's medial axis beyond the end, would be needed before end classification can rank the rules.
+
+The routes were run again (`runs/route-geometry-02`) after the mapper fix described in "Node misplacement on the room and y_junction routes". All nine finished, and the largest node error per route is 0.017–0.054 m (room 0.017, y_junction 0.041). The route rules are unchanged; the maps differ, so the scored vertices and path ends differ too:
+
+| Rule | Wall precision | Wall recall | F1 |
+|---|---:|---:|---:|
+| B_reach | 0.662 | 0.822 | 0.733 |
+| M0 | 0.983 | 0.456 | 0.623 |
+| M2 | 0.999 | 0.450 | 0.620 |
+| B_reach\|M2 | 0.688 | 0.927 | 0.790 |
+
+Hull vertices: 17,786 scored. Path ends (24, 10 truly closed): B_free 14 correct and 0 false closed, B_reach 13 and 3, M0 14 and 4, M2 14 and 3, B_reach\|M2 13 and 4. The vertex conclusions hold; the ends still do not separate the rules.
+
+## D2 false alarms on the long-link arm
+
+`diagnose.py d2 runs/geometry-longarm-01`, nine scenarios pooled. The long-link recording has 53 D2 false alarms over 338 non-touching ends, all at SETTLED ends. None has a held-arm or base contact. The swept arm last touched a wall 7 to 39 frames before the end (median 14), and the residual in the end window is 0.10–0.18 N m, just above the 0.1 N m threshold. 48 of them are at targets 13 and 27, which straighten the arm (command 0 on both joints at target 13).
+
+The cause is not observer lag. After the contact ends, the residual decays to about 0 within 10 frames, at the observer's 50 ms time constant. Then it rises to 0.13–0.26 N m within one frame, with no contact. A replay of narrow_tube_0 in MuJoCo shows no contact pair and zero constraint force on the arm joints in those frames. On the same frame, joint 1's servo leaves saturation (−2.0, −1.1, −0.67 N m over three control periods). The observer integrates the servo torque once per control period (1/60 s) by the right-endpoint rule, at the angles after the step. The simulator applies the servo law at every 1/240 s substep. When the torque changes by Δτ within a period, the integral is off by about Δτ·dt/2, which the gain K turns into a residual step of about K·Δτ·dt/2 = 20 × 0.84 × 0.0083 ≈ 0.14 N m. This transient occurs when the arm springs back from a contact. The no-wall calibration runs (free_a, free_b) never release from a contact, so their largest end residual is 0.082 N m. D1's threshold rule then sets 0.1 N m, 0.018 above that maximum.
+
+| Observer integral | No-wall end maximum | 0.10 N m | 0.15 N m | 0.20 N m | 0.30 N m |
+|---|---:|---|---|---|---|
+| right endpoint (as scored) | 0.082 N m | 0.992 / 53 | 0.991 / 22 | 0.991 / 0 | 0.989 / 0 |
+| trapezoid | 0.035 N m | 0.995 / 33 | 0.994 / 2 | 0.991 / 0 | 0.988 / 0 |
+
+Entries are recall / false alarms over the nine long-link scenarios (1174 touching, 338 non-touching ends).
+
+- At 0.2 N m the long-link arm has no false alarms and loses 1 point of recall in 1000. This threshold is read from the evaluation data, so it is a measured trade-off, not a frozen setting.
+- The trapezoid rule removes 20 of the 53 false alarms at 0.1 N m without lowering recall, but does not remove them all: the servo torque within a period is not linear between two samples when it saturates. On the 6-link ideal recording at its 0.2 N m threshold it changes 22 false alarms to 21 (recall 0.966 to 0.967), so the earlier tables are not rescored.
+- A fix that does not depend on the evaluation data is a calibration set that contains releases from contact, for example no-wall runs after a scripted push against a fixed post, or a threshold margin proportional to the servo's torque step (K·τmax·dt/2 = 0.33 N m here; at 0.3 N m the long-link arm has no false alarms and recall 0.989). Neither is chosen here.
+- The 6-link ideal recording's false alarms (22 over the nine scenarios) were explained earlier as contacts reported 1 to 2 frames late. That explanation was not rechecked against this mechanism.
+
+## Node misplacement on the room and y_junction routes
+
+`diagnose.py pairs runs/route-geometry-01` lists the stops whose two nodes are more than 5 cm apart in the true or the mapped GPAC poses (`mapState.gndPoses`, `nodePoses`), with the paths holding each node. Only the room and y_junction have such stops, and the 0.34 m and 0.36 m errors are those stops. In both routes the nodes' base poses from odometry (`estPose` in the node files) are within 4 cm of the true base poses, so the error is in the mapper's GPAC poses, not in odometry. The two routes have different causes (before the fix below).
+
+- y_junction, stops [12, 13] and [14, 15]: the true GPAC poses of each pair differ by 0.29 m and 0.37 m, and the mapped ones are equal. A node's GPAC pose is its base pose offset by a frame computed from its own posture (`LocalNode.localGPACPose`). Near the junction the front and back sweeps give different postures and so different offsets. For an odometry stop the particle filter sets the second node's GPAC pose equal to the first's (`particle_filter.py` `currPose3 = currPose2`, lines 162 and 443; `pose_particles.py` `newPose1 = newPose0`, line 1063). That is right for the base pose, which the pair shares, but not for the GPAC pose. The comment there says "the pair's nodes were taken at one base pose".
+- room, stops [8, 9] and [12, 13]: the true GPAC poses of each pair are equal, and the mapped ones are 0.40 m and 0.41 m apart. Stop 6 starts a branch path (path 1) at the doorway, and nodes 8 and 12 join path 1 while their partners 9 and 13 join path 0. When a branch's control pose is re-placed, `pose_particles.updateMaxParticle` (lines 165–198) moves every node of the path with it, so 8 and 12 move with the branch and their partners do not. Between saves nodes 6–8 move by up to 0.4 m. At the last save path 1 merges into path 0, and the split poses remain.
+
+The vertex labels and figures of this study use each node's true pose and are not affected.
+
+Fix (in `src/darkmapper`). The GPAC frame gives a frame of reference to an articulated body with no stable base, the snake. A robot with a base uses the base as its node frame and estimates the pose of that frame's origin.
+- `Body.stable_base`: True for `ArmBody` (arm, ideal and long-link robots), False for `SnakeBody`. With it `LocalNode.localGPACPose` is zero, so an arm node's pose is its base pose and the two nodes of a stop share it exactly. This removes the y_junction error.
+- `PoseData.stableBase` (set by `MapUser` from the body): `updateMaxParticle` keeps each node's mapped pose when a path is placed again and re-expresses the node's pose in the path's new frame. The node pose comes from odometry, corrected by the map fit only within `odom_guard`, so re-placing a branch moves the branch's frame, not the base poses of its nodes. This removes the room error. Two other approaches were tried first. Sending the second node to the first node's path removed the room error, but a new branch then held both sweeps of a stop in the room, a round hull whose skeleton is one or two pixels, and path generation failed (`skeletons._shoot_junction_candidates` on an empty tree). Doing that only for existing paths left the split at the stop where a branch starts, and re-placing that branch moved the node by 0.77 m.
+- Snake fixtures are unchanged. The arm fixtures (`tests/fixtures/arm`) are re-recorded: node frames and node and particle poses are now in the base frame.
+- After the fix, `diagnose.py pairs runs/route-geometry-02` finds no split stop on any route, and the largest node error per route is 0.017–0.054 m.
 
 ## Figures of the two-contact fit and the long-link arm
 

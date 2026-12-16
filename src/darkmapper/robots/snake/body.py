@@ -20,6 +20,7 @@ class SnakeBody:
         self.seg_width = probe.segWidth
         self.map_size = self.seg_length * self.num_segs + 2.0 + 2.0
         self.odom_noise = 0.0
+        self.stable_base = False  # node frame = the GPAC frame fitted to the posture
 
     def _servos(self) -> list[float]:
         return [self.probe.getServo(j) for j in range(self.num_segs - 1)]

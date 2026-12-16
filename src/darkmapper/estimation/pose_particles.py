@@ -181,6 +181,16 @@ def updateMaxParticle(mapState, maxIndex):
             shootControlPose_G = globalControlPoses[pathID]
             currFrame_G = Pose(shootControlPose_G)
 
+            if mapState.poseData.stableBase:
+                # the node's pose is its base pose (odometry, map fit within odom_guard): a path
+                # placed again moves its frame, not its nodes, and a stop's two nodes, which may
+                # be in different paths, keep their shared pose
+                nodePose_G = mapState.getNodePose(nodeID)
+                mapState.pathClasses[pathID]["localNodePoses"][nodeID] = (
+                    currFrame_G.convertGlobalPoseToLocal(nodePose_G)
+                )
+                continue
+
             newPose_C = mapState.pathClasses[pathID]["localNodePoses"][nodeID]
 
             nodePose_G = currFrame_G.convertLocalOffsetToGlobal(newPose_C)
