@@ -53,6 +53,10 @@ HERE = Path(__file__).resolve().parent
 PROBES = ((0, 0.1), (0, -0.1), (-1, 0.1), (-1, -0.1))  # (joint of the swept arm, offset rad) from the target
 SETTLE_FRAMES = 90  # per probe, at 60 Hz
 # geometric mode (toy_probe.py cases T3 and T4)
+PAIR_SAME_SAMPLE = False
+PAIR_SHIFT_DIR = np.array([0.0, -1.0])  # pair_shift: base-frame direction for the front arm (sideways: along the tube is a symmetry of flat walls)
+PAIR_MODEL = "lines"  # pair_shift: "lines" (corner on a flat wall) or "points" (fixed wall points)  # pair_shift: a contact may also keep its link surface sample
+M1_TORQUE = 0.05  # dispatch: M1 threshold (N m), link_isolation.py's choice on dev
 EXTENT_MIN = 0.05  # a single-contact answer wider than this (m) is probed
 BEND = 0.2  # T3: rad the contacted link's joint is commanded into the contact
 RELEASE = 0.15  # T4: rad joint 0 backs off the wall before the base moves
@@ -167,17 +171,22 @@ def single_mask(fit, keep, floor, force, free):
     return (res <= res.min() + keep) & (res <= floor) & (lam >= force)
 
 
-def answer(singles, pairs, keep, floor, force, free):
+def answer(singles, pairs, keep, floor, force, free, outer=None):
     """Candidates at the target end, samples in occupied space removed (``free``: True where no
     link rectangle covered the sample's position at the end). The single fit of the end when it
     has an answer; else the end's pairs, and when a probe configuration has a single answer
     (the probe released all but one contact: Pang et al. 2021's active test), only pairs with
-    a sample in a probe's single answer. Returns (points, links, kind)."""
+    a sample in a probe's single answer. ``outer``: the links the outermost contact may be on
+    (dispatch mode, from M1): single candidates on them only, pairs whose outer link is one of
+    them. Returns (points, links, kind)."""
     pts, lks = singles[0][0], singles[0][1]
-    m0 = single_mask(singles[0], keep, floor, force, free)
+    on_outer = np.ones(len(lks), bool) if outer is None else np.isin(lks, outer)
+    m0 = single_mask(singles[0], keep, floor, force, free & on_outer)
     if m0.any():
         return pts[m0], lks[m0], "single"
     P, L, pres, valid = pairs[0]
+    if outer is not None:
+        valid = valid & np.isin(np.maximum(L[:, None], L[None, :]), outer)
     valid = valid & free[:, None] & free[None, :]
     isolated = np.zeros(len(P), bool)
     for s in singles[1:]:
@@ -189,6 +198,40 @@ def answer(singles, pairs, keep, floor, force, free):
             valid, kind = narrowed, "pair_probed"
     cp, cl = M.pair_candidates(P, L, pres, valid, keep, floor)
     return cp, cl, kind if len(cp) else "none"
+
+
+def pair_keep(pair, keep, floor, free, outer=None):
+    """Kept pairs of a configuration as a boolean (m, m) matrix: ``pair_candidates``' rule, with
+    both samples in ``free`` and, given ``outer``, the pair's outer link in it."""
+    P, L, res, valid = pair
+    valid = valid & free[:, None] & free[None, :]
+    if outer is not None:
+        valid = valid & np.isin(np.maximum(L[:, None], L[None, :]), outer)
+    if not valid.any():
+        return valid
+    return valid & (res <= res[valid].min() + keep) & (res <= floor)
+
+
+def pair_on_lines(P, N, E, Q, NQ, B):
+    """End pairs E kept when the same two surface samples form a kept probe pair B and each
+    sample, in the end frame, still lies on the wall line through its end position with its end
+    normal (a link corner pressing a flat wall: the point is fixed on the link, the wall line in
+    the world)."""
+    on = (np.abs(((Q - P) * N).sum(1)) < MATCH) & ((NQ * N).sum(1) > np.cos(MATCH_ANGLE))
+    return E & B & on[:, None] & on[None, :]
+
+
+def pair_matched(P, E, Q, B, same_sample=False):
+    """End pairs E (over end samples P) that a probe configuration's kept pairs B (over its
+    samples Q, in the end frame) explain: both contacts at the same wall points, in either
+    order (toy_probe.py's fixed-point model for two contacts); with ``same_sample`` a contact
+    may instead keep its surface sample (``Q`` in the same sample order as ``P``)."""
+    near = np.linalg.norm(P[:, None] - Q[None], axis=2) < MATCH
+    if same_sample:
+        near |= np.eye(len(P), dtype=bool)  # a link corner sliding on a flat wall
+    near = near.astype(float)
+    C = near @ B.astype(float) @ near.T
+    return E & ((C + C.T) > 0)
 
 
 def probe_singles(singles, keep, floor, force, free):
@@ -228,7 +271,9 @@ def truth_now(sim, face, n):
 
 
 def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
-               geometric: bool = False) -> tuple[list[dict], dict]:
+               mode: str = "offsets") -> tuple[list[dict], dict]:
+    geometric = mode in ("geometric", "dispatch")
+    dispatch = mode == "dispatch"
     cfg = copy.deepcopy(cfg)
     name = case["map"] or "short_dead_end.txt"
     cfg.map_file = str(R.MAPS / name if (R.MAPS / name).exists() else R.DATA / name)
@@ -279,6 +324,10 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
             outcome = motion.last_end.value
             q_end = q[-1]
             t0 = tau[-1][sl]
+            # M1 on each joint's smallest torque over the rest window, with the last frame's sign
+            # (link_isolation.py: the effort track's choice on dev)
+            m1 = M.residual_link(np.abs(tau[:, sl]).min(0) * np.sign(t0), M1_TORQUE)
+            outer = None  # M1 routes and guards; restricting candidates to its link lost coverage
             truth_xy, truth_links = truth_now(sim, face, n)  # evaluation only
             singles, pairs = [], []
             s, pr = fits(t0, M.links(body, q_end, face), p, keep, floor, force)
@@ -291,17 +340,23 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
                      placed(link_rects(M.links(body, qq, face), p.link_length, p.link_width),
                             od, end_odom)]
             free = outside(samples, rects, p.link_length, p.link_width, margin)
-            base_cp, base_cl, base_kind = answer(singles, pairs, keep, floor, force, free)
+            base_cp, base_cl, base_kind = answer(singles, pairs, keep, floor, force, free, outer)
             # probes from the ended target, then the sweep's next target again
             nxt = sim.arm_targets().copy()
             used, new_contact, pframes, probe = 1, False, 0, ""
-            if geometric and base_kind == "single" and len(base_cp) > 1 and \
-                    np.linalg.norm(base_cp[:, None] - base_cp[None], axis=2).max() > EXTENT_MIN:
-                m0 = single_mask(singles[0], keep, floor, force, free)
+            # dispatch: probe only where the count of loaded joints (m = M1 + 1) cannot place the
+            # contacts statically, N m >= 2 C: a single contact on link 0 (T4 shift; the bend lost
+            # coverage in the simulator), a pair with m < 4 (pair shift)
+            wide = len(base_cp) > 1 and \
+                np.linalg.norm(base_cp[:, None] - base_cp[None], axis=2).max() > EXTENT_MIN
+            if geometric and base_kind == "single" and wide and \
+                    (not dispatch or (m1 is not None and m1 == 0)):
+                m0 = single_mask(singles[0], keep, floor, force,
+                                 free if outer is None else free & np.isin(singles[0][1], outer))
                 N0 = normals(M.links(body, q_end, face), p)
                 # the loaded link by the torques (M1, Haddadin et al. 2017, eq. 58): candidates
                 # at the proximal end of link 1 also explain a link-0 load
-                k = M.residual_link(t0, d1) or 0
+                k = m1 if dispatch else (M.residual_link(t0, d1) or 0)
                 press = -np.sign(t0[k])  # the servo pushes against the external torque
                 j0 = sl.start
                 cmd = q_end.copy()
@@ -323,6 +378,47 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
                     sensor.set_arm_targets(cmd)
                     f, qk, ek = settle(sim, sl, prm["d1_speed"], settle_frames)
                     pframes += f
+            elif dispatch and base_kind == "pair" and wide and m1 is not None and m1 + 1 < 4:
+                # two contacts: N m >= 2 C needs a second configuration in which both links move,
+                # so the base backs off along its axis, the ended target re-touches, and the end's
+                # pairs are kept where the probe's pairs sit at the same two wall points
+                probe = "pair_shift"
+                E0 = pair_keep(pairs[0], keep, floor, free, outer)
+                N_end = normals(M.links(body, q_end, face), p)
+                away = PAIR_SHIFT_DIR * (1.0 if face else -1.0)  # base frame
+                sensor.set_arm_targets(q_end)
+                pframes += move_base(sim, sensor, away, SHIFT, sl, prm["d1_speed"], settle_frames)
+                sensor.set_arm_targets(targets[target])
+                f, qk, ek = settle(sim, sl, prm["d1_speed"], settle_frames)
+                pframes += f
+                tk = static_torque(ek, np.zeros_like(qk), p.joint_damping)[sl]
+                jk = M.links(body, qk, face)
+                odk = sim.odometry()
+                _, lk = truth_now(sim, face, n)
+                new_contact = bool(set(lk.tolist()) - set(truth_links.tolist()))
+                mk1 = M.residual_link(tk, M1_TORQUE)
+                if mk1 != m1:
+                    probe += "_new"  # the outer link changed: another contact, not used
+                else:
+                    prk = M.pair_residuals(tk, jk, p.link_length, p.link_width, force)
+                    Bk = pair_keep(prk, keep, floor, np.ones(len(prk[0]), bool), outer)
+                    Rk, tt = change(odk, end_odom)
+                    if PAIR_MODEL == "lines":
+                        E1 = pair_on_lines(samples, N_end, E0, prk[0] @ Rk.T + tt,
+                                           normals(jk, p) @ Rk.T, Bk | Bk.T)
+                    else:
+                        E1 = pair_matched(samples, E0, prk[0] @ Rk.T + tt, Bk, PAIR_SAME_SAMPLE)
+                    used += 1
+                    if E1.any():
+                        i, j = np.nonzero(E1)
+                        sel = np.unique(np.concatenate([i, j]))
+                        base_pts_pair = (samples[sel], singles[0][1][sel])
+                    else:
+                        base_pts_pair = (np.zeros((0, 2)), np.zeros(0, int))
+                sensor.set_arm_targets(q_end)
+                pframes += settle(sim, sl, prm["d1_speed"], settle_frames)[0]
+                pframes += move_base(sim, sensor, -away, SHIFT, sl, prm["d1_speed"], settle_frames)
+            if probe.startswith("bend") or probe.startswith("shift"):
                 tk = static_torque(ek, np.zeros_like(qk), p.joint_damping)[sl]
                 jk = M.links(body, qk, face)
                 odk = sim.odometry()
@@ -378,11 +474,16 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
                 used += 1
             sensor.set_arm_targets(nxt)
             frames["probe"] += pframes
-            if probe:
+            if probe == "pair_shift":
+                (cp, cl), kind = base_pts_pair, probe
+            elif probe.startswith("pair_shift"):
+                cp, cl, kind = base_cp, base_cl, probe  # not used: the end's own pairs
+            elif probe:
                 cp, cl, kind = base_pts[m0], base_lks[m0], "single_" + probe
             else:
-                cp, cl, kind = answer(singles, pairs, keep, floor, force, free)
+                cp, cl, kind = answer(singles, pairs, keep, floor, force, free, outer)
             row = dict(case=case["name"], face=face, target=int(target), outcome=outcome, probe=probe,
+                       m1=m1, truth_outer=int(truth_links.max()) if len(truth_links) else -1,
                        links=len(set(truth_links.tolist())), configs=used,
                        truth_extent=float(np.linalg.norm(truth_xy[:, None] - truth_xy[None], axis=2).max())
                        if len(truth_xy) else np.nan,
@@ -416,6 +517,21 @@ def summary(df, frames) -> str:
             f"{g.covered.mean():.3f} ({g.covered_all.mean():.3f}) | {g.false.mean():.3f} | "
             f"{g.extent.quantile(0.9):.3f} | {g.configs.mean():.2f} | {g.new_contact.mean():.3f} | "
             f"{frames['probe'] / frames['sweep']:.3f} |")
+    if "m1" in df and df.m1.notna().any():
+        out += ["", "Per sub-task (the end's kind after probing):", "",
+                "| sub-task | events | M1 exact | covered | covered (all links) | false | extent median | extent 90th | probe frames |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        for name, g in df.groupby("kind"):
+            out.append(f"| {name} | {len(g)} | {(g.m1 == g.truth_outer).mean():.3f} | "
+                       f"{g.covered.mean():.3f} | {g.covered_all.mean():.3f} | {g.false.mean():.3f} | "
+                       f"{g.extent.median():.3f} | {g.extent.quantile(0.9):.3f} | {g.probe_frames.mean():.0f} |")
+        out += ["", "Per outermost truth link:", "",
+                "| link | events | M1 exact | covered | covered (all links) | false | extent median | extent 90th |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|"]
+        for name, g in df.groupby("truth_outer"):
+            out.append(f"| {name} | {len(g)} | {(g.m1 == g.truth_outer).mean():.3f} | "
+                       f"{g.covered.mean():.3f} | {g.covered_all.mean():.3f} | {g.false.mean():.3f} | "
+                       f"{g.extent.median():.3f} | {g.extent.quantile(0.9):.3f} |")
     probed = df[df.probe.fillna("") != ""]
     if len(probed):
         out += ["", "Probed events (geometric mode), before and after the probe:", "",
@@ -444,10 +560,12 @@ def main() -> None:
     ap.add_argument("--line-match", action="store_true",
                     help="geometric mode: a probe candidate on the same wall line also keeps an "
                          "end candidate (a link corner sliding on a flat wall)")
-    ap.add_argument("--mode", choices=["offsets", "geometric"], default="offsets",
+    ap.add_argument("--mode", choices=["offsets", "geometric", "dispatch"], default="offsets",
                     help="offsets: four joint offsets on two-contact ends; geometric: toy_probe.py's "
                          "T3 bend (contact on link 1 or beyond) and T4 base shift and re-touch "
-                         "(link 0) on single-contact answers wider than EXTENT_MIN")
+                         "(link 0) on single-contact answers wider than EXTENT_MIN; dispatch: "
+                         "geometric with the link from M1 (effort, rest window), candidates and "
+                         "pairs restricted to its outermost link or the next")
     args = ap.parse_args()
     import pandas as pd
 
@@ -463,7 +581,7 @@ def main() -> None:
     cases = [c for c in json.loads(args.cases.read_text()) if c["map"]]
     rows, frames = [], dict(sweep=0, probe=0)
     for c in cases:
-        r, f = probe_case(cfg, c, prm, d1, args.mode == "geometric")
+        r, f = probe_case(cfg, c, prm, d1, args.mode)
         rows += r
         frames = {k: frames[k] + f[k] for k in frames}
         print(c["name"], len(r), "events", flush=True)

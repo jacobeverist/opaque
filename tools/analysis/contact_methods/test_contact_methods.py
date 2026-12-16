@@ -294,3 +294,15 @@ def test_toy_probe_cases():
     assert rows["T2"]["static_extent"] < 0.05  # bent arm, link 1: static determines it
     assert rows["T3"]["probed_extent"] < rows["T3"]["static_extent"] / 2  # straight arm: bend it
     assert rows["T4"]["probed_extent"] < 0.03  # base moved sideways and re-touched
+
+
+def test_pair_on_lines_keeps_a_corner_sliding_along_its_wall():
+    import probe
+
+    P = np.array([[0.0, 0.1], [0.3, -0.1], [0.15, 0.1]])
+    N = np.array([[0.0, 1.0], [0.0, -1.0], [0.0, 1.0]])
+    E = np.zeros((3, 3), bool)
+    E[0, 1] = E[0, 2] = True
+    Q = P + [[0.05, 0.0], [0.05, 0.0], [0.05, 0.2]]  # samples 0 and 1 slide along y = +-0.1
+    kept = probe.pair_on_lines(P, N, E, Q, N, np.ones((3, 3), bool))
+    assert kept[0, 1] and not kept[0, 2]

@@ -633,3 +633,55 @@ Probe frames per sweep frame: 0.145 (long-link ideal), 0.055 (xm430_pid), 0.001 
 - T4 places link-0 contacts on the ideal long-link plant as the toy predicts: the 0.45 m candidate set (the whole link) shrinks to 0.15 m and keeps the contact in all 49 events. The remaining width is set by the match tolerance and the small angle between the two link lines: a 5 cm shift turns the line by about 0.2 rad, and 2 × 1.5 cm / sin(0.2) is about 0.15 m. A larger shift or a second shift would narrow it further.
 - On the PID servo, 8 of the 35 used shifts touched another link without loading a joint beyond link 0 above D1, which is 1.3 N m on this plant against 0.1 N m on the ideal one, and those lose the contact. T3 bends there end with one wrong candidate.
 - The probes reach few events. In the tube cases almost every single-contact answer is narrower than 5 cm already. T3 applies to 3 events, because a straight-arm link-1 contact pressing at 2.0 N m (the torque limit) cannot bend further. The 448 two-contact events are untouched: neither probe applies to a pair, which the toy did not cover.
+
+## Link first, then a localization sub-task per link
+
+The idea: detect which link a contact is on from the torques at rest, which costs nothing beyond the sweep, then run the localization sub-task suited to that link.
+
+### Step 1: link isolation on the current reading
+
+`tools/analysis/contact_methods/link_isolation.py` scores M1 (Haddadin et al. 2017, eq. 58) on detected touching target ends against the outermost truth link, per torque track and threshold. Threshold chosen on the dev split of `methods-xm430pid-01`; the geometry recordings have no wall in dev, so they are scored at that threshold (0.05 N m). The torque per joint is its smallest magnitude over the rest window with the last frame's sign.
+
+| Recording | Track | Exact | Too proximal | Too distal | Link in {M1, M1+1} |
+|---|---|---:|---:|---:|---:|
+| methods xm430 (P servo), held-out | servo law | 0.902 | 0.091 | 0.007 | 0.988 |
+| methods xm430_pid, held-out | PID replica | 0.773 | 0.148 | 0.078 | 0.914 |
+| methods xm430_pid, held-out | current | 0.796 | 0.195 | 0.010 | 0.981 |
+| geometry xm430_pid (2073 ends) | current | 0.813 | 0.170 | 0.016 | 0.978 |
+| geometry long-link xm430_pid (1110) | current | 0.996 | 0.000 | 0.004 | 0.996 |
+| geometry long-link ideal (1161) | current | 1.000 | 0.000 | 0.000 | 1.000 |
+
+The current reading removes the PID servo's too-distal errors (0.078 to 0.010): it has no integral to replicate. The remaining errors on the 6-link arm are too proximal by one link, so the set {M1, M1+1} holds the outermost contacting link in 0.98 of events. On the long-link arm M1 is exact in 0.996–1.000.
+
+### Step 2: dispatch (`probe.py --mode dispatch`)
+
+M1 (current, rest window, 0.05 N m) routes each detected end. Probing is used only where the count of loaded joints m = M1 + 1 cannot place the contacts from one configuration (N·m ≥ 2C, frictionless):
+- a single-contact answer wider than 5 cm on link 0: the T4 base shift and re-touch;
+- a two-contact answer wider than 5 cm with m < 4: a pair shift. The base moves 5 cm sideways, the ended target re-touches, and an end pair is kept when the same two surface samples form a kept pair at the probe and each still lies on its wall line (a link corner pressing a flat wall);
+- everything else keeps its static answer (M2, M2p).
+A probe is not used when M1 changes during it (another link touched). Three variants were dropped on the first two narrow-tube cases or the full runs:
+- restricting candidates to M1's link and the next lowered single-contact coverage (0.927 to 0.852 on one-link events);
+- the T3 bend kept the contact in 0.22 of 23 long-link events;
+- the pair shift along the tube kept both contacts in none of 54 events with fixed wall points. The true contact points moved 5 cm with the base, sliding along the flat walls, so a shift along a wall adds nothing.
+A sideways shift with fixed wall points narrowed pairs (0.79 to 0.48–0.57 m) but kept both contacts in only 0.65–0.67.
+
+Runs `runs/probe-{longarm,longarm-xm430pid,ideal,xm430pid}-dispatch-01` (27 geometry cases):
+
+| Robot, servo | Sub-task | Events | Covered (all links), before → after | False | Extent median | Frames per event |
+|---|---|---:|---|---|---|---:|
+| long-link, ideal | single shift | 45 | 1.000 → 1.000 | 0.722 → 0.393 | 0.451 → 0.153 m | 165 |
+| long-link, ideal | pair shift | 393 | 0.941 → 0.878 | 0.474 → 0.344 | 0.732 → 0.733 m | 147 |
+| long-link, xm430_pid | single shift | 30 | 1.000 → 0.533 | 0.627 → 0.535 | 0.450 → 0.156 m | 162 |
+| long-link, xm430_pid | pair shift | 361 | 0.861 → 0.643 | 0.376 → 0.146 | 0.618 → 0.476 m | 231 |
+| 6-link, ideal and xm430_pid | none probed (count rule) | 2097, 2089 | unchanged: 0.980, 0.944 | | | 0 |
+
+Probe frames per sweep frame: 0.96 (long-link ideal), 0.86 (long-link PID), 0.00 and 0.005 (6-link).
+
+### Step 3: gate for moving sub-tasks into `src`
+
+Gate: a sub-task moves into `src` (behind an opt-in) when, on both the ideal and the PID long-link plants, it narrows its events while keeping both contacts covered in at least 0.9 of them. Result:
+- Single shift: passes on the ideal plant, fails on the PID plant (0.533), where shifts touch other links that the PID's torques do not separate.
+- Pair shift: fails on both (0.878, 0.643), and nearly doubles the sweep's frames.
+- Link isolation itself (M1 on the current reading) is reliable on both arms. It has no consumer in `src`: the mapper does not read contact links.
+
+Nothing was moved into `src`. What would change this: a consumer for contact links in the mapper; separating the PID plant's new contacts during a shift (a base force reading, or a smaller shift); a pair sub-task that keeps both contacts.
