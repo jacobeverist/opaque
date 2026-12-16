@@ -542,3 +542,26 @@ Recordings: `methods-xm430pid-01` (Stage 1 cases), `geometry-xm430pid-01`, and f
 - M1 names a link beyond the contacting one in 183 of 987 held-out events with the replica, against 9 with the P servo (too proximal: 70 against 79). This is consistent with the integral holding the joints beyond the contact off zero (dry friction of 0.05 N m and encoder steps keep a small error that the integral turns into torque above M1's 0.05 N m threshold); not checked further.
 - The long-link arm's M2 coverage is low on every plant (0.78 ideal, 0.48 xm430 P servo, 0.70 PID); its resolution stays near 0.64 because about 40% of its events touch with both links. Why the xm430 P servo covers less than the PID on this arm is not diagnosed. M2p resolves every event on all three and covers 0.67–0.87.
 - What the simulation still leaves out: the current loop's dynamics, the motor's nonlinear torque-current curve, and the bus timing. `ki` and `kp` are guesses until a system identification.
+
+## Active probing
+
+Plan gate: on the long-link arm, raise the share of events with a resolved contact (0.46–0.53 for M2o in the tubes) to at least 0.8, with coverage of at least 0.9 and at most 10% more sweep frames.
+
+Script: `tools/analysis/contact_methods/probe.py`. It sweeps the geometry cases (`cases_geometry.json`, 27 cases with walls) like `record.py`. After each target end that D1 declares a contact (threshold by the calibration rule on an existing recording of the same robot and plant) and no single contact explains, the arm is commanded to four offsets from its measured angles (±0.1 rad on the swept arm's first joint, ±0.1 rad on its last), each held until the joints stop (at most 90 frames), then the sweep continues. The torque is the effort reading, so the script runs on any plant. Sources:
+
+- Lee & Park, "An active sensing strategy for contact location without tactile sensors using robot geometry and kinematics", Autonomous Robots 36, 2014 (R10): a contact with a fixed obstacle persists as the arm moves a little, and the robot's own geometry removes hypotheses. Here, every link surface sample keeps its identity across the configurations, and a sample whose position at the end a link occupied during the sweep or a probe is dropped (M4's rule, with the footprints placed by odometry; without the odometry the base's small motion against the wall made the rule drop true contacts).
+- Pang, Umenberger & Tedrake, ICRA 2021 (R7): an active test separates hypotheses, assuming no new contact during it. Here, when a probe releases all contacts but one, that configuration's single-contact answer restricts the end's two-contact search (M2p) to pairs with one of its samples. Probes that touch a link not touching at the end are counted (truth, evaluation only).
+
+Results (`runs/probe-*`; "base": the end alone, with the sweep's footprints; "probe": with the probes; covered: a candidate within 2 cm of a contact point; all: every contacting link covered; false: share of candidates more than 5 cm from every contact point; extent: largest distance between candidates, 90th percentile):
+
+| Robot, servo | Events | Probed | Single resolved, base → probe | Covered (all), base → probe | False, probed events, base → probe | Extent, probed events, base → probe | New contact | Probe frames / sweep frames |
+|---|---:|---:|---|---|---|---|---:|---:|
+| long-link, ideal | 1177 | 527 | 0.552 → 0.552 | 0.940 (0.918) → 0.940 (0.918) | 0.641 → 0.587 | 0.82 → 0.82 m | 0.000 | 0.370 |
+| long-link, xm430_pid | 1119 | 485 | 0.567 → 0.567 | 0.912 (0.878) → 0.905 (0.848) | 0.535 → 0.545 | 0.82 → 0.81 m | 0.003 | 0.261 |
+| 6-link, ideal | 2098 | 80 | 0.962 → 0.962 | 0.984 (0.978) → 0.983 (0.977) | 0.167 → 0.153 | 0.21 → 0.26 m | 0.006 | 0.019 |
+
+Gate: not passed. Probing does not raise the long-link arm's single-contact resolution, the two-contact sets stay about 0.8 m wide, and the probes cost 26–37% of the sweep's frames.
+
+- Why, on the long-link arm: with two joints per arm a static measurement gives two torques. A pair of contacts has two unknown forces, so every pair of samples fits each configuration exactly, and the forces change between configurations, so combining configurations adds no constraint. A probe gives a single-contact answer in 524 of the 527 probed events on the ideal plant, but a contact isolated on the first link loads only the first joint: one torque cannot place it along the 0.45 m link, so the whole link remains (traced on narrow_tube_0). Localizing along the first link needs a third torque or geometry, not more motion of the same two joints.
+- On the 6-link arm almost every event already has a single-contact answer (0.962); the 80 probed events gain nothing, and 4.5% of the probes on two-contact events touch a new link, the case Pang et al. assume away.
+- The footprint rule alone (the "base" column, with odometry placement) lowers false candidates on the long-link arm's two-contact events from 0.707 to 0.601 on narrow_tube_0, without probes.

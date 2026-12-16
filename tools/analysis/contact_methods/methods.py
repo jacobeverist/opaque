@@ -257,6 +257,15 @@ def fit_pair(tau: np.ndarray, joints, length: float, width: float, keep: float, 
     ``min_force``, a residual within ``keep`` of the best pair's and under ``floor`` are kept.
 
     Returns (points (m, 2), links (m,)) of the kept pairs' samples; empty means unresolved."""
+    P, L, res, valid = pair_residuals(tau, joints, length, width, min_force, min_gap)
+    return pair_candidates(P, L, res, valid, keep, floor)
+
+
+def pair_residuals(tau, joints, length, width, min_force, min_gap=0.03):
+    """``fit_pair``'s search: (points, links, residual (m, m), valid (m, m)) over every pair of
+    surface samples; valid pairs are at least ``min_gap`` apart with both forces at least
+    ``min_force``. Samples keep their order for a given arm, so residuals of several
+    configurations can be combined per pair (``probe.py``)."""
     pts, lks, cols = [], [], []
     for k, p, n in surface(joints, length, width):
         pts.append(p)
@@ -275,6 +284,12 @@ def fit_pair(tau: np.ndarray, joints, length: float, width: float, keep: float, 
     res = np.sqrt(np.maximum(res2, 0.0))
     far = np.linalg.norm(P[:, None] - P[None], axis=2) >= min_gap
     valid = ok & far & (li >= min_force) & (lj >= min_force) & np.triu(np.ones_like(ok), 1)
+    return P, L, res, valid
+
+
+def pair_candidates(P, L, res, valid, keep: float, floor: float):
+    """Samples of the valid pairs whose residual is within ``keep`` of the best and under
+    ``floor``; empty means unresolved."""
     if not valid.any():
         return np.zeros((0, 2)), np.zeros(0, int)
     best = res[valid].min()
