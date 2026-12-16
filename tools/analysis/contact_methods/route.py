@@ -223,9 +223,9 @@ def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dic
         for r in RULES:
             wall_map[r].append(in_map[labels[r]])
             all_lab[r].append(np.asarray(labels[r], bool))
-            for t, lab in zip(truth, labels[r]):
+            for t, lab, (x, y) in zip(truth, labels[r], world):
                 vrows.append(dict(split=split, map=map_name, seed=seed, node=node.nodeID,
-                                  rule=r, truth=int(t), wall=bool(lab)))
+                                  rule=r, truth=int(t), wall=bool(lab), x=x, y=y))
     wall_map = {r: np.vstack(w) for r, w in wall_map.items()}
     all_v = np.vstack(all_v)
     all_lab = {r: np.concatenate(v) for r, v in all_lab.items()}
@@ -298,13 +298,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--split", choices=["dev", "test", "geometry"])
     ap.add_argument("--robot", choices=["arm", "longarm"], default="arm")
+    ap.add_argument("--routes", type=int, nargs="+", help="only these indices of ROUTES")
     args = ap.parse_args()
     global ROBOT
     ROBOT = args.robot
     args.out = args.out.resolve()
     vrows, erows, runs = [], [], []
     for i, (split, map_name, start, seed) in enumerate(ROUTES):
-        if args.split and split != args.split:
+        if args.split and split != args.split or args.routes and i not in args.routes:
             continue
         try:
             nav = run_route(map_name, start, seed, args.out / f"route{i:02d}",

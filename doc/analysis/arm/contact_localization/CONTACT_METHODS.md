@@ -706,6 +706,16 @@ Hull vertices, F1 (wall precision of M1 and M1+ in parentheses):
 - Path ends do not separate the rules. The M1 rules call the same ends closed as M2, give or take one end per split, and on held-out curve_junction they call 6 of the 12 open ends closed on both arms.
 - For this consumer the link is enough. Narrowing the contact point within the link (the sub-tasks) cannot raise wall precision, which is already 1.000.
 
+Figure `figures/routes/m1_wall_labels.png` (`tools/analysis/contact_methods/route_figure.py`, runs `runs/route-m1-fig-{arm,longarm}`: routes 2 and 4 of `route.py`, short_junction dev and curve_junction held-out, seed 0). It shows the hull vertices of every node in the world, through the true node poses: M2's wall labels (left) against M1+'s (right), for both arms.
+- Green: labelled wall and within 5 cm of a wall.
+- Orange: a wall vertex left unlabelled.
+- Red: labelled wall but more than 15 cm from every wall.
+
+What the figure shows:
+- On the long-link arm, M2 labels a few scattered vertices along the tube walls (recall 0.17–0.18). M1+ labels most of each wall the arm touched (0.53–0.69).
+- On the 6-link arm, M1+ fills in the gaps between M2's points (recall 0.51–0.55 to 0.70–0.73).
+- The red vertices are all in the short_junction side branch, where the arm reached into the branch. There the contacted link's surface outside the swept space includes vertices inside the branch, away from its walls (16 on the long-link arm, 6 on the 6-link arm). These are the dev split's precision losses (0.938 and 0.988). The held-out curve_junction route has none.
+
 ### Sequential arrival
 
 `tools/analysis/contact_methods/sequential.py` takes the two-contact events of a recording: an end where the single fit has no answer and the two-contact fit has one, on the effort track. The method follows Manuelli & Tedrake 2016 (R5) and Han & Kim 2023 and 2025 (R6, R13): find the first loaded frame of the target, place the first contact by the single fit there, and keep only the end pairs with one sample on that contact's link and on its wall line or at its point. No extra motion is needed.
