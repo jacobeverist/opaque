@@ -264,3 +264,22 @@ def test_pid_replica_matches_the_simulated_servo_at_a_wall():
     assert np.abs(act[-60:] - np.array(force)[-60:]).max() < 0.05
     naive = M.servo_act(np.array(cmd), q, M.velocity(q, p.control_dt), servo | {"ki": 0.0})
     assert np.abs(naive[-60:] - np.array(force)[-60:]).max() > 0.5  # P only misses the windup
+
+
+def test_path_end_free_extent():
+    """route.end_extent: closed at a dead end, open down a tube, open before a bend (where a
+    0.4 m ray from the end meets the outer wall)."""
+    import route
+    from darkmapper import config
+    from darkmapper.robots.ideal.sensor import free_region
+
+    dead = free_region(config.load_walls(str(route.map_path("short_dead_end.txt"))))
+    nodes = np.array([[1.0, 0.0], [1.3, 0.0], [1.6, 0.0], [1.9, 0.0], [2.2, 0.0]])
+    assert route.end_extent(dead, np.array([2.5, 0.0]), np.array([1.0, 0.0]), nodes) < route.END_CLOSED
+    assert route.end_extent(dead, np.array([0.7, 0.0]), np.array([-1.0, 0.0]), nodes) >= route.END_OPEN
+    bend = free_region(config.load_walls(str(route.map_path("l_bend.txt"))))
+    nodes = np.array([[-0.5, 0.0], [-0.2, 0.0], [0.1, 0.0], [0.4, 0.0]])
+    end = np.array([0.85, 0.0])
+    assert route.end_extent(bend, end, np.array([1.0, 0.0]), nodes) >= route.END_OPEN
+    from shapely.geometry import LineString
+    assert LineString([end, end + [0.4, 0.0]]).intersects(bend.boundary)  # the ray says closed

@@ -565,3 +565,26 @@ Gate: not passed. Probing does not raise the long-link arm's single-contact reso
 - Why, on the long-link arm: with two joints per arm a static measurement gives two torques. A pair of contacts has two unknown forces, so every pair of samples fits each configuration exactly, and the forces change between configurations, so combining configurations adds no constraint. A probe gives a single-contact answer in 524 of the 527 probed events on the ideal plant, but a contact isolated on the first link loads only the first joint: one torque cannot place it along the 0.45 m link, so the whole link remains (traced on narrow_tube_0). Localizing along the first link needs a third torque or geometry, not more motion of the same two joints.
 - On the 6-link arm almost every event already has a single-contact answer (0.962); the 80 probed events gain nothing, and 4.5% of the probes on two-contact events touch a new link, the case Pang et al. assume away.
 - The footprint rule alone (the "base" column, with odometry placement) lowers false candidates on the long-link arm's two-contact events from 0.707 to 0.601 on narrow_tube_0, without probes.
+
+## Path-end truth from free space, and contact evidence at path ends
+
+Stage 4's end truth, a 0.4 m ray from the end, calls an end before a bend closed when the ray meets the outer wall. `route.py` now labels an end by its free extent: the longest 16-connected grid path through free space (0.025 m cells, the ideal sensor's `darkmapper.robots.ideal.sensor.sense`) from the end, aligned to the world, to a point ahead of it (away from the nearest node) that lies more than 0.3 m from every node, up to 1.0 m. Closed under 0.3 m, open from 0.8 m, between not scored. An end outside the free space is moved to the nearest free point. A unit test covers a dead end (closed), a tube (open) and an end before the l_bend corner (open; the ray calls it closed). Eight routes were added (4 dev on the short maps, 4 held-out on curve_junction, other starts and seeds). The ends that the ray and the free extent label differently: 1 of 17 scored on dev, 1 of 12 held-out, 2 of 12 on the geometry routes.
+
+Routes `runs/route-{dev,test,geometry}-04` (node errors at most 0.022 m; the room route of the geometry split failed, see below). Hull vertices, B_reach|M2 against B_reach: dev F1 0.820 against 0.755 (9,220 vertices), held-out 0.834 against 0.771 (6,725), geometry 0.807 against 0.749 (15,442).
+
+Path ends ("any": a rule calls an end closed when one of its wall vertices lies within 0.4 m ahead and 0.15 m to the side, as in Stage 4; "all": when every hull vertex of every node in that window is a wall):
+
+| Split | Scored ends | Truly closed | B_reach: called / false closed | M2: called / false closed | B_reach\|M2: called / false closed | Any rule, "all": called |
+|---|---:|---:|---|---|---|---:|
+| dev | 17 | 7 | 4 / 0 | 8 / 2 | 8 / 2 | 0 |
+| held-out | 12 | 0 | 1 / 1 | 5 / 5 | 5 / 5 | 0 |
+| geometry | 12 | 3 | 2 / 0 | 4 / 2 | 4 / 2 | 0 |
+
+- The contact rules call ends closed that are open: 5 of the 12 open held-out ends on curve_junction have a contact wall vertex in the window ahead of them (which wall it belongs to was not examined). Requiring every vertex in the window to be a wall calls no end closed: every scored end's window holds at least one frontier vertex.
+- B_reach alone has the fewest false closed ends (1 of 41 scored) and finds 6 of the 10 truly closed ends.
+
+Contacts in the mapper (plan stage D) were tried as an opt-in, `[arm] contact_blocked`: after the mapper made the node of the sweep facing the travel direction, the sweep was blocked when every hull vertex in a 0.3 m wide corridor ahead of the arm's mount, out to its reach, was a wall under B_reach|M2. On short_dead_end (12 poses) it marked the sweeps at the dead end blocked from the second stop, but the run made the same drives as without it: a drive carries both arms straight ahead, so it stalls at the dead end at the same stop where the sweep's evidence first calls it closed. Saving drives would need ends judged closed before driving toward them, and the end tables above show that the contact rules then close open ends. The opt-in was not kept.
+
+Gate (plan): no open end marked closed on held-out routes, and fewer frames per run. Not passed.
+
+The room route of the geometry split failed in path generation with `TypeError: 'NoneType' object is not subscriptable` in `skeletons._shoot_junction_candidates`, the empty-skeleton case of a round space recorded in "Node misplacement on the room and y_junction routes". The route-geometry-02 run before the base frame for nodes completed this route; the base frame and the 0.02 odometry guard change the poses and hulls the room's paths are built from, and this run reaches the case.
