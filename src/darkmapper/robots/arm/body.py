@@ -94,6 +94,17 @@ class ArmBody:
         pts.append((tb[1], tb[2], tb[0]))
         return [Pose(origin).local_offset_to_global(list(q)) for q in pts]
 
+    def axis_posture(self, origin: list[float]) -> list[list[float]]:
+        """The base axis as a posture: the chain of ``posture`` with both arms straight, front
+        tip first, in the node frame with the root at ``origin``. A node's stable posture
+        (``Observation.corrected_posture``): it orients the node's medial axes front to back and
+        stands in for a hull that gives no skeleton, which with the arms' measured chain would
+        depend on how the arms are bent when the sweep starts."""
+        p = self.arm.params
+        r, n, L = p.base_radius, p.num_links, self.seg_length
+        xs = [-(r + k * L) for k in range(n, -1, -1)] + [r + k * L for k in range(n + 1)]
+        return [Pose(origin).local_offset_to_global([x, 0.0, 0.0]) for x in xs]
+
     def _links(self, front: bool) -> list[tuple[float, float, float]]:
         """(x, y, heading) of each link's joint of the front or back arm in the root frame at
         the origin (base forward is -x)."""
