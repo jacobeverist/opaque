@@ -26,8 +26,8 @@ BACKWARD_CHANCE = 0.1
 STEP_FORWARD = (0.7, 0.6)
 STEP_BACKWARD = (-0.5, 0.6)
 
-ODOM_LOCALIZE_LIMIT = 0.05  # m; largest map fit correction of an odometry pose
-ODOM_HEADING_LIMIT = 0.05  # rad; largest map fit turn of an odometry pose
+ODOM_LOCALIZE_LIMIT = 0.02  # m; largest map fit correction of an odometry pose
+ODOM_HEADING_LIMIT = 0.02  # rad; largest map fit turn of an odometry pose
 
 
 def odom_guard(fit: list, odom: list) -> list:

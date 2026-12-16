@@ -21,8 +21,8 @@ whose type depends on the OpenGL backend).
    and its weight sat inside the `else:` of the step guess, so a stop with an odometry pose (the
    arm, `--robot ideal`) left every particle at weight 0: the `particles_all_zero` event at every
    stop after the first, and the map pose was particle 0's. The fit now runs for odometry poses
-   too, kept only when it moves the pose less than `ODOM_LOCALIZE_LIMIT` (0.05 m) and turns it
-   less than `ODOM_HEADING_LIMIT` (0.05 rad) (`odom_guard`; localization in `pose_particles`
+   too, kept only when it moves the pose less than `ODOM_LOCALIZE_LIMIT` (0.05 m, now 0.02) and turns it
+   less than `ODOM_HEADING_LIMIT` (0.05 rad, now 0.02) (`odom_guard`; localization in `pose_particles`
    uses the same guard). Pose error of 10-pose arm runs against ground truth (mean / max, m, 3
    seeds):
 
@@ -44,7 +44,7 @@ whose type depends on the OpenGL backend).
    | short_dead_end | 0.015 / 0.046 | 0.255 / 0.650 | 0.022 / 0.050 | 0.013 / 0.040 | 0.006 / 0.015 | 0.006 / 0.015 |
    | curve_junction (30 poses) | 0.012 / 0.035 | 0.581 / 1.710 | 0.143 / 0.832 | 0.062 / 0.243 | 0.008 / 0.023 | 0.015 / 0.039 |
 
-   The guard is still needed with the base frame. At 0.05 one curve_junction seed (2) has a 0.24 m error: at the second stop the localization moves the pose 0.042 m sideways, inside the limit, and the later stops keep the offset. Under GPAC frames the fit wobbled with the posture, which a 0.05 limit absorbed; with the base frame the odometry is more accurate than the fit across the tube, and a 0.02 limit gives the smallest errors on all three maps. 60-pose runs (seed 0, max error, m): arm short_junction 1.21 at 0.05 and 0.05 at 0.02, curve_junction 0.28 and 0.05; ideal curve_junction 0.29 and 0.03; longarm curve_junction 0.29 and 0.08. The limits in the code are unchanged.
+   The guard is still needed with the base frame. At 0.05 one curve_junction seed (2) has a 0.24 m error: at the second stop the localization moves the pose 0.042 m sideways, inside the limit, and the later stops keep the offset. Under GPAC frames the fit wobbled with the posture, which a 0.05 limit absorbed; with the base frame the odometry is more accurate than the fit across the tube, and a 0.02 limit gives the smallest errors on all three maps. 60-pose runs (seed 0, max error, m): arm short_junction 1.21 at 0.05 and 0.05 at 0.02, curve_junction 0.28 and 0.05; ideal curve_junction 0.29 and 0.03; longarm curve_junction 0.29 and 0.08. Both limits are now 0.02.
 2. **Merging a path emptied its sibling** (`paths.mergePath`): the soak's `TypeError: list
    indices must be integers or slices, not str` at node 48 (short_junction, seed 1). Two
    branches added at one stop share their nodes; merging one moves the nodes out of every path
