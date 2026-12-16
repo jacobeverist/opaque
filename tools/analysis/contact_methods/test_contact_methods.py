@@ -283,3 +283,14 @@ def test_path_end_free_extent():
     assert route.end_extent(bend, end, np.array([1.0, 0.0]), nodes) >= route.END_OPEN
     from shapely.geometry import LineString
     assert LineString([end, end + [0.4, 0.0]]).intersects(bend.boundary)  # the ray says closed
+
+
+def test_toy_probe_cases():
+    import toy_probe
+
+    rows = {c.name: toy_probe.run_case(c) for c in toy_probe.cases()}
+    assert all(r["static_covered"] and r["probed_covered"] for r in rows.values())
+    assert rows["T1"]["probed_extent"] > 0.4  # link 0: no probe of the two joints places it
+    assert rows["T2"]["static_extent"] < 0.05  # bent arm, link 1: static determines it
+    assert rows["T3"]["probed_extent"] < rows["T3"]["static_extent"] / 2  # straight arm: bend it
+    assert rows["T4"]["probed_extent"] < 0.03  # base moved sideways and re-touched

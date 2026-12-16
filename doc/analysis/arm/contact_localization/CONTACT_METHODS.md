@@ -588,3 +588,23 @@ Contacts in the mapper (plan stage D) were tried as an opt-in, `[arm] contact_bl
 Gate (plan): no open end marked closed on held-out routes, and fewer frames per run. Not passed.
 
 The room route of the geometry split failed in path generation with `TypeError: 'NoneType' object is not subscriptable` in `skeletons._shoot_junction_candidates`, the empty-skeleton case of a round space recorded in "Node misplacement on the room and y_junction routes". The route-geometry-02 run before the base frame for nodes completed this route; the base frame and the 0.02 odometry guard change the poses and hulls the room's paths are built from, and this run reaches the case.
+
+## Toy problem: when probing can place a contact
+
+`tools/analysis/contact_methods/toy_probe.py` (test `test_toy_probe_cases`) is the smallest setting where the question can be answered exactly: a planar arm of two 0.45 m links on a base, one round post (radius 0.02 m), frictionless quasi-static contact, joint servos as springs (20 N m/rad) with torque noise 0.005 N m. The measured torque is `K (q_cmd - q)`. A hypothesis is a post centre fixed in the world, sampled every 5 mm on both sides of each link at the contact configuration; it is kept when, at every configuration, no link penetrates it and, where a contact is measured, it touches a link and a non-negative force along the contact normal explains the torque within 3 sigma per joint (Lee & Park 2014; Haddadin et al. 2017, Sec. VI).
+
+| Case | Setting | Probes | Static: kept, extent | Probed: kept, extent |
+|---|---|---|---|---|
+| T1 | contact on link 0 | joint 1 ±0.3 rad, joint 0 +0.1 rad | 90, 0.445 m | 89, 0.440 m |
+| T2 | contact on link 1, arm bent (q1 about 0.96 rad) | joint 0 +0.1 rad | 8, 0.035 m | 4, 0.015 m |
+| T3 | contact on link 1, arm straight (q1 about -0.015 rad) | joint 1 +0.3 rad, contact kept | 12, 0.055 m | 4, 0.015 m |
+| T4 | T1's contact | base moved 0.08 m sideways, link 0 re-touches the post | 90, 0.445 m | 5, 0.020 m |
+
+Every kept set contains the post. What the cases show:
+
+- T1: a contact on the first link loads one joint, so each configuration gives one torque for two unknowns (place along the link, force). Moving either joint while the contact holds adds a new force with each configuration, and moving link 1 does not touch the contact. No joint probe places it. This is the long-link arm's case in the "Active probing" section.
+- T2: two loaded joints determine a single contact from one configuration; probing only narrows it within the noise.
+- T3: with the arm straight, the two torques are proportional for every place on link 1 (the moment arms differ by the link-0 offset, which is zero across the line of a straight arm), so one configuration places the contact only as well as the noise allows. A probe that bends joint 1 while the contact holds makes the system well conditioned. Sweep targets end with the arm straightened joint by joint, so the long-link arm's link-1 contacts are often near this singularity; that matches the 2–5 candidates spread up to 0.25 m in the probing study.
+- T4: moving the base gives a second line through the post: the link touches the post at the same world point from both base poses (Lee & Park 2014). This needs base motion sideways to the link (motion along the link line gives the same line) and the base displacement, which the arm has from odometry (noise 0.02 per metre, about 1.6 mm over 0.08 m; not modelled in the toy).
+
+For the arms in the simulator: link-0 contacts of the long-link arm need T4 (or a third joint, or a base force reading), not more joint probes; link-1 contacts at straight postures need a T3 probe that bends the last joint into the contact. The probing study's probes were fixed offsets of ±0.1 rad from the measured angles, which release a straight arm's contact as often as they bend into it, and it had no base motion.
