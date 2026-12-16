@@ -66,6 +66,10 @@ class Body(Protocol):
     seg_width: float
     map_size: float  # half width of a node's local map (m)
     odom_noise: float  # odometry noise, standard deviation per unit of displacement
+    # True for a body with a rigid base (the arm robots): a node's frame is the root (the base),
+    # whose pose is estimated. False for the snake, which has no stable base: its node frame is
+    # the GPAC frame, fitted to the posture (darkmapper.perception.posture.gpac_pose).
+    stable_base: bool
 
     def est_root_pose(self) -> Pose:
         """Estimated global pose of the root, the origin of the node frame: the snake's joint 19

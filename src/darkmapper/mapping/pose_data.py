@@ -140,11 +140,15 @@ class PoseData:
 
         self.nodes: dict[int, NodeData] = {}
         # stops placed by odometry: per forward node, its odometry displacement from the previous
-        # forward node in that node's GPAC frame (None for the first). Only some nodes have an
+        # forward node in that node's frame (None for the first). Only some nodes have an
         # entry and a node in it marks the stop as placed by odometry, so it is not a NodeData
         # field; empty for the snake
         self.odomDeltas = {}
         self.odomNoise = 0.0
+        # the body has a rigid base (Body.stable_base): a node's frame is the base and a stop's
+        # nodes share its pose, which placing a path again does not move
+        # (pose_particles.updateMaxParticle)
+        self.stableBase = False
 
     def snapshot(self) -> "PoseData":
         """A copy for a map hypothesis: new dicts and stop list over the same frozen per-node
