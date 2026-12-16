@@ -73,6 +73,10 @@ class ArmParams:
     base_max_accel: float = 0.0  # base command acceleration limit per axis (m/s^2, rad/s^2); 0 none
     base_max_speed: float = 0.0  # base translational speed limit (m/s); 0 none
     odom_scale_error: float = 0.0  # fixed relative error of odometry distances
+    controller: str = "position"  # "position" (MuJoCo P servo) or "pid" (``MuJoCoArm._pid``)
+    ki: float = 0.0  # integral gain of the "pid" controller (N m / (rad s))
+    torque_constant: float = 0.0  # N m / A; with it the effort reading is a quantized current
+    current_quantum: float = 0.0  # A per count of the current reading; 0 unquantized
 
     @property
     def substeps(self) -> int:
@@ -144,11 +148,21 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
         f'<velocity name="wz" joint="base_yaw" kv="{p.yaw_kv}" forcelimited="true" '
         f'forcerange="{-p.base_torque} {p.base_torque}"/>'
     )
-    act += "".join(
-        f'<position name="{names[i]}" joint="{names[i]}" kp="{p.kp}"{kv} forcelimited="true" '
-        f'forcerange="{-p.max_torque} {p.max_torque}"/>'
-        for i in range(p.num_joints)
-    )
+    if p.controller not in ("position", "pid"):
+        raise ValueError(f"controller {p.controller!r}: 'position' or 'pid'")
+    if p.controller == "pid":
+        # torque motors driven by MuJoCoArm._pid
+        act += "".join(
+            f'<motor name="{names[i]}" joint="{names[i]}" ctrllimited="true" '
+            f'ctrlrange="{-p.max_torque} {p.max_torque}"/>'
+            for i in range(p.num_joints)
+        )
+    else:
+        act += "".join(
+            f'<position name="{names[i]}" joint="{names[i]}" kp="{p.kp}"{kv} forcelimited="true" '
+            f'forcerange="{-p.max_torque} {p.max_torque}"/>'
+            for i in range(p.num_joints)
+        )
     return f"""<mujoco model="arm">
   <option timestep="{p.timestep}" gravity="0 0 0" integrator="implicitfast"/>
   <visual>
@@ -196,6 +210,10 @@ class MuJoCoArm:
         self._base_v = np.array([self.model.jnt_dofadr[j] for j in jid])
         aid = [self.model.joint(name).id for name in self.params.joint_names()]
         self._arm_q = np.array([self.model.jnt_qposadr[j] for j in aid])
+        self._arm_v = np.array([self.model.jnt_dofadr[j] for j in aid])
+        self._pid_mode = self.params.controller == "pid"
+        self._cmd = np.zeros(self.params.num_joints)  # targets at the actuators ("pid")
+        self._integral = np.zeros(self.params.num_joints)  # integral of the angle error ("pid")
         self._links = np.array(
             [self.model.body(f"link{i}").id for i in range(self.params.num_joints)]
         )
@@ -233,11 +251,14 @@ class MuJoCoArm:
         targets, base_cmd, reset_hold = (
             self._pending.popleft()
             if len(self._pending) > self.params.latency
-            else (self.data.ctrl[3 : 3 + n].copy(), np.zeros(3), False)
+            else (self._at_actuators(), np.zeros(3), False)
         )
         if reset_hold:
             self._hold = None
-        self.data.ctrl[3 : 3 + n] = targets
+        if self._pid_mode:
+            self._cmd[:] = targets
+        else:
+            self.data.ctrl[3 : 3 + n] = targets
         vx, vy, wz = self._limit_base(base_cmd)
         holding = vx == 0.0 and vy == 0.0 and wz == 0.0
         for _ in range(self._substeps):
@@ -255,12 +276,32 @@ class MuJoCoArm:
             else:
                 c, s = math.cos(yaw), math.sin(yaw)
                 self.data.ctrl[:3] = (c * vx - s * vy, s * vx + c * vy, wz)
+            if self._pid_mode:
+                self.data.ctrl[3 : 3 + n] = self._pid()
             mujoco.mj_step(self.model, self.data)
         mujoco.mj_kinematics(self.model, self.data)
         self._integrate_odometry(
             x0, y0, yaw0, float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
         )
         self.time += self.dt
+
+    def _at_actuators(self) -> np.ndarray:
+        """The arm targets the actuators hold now."""
+        n = self.params.num_joints
+        return self._cmd.copy() if self._pid_mode else self.data.ctrl[3 : 3 + n].copy()
+
+    def _pid(self) -> np.ndarray:
+        """Motor torques of the "pid" controller for one physics step: kp on the measured
+        (quantized) angle error, ki on its integral, kv on the joint speed, limited to max_torque.
+        The integral is clamped so ki times it stays within max_torque (anti-windup)."""
+        p = self.params
+        err = self._cmd - self.arm_angles()
+        if p.ki:
+            self._integral += err * p.timestep
+            lim = p.max_torque / p.ki
+            np.clip(self._integral, -lim, lim, out=self._integral)
+        tau = p.kp * err + p.ki * self._integral - p.kv * self.data.qvel[self._arm_v]
+        return np.clip(tau, -p.max_torque, p.max_torque)
 
     def _limit_base(self, cmd: np.ndarray) -> tuple[float, float, float]:
         """The base command after the acceleration and speed limits."""
@@ -332,6 +373,10 @@ class MuJoCoArm:
         effort = self.data.actuator_force[3 : 3 + n].copy()
         if self.params.effort_noise:
             effort += self._sensor_rng.normal(0.0, self.params.effort_noise, n)
+        kt, quantum = self.params.torque_constant, self.params.current_quantum
+        if kt and quantum:
+            # the reading is a motor current in counts, returned as torque
+            effort = np.round(effort / kt / quantum) * quantum * kt
         return effort
 
     def arm_errors(self) -> np.ndarray:

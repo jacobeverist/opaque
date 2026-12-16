@@ -513,3 +513,78 @@ Every figure of this study, with its legend and an explanation, is in `FIGURES.m
 
 - `figures/geometry/overview_geometry-ideal-01_m2p.png` and `overview_geometry-friction-01_m2p.png`: the nine scenarios. With friction the purple sets fill the narrow_tube, sawtooth and funnel, where M2o had no answer; most lie along the links between the two contacts, which is the 30–41% of points farther than 5 cm from any contact.
 - `figures/geometry/overview_geometry-longarm-01.png` (M2o) and `overview_geometry-longarm-01_m2p.png` (M2p); per scenario with the detection and M0 panels in `figures/geometry/longarm/<scenario>_m2p.png`. In the tubes the long-link arm wedges across the tube with both links touching. The added sets cover both links end to end, so a pair fit with two torques per arm places the contacts only to the links (median extent 0.03 m overall, 90th percentile 0.79 m). In the same figures the M0 quad at the tip covers every contact in narrow_tube.
+
+## PID servo and current reading (servo realism)
+
+Every method above reads the torque from the servo law of a P-only position servo, `clip(kp·(cmd − q), ±τmax)`. The XM430's position mode is a PID on the encoder angle whose output sets the motor current, and its effort reading is that current in counts (ROBOTIS XM430-W350 e-Manual: Position P/I/D Gain at addresses 84/82/80, Present Current at 126, 2.69 mA per count).
+
+Source change: actuator preset `xm430_pid` (`config.ACTUATOR_PRESETS`): the xm430 values with `controller = "pid"` (torque motors driven by a PID in `MuJoCoArm._pid` at every physics step, on the quantized angle, integral clamped so `ki` times it stays within the 4.1 N m limit), `ki` 40 N m/(rad s) (a guess, like `kp`), and an effort reading that is a motor current with a linear torque constant of 4.1 / 2.3 N m/A, quantized to 2.69 mA and returned in N m. The default actuators are unchanged (arm and snake fixtures identical).
+
+Analysis change: `methods.servo_act` replicates the PID from the commands and measured angles, with the integral summed at the 60 Hz control period (the simulated servo sums it at 240 Hz) and starting at zero at each sweep; the servo-law track (M1, M2, D1, D2, M2o, M2p) uses it when the manifest gives `ki`. `evaluate.py --naive` drops the integral term, as if the servo were P only. M2e reads the current. `torque_error` counts half a current count. A unit test checks the replica against the simulated torque at a wall (within 0.05 N m; the P-only law misses it by more than 0.5 N m).
+
+Recordings: `methods-xm430pid-01` (Stage 1 cases), `geometry-xm430pid-01`, and for the long-link arm `geometry-longarm-xm430-01` (`xm430_longarm.toml`) and `geometry-longarm-xm430pid-01` (`xm430_pid.toml`). Frozen parameters; D1 and D2 thresholds by the calibration rule on each recording's own no-wall runs. Pooled over events (geometry: the 27 cases; methods: the held-out split):
+
+| Recording | Torque source | D1 recall / false | D2 recall / false | M1 exact link | M2 resolved / covered | M2e resolved / covered | M2o resolved / covered |
+|---|---|---|---|---:|---|---|---|
+| methods xm430 (P servo) | servo law | 0.936 / 0 | 0.969 / 3 | 0.912 | 0.982 / 0.977 | 0.981 / 0.975 | 0.983 / 0.974 |
+| methods xm430_pid | PID replica | 0.926 / 0 | 0.968 / 0 | 0.748 | 0.976 / 0.968 | 0.972 / 0.968 | 0.975 / 0.982 |
+| methods xm430_pid | P-only law | 0.756 / 26 | 0.787 / 26 | 0.724 | 0 | 0.970 / 0.963 | 0 |
+| geometry xm430 (P servo) | servo law | 0.919 / 11 | 0.964 / 1 | 0.935 | 0.959 / 0.989 | 0.956 / 0.990 | 0.962 / 0.986 |
+| geometry xm430_pid | PID replica | 0.904 / 0 | 0.956 / 0 | 0.759 | 0.952 / 0.955 | 0.958 / 0.953 | 0.952 / 0.958 |
+| geometry xm430_pid | P-only law | 0.743 / 125 | 0.775 / 125 | 0.722 | 0 | 0.940 / 0.947 | 0 |
+| longarm ideal | servo law | 0.989 / 16 | 0.992 / 53 | 1.000 | 0.633 / 0.782 | 0.634 / 0.781 | 0.623 / 0.798 |
+| longarm xm430 (P servo) | servo law | 0.952 / 15 | 0.985 / 17 | 0.995 | 0.648 / 0.477 | 0.646 / 0.462 | 0.648 / 0.485 |
+| longarm xm430_pid | PID replica | 0.940 / 0 | 0.982 / 0 | 0.949 | 0.646 / 0.701 | 0.642 / 0.761 | 0.651 / 0.726 |
+| longarm xm430_pid | P-only law | 0.934 / 30 | 0.977 / 37 | 0.957 | 0.244 / 0.125 | 0.614 / 0.777 | 0.239 / 0.127 |
+
+- With an integral term the P-only law does not give the torque: at a wall the integral winds up to the torque limit while `kp` times the angle error stays below it, so M2 and M2o resolve no event on the 6-link arm and D1 and D2 lose about 0.18 of recall with 26–125 false alarms. Code that reads torque from the angle error needs the servo's gains, including `ki`.
+- With the gains known, the replica keeps M2, M2o and D2 within about 0.03 of the P-servo results on the 6-link arm. The current reading (M2e) does as well without the gains.
+- M1 names a link beyond the contacting one in 183 of 987 held-out events with the replica, against 9 with the P servo (too proximal: 70 against 79). This is consistent with the integral holding the joints beyond the contact off zero (dry friction of 0.05 N m and encoder steps keep a small error that the integral turns into torque above M1's 0.05 N m threshold); not checked further.
+- The long-link arm's M2 coverage is low on every plant (0.78 ideal, 0.48 xm430 P servo, 0.70 PID); its resolution stays near 0.64 because about 40% of its events touch with both links. Why the xm430 P servo covers less than the PID on this arm is not diagnosed. M2p resolves every event on all three and covers 0.67–0.87.
+- What the simulation still leaves out: the current loop's dynamics, the motor's nonlinear torque-current curve, and the bus timing. `ki` and `kp` are guesses until a system identification.
+
+## Active probing
+
+Plan gate: on the long-link arm, raise the share of events with a resolved contact (0.46–0.53 for M2o in the tubes) to at least 0.8, with coverage of at least 0.9 and at most 10% more sweep frames.
+
+Script: `tools/analysis/contact_methods/probe.py`. It sweeps the geometry cases (`cases_geometry.json`, 27 cases with walls) like `record.py`. After each target end that D1 declares a contact (threshold by the calibration rule on an existing recording of the same robot and plant) and no single contact explains, the arm is commanded to four offsets from its measured angles (±0.1 rad on the swept arm's first joint, ±0.1 rad on its last), each held until the joints stop (at most 90 frames), then the sweep continues. The torque is the effort reading, so the script runs on any plant. Sources:
+
+- Lee & Park, "An active sensing strategy for contact location without tactile sensors using robot geometry and kinematics", Autonomous Robots 36, 2014 (R10): a contact with a fixed obstacle persists as the arm moves a little, and the robot's own geometry removes hypotheses. Here, every link surface sample keeps its identity across the configurations, and a sample whose position at the end a link occupied during the sweep or a probe is dropped (M4's rule, with the footprints placed by odometry; without the odometry the base's small motion against the wall made the rule drop true contacts).
+- Pang, Umenberger & Tedrake, ICRA 2021 (R7): an active test separates hypotheses, assuming no new contact during it. Here, when a probe releases all contacts but one, that configuration's single-contact answer restricts the end's two-contact search (M2p) to pairs with one of its samples. Probes that touch a link not touching at the end are counted (truth, evaluation only).
+
+Results (`runs/probe-*`; "base": the end alone, with the sweep's footprints; "probe": with the probes; covered: a candidate within 2 cm of a contact point; all: every contacting link covered; false: share of candidates more than 5 cm from every contact point; extent: largest distance between candidates, 90th percentile):
+
+| Robot, servo | Events | Probed | Single resolved, base → probe | Covered (all), base → probe | False, probed events, base → probe | Extent, probed events, base → probe | New contact | Probe frames / sweep frames |
+|---|---:|---:|---|---|---|---|---:|---:|
+| long-link, ideal | 1177 | 527 | 0.552 → 0.552 | 0.940 (0.918) → 0.940 (0.918) | 0.641 → 0.587 | 0.82 → 0.82 m | 0.000 | 0.370 |
+| long-link, xm430_pid | 1119 | 485 | 0.567 → 0.567 | 0.912 (0.878) → 0.905 (0.848) | 0.535 → 0.545 | 0.82 → 0.81 m | 0.003 | 0.261 |
+| 6-link, ideal | 2098 | 80 | 0.962 → 0.962 | 0.984 (0.978) → 0.983 (0.977) | 0.167 → 0.153 | 0.21 → 0.26 m | 0.006 | 0.019 |
+
+Gate: not passed. Probing does not raise the long-link arm's single-contact resolution, the two-contact sets stay about 0.8 m wide, and the probes cost 26–37% of the sweep's frames.
+
+- Why, on the long-link arm: with two joints per arm a static measurement gives two torques. A pair of contacts has two unknown forces, so every pair of samples fits each configuration exactly, and the forces change between configurations, so combining configurations adds no constraint. A probe gives a single-contact answer in 524 of the 527 probed events on the ideal plant, but a contact isolated on the first link loads only the first joint: one torque cannot place it along the 0.45 m link, so the whole link remains (traced on narrow_tube_0). Localizing along the first link needs a third torque or geometry, not more motion of the same two joints.
+- On the 6-link arm almost every event already has a single-contact answer (0.962); the 80 probed events gain nothing, and 4.5% of the probes on two-contact events touch a new link, the case Pang et al. assume away.
+- The footprint rule alone (the "base" column, with odometry placement) lowers false candidates on the long-link arm's two-contact events from 0.707 to 0.601 on narrow_tube_0, without probes.
+
+## Path-end truth from free space, and contact evidence at path ends
+
+Stage 4's end truth, a 0.4 m ray from the end, calls an end before a bend closed when the ray meets the outer wall. `route.py` now labels an end by its free extent: the longest 16-connected grid path through free space (0.025 m cells, the ideal sensor's `darkmapper.robots.ideal.sensor.sense`) from the end, aligned to the world, to a point ahead of it (away from the nearest node) that lies more than 0.3 m from every node, up to 1.0 m. Closed under 0.3 m, open from 0.8 m, between not scored. An end outside the free space is moved to the nearest free point. A unit test covers a dead end (closed), a tube (open) and an end before the l_bend corner (open; the ray calls it closed). Eight routes were added (4 dev on the short maps, 4 held-out on curve_junction, other starts and seeds). The ends that the ray and the free extent label differently: 1 of 17 scored on dev, 1 of 12 held-out, 2 of 12 on the geometry routes.
+
+Routes `runs/route-{dev,test,geometry}-04` (node errors at most 0.022 m; the room route of the geometry split failed, see below). Hull vertices, B_reach|M2 against B_reach: dev F1 0.820 against 0.755 (9,220 vertices), held-out 0.834 against 0.771 (6,725), geometry 0.807 against 0.749 (15,442).
+
+Path ends ("any": a rule calls an end closed when one of its wall vertices lies within 0.4 m ahead and 0.15 m to the side, as in Stage 4; "all": when every hull vertex of every node in that window is a wall):
+
+| Split | Scored ends | Truly closed | B_reach: called / false closed | M2: called / false closed | B_reach\|M2: called / false closed | Any rule, "all": called |
+|---|---:|---:|---|---|---|---:|
+| dev | 17 | 7 | 4 / 0 | 8 / 2 | 8 / 2 | 0 |
+| held-out | 12 | 0 | 1 / 1 | 5 / 5 | 5 / 5 | 0 |
+| geometry | 12 | 3 | 2 / 0 | 4 / 2 | 4 / 2 | 0 |
+
+- The contact rules call ends closed that are open: 5 of the 12 open held-out ends on curve_junction have a contact wall vertex in the window ahead of them (which wall it belongs to was not examined). Requiring every vertex in the window to be a wall calls no end closed: every scored end's window holds at least one frontier vertex.
+- B_reach alone has the fewest false closed ends (1 of 41 scored) and finds 6 of the 10 truly closed ends.
+
+Contacts in the mapper (plan stage D) were tried as an opt-in, `[arm] contact_blocked`: after the mapper made the node of the sweep facing the travel direction, the sweep was blocked when every hull vertex in a 0.3 m wide corridor ahead of the arm's mount, out to its reach, was a wall under B_reach|M2. On short_dead_end (12 poses) it marked the sweeps at the dead end blocked from the second stop, but the run made the same drives as without it: a drive carries both arms straight ahead, so it stalls at the dead end at the same stop where the sweep's evidence first calls it closed. Saving drives would need ends judged closed before driving toward them, and the end tables above show that the contact rules then close open ends. The opt-in was not kept.
+
+Gate (plan): no open end marked closed on held-out routes, and fewer frames per run. Not passed.
+
+The room route of the geometry split failed in path generation with `TypeError: 'NoneType' object is not subscriptable` in `skeletons._shoot_junction_candidates`, the empty-skeleton case of a round space recorded in "Node misplacement on the room and y_junction routes". The route-geometry-02 run before the base frame for nodes completed this route; the base frame and the 0.02 odometry guard change the poses and hulls the room's paths are built from, and this run reaches the case.

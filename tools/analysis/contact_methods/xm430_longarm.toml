@@ -1,0 +1,3 @@
+# xm430 servos on the long-link arm
+[longarm.actuator]
+preset = "xm430"

@@ -21,8 +21,12 @@ Truth (evaluation only): the vertex in the world through the node's true root po
 (``LocalNode.gndPose``), against the map's wall polylines: wall below ``TRUE_WALL``, open above
 ``TRUE_OPEN``, between not scored. Path ends (``mapState.pathTerms`` after the run) are placed in
 the world with the least-squares alignment of mapped to true node poses
-(``run_overlay.alignment``); an end is closed when a ray of ``END_RAY`` from it, pointing away
-from the nearest node, meets a wall. A rule calls an end closed when one of its wall vertices
+(``run_overlay.alignment``). Its free extent is the longest path through free space from the end
+(16-connected grid, ``darkmapper.robots.ideal.sensor.sense``) to a point ahead of it (away from
+the nearest node) and more than ``END_NODE_CLEAR`` from every node, up to ``END_REACH``: closed
+under ``END_CLOSED``, open from ``END_OPEN``, between not scored. (Until December 2026 an end
+was closed when a 0.4 m ray from it met a wall; ``ray_closed`` keeps that label.) A rule calls
+an end closed when one of its wall vertices
 lies within ``END_RAY`` ahead of the end and ``END_WIDTH / 2`` to the side.
 
     .venv/bin/python tools/analysis/contact_methods/route.py --out DIR [--split dev|test]
@@ -52,6 +56,7 @@ from run_overlay import alignment  # noqa: E402
 
 from darkmapper import cli, config  # noqa: E402
 from darkmapper.geometry.pose import Pose  # noqa: E402
+from darkmapper.robots.ideal.sensor import free_region, sense  # noqa: E402
 
 DATA = Path(config.__file__).parent / "data"
 # (split, map, base start x y yaw, seed); max poses MAX_POSES
@@ -62,6 +67,15 @@ ROUTES = [
     ("dev", "short_junction.txt", [1.4, -0.02, -0.04], 1),
     ("test", "curve_junction.txt", [1.65, 0.0, 0.0], 0),
     ("test", "curve_junction.txt", [1.65, 0.0, 0.0], 1),
+    # added December 2026 for more ends
+    ("dev", "short_dead_end.txt", [1.4, 0.0, 0.0], 2),
+    ("dev", "short_dead_end.txt", [0.6, -0.03, 0.03], 3),
+    ("dev", "short_junction.txt", [1.9, 0.0, 0.0], 2),
+    ("dev", "short_junction.txt", [1.2, 0.03, 0.03], 3),
+    ("test", "curve_junction.txt", [1.45, 0.0, 0.0], 2),
+    ("test", "curve_junction.txt", [1.85, 0.0, 0.0], 3),
+    ("test", "curve_junction.txt", [1.55, 0.02, 0.03], 4),
+    ("test", "curve_junction.txt", [1.75, -0.02, -0.03], 5),
 ]
 # the geometry maps (scenarios.py), from about 1 m before each map's feature, with the rules as
 # frozen on the dev routes; GEOMETRY_POSES poses (7 stops, about 1.8 m of driving)
@@ -76,6 +90,7 @@ REACH_MARGIN = 0.1  # m
 NEAR = 0.05  # m: a vertex this close to a wall point of a rule is a wall
 TRUE_WALL, TRUE_OPEN = 0.05, 0.15  # m from the true walls
 END_RAY, END_WIDTH = 0.4, 0.3  # m
+END_REACH, END_CLOSED, END_OPEN, END_NODE_CLEAR = 1.0, 0.3, 0.8, 0.3  # m
 RULES = ("B_free", "B_reach", "M0", "M2", "B_reach|M2")
 
 
@@ -149,6 +164,24 @@ def to_frame(pose, pts: np.ndarray) -> np.ndarray:
     return np.array([f.local_to_global([x, y]) for x, y in pts]).reshape(-1, 2)
 
 
+def end_extent(free, end, out, nodes) -> float:
+    """Free extent of a path end in the world (see the module doc). An end placed outside the
+    free space is moved to the nearest free point first."""
+    pt = Point(*end)
+    if not free.contains(pt):
+        from shapely.ops import nearest_points
+        q = np.array(nearest_points(free, pt)[0].coords[0])
+        k = nodes[np.argmin(np.linalg.norm(nodes - q, axis=1))]
+        end = q + 0.02 * (k - q) / max(np.linalg.norm(k - q), 1e-9)
+    r = sense(free, [float(end[0]), float(end[1]), 0.0], (0.0, 0.0),
+              math.atan2(out[1], out[0]), END_REACH)
+    if not len(r.dist):
+        return 0.0
+    cells = r.cells + end
+    clear = np.linalg.norm(cells[:, None] - nodes[None], axis=2).min(1) > END_NODE_CLEAR
+    return float(r.dist[clear].max()) if clear.any() else 0.0
+
+
 def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dict]:
     m = nav.mapGraph
     p = nav.arm.params
@@ -157,6 +190,7 @@ def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dic
     walls = MultiLineString([LineString(np.asarray(w, float)[:, :2])
                              for w in config.load_walls(str(map_path(map_name)))])
     vrows, wall_map = [], {r: [np.zeros((0, 2))] for r in RULES}
+    all_v, all_lab = [np.zeros((0, 2))], {r: [np.zeros(0, bool)] for r in RULES}
     for node in m.localNodes:
         node.computeAlphaBoundary()
         labels = label_node(node, p, servo, prm)
@@ -165,12 +199,16 @@ def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dic
         dist = np.array([walls.distance(Point(*q)) for q in world])
         truth = np.where(dist < TRUE_WALL, 1, np.where(dist > TRUE_OPEN, 0, -1))
         in_map = to_frame(node.getEstPose(), v)
+        all_v.append(in_map)
         for r in RULES:
             wall_map[r].append(in_map[labels[r]])
+            all_lab[r].append(np.asarray(labels[r], bool))
             for t, lab in zip(truth, labels[r]):
                 vrows.append(dict(split=split, map=map_name, seed=seed, node=node.nodeID,
                                   rule=r, truth=int(t), wall=bool(lab)))
     wall_map = {r: np.vstack(w) for r, w in wall_map.items()}
+    all_v = np.vstack(all_v)
+    all_lab = {r: np.concatenate(v) for r, v in all_lab.items()}
 
     ms = m.mapAlgorithm.mapState
     ids = sorted(ms.nodePoses)
@@ -178,20 +216,32 @@ def score_route(nav, split, map_name, seed) -> tuple[list[dict], list[dict], dic
     true = np.array([ms.gndPoses[i] for i in ids], float)
     R, t = alignment(mapped, true, "lsq")
     erows = []
+    free = free_region(config.load_walls(str(map_path(map_name))))
+    nodes_w = true[:, :2]
     for tid, term in ms.getPathTerms().items():
         e = np.asarray(term, float)[:2]
         k = np.argmin(np.linalg.norm(mapped[:, :2] - e, axis=1))
         out = e - mapped[k, :2]
         out = out / max(np.linalg.norm(out), 1e-9)
         ew, ow = R @ e + t, R @ out
-        closed = LineString([ew, ew + END_RAY * ow]).intersects(walls)
-        row = dict(split=split, map=map_name, seed=seed, term=tid, true_closed=bool(closed),
+        ray_closed = LineString([ew, ew + END_RAY * ow]).intersects(walls)
+        extent = end_extent(free, ew, ow, nodes_w)
+        truth = 1 if extent < END_CLOSED else 0 if extent >= END_OPEN else -1
+        row = dict(split=split, map=map_name, seed=seed, term=tid, extent=extent, truth=truth,
+                   true_closed=truth == 1, ray_closed=bool(ray_closed),
+                   end_x=float(ew[0]), end_y=float(ew[1]),
                    visited=bool(ms.getPathTermsVisited().get(tid, False)))
         side = np.array([-out[1], out[0]])
         for r in RULES:
             d = wall_map[r] - e
             a, s = d @ out, np.abs(d @ side)
             row[r] = bool(((a > 0) & (a < END_RAY) & (s < END_WIDTH / 2)).any())
+            # "all": every hull vertex of every node in the window is a wall (the rule of
+            # darkmapper.robots.arm.contact.wall_ahead, applied at the end)
+            d = all_v - e
+            a, s = d @ out, np.abs(d @ side)
+            win = (a > 0) & (a < END_RAY) & (s < END_WIDTH / 2)
+            row[r + "/all"] = bool(win.any() and all_lab[r][win].all())
         erows.append(row)
     err = np.linalg.norm(mapped[:, :2] @ R.T + t - true[:, :2], axis=1)
     return vrows, erows, dict(nodes=len(ids), pose_err_max=float(err.max()))
@@ -207,14 +257,19 @@ def summary(v: pd.DataFrame, e: pd.DataFrame) -> str:
         f1 = 2 * prec * rec / max(prec + rec, 1e-9)
         lines.append(f"| {split} | {rule} | {len(g)} | {prec:.3f} | {rec:.3f} | {f1:.3f} |")
     lines += ["", "## Path ends", "",
-              "| split | rule | ends | true closed | called closed | correct | false closed |",
+              "| split | rule | scored ends | true closed | called closed | correct | false closed |",
               "|---|---|---:|---:|---:|---:|---:|"]
-    for split, g in e.groupby("split"):
-        for r in RULES:
+    for split, g in e[e.truth >= 0].groupby("split"):
+        for r in [*RULES, *(r + "/all" for r in RULES if r != "B_free")]:
             ok = int((g[r] == g.true_closed).sum())
             fc = int((g[r] & ~g.true_closed).sum())
             lines.append(f"| {split} | {r} | {len(g)} | {int(g.true_closed.sum())} | "
                          f"{int(g[r].sum())} | {ok} | {fc} |")
+    for split, g in e.groupby("split"):
+        lines.append(f"\n{split}: {len(g)} ends, {int((g.truth < 0).sum())} not scored "
+                     f"(free extent between {END_CLOSED} and {END_OPEN} m); the 0.4 m ray "
+                     f"disagrees with the free-extent label on "
+                     f"{int((g[g.truth >= 0].ray_closed != g[g.truth >= 0].true_closed).sum())}")
     return "\n".join(lines) + "\n"
 
 

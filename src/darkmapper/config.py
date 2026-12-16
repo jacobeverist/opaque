@@ -43,6 +43,12 @@ class ActuatorConfig:
     frictionloss: float = 0.0  # dry friction (N m)
     encoder_counts: int = 0  # angle readings quantized to this many counts per turn; 0 exact
     effort_noise: float = 0.0  # standard deviation of the torque reading (N m)
+    # "position": MuJoCo's P servo (kp, kv); "pid": a PID on the measured angle, run in Python at
+    # every physics step, as the Dynamixel's position mode (ki its integral gain)
+    controller: str = "position"
+    ki: float = 0.0  # integral gain of the "pid" controller (N m / (rad s))
+    torque_constant: float = 0.0  # N m / A; with it the effort reading is a motor current
+    current_quantum: float = 0.0  # A per count of the current reading; 0 unquantized
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> ActuatorConfig:
@@ -72,6 +78,18 @@ ACTUATOR_PRESETS = {
         effort_noise=0.02,
     ),
 }
+# The XM430's position mode: a PID on the encoder angle whose output sets the motor current
+# (e-Manual, Position P/I/D Gain at addresses 84/82/80; Present Current at 126, 2.69 mA per
+# count). The torque constant is the stall torque over the stall current, 4.1 N m / 2.3 A, taken
+# as linear. ki is a guess like kp.
+ACTUATOR_PRESETS["xm430_pid"] = replace(
+    ACTUATOR_PRESETS["xm430"],
+    preset="xm430_pid",
+    controller="pid",
+    ki=40.0,
+    torque_constant=4.1 / 2.3,
+    current_quantum=0.00269,
+)
 
 
 @dataclass
