@@ -11,6 +11,15 @@ is the RMS over the configurations. Pang, Umenberger & Tedrake (ICRA 2021) use a
 same way to remove hypotheses, and assume no new contacts during the test; probes that make one
 are counted (truth, evaluation only).
 
+``--mode geometric`` runs instead the two probes of ``toy_probe.py`` on single-contact answers
+wider than EXTENT_MIN: the loaded link is the last joint whose torque exceeds D1 (M1); a contact
+on link 1 or beyond gets T3, its joint commanded BEND rad into the contact; a contact on link 0
+gets T4, joint 0 backed off, the base moved SHIFT m away from the wall by odometry, joint 0
+commanded past its end angle to re-touch, then both returned. An end candidate is kept when the
+probe configuration has a candidate at the same wall point (end frame, by odometry), for T3 also
+at the same link surface sample; a probe that does not move a joint, or that loads a joint
+beyond the contacted link (a new contact), is not used.
+
 The torque is the effort reading (``arm_efforts``, the M2e track), so the script runs on any
 plant, including the PID servo with its current reading. Inference reads only the robot's own
 sensors; truth (contact points and links) is read after inference, to score.
@@ -43,6 +52,15 @@ from darkmapper.robots.arm.detectors import frames_at
 HERE = Path(__file__).resolve().parent
 PROBES = ((0, 0.1), (0, -0.1), (-1, 0.1), (-1, -0.1))  # (joint of the swept arm, offset rad) from the target
 SETTLE_FRAMES = 90  # per probe, at 60 Hz
+# geometric mode (toy_probe.py cases T3 and T4)
+EXTENT_MIN = 0.05  # a single-contact answer wider than this (m) is probed
+BEND = 0.2  # T3: rad the contacted link's joint is commanded into the contact
+RELEASE = 0.15  # T4: rad joint 0 backs off the wall before the base moves
+SHIFT = 0.05  # T4: m the base moves away from the wall
+BASE_SPEED = 0.1  # T4: m/s
+RETOUCH = 0.4  # T4: rad joint 0 is commanded past its end angle toward the wall
+MATCH, MATCH_ANGLE = 0.015, 0.15  # same wall point (m), or same wall line (m, rad)
+LINE_MATCH = False  # also accept the same wall line (--line-match)
 COVER, FALSE = E.COVER, E.FALSE
 
 
@@ -82,15 +100,51 @@ def link_rects(joints, length, width):
     return out
 
 
-def placed(rects, odom, end_odom):
-    """Rectangles in the root frame at ``odom`` re-expressed in the root frame at ``end_odom``
-    (root yaw = base yaw + pi), by odometry."""
+def change(odom, end_odom):
+    """(R, t) taking the root frame at ``odom`` to the root frame at ``end_odom`` (root yaw =
+    base yaw + pi), by odometry."""
     def rot(a):
         return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     a0, a1 = odom[2] + np.pi, end_odom[2] + np.pi
-    R = rot(a1).T @ rot(a0)
-    t = rot(a1).T @ (np.asarray(odom[:2]) - np.asarray(end_odom[:2]))
+    return rot(a1).T @ rot(a0), rot(a1).T @ (np.asarray(odom[:2]) - np.asarray(end_odom[:2]))
+
+
+def placed(rects, odom, end_odom):
+    """Rectangles in the root frame at ``odom`` re-expressed in the root frame at ``end_odom``."""
+    R, t = change(odom, end_odom)
     return [(R @ o + t, R @ d, R @ n) for o, d, n in rects]
+
+
+def normals(joints, p):
+    """Outward normals of ``methods.surface``'s samples, in the order ``fit_contact`` returns."""
+    return np.vstack([n for _, _, n in M.surface(joints, p.link_length, p.link_width)])
+
+
+def matched(P, N, Q, NQ):
+    """End candidates (points P, normals N) that a probe configuration's candidates (Q, NQ, in
+    the end frame) explain: the same wall point (a link side on a wall corner, the contact of
+    toy_probe.py) or the same wall line (a link corner sliding on a flat wall)."""
+    if not len(Q):
+        return np.zeros(len(P), bool)
+    d = P[:, None] - Q[None]
+    point = np.linalg.norm(d, axis=2) < MATCH
+    if not LINE_MATCH:
+        return point.any(1)
+    line = (np.abs(np.einsum("ijk,ik->ij", d, N)) < MATCH) & (N @ NQ.T > np.cos(MATCH_ANGLE))
+    return (point | line).any(1)
+
+
+def move_base(sim, sensor, direction, dist, sl, speed, frames):
+    """Drive the base ``dist`` m along ``direction`` (unit, base frame) by odometry, stop and
+    let the arm settle; returns frames used."""
+    o0 = sim.odometry()[:2]
+    sensor.set_base_velocity(BASE_SPEED * direction[0], BASE_SPEED * direction[1], 0.0)
+    f = 0
+    while np.linalg.norm(sim.odometry()[:2] - o0) < dist and f < 4 * frames:
+        sim.step()
+        f += 1
+    sensor.set_base_velocity(0.0, 0.0, 0.0)
+    return f + settle(sim, sl, speed, frames)[0]
 
 
 def outside(points, rects, length, width, margin):
@@ -173,7 +227,8 @@ def truth_now(sim, face, n):
     return np.asarray(xy), np.array([r["link"] % n for r in rows])
 
 
-def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float) -> tuple[list[dict], dict]:
+def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float,
+               geometric: bool = False) -> tuple[list[dict], dict]:
     cfg = copy.deepcopy(cfg)
     name = case["map"] or "short_dead_end.txt"
     cfg.map_file = str(R.MAPS / name if (R.MAPS / name).exists() else R.DATA / name)
@@ -239,8 +294,70 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float) -> tuple[list[d
             base_cp, base_cl, base_kind = answer(singles, pairs, keep, floor, force, free)
             # probes from the ended target, then the sweep's next target again
             nxt = sim.arm_targets().copy()
-            used, new_contact, pframes = 1, False, 0
-            for j, d in PROBES if base_kind != "single" else ():
+            used, new_contact, pframes, probe = 1, False, 0, ""
+            if geometric and base_kind == "single" and len(base_cp) > 1 and \
+                    np.linalg.norm(base_cp[:, None] - base_cp[None], axis=2).max() > EXTENT_MIN:
+                m0 = single_mask(singles[0], keep, floor, force, free)
+                N0 = normals(M.links(body, q_end, face), p)
+                # the loaded link by the torques (M1, Haddadin et al. 2017, eq. 58): candidates
+                # at the proximal end of link 1 also explain a link-0 load
+                k = M.residual_link(t0, d1) or 0
+                press = -np.sign(t0[k])  # the servo pushes against the external torque
+                j0 = sl.start
+                cmd = q_end.copy()
+                if k >= 1:  # T3: bend the contacted link's joint into the contact
+                    probe = "bend"
+                    cmd[j0 + k] += press * BEND
+                    sensor.set_arm_targets(cmd)
+                    f, qk, ek = settle(sim, sl, prm["d1_speed"], settle_frames)
+                    pframes += f
+                else:  # T4: back off, move the base away from the wall, re-touch, return
+                    probe = "shift"
+                    nbar = N0[m0].mean(0)  # toward the wall, root frame
+                    away = nbar / np.linalg.norm(nbar)  # base frame is the root frame turned by pi
+                    cmd[j0] -= press * RELEASE
+                    sensor.set_arm_targets(cmd)
+                    pframes += settle(sim, sl, prm["d1_speed"], settle_frames)[0]
+                    pframes += move_base(sim, sensor, away, SHIFT, sl, prm["d1_speed"], settle_frames)
+                    cmd[j0] = q_end[j0] + press * RETOUCH
+                    sensor.set_arm_targets(cmd)
+                    f, qk, ek = settle(sim, sl, prm["d1_speed"], settle_frames)
+                    pframes += f
+                tk = static_torque(ek, np.zeros_like(qk), p.joint_damping)[sl]
+                jk = M.links(body, qk, face)
+                odk = sim.odometry()
+                free &= outside(samples, placed(link_rects(jk, p.link_length, p.link_width),
+                                                odk, end_odom), p.link_length, p.link_width, margin)
+                _, lk = truth_now(sim, face, n)
+                new_contact = bool(set(lk.tolist()) - set(truth_links.tolist()))
+                moved = probe == "shift" or np.abs(qk[sl] - q_end[sl]).max() >= 0.01
+                if not moved:
+                    probe = "bend_blocked"  # at the torque limit: the same configuration again
+                # a joint beyond the contacted link loaded: the probe touched another link
+                # (Pang et al. 2021 assume it does not), so its configuration is not used
+                seen_new = moved and (M.residual_link(tk, d1) or 0) > k
+                if seen_new:
+                    probe += "_new"
+                if moved and not seen_new and np.abs(tk).max() > d1:
+                    s = M.fit_contact(tk, jk, p.link_length, p.link_width)
+                    mk = single_mask(s, keep, floor, force, np.ones(len(s[0]), bool))
+                    Rk, tt = change(odk, end_odom)
+                    Q, NQ = s[0][mk] @ Rk.T + tt, normals(jk, p)[mk] @ Rk.T
+                    hit = matched(samples, N0, Q, NQ)
+                    if probe == "bend":
+                        # a link corner sliding on a flat wall keeps its point on the link: the
+                        # same surface sample (same order at every configuration) also explains it
+                        hit |= mk
+                    m0 &= hit
+                    used += 1
+                m0 &= free
+                base_pts, base_lks = singles[0][0], singles[0][1]
+                if probe.startswith("shift"):
+                    cmd[j0] = q_end[j0] - press * RELEASE
+                    sensor.set_arm_targets(cmd)
+                    pframes += settle(sim, sl, prm["d1_speed"], settle_frames)[0]
+                    pframes += move_base(sim, sensor, -away, SHIFT, sl, prm["d1_speed"], settle_frames)
+            for j, d in PROBES if (base_kind != "single" and not geometric) else ():
                 # from the measured angles: a target past the wall would still press it
                 cmd = q_end.copy()
                 cmd[sl.start + (j % n)] += d
@@ -261,9 +378,14 @@ def probe_case(cfg: RunConfig, case: dict, prm: dict, d1: float) -> tuple[list[d
                 used += 1
             sensor.set_arm_targets(nxt)
             frames["probe"] += pframes
-            cp, cl, kind = answer(singles, pairs, keep, floor, force, free)
-            row = dict(case=case["name"], face=face, target=int(target), outcome=outcome,
+            if probe:
+                cp, cl, kind = base_pts[m0], base_lks[m0], "single_" + probe
+            else:
+                cp, cl, kind = answer(singles, pairs, keep, floor, force, free)
+            row = dict(case=case["name"], face=face, target=int(target), outcome=outcome, probe=probe,
                        links=len(set(truth_links.tolist())), configs=used,
+                       truth_extent=float(np.linalg.norm(truth_xy[:, None] - truth_xy[None], axis=2).max())
+                       if len(truth_xy) else np.nan,
                        probe_frames=pframes, new_contact=new_contact,
                        base_kind=base_kind, kind=kind)
             row |= {"base_" + k: v for k, v in score(base_cp, base_cl, truth_xy, truth_links).items()}
@@ -289,10 +411,23 @@ def summary(df, frames) -> str:
             f"{g.base_covered[g.base_kind == 'single'].mean():.3f} | "
             f"{g.base_covered.mean():.3f} ({g.base_covered_all.mean():.3f}) | "
             f"{g.base_false.mean():.3f} | {g.base_extent.quantile(0.9):.3f} | "
-            f"{(g.kind == 'single').mean():.3f} | {g.covered[g.kind == 'single'].mean():.3f} | "
+            f"{g.kind.str.startswith('single').mean():.3f} | "
+            f"{g.covered[g.kind.str.startswith('single')].mean():.3f} | "
             f"{g.covered.mean():.3f} ({g.covered_all.mean():.3f}) | {g.false.mean():.3f} | "
             f"{g.extent.quantile(0.9):.3f} | {g.configs.mean():.2f} | {g.new_contact.mean():.3f} | "
             f"{frames['probe'] / frames['sweep']:.3f} |")
+    probed = df[df.probe.fillna("") != ""]
+    if len(probed):
+        out += ["", "Probed events (geometric mode), before and after the probe:", "",
+                "| probe | events | covered | false | extent median | extent 90th | configs with contact | new contact | frames per probe |",
+                "|---|---:|---|---|---|---|---:|---:|---:|"]
+        for name, g in probed.groupby("probe"):
+            out.append(
+                f"| {name} | {len(g)} | {g.base_covered.mean():.3f} → {g.covered.mean():.3f} | "
+                f"{g.base_false.mean():.3f} → {g.false.mean():.3f} | "
+                f"{g.base_extent.median():.3f} → {g.extent.median():.3f} | "
+                f"{g.base_extent.quantile(0.9):.3f} → {g.extent.quantile(0.9):.3f} | "
+                f"{(g.configs > 1).mean():.3f} | {g.new_contact.mean():.3f} | {g.probe_frames.mean():.0f} |")
     return "\n".join(out)
 
 
@@ -306,6 +441,13 @@ def main() -> None:
                          "from its no-wall runs (evaluate.d1_threshold)")
     ap.add_argument("--params", type=Path, default=HERE / "params.json")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--line-match", action="store_true",
+                    help="geometric mode: a probe candidate on the same wall line also keeps an "
+                         "end candidate (a link corner sliding on a flat wall)")
+    ap.add_argument("--mode", choices=["offsets", "geometric"], default="offsets",
+                    help="offsets: four joint offsets on two-contact ends; geometric: toy_probe.py's "
+                         "T3 bend (contact on link 1 or beyond) and T4 base shift and re-touch "
+                         "(link 0) on single-contact answers wider than EXTENT_MIN")
     args = ap.parse_args()
     import pandas as pd
 
@@ -316,17 +458,19 @@ def main() -> None:
     man = json.loads((args.calibrate / "manifest.json").read_text())
     sens = dict(np.load(args.calibrate / "sensors.npz"))
     d1 = E.d1_threshold(sens, man, prm)
+    global LINE_MATCH
+    LINE_MATCH = args.line_match
     cases = [c for c in json.loads(args.cases.read_text()) if c["map"]]
     rows, frames = [], dict(sweep=0, probe=0)
     for c in cases:
-        r, f = probe_case(cfg, c, prm, d1)
+        r, f = probe_case(cfg, c, prm, d1, args.mode == "geometric")
         rows += r
         frames = {k: frames[k] + f[k] for k in frames}
         print(c["name"], len(r), "events", flush=True)
     df = pd.DataFrame(rows)
     args.out.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out / "probe.csv", index=False)
-    text = (f"# probing, {args.robot}, config {args.config}, D1 {d1} N m\n\n"
+    text = (f"# probing ({args.mode}), {args.robot}, config {args.config}, D1 {d1} N m\n\n"
             f"keep/floor from params.json with the effort track\n\n" + summary(df, frames) + "\n")
     (args.out / "summary.md").write_text(text)
     print(text)
