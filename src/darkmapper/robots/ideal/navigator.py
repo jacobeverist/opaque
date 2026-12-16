@@ -33,6 +33,7 @@ class IdealNavigator(ArmNavigator):
             travel_dir=travel_dir,
             est_pose=body.est_root_pose(),
             posture=body.posture(zero),
+            corrected_posture=body.axis_posture(zero),
             odom_pose=body.odometry_root(),
             gnd_pose=self.truth.root_pose(),
         )

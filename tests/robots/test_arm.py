@@ -81,6 +81,10 @@ def test_sweep_makes_a_node_inside_the_tube() -> None:
     # the node frame is the base (Body.stable_base), not a frame fitted to the posture
     assert node.getLocalGPACPose() == [0.0, 0.0, 0.0]
     assert np.allclose(node.getGlobalGPACPose(), node.getEstPose())
+    # the stable posture is the base axis, front tip first, not the arms' measured chain
+    axis = np.asarray(node.correctedPosture)
+    assert len(axis) == len(obs.posture)
+    assert np.allclose(axis[:, 1], 0.0) and np.all(np.diff(axis[:, 0]) > 0)
     # every link joint stayed inside the tube
     assert np.abs(arm.link_poses()[:, 1]).max() < 0.2
     hull = np.array(node.getBareHull())

@@ -59,6 +59,7 @@ Paths below are relative to `src/darkmapper/` and link to the inspected revision
 
 - **Root convention:** root is the base center with yaw equal to base yaw + π, preserving the snake convention that front lies at negative local x. `est_base_pose` converts back to forward-facing yaw.
 - **Real versus compatibility geometry:** there are 12 arm-joint angles by default. `ArmBody.posture` instead supplies 39 straight, evenly spaced compatibility poses across the tip-to-tip span. They support inherited GPAC/posture processing; they are **not** measured arm joints. Actual curved-arm footprints come from `_links` and `arm_angles`.
+  - Update (December 2026): `ArmBody.posture` is now the measured arm chain (2 × links + 2 points, front tip first), and the node's stable posture is the straight base axis (`ArmBody.axis_posture`), not a GPAC-processed posture.
 - **Correction versus raw odometry:** `ArmBody.est_root_pose` composes a correction with raw odometry. `reset_pose` changes that correction, not the odometry history, so subsequent motion continues from the mapped estimate.
 
 ## 4. Corrections to the earlier transition document
@@ -68,8 +69,8 @@ Paths below are relative to `src/darkmapper/` and link to the inspected revision
 | Build a platform-independent local-map/relative-motion interface. | `Body`, `ArmBody`, `LocalNode` and the odometry fields already implement this separation. Inspect and test it rather than propose it anew. |
 | Decouple or eliminate forward/back pairs for a single arm. | The platform has two probing arms. Paired nodes are intentional, physically meaningful and supported downstream. Do not remove them by default. |
 | Replace snake step/in-place guesses with wheel odometry. | Already done on the `has_odometry` branch; snake routines remain for the snake route. |
-| GPAC could be removed in favor of a base frame. | A rigid base-centered root already exists while GPAC compatibility remains. Removing GPAC is an optional later simplification, not a prerequisite. |
-| Determine whether the mapper has ambiguity protection. | A specific 0.05 m guard already limits translation changes from map fitting. Its adequacy is an evaluation question, not an absent feature. |
+| GPAC could be removed in favor of a base frame. | Corrected (December 2026): GPAC is the local frame for a robot with no stable base (the snake, §§4.2–4.3); a robot with a rigid base uses the base as its local frame and estimates the pose of that origin. At the inspected revision the arm's nodes still used GPAC frames fitted to the arm posture, which moved a node's frame with the arms' bend and misplaced nodes by up to 0.36 m. The arm robots now use the base (`Body.stable_base`: `LocalNode.localGPACPose` is zero, `updateMaxParticle` keeps node poses when a path is placed again, and the stable posture that orients medial axes is the base axis, `ArmBody.axis_posture`); the snake keeps GPAC. |
+| Determine whether the mapper has ambiguity protection. | A specific 0.05 m guard already limits translation changes from map fitting. Its adequacy is an evaluation question, not an absent feature. Measured after the base frame for nodes (`doc/failure-audit.md`, bug 1): limits of 0.02 m and 0.02 rad give smaller errors than 0.05 on all three test maps. |
 | Straight postures necessarily trigger the old unbounded PCA failure. | Current `geometry/pca.py` bounds NIPALS iteration and handles rank deficiency. The earlier mini-app adapter's guard describes its older pinned source, not this revision. |
 
 ## 5. Limits and checks grounded in this implementation

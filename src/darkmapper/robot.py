@@ -45,7 +45,8 @@ class Observation:
     # in-place guesses); None without odometry
     odom_pose: Pose | None = None
     gnd_pose: Pose | None = None  # simulator root pose; evaluation only
-    # posture at the end of the sweep with the root stabilized; None keeps ``posture``
+    # the node's stable posture: the snake's posture at the end of the sweep with the root
+    # stabilized, a stable base's axis (``ArmBody.axis_posture``); None keeps ``posture``
     corrected_posture: list[Pose] | None = None
     probe_error: list[float] = field(default_factory=list)  # per-joint contact errors
     blocked: bool = False  # the sweep found the way ahead closed

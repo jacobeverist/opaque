@@ -146,7 +146,7 @@ Script: `tools/analysis/contact_methods/route.py`. It runs `darkmapper run` (arm
 
 The event records hold only the end state, so M2 here takes the velocity as zero and uses D1 in a one-frame form: a CONTACT or TIMEOUT end whose largest static servo torque exceeds 0.4 N m. Truth: a vertex placed in the world through the node's true root pose is a wall within 5 cm of a map wall and open beyond 15 cm (between: not scored). A path end (`mapState.pathTerms` at the end of the run, placed in the world by the least-squares alignment of mapped to true node poses) is closed when a 0.4 m ray from it, pointing away from the nearest node, meets a wall; a rule calls it closed when one of its wall vertices lies within 0.4 m ahead and 0.15 m to the side.
 
-Routes: dev, `short_dead_end` (starts (1.0, 0, 0) and (0.8, 0.02, 0.05)) and `short_junction` ((1.65, 0, 0) and (1.4, −0.02, −0.04)), seeds 0 and 1; held-out, `curve_junction` from (1.65, 0, 0), seeds 0 and 1. The seed changes only the odometry noise, so the two held-out routes are nearly the same route. Mapped node positions after alignment are within 0.7 cm of the true ones on every route, so the end placement is not limited by the map.
+Routes: dev, `short_dead_end` (starts (1.0, 0, 0) and (0.8, 0.02, 0.05)) and `short_junction` ((1.65, 0, 0) and (1.4, −0.02, −0.04)), seeds 0 and 1; held-out, `curve_junction` from (1.65, 0, 0), seeds 0 and 1. The seed changes only the odometry noise, so the two held-out routes are nearly the same route. Mapped node positions after alignment are within 0.5 cm of the true ones on the held-out routes and on two of the dev routes; the other two dev routes (short_dead_end seed 1, short_junction seed 0) have node errors of 0.28 m and 0.16 m (an earlier version of this report gave 0.7 cm for every route). Those errors came from the mapper's GPAC node frames and are removed by the base frame for nodes (see "Stage 4 routes with the base frame for nodes" below).
 
 Hull vertices:
 
@@ -176,6 +176,14 @@ Path ends (all ends unvisited at the end of the runs):
 - Path ends are too few to rank the rules: 14 ends in all, 4 held-out. The held-out false closed end (route seed 1) is called closed by every rule except B_free; the ray truth is weak in a curved tube, where a 0.4 m ray from an open end can meet the outer wall of the bend. Counterfactual drives toward ends a rule called closed were not run.
 
 Gate (plan): the best method beats B_reach on held-out vertex F1 (B_reach|M2 0.828 against 0.762: passed) and on end classification with zero or reported false closed ends (2 of 4 correct for both, one false closed end each: not passed; the end sample does not separate them).
+
+### Stage 4 routes with the base frame for nodes
+
+The dev and held-out routes were run again (`runs/route-02`, `runs/route-test-02`) after the arm robots' nodes took the base as their frame. The route rules are unchanged. The largest node error per route is 0.004–0.031 m on dev (before: 0.004–0.276 m) and 0.007–0.023 m held-out (before: 0.004–0.005 m).
+
+- Hull vertices: held-out identical to the table above (the vertex labels use true poses, and the held-out hulls are the same). Dev, 4574 scored: B_reach F1 0.764, M0 0.622, M2 0.655, B_reach\|M2 0.828 (before 0.768, 0.630, 0.651, 0.831).
+- Path ends: the maps differ, so the ends and their truth differ. Dev (10 ends, 3 truly closed): B_free 7 correct and 0 false closed, B_reach 8 and 1, M0 7 and 2, M2 8 and 1, B_reach\|M2 8 and 1. Held-out (4 ends, 2 truly closed): B_free and B_reach 2 correct and 0 false closed, M2 and B_reach\|M2 1 and 1, M0 0 and 2.
+- The vertex gate result holds. The end gate is not passed either way, and with 4 held-out ends a change of one end changes the ranking; the end sample still does not separate the rules.
 
 ## Geometry scenarios
 
