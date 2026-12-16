@@ -12,7 +12,12 @@ vertex (``LocalNode.a_vert``, node frame) as wall or frontier by four rules:
   so velocity is taken as zero and D1 is its one-frame form (a CONTACT or TIMEOUT end whose
   largest static servo torque exceeds ``d1_torque``);
 - B_reach|M2: a wall by either rule (chosen on the dev routes, where M2 alone had wall precision
-  1.000 and recall 0.482, B_reach 0.731 and 0.809).
+  1.000 and recall 0.482, B_reach 0.731 and 0.809);
+- M1, M1+: a vertex within ``NEAR`` of the surface of the link M1 names (Haddadin et al. 2017,
+  eq. 58; ``m1_torque`` on the same torque as M2), or of it and the next link out (M1+), outside
+  the swept free space: the link only, no point on it; B_reach|M1+ is either rule.
+
+``--robot longarm`` runs the routes with the long-link arm (``[longarm] start``).
 
 Inference reads only the node's own data (events, occupancy map, hull); the parameters are
 ``params.json`` as frozen in Stage 2, the constants below were set before any route was run.
@@ -91,7 +96,8 @@ NEAR = 0.05  # m: a vertex this close to a wall point of a rule is a wall
 TRUE_WALL, TRUE_OPEN = 0.05, 0.15  # m from the true walls
 END_RAY, END_WIDTH = 0.4, 0.3  # m
 END_REACH, END_CLOSED, END_OPEN, END_NODE_CLEAR = 1.0, 0.3, 0.8, 0.3  # m
-RULES = ("B_free", "B_reach", "M0", "M2", "B_reach|M2")
+RULES = ("B_free", "B_reach", "M0", "M2", "B_reach|M2", "M1", "M1+", "B_reach|M1+")
+ROBOT = "arm"  # --robot
 
 
 def map_path(name: str) -> Path:
@@ -101,12 +107,12 @@ def map_path(name: str) -> Path:
 def run_route(map_name: str, start: list[float], seed: int, out: Path, poses: int = MAX_POSES):
     out.mkdir(parents=True, exist_ok=False)
     cfg = out / "route.toml"
-    cfg.write_text(f"[arm]\nstart = {start}\n")
+    cfg.write_text(f"[{ROBOT}]\nstart = {start}\n")
     os.environ["DARKMAPPER_SEED"] = str(seed)
     cwd = os.getcwd()
     try:
         nav = cli.run_main(["run", "--map", str(map_path(map_name)), "--max-poses", str(poses),
-                            "--config", str(cfg), "--out", str(out / "run")])
+                            "--robot", ROBOT, "--config", str(cfg), "--out", str(out / "run")])
     finally:
         os.chdir(cwd)
     return nav
@@ -118,7 +124,7 @@ def wall_points(node, p, servo, prm) -> dict[str, np.ndarray]:
     face = node.faceDir
     n = p.num_links
     sl = slice(0, n) if face else slice(n, 2 * n)
-    m0, m2 = [np.zeros((0, 2))], [np.zeros((0, 2))]
+    m0, m2, m1, m1p = ([np.zeros((0, 2))] for _ in range(4))
     for ev in node.events:
         q = np.asarray(ev["angles"], float)
         joints = M.links(body, q, face)
@@ -134,7 +140,17 @@ def wall_points(node, p, servo, prm) -> dict[str, np.ndarray]:
         pts, lks, res, lam = M.fit_contact(tau, joints, p.link_length, p.link_width)
         cp, _ = M.candidates(pts, lks, res, lam, prm["m2_keep"], prm["m2_floor"], prm["m2_force"])
         m2.append(cp[E.outside_free(cp, node.maps.occ, node.grid)])
-    return {"M0": np.vstack(m0), "M2": np.vstack(m2)}
+        # M1 only (Haddadin et al. 2017, eq. 58): the whole surface of the outermost loaded
+        # link (M1), or of it and the next link out (M1+, M1's too-proximal error), outside
+        # the swept free space
+        k = M.residual_link(tau, prm["m1_torque"])
+        if k is None:
+            continue
+        surf = M.surface(joints, p.link_length, p.link_width)
+        for dst, ks in ((m1, (k,)), (m1p, (k, k + 1))):
+            sp = np.vstack([s for j, s, _ in surf if j in ks])
+            dst.append(sp[E.outside_free(sp, node.maps.occ, node.grid)])
+    return {"M0": np.vstack(m0), "M2": np.vstack(m2), "M1": np.vstack(m1), "M1+": np.vstack(m1p)}
 
 
 def near(v: np.ndarray, pts: np.ndarray, d: float) -> np.ndarray:
@@ -156,6 +172,10 @@ def label_node(node, p, servo, prm) -> dict[str, np.ndarray]:
         "M2": near(v, pts["M2"], NEAR),
         "B_reach|M2": (np.linalg.norm(v - mount, axis=1) < reach - REACH_MARGIN)
         | near(v, pts["M2"], NEAR),
+        "M1": near(v, pts["M1"], NEAR),
+        "M1+": near(v, pts["M1+"], NEAR),
+        "B_reach|M1+": (np.linalg.norm(v - mount, axis=1) < reach - REACH_MARGIN)
+        | near(v, pts["M1+"], NEAR),
     }
 
 
@@ -277,7 +297,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--split", choices=["dev", "test", "geometry"])
+    ap.add_argument("--robot", choices=["arm", "longarm"], default="arm")
     args = ap.parse_args()
+    global ROBOT
+    ROBOT = args.robot
     args.out = args.out.resolve()
     vrows, erows, runs = [], [], []
     for i, (split, map_name, start, seed) in enumerate(ROUTES):

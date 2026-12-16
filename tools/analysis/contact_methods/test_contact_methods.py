@@ -306,3 +306,18 @@ def test_pair_on_lines_keeps_a_corner_sliding_along_its_wall():
     Q = P + [[0.05, 0.0], [0.05, 0.0], [0.05, 0.2]]  # samples 0 and 1 slide along y = +-0.1
     kept = probe.pair_on_lines(P, N, E, Q, N, np.ones((3, 3), bool))
     assert kept[0, 1] and not kept[0, 2]
+
+
+def test_mount_force_places_a_link0_contact_from_one_reading():
+    """Joint 0's torque alone leaves a link-0 contact anywhere along the side; with the mount
+    force (its sum of wall forces) one reading places it."""
+    import mount_force as MF
+
+    joints, p, tau = synthetic(0, 0.5)
+    x, y, h = joints[0]
+    n = np.array([-np.sin(h), np.cos(h)])
+    y_ft = np.concatenate([tau, MF.ELL * 5.0 * -n])
+    before, _, _ = MF.place(tau, joints, P, 0.0, 0.02, 0.1, 0.5)
+    after, _, kind = MF.place(y_ft, joints, P, MF.ELL, 0.02, 0.1, 0.5)
+    assert np.linalg.norm(before[:, None] - before[None], axis=2).max() > 0.05
+    assert kind == "single" and np.linalg.norm(after - p, axis=1).max() < 0.02

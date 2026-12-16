@@ -685,3 +685,65 @@ Gate: a sub-task moves into `src` (behind an opt-in) when, on both the ideal and
 - Link isolation itself (M1 on the current reading) is reliable on both arms. It has no consumer in `src`: the mapper does not read contact links.
 
 Nothing was moved into `src`. What would change this: a consumer for contact links in the mapper; separating the PID plant's new contacts during a shift (a base force reading, or a smaller shift); a pair sub-task that keeps both contacts.
+
+## Unblocking step 3: a consumer for the link, sequential arrival, a mount force sensor
+
+### A consumer: wall labels from the link alone
+
+`route.py` gained two rules that use only M1 (Haddadin et al. 2017, eq. 58): M1 labels a hull vertex a wall when it lies within 5 cm of the surface of the link M1 names, and M1+ uses the surfaces of that link and the next one out. In both rules, link surface inside the swept free space is removed first (M4). B_reach|M1+ is either rule. The torque is the one M2 uses here (servo law from the end state, ideal actuators). `--robot longarm` runs the same routes with the long-link arm. Runs `runs/route-m1-{arm,longarm}-{dev,test}`, 8 poses per route, no route failed.
+
+Hull vertices, F1 (wall precision of M1 and M1+ in parentheses):
+
+| Robot | Split | B_reach | M2 | M1 | M1+ | B_reach\|M2 | B_reach\|M1+ |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 6-link | dev (9,220) | 0.755 | 0.662 | 0.799 (1.000) | 0.827 (0.997) | 0.820 | 0.838 |
+| 6-link | held-out (6,725) | 0.771 | 0.690 | 0.821 (1.000) | 0.849 (1.000) | 0.834 | 0.850 |
+| long-link | dev (7,489) | 0.668 | 0.267 | 0.693 (0.980) | 0.692 (0.978) | 0.743 | 0.772 |
+| long-link | held-out (5,552) | 0.662 | 0.304 | 0.797 (1.000) | 0.797 (1.000) | 0.759 | 0.783 |
+
+- Placing the contact only on a link labels more of the wall than M2's points: held-out recall rises from 0.526 to 0.738 on the 6-link arm and from 0.179 to 0.662 on the long-link arm, with precision still 1.000. M4 removes the swept side of the link, so the link surface left is the side facing the wall.
+- On the long-link arm M2's points label little (F1 0.30), because M2 leaves most long-link events unresolved or wide, and wide candidates are not kept.
+- Path ends do not separate the rules. The M1 rules call the same ends closed as M2, give or take one end per split, and on held-out curve_junction they call 6 of the 12 open ends closed on both arms.
+- For this consumer the link is enough. Narrowing the contact point within the link (the sub-tasks) cannot raise wall precision, which is already 1.000.
+
+### Sequential arrival
+
+`tools/analysis/contact_methods/sequential.py` takes the two-contact events of a recording: an end where the single fit has no answer and the two-contact fit has one, on the effort track. The method follows Manuelli & Tedrake 2016 (R5) and Han & Kim 2023 and 2025 (R6, R13): find the first loaded frame of the target, place the first contact by the single fit there, and keep only the end pairs with one sample on that contact's link and on its wall line or at its point. No extra motion is needed.
+
+| Recording | Pair events | One true contact at the first contact's frame | Covered (all links), before → after | Extent median |
+|---|---:|---:|---|---|
+| geometry long-link ideal | 451 | 0.071 | 1.000 → 0.126 | 0.731 → 0.453 m |
+| geometry long-link xm430_pid | 444 | 0.175 | 1.000 → 0.279 | 0.726 → 0.453 m |
+
+The assumption does not hold on this arm. In the truth, the second contacting link starts touching in the same frame as the first in at least half of the pair events, even going back across targets to the last frame with no contact. Only 21% have a gap of 6 frames or more. The two contacts are about 0.475 m apart (link 0 on one wall, link 1 on the other), so this is not one contact at the elbow. In the events where the first frame does hold one true contact, coverage still falls (32 events on the ideal plant, 1.0 to 0.50; 77 on PID, 1.0 to 0.35), because the first contact moves between onset and the end. An earlier version took the last frame the single fit explains. With two joints that frame already holds both contacts (one true contact in 0.078 of events), because a single contact explains almost any two-joint torque. Not pursued.
+
+### A force sensor at the arm mount
+
+`record.py` now writes `mount_force`: the wall force on each arm in the base frame, computed as minus link 0's `cfrc_int` force. This is what a force sensor between the base and the arm reads. At rest it matches the sum of the contact forces on the arm within 0.04 N. In the plane, the mount moment is joint 0's torque, so the sensor adds two equations: the force's x and y (Buondonno & De Luca 2016, R3; Iskandar et al. 2021, R4).
+
+`tools/analysis/contact_methods/mount_force.py` refits each detected end with these two rows added. Before means the single fit, then the pair fit, on the torques. After means the same fits with the force rows, scaled by ELL (m) and with Gaussian noise of SIGMA_F = 0.1 N per component (a guess).
+- ELL weights force against torque. The geometry recordings have no wall runs in dev, so ELL is chosen leave-one-map-out from {0.01, 0.02, 0.03, 0.05, 0.1} m: for each map, the value with the most events covered on the other eight maps.
+- The choice was 0.05 on the ideal plant (0.1 for post) and 0.02 on the PID plant.
+- M4 is not applied, the same before and after.
+
+Recordings `runs/geometry-longarm-ft-01` and `runs/geometry-longarm-xm430pid-ft-01` (27 geometry cases, as `geometry-longarm-*-01`):
+
+| Plant | Class | Events | Covered (all contacts), before → after | False | Extent median | Extent 90th |
+|---|---|---:|---|---|---|---|
+| ideal | one link, M1 = 0 | 55 | 1.000 → 1.000 | 0.701 → 0.000 | 0.453 → 0.000 m | 0.453 → 0.049 m |
+| ideal | one link, M1 ≥ 1 | 641 | 0.484 → 0.690 | 0.357 → 0.286 | 0.030 → 0.040 m | 0.050 → 0.296 m |
+| ideal | two or more links | 465 | 0.938 → 0.925 | 0.703 → 0.426 | 0.731 → 0.475 m | 0.831 → 0.483 m |
+| xm430_pid | one link, M1 = 0 | 50 | 0.980 → 1.000 | 0.732 → 0.018 | 0.453 → 0.000 m | 0.453 → 0.080 m |
+| xm430_pid | one link, M1 ≥ 1 | 613 | 0.780 → 0.706 | 0.306 → 0.232 | 0.020 → 0.020 m | 0.106 → 0.273 m |
+| xm430_pid | two or more links | 448 | 0.929 → 0.955 | 0.711 → 0.441 | 0.721 → 0.476 m | 0.821 → 0.483 m |
+
+- Link 0, one contact: one reading places it on both plants (covered 1.000, extent 0 at the median). This replaces the base shift (165 frames per event, 0.533 covered on PID) with no motion.
+- Two contacts: both contacts stay covered (0.925 and 0.955) and false candidates fall from 0.70 to 0.43–0.44. The extent of 0.475 m is the distance between the two contacts, so each contact's candidates form a tight cluster. Before, the pair answer spread over 0.73 m.
+- One contact on link 1: the torques already place it, and the force rows widen some answers (90th percentile 0.05–0.11 m to 0.27–0.30 m). It is better left to the torques. M1 routes it.
+- Gate (both plants, ≥ 0.9 covered while narrowing): passed by the mount force for link-0 contacts and for pairs, and not needed for link-1 contacts. Not yet tested: the 6-link arm, a sensor bias or drift, and wall friction (with friction each contact adds a tangential force, one more unknown).
+
+### What this leaves for `src`
+
+- A consumer exists that needs only the link: M1+ wall labels raise held-out hull-vertex F1 over M2 on both arms with precision 1.000. It is the cheapest change, it needs no new sensor, and it does not need the sub-tasks.
+- Sequential arrival does not apply to this arm's sweeps.
+- A mount force sensor places link-0 contacts and pairs from one reading on both plants. In `src` this would be a sensor in `MuJoCoArm` (a MuJoCo `force` sensor on a site at each arm's mount) read through `ArmIO`, plus the fit. On hardware it is a force sensor under each arm.

@@ -75,8 +75,9 @@ def sweep_case(cfg: RunConfig, case: dict, first_run: int) -> tuple[dict, dict, 
     if read_contacts(sim, 0, 0, case["name"]):
         raise ValueError(f"case {case['name']}: the robot starts in contact with a wall")
     sens = {k: [] for k in SENSOR_KEYS} | {
-        "end_run": [], "end_target": [], "end_frame": [], "end_outcome": []
+        "end_run": [], "end_target": [], "end_frame": [], "end_outcome": [], "mount_force": []
     }
+    mounts = [mujoco.mj_name2id(sim.model, mujoco.mjtObj.mjOBJ_BODY, f"link{i}") for i in (0, n)]
     truth = {k: [] for k in ("base", "links", "link_contact", "base_contact")} | {
         "point_index": [], "point_link": [], "point_xy": []
     }
@@ -99,6 +100,11 @@ def sweep_case(cfg: RunConfig, case: dict, first_run: int) -> tuple[dict, dict, 
             sim.step()
             effort = sim.arm_efforts().copy()  # before mj_forward, which recomputes it
             mujoco.mj_forward(sim.model, sim.data)
+            mujoco.mj_rnePostConstraint(sim.model, sim.data)  # cfrc_int
+            yaw = sim.base_pose()[2]  # the sensor turns with the base
+            rot = np.array([[np.cos(yaw), np.sin(yaw)], [-np.sin(yaw), np.cos(yaw)]])
+            sens["mount_force"].append(np.concatenate(
+                [rot @ -sim.data.cfrc_int[b, 3:5] for b in mounts]))
             for key, v in zip(SENSOR_KEYS, (run, frame, target, sim.time, command,
                                             sim.arm_angles().copy(), effort, sim.odometry())):
                 sens[key].append(v)
