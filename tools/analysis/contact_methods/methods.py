@@ -43,11 +43,29 @@ def links(body: ArmBody, angles: np.ndarray, front: bool) -> list[tuple[float, f
     return body._links(front)
 
 
+def servo_act(command, angles, velocity, servo) -> np.ndarray:
+    """The servo's output torque from its own law, rows of frames by joints: kp on the angle
+    error, kv on the speed and, when ``servo["ki"]`` is set (the "pid" controller, as the
+    XM430's position mode), a replica of its integral term, summed at the control period with the
+    integral clamped so ki times it stays within the torque limit. The simulated servo sums the
+    integral at every physics step, so the replica is an approximation at control rate; it starts
+    at zero at the first row."""
+    err = command - angles
+    act = servo["kp"] * err - servo["kv"] * velocity
+    ki = servo.get("ki", 0.0)
+    if ki:
+        lim = servo["max_torque"] / ki
+        integral = np.zeros(err.shape[1])
+        for t in range(len(err)):
+            integral = np.clip(integral + err[t] * servo["dt"], -lim, lim)
+            act[t] += ki * integral
+    return np.clip(act, -servo["max_torque"], servo["max_torque"])
+
+
 def servo_torque(command, angles, velocity, servo, effort=None) -> np.ndarray:
     """External joint torque estimate (N m), rows of frames by joints; see the module doc."""
     if effort is None:
-        act = servo["kp"] * (command - angles) - servo["kv"] * velocity
-        act = np.clip(act, -servo["max_torque"], servo["max_torque"])
+        act = servo_act(command, angles, velocity, servo)
     else:
         act = effort
     return -(act - servo["damping"] * velocity)
@@ -60,7 +78,9 @@ def torque_error(servo, effort: bool = False) -> float:
     friction, which holds up to ``frictionloss`` of torque at rest. 0 for the ideal servo."""
     counts = servo.get("encoder_counts", 0)
     if effort:
-        reading = servo.get("effort_noise", 0.0)
+        # noise, plus half a count of a quantized current reading
+        quantum = servo.get("current_quantum", 0.0) * servo.get("torque_constant", 0.0)
+        reading = servo.get("effort_noise", 0.0) + quantum / 2
     else:
         reading = servo["kp"] * np.pi / counts if counts else 0.0
     return float(reading + servo.get("frictionloss", 0.0))
@@ -92,8 +112,7 @@ def momentum_residual(params, angles, odometry, command, servo, k_obs: float,
     pos[:, 2] = np.unwrap(pos[:, 2])
     vel = velocity(pos, dt)
     if effort is None:
-        act = np.clip(servo["kp"] * (delayed(command, servo["latency"]) - angles)
-                      - servo["kv"] * vel[:, 3:], -servo["max_torque"], servo["max_torque"])
+        act = servo_act(delayed(command, servo["latency"]), angles, vel[:, 3:], servo)
     else:
         act = effort
     r = np.zeros_like(angles)

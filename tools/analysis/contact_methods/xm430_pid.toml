@@ -1,0 +1,6 @@
+# The XM430 position mode: PID servo, current reading (config.ACTUATOR_PRESETS["xm430_pid"])
+[arm.actuator]
+preset = "xm430_pid"
+
+[longarm.actuator]
+preset = "xm430_pid"

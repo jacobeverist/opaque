@@ -513,3 +513,32 @@ Every figure of this study, with its legend and an explanation, is in `FIGURES.m
 
 - `figures/geometry/overview_geometry-ideal-01_m2p.png` and `overview_geometry-friction-01_m2p.png`: the nine scenarios. With friction the purple sets fill the narrow_tube, sawtooth and funnel, where M2o had no answer; most lie along the links between the two contacts, which is the 30–41% of points farther than 5 cm from any contact.
 - `figures/geometry/overview_geometry-longarm-01.png` (M2o) and `overview_geometry-longarm-01_m2p.png` (M2p); per scenario with the detection and M0 panels in `figures/geometry/longarm/<scenario>_m2p.png`. In the tubes the long-link arm wedges across the tube with both links touching. The added sets cover both links end to end, so a pair fit with two torques per arm places the contacts only to the links (median extent 0.03 m overall, 90th percentile 0.79 m). In the same figures the M0 quad at the tip covers every contact in narrow_tube.
+
+## PID servo and current reading (servo realism)
+
+Every method above reads the torque from the servo law of a P-only position servo, `clip(kp·(cmd − q), ±τmax)`. The XM430's position mode is a PID on the encoder angle whose output sets the motor current, and its effort reading is that current in counts (ROBOTIS XM430-W350 e-Manual: Position P/I/D Gain at addresses 84/82/80, Present Current at 126, 2.69 mA per count).
+
+Source change: actuator preset `xm430_pid` (`config.ACTUATOR_PRESETS`): the xm430 values with `controller = "pid"` (torque motors driven by a PID in `MuJoCoArm._pid` at every physics step, on the quantized angle, integral clamped so `ki` times it stays within the 4.1 N m limit), `ki` 40 N m/(rad s) (a guess, like `kp`), and an effort reading that is a motor current with a linear torque constant of 4.1 / 2.3 N m/A, quantized to 2.69 mA and returned in N m. The default actuators are unchanged (arm and snake fixtures identical).
+
+Analysis change: `methods.servo_act` replicates the PID from the commands and measured angles, with the integral summed at the 60 Hz control period (the simulated servo sums it at 240 Hz) and starting at zero at each sweep; the servo-law track (M1, M2, D1, D2, M2o, M2p) uses it when the manifest gives `ki`. `evaluate.py --naive` drops the integral term, as if the servo were P only. M2e reads the current. `torque_error` counts half a current count. A unit test checks the replica against the simulated torque at a wall (within 0.05 N m; the P-only law misses it by more than 0.5 N m).
+
+Recordings: `methods-xm430pid-01` (Stage 1 cases), `geometry-xm430pid-01`, and for the long-link arm `geometry-longarm-xm430-01` (`xm430_longarm.toml`) and `geometry-longarm-xm430pid-01` (`xm430_pid.toml`). Frozen parameters; D1 and D2 thresholds by the calibration rule on each recording's own no-wall runs. Pooled over events (geometry: the 27 cases; methods: the held-out split):
+
+| Recording | Torque source | D1 recall / false | D2 recall / false | M1 exact link | M2 resolved / covered | M2e resolved / covered | M2o resolved / covered |
+|---|---|---|---|---:|---|---|---|
+| methods xm430 (P servo) | servo law | 0.936 / 0 | 0.969 / 3 | 0.912 | 0.982 / 0.977 | 0.981 / 0.975 | 0.983 / 0.974 |
+| methods xm430_pid | PID replica | 0.926 / 0 | 0.968 / 0 | 0.748 | 0.976 / 0.968 | 0.972 / 0.968 | 0.975 / 0.982 |
+| methods xm430_pid | P-only law | 0.756 / 26 | 0.787 / 26 | 0.724 | 0 | 0.970 / 0.963 | 0 |
+| geometry xm430 (P servo) | servo law | 0.919 / 11 | 0.964 / 1 | 0.935 | 0.959 / 0.989 | 0.956 / 0.990 | 0.962 / 0.986 |
+| geometry xm430_pid | PID replica | 0.904 / 0 | 0.956 / 0 | 0.759 | 0.952 / 0.955 | 0.958 / 0.953 | 0.952 / 0.958 |
+| geometry xm430_pid | P-only law | 0.743 / 125 | 0.775 / 125 | 0.722 | 0 | 0.940 / 0.947 | 0 |
+| longarm ideal | servo law | 0.989 / 16 | 0.992 / 53 | 1.000 | 0.633 / 0.782 | 0.634 / 0.781 | 0.623 / 0.798 |
+| longarm xm430 (P servo) | servo law | 0.952 / 15 | 0.985 / 17 | 0.995 | 0.648 / 0.477 | 0.646 / 0.462 | 0.648 / 0.485 |
+| longarm xm430_pid | PID replica | 0.940 / 0 | 0.982 / 0 | 0.949 | 0.646 / 0.701 | 0.642 / 0.761 | 0.651 / 0.726 |
+| longarm xm430_pid | P-only law | 0.934 / 30 | 0.977 / 37 | 0.957 | 0.244 / 0.125 | 0.614 / 0.777 | 0.239 / 0.127 |
+
+- With an integral term the P-only law does not give the torque: at a wall the integral winds up to the torque limit while `kp` times the angle error stays below it, so M2 and M2o resolve no event on the 6-link arm and D1 and D2 lose about 0.18 of recall with 26–125 false alarms. Code that reads torque from the angle error needs the servo's gains, including `ki`.
+- With the gains known, the replica keeps M2, M2o and D2 within about 0.03 of the P-servo results on the 6-link arm. The current reading (M2e) does as well without the gains.
+- M1 names a link beyond the contacting one in 183 of 987 held-out events with the replica, against 9 with the P servo (too proximal: 70 against 79). This is consistent with the integral holding the joints beyond the contact off zero (dry friction of 0.05 N m and encoder steps keep a small error that the integral turns into torque above M1's 0.05 N m threshold); not checked further.
+- The long-link arm's M2 coverage is low on every plant (0.78 ideal, 0.48 xm430 P servo, 0.70 PID); its resolution stays near 0.64 because about 40% of its events touch with both links. Why the xm430 P servo covers less than the PID on this arm is not diagnosed. M2p resolves every event on all three and covers 0.67–0.87.
+- What the simulation still leaves out: the current loop's dynamics, the motor's nonlinear torque-current curve, and the bus timing. `ki` and `kp` are guesses until a system identification.

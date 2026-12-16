@@ -40,4 +40,6 @@ ROS 2 on macOS is Tier 3 (community support). Do ROS work on Linux, or on the Wi
 
 ## Fitting the actuator model
 
+The `xm430_pid` preset is the servo's position mode closer to the hardware: a PID on the encoder angle (Position P/I/D Gain, addresses 84/82/80) whose output is the motor torque, and an effort reading that is Present Current in counts of 2.69 mA times a linear torque constant (4.1 N m / 2.3 A). The integral term means the servo torque at rest against a wall is not `kp` times the angle error, so code that infers torque from the angle error needs the gains, including `ki` (`tools/analysis/contact_methods/methods.py`, `servo_act`). `ki` 40 is a guess like `kp`; the real current loop, the motor's torque-current curve and the bus timing are not modelled.
+
 The `xm430` actuator preset (`darkmapper.config.ACTUATOR_PRESETS`) takes stall torque, no-load speed, gear ratio and encoder resolution from the datasheet. Its `kp`, `kv`, `armature`, `frictionloss` and `effort_noise` are guesses until a system identification on hardware: log step responses of one joint (goal, present position, present current at the bus rate) and fit those values against single-joint `MuJoCoArm` simulations. That tool (`tools/sysid_arm.py`) is not written yet.

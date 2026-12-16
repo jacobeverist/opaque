@@ -129,3 +129,48 @@ def test_odometry_scale_error() -> None:
     arm = MuJoCoArm(ArmParams(odom_scale_error=0.1))
     drive(arm, np.array([0.5, 0.0, 0.0]), frames=300)
     assert arm.odometry()[0] == pytest.approx(1.1 * arm.base_pose()[0], rel=1e-6)
+
+
+def _xm430_pid(**kw: float) -> ArmParams:
+    from darkmapper.config import ACTUATOR_PRESETS
+
+    a = ACTUATOR_PRESETS["xm430_pid"]
+    d = dict(
+        max_torque=a.max_torque,
+        kp=a.kp,
+        joint_damping=a.damping,
+        armature=a.armature,
+        frictionloss=a.frictionloss,
+        encoder_counts=a.encoder_counts,
+        controller=a.controller,
+        ki=a.ki,
+        torque_constant=a.torque_constant,
+        current_quantum=a.current_quantum,
+    )
+    return ArmParams(**{**d, **kw})
+
+
+def test_pid_servo_removes_the_steady_error() -> None:
+    # dry friction leaves a P servo short of its target; the integral term closes the gap
+    target = [0.4] + [0.0] * 11
+    p_only, pid = MuJoCoArm(_xm430_pid(ki=0.0)), MuJoCoArm(_xm430_pid())
+    for a in (p_only, pid):
+        a.set_arm_targets(target)
+        for _ in range(600):
+            a.step()
+    assert 'motor name="front_j0"' in build_mjcf(pid.params, [], (0.0, 0.0, 0.0))
+    assert pid.arm_errors().max() <= 2 * math.pi / 4096 + 1e-12  # within one encoder count
+    assert p_only.arm_errors().max() > pid.arm_errors().max()
+
+
+def test_pid_servo_winds_up_to_the_torque_limit_at_a_wall() -> None:
+    wall = [np.array([[-2.0, 0.5], [2.0, 0.5]])]
+    arm = MuJoCoArm(_xm430_pid(), walls=wall)
+    arm.set_arm_targets([math.pi / 2] + [0.0] * 11)
+    for _ in range(600):
+        arm.step()
+    efforts = arm.arm_efforts()
+    assert abs(efforts[0]) == pytest.approx(arm.params.max_torque, abs=0.01)  # windup, clamped
+    # the reading is a current in counts of 2.69 mA
+    counts = efforts / arm.params.torque_constant / arm.params.current_quantum
+    assert np.allclose(counts, np.round(counts), atol=1e-6)

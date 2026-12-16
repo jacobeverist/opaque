@@ -239,3 +239,28 @@ def test_pair_fit_recovers_two_contacts_the_single_fit_cannot():
     assert {1, 4} <= set(cl.tolist())
     for p in pts:
         assert np.linalg.norm(cp - p, axis=1).min() < 0.02
+
+
+def test_pid_replica_matches_the_simulated_servo_at_a_wall():
+    """The replica of the XM430 position-mode PID (``servo_act`` with ``ki``) gives the sim's
+    servo torque once the arm rests against a wall, where the integral has wound up."""
+    from darkmapper.config import ACTUATOR_PRESETS
+    from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
+
+    a = ACTUATOR_PRESETS["xm430_pid"]
+    p = ArmParams(max_torque=a.max_torque, kp=a.kp, joint_damping=a.damping, ki=a.ki,
+                  controller="pid", encoder_counts=a.encoder_counts)
+    arm = MuJoCoArm(p, walls=[np.array([[-2.0, 0.5], [2.0, 0.5]])])
+    arm.set_arm_targets([np.pi / 2] + [0.0] * 11)
+    cmd, q, force = [], [], []
+    for _ in range(600):
+        cmd.append(arm.arm_targets())
+        arm.step()
+        q.append(arm.arm_angles())
+        force.append(arm.data.actuator_force[3:15].copy())
+    q = np.array(q)
+    servo = dict(kp=p.kp, kv=0.0, ki=p.ki, max_torque=p.max_torque, dt=p.control_dt)
+    act = M.servo_act(np.array(cmd), q, M.velocity(q, p.control_dt), servo)
+    assert np.abs(act[-60:] - np.array(force)[-60:]).max() < 0.05
+    naive = M.servo_act(np.array(cmd), q, M.velocity(q, p.control_dt), servo | {"ki": 0.0})
+    assert np.abs(naive[-60:] - np.array(force)[-60:]).max() > 0.5  # P only misses the windup

@@ -362,8 +362,12 @@ def main() -> None:
     ap.add_argument("--calibrate-d1", action="store_true",
                     help="set d1_torque from this recording's dev no-wall runs (d1_threshold)")
     ap.add_argument("--mu", type=float, default=0.0, help="also score M2f, the friction-cone fit")
+    ap.add_argument("--naive", action="store_true",
+                    help="servo-law torque without the integral term (as if the servo were P only)")
     args = ap.parse_args()
     man = json.loads((args.run_dir / "manifest.json").read_text())
+    if args.naive:
+        man["servo"]["ki"] = 0.0
     prm = json.loads(args.params.read_text())
     sens = dict(np.load(args.run_dir / "sensors.npz"))
     if args.calibrate_d1:
