@@ -24,10 +24,11 @@ viewer's entity tree toggles a layer for every node. ``servo/<joint>`` plots eac
 external torque (minus the effort reading) every ``SIM_EVERY`` frames, with D1's threshold as
 ``servo/d1``; ``sensors/mount_force`` the mount force readings.
 
-The layout (``blueprint``): the 3D scene, and two 2D tabs on the same map frame: "Map" (ground
+The layout (``blueprint``): the 3D scene, and 2D tabs on the same map frame: "Map" (ground
 truth and the mapper's state: nodes, paths, particles, hulls, medial axes, the robot and its
-poses) and "Contacts" (walls, the robot, ``map/sweep``, ``map/probe``, ``map/live``), with
-``rerun_contacts.HIDDEN`` hidden until shown in the entity tree.
+poses) and a contact tab per behavior (``CONTACT_TABS``: Free, Sweep, Probes, Live, Truth),
+each with the walls and the robot, ``rerun_contacts.HIDDEN`` hidden until shown in the entity
+tree.
 """
 
 from __future__ import annotations
@@ -105,20 +106,7 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
                         ],
                         name="Map (2D)",
                     ),
-                    rrb.Spatial2DView(
-                        origin="/",
-                        contents=[
-                            "+ /world/walls",
-                            "+ /map/robot",
-                            "+ /map/sweep/**",
-                            "+ /map/probe/**",
-                            "+ /map/live/**",
-                            "+ /map/simulated/**",
-                            "+ /map/truth/**",
-                        ],
-                        overrides={path: rrb.EntityBehavior(visible=False) for path in HIDDEN},
-                        name="Contacts",
-                    ),
+                    *contact_views(),
                 ),
                 row_shares=[3, 2],
             ),
@@ -134,6 +122,45 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
             column_shares=[3, 2],
         ),
     )
+
+
+# contact tabs on the map frame, one per behavior: (name, layers, each included unless it
+# starts with "- "); each also shows the walls and the estimated robot
+CONTACT_TABS = (
+    ("Free", ["/map/sweep/free/**", "/map/sweep/footprints/**"]),
+    ("Sweep", ["/map/sweep/**", "- /map/sweep/free/**", "- /map/sweep/footprints/**"]),
+    ("Probes", ["/map/probe/**", "/map/sweep/d1/**"]),
+    ("Live", ["/map/live/**"]),
+    (
+        "Truth",
+        [
+            "/map/truth/**",
+            "/map/simulated/**",
+            "/map/sweep/m2/**",
+            "/map/sweep/m2p/**",
+            "/map/sweep/m2_force/**",
+            "/map/sweep/m2p_force/**",
+        ],
+    ),
+)
+
+
+def contact_views() -> list[rrb.Spatial2DView]:
+    """A 2D view per entry of ``CONTACT_TABS``, the layers of ``rerun_contacts.HIDDEN`` hidden
+    until shown with their eye icon."""
+    return [
+        rrb.Spatial2DView(
+            origin="/",
+            contents=[
+                "+ /world/walls",
+                "+ /map/robot",
+                *(p if p.startswith("- ") else f"+ {p}" for p in layers),
+            ],
+            overrides={path: rrb.EntityBehavior(visible=False) for path in HIDDEN},
+            name=name,
+        )
+        for name, layers in CONTACT_TABS
+    ]
 
 
 def tree_graph(root: Any) -> dict[str, list]:
