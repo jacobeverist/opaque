@@ -33,7 +33,7 @@ Twenty-two contact methods have been built or considered for the arm robot. Two 
 
 "Evaluated in tools" means scored offline on recordings or bounded routes, with no change to mapping. A gate is the pass criterion set before the held-out score.
 
-Model note (December 2026): every recording and route in this study was made before the arm robots collided with themselves. The links then passed through each other and through the base, and the 6-link sweep folded into a coil that intersects itself in 56 of its 84 front targets. The robot now collides with itself and the 6-link sweep folds into an accordion (`behaviors._reach`). The results here were not re-run. The long-link arm's targets never intersected, but its arms could pass through each other: in a 10-pose run on short_junction, 6 of its sweep ends now hold front link 0 against back link 2.
+Model note (December 2026): every recording and route in this study was made before the arm robots collided with themselves. The links then passed through each other and through the base, and the 6-link sweep folded into a coil that intersects itself in 56 of its 84 front targets. The robot now collides with itself and the 6-link sweep folds into an accordion (`behaviors._reach`). The recordings and routes were re-run on the new model: "Re-run with self-collision and the `src` pipeline" in CONTACT_METHODS.md gives the changes; the tables in the earlier sections are from the old model. The long-link geometry recordings are unchanged (bit-identical sensors), so its results stand.
 
 ## Torque input and contact detection
 
