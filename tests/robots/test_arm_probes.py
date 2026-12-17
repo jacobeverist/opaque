@@ -60,3 +60,27 @@ def test_probes_run_inside_the_sweep_and_return_the_base() -> None:
     for pr in probed:
         assert pr["frames"] > 0 and len(pr["angles"]) == nav.arm.params.num_joints
     assert np.linalg.norm(nav.arm.odometry()[:2] - start[:2]) < 0.01
+
+
+def test_a_used_probe_keeps_some_candidates() -> None:
+    """A probe that narrows an end to no candidates is not used, so the end's own answer stands:
+    the back sweep in a narrow tube, where a pair shift kept none."""
+    from darkmapper.robots.arm.navigator import ArmNavigator
+
+    cfg = config.RunConfig(map_file="tools/analysis/contact_methods/maps/narrow_tube.txt")
+    cfg.start_offset = 0.0
+    cfg.arm.start = [0.4, 0.015, 0.03]
+    cfg.arm.probes = ["shift", "bend", "pair_shift"]
+    sim, walls = make_arm(cfg)
+    nav = ArmNavigator(sim, walls, cfg)
+    gen = nav.observe(False, True)
+    try:
+        next(gen)
+        while True:
+            sim.step()
+            next(gen)
+    except StopIteration as stop:
+        obs = stop.value
+    probes = [ev["probe"] for ev in obs.events if "probe" in ev]
+    assert any(p["kind"] == "pair_shift" for p in probes)
+    assert all(len(p["points"]) for p in probes if p["used"])
