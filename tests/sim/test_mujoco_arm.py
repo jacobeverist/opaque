@@ -174,3 +174,43 @@ def test_pid_servo_winds_up_to_the_torque_limit_at_a_wall() -> None:
     # the reading is a current in counts of 2.69 mA
     counts = efforts / arm.params.torque_constant / arm.params.current_quantum
     assert np.allclose(counts, np.round(counts), atol=1e-6)
+
+
+def _self_contacts(arm: MuJoCoArm, angles: list[float]) -> int:
+    """Robot-robot contacts with the arms at ``angles`` (front joints then back joints)."""
+    from darkmapper.sim.mujoco_arm import mujoco
+
+    m, d = arm.model, arm.data
+    for name, q in zip(arm.params.joint_names(), angles, strict=True):
+        d.qpos[m.jnt_qposadr[m.joint(name).id]] = q
+    mujoco.mj_forward(m, d)
+    robot = 2
+    return sum(
+        1
+        for c in d.contact[: d.ncon]
+        if m.geom_contype[c.geom1] == robot and m.geom_contype[c.geom2] == robot
+    )
+
+
+def test_links_collide_with_each_other() -> None:
+    arm = MuJoCoArm()
+    n = arm.params.num_links
+    # every joint of the front arm bent 2.5 rad one way: the coil overlaps itself
+    assert _self_contacts(arm, [0.0] + [2.5] * (n - 1) + [0.0] * n) > 0
+
+
+@pytest.mark.parametrize(
+    "params", [ArmParams(), ArmParams(num_links=2, link_length=0.45, link_width=0.05)]
+)
+def test_sweep_targets_keep_the_arm_clear_of_itself(params: ArmParams) -> None:
+    from darkmapper.robots.arm.behaviors import fan
+
+    arm = MuJoCoArm(params)
+    n = params.num_links
+    for direction in (True, False):
+        prev = np.zeros(2 * n)
+        for target in fan(direction, n):
+            t = np.array(target)
+            for s in np.linspace(0.0, 1.0, 11):
+                assert _self_contacts(arm, list(prev + s * (t - prev))) == 0, (direction, target)
+            prev = t
