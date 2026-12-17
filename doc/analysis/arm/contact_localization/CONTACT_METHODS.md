@@ -13,7 +13,7 @@ This report records the stages of the contact-methods plan: alternative detectio
 | M4 Free-space consistency filter | Everist 2015, §2.2 |
 | D1 Residual-threshold contact detection | Haddadin et al. 2017, §III (R1) |
 
-R-numbers refer to [CONTACT_LOCALIZATION_LITERATURE.md](CONTACT_LOCALIZATION_LITERATURE.md). The cited methods assume a measured joint-torque residual. Here the residual is the servo-law torque `clip(kp·(command − angle), ±τmax) − damping·velocity`, from encoders and commands, or the simulated `arm_efforts()`. That substitution is this project's adaptation. It holds for P-only position servos with known gains in a simulator without gravity, and it does not hold for an integral term or for raw motor current.
+R-numbers refer to [CONTACT_LOCALIZATION_LITERATURE.md](CONTACT_LOCALIZATION_LITERATURE.md). [CONTACT_METHOD_CATALOG.md](CONTACT_METHOD_CATALOG.md) lists every method of the study, including the later ones, with its source and how it works. The cited methods assume a measured joint-torque residual. Here the residual is the servo-law torque `clip(kp·(command − angle), ±τmax) − damping·velocity`, from encoders and commands, or the simulated `arm_efforts()`. That substitution is this project's adaptation. It holds for P-only position servos with known gains in a simulator without gravity, and it does not hold for an integral term or for raw motor current.
 
 ## Stage 0: facts about the recorded data
 
