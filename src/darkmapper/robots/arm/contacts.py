@@ -274,24 +274,61 @@ def candidates(points, links_, res, lam, keep: float, floor: float, min_force: f
     return points[ok], links_[ok]
 
 
-def outside_swept(points: np.ndarray, quads: list, margin: float) -> np.ndarray:
+def outside_swept(points: np.ndarray, quads: Any, margin: float) -> np.ndarray:
     """M4 on exact footprints: True for points not ``margin`` or more inside any earlier
     footprint rectangle (base and links, in the sweep's first root frame)."""
-    if len(points) == 0 or not quads:
-        return np.ones(len(points), bool)
-    q = np.asarray(quads, float)  # (k, 4, 2), corners in order
-    centre = q.mean(1)
-    near = np.linalg.norm(centre - points.mean(0), axis=1) < 0.3 + np.ptp(points, 0).max()
-    q = q[near]
-    if len(q) == 0:
-        return np.ones(len(points), bool)
-    edge = np.roll(q, -1, axis=1) - q  # (k, 4, 2)
-    normal = np.stack([-edge[..., 1], edge[..., 0]], -1) / np.linalg.norm(edge, axis=-1)[..., None]
-    sign = np.sign(((q.mean(1)[:, None] - q) * normal).sum(-1, keepdims=True))  # point inward
-    normal = normal * sign
-    d = ((points[:, None, None, :] - q[None]) * normal[None]).sum(-1)  # (p, k, 4)
-    inside = (d.min(-1) >= margin).any(1)
-    return ~inside
+    index = SweptIndex(margin)
+    index.add(np.asarray(quads, float).reshape(-1, 4, 2))
+    return index.outside(points)
+
+
+class SweptIndex:
+    """``outside_swept`` over footprints added as a sweep samples them: each quad is filed
+    under the grid cells its axis-aligned box covers, shrunk by the margin (a point ``margin``
+    inside a rectangle is ``margin`` inside that box), so a point is tested against the quads
+    of its cell only."""
+
+    def __init__(self, margin: float, cell: float = 0.05):
+        self.margin = margin
+        self.cell = cell
+        self._quads: list[np.ndarray] = []
+        self._joined: np.ndarray | None = None
+        self._count = 0
+        self._cells: dict[tuple[int, int], list[int]] = {}
+
+    def add(self, quads: np.ndarray) -> None:
+        lo = np.floor((quads.min(1) + self.margin) / self.cell).astype(int)
+        hi = np.floor((quads.max(1) - self.margin) / self.cell).astype(int)
+        for k, ((x0, y0), (x1, y1)) in enumerate(zip(lo, hi, strict=True), start=self._count):
+            for i in range(x0, x1 + 1):
+                for j in range(y0, y1 + 1):
+                    self._cells.setdefault((i, j), []).append(k)
+        self._quads.append(quads)
+        self._count += len(quads)
+        self._joined = None
+
+    def outside(self, points: np.ndarray) -> np.ndarray:
+        pts = np.asarray(points, float).reshape(-1, 2)
+        if not len(pts) or not self._count:
+            return np.ones(len(pts), bool)
+        if self._joined is None:
+            self._joined = np.concatenate(self._quads)
+        pi: list[int] = []
+        qi: list[int] = []
+        for n, key in enumerate(map(tuple, np.floor(pts / self.cell).astype(int).tolist())):
+            ids = self._cells.get(key, ())
+            pi.extend([n] * len(ids))
+            qi.extend(ids)
+        inside = np.zeros(len(pts), bool)
+        if pi:
+            p, q = np.array(pi), self._joined[qi]
+            edge = np.roll(q, -1, axis=1) - q  # (m, 4, 2)
+            normal = np.stack([-edge[..., 1], edge[..., 0]], -1)
+            normal /= np.linalg.norm(edge, axis=-1)[..., None]
+            sign = np.sign(((q.mean(1)[:, None] - q) * normal).sum(-1, keepdims=True))  # inward
+            d = ((pts[p][:, None] - q) * normal * sign).sum(-1)  # (m, 4)
+            inside[p[d.min(-1) >= self.margin]] = True
+        return ~inside
 
 
 def outside_free(points: np.ndarray, occ: np.ndarray, grid) -> np.ndarray:

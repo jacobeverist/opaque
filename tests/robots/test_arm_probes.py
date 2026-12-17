@@ -61,6 +61,39 @@ def test_probes_run_inside_the_sweep_and_return_the_base() -> None:
         assert pr["frames"] > 0 and len(pr["angles"]) == nav.arm.params.num_joints
     assert np.linalg.norm(nav.arm.odometry()[:2] - start[:2]) < 0.01
 
+    # the evidence store holds the same sweep, its tables pointing at each other's rows
+    ev = obs.evidence
+    ends, samples = ev.table("ends"), ev.table("samples")
+    assert ev.rows("sweeps") == 1 and len(ends["time"]) == len(obs.events)
+    np.testing.assert_array_equal(ends["efforts"], [e["efforts"] for e in obs.events])
+    assert (ends["probe"] != "").sum() == len(probed)
+    assert ends["probe_used"].sum() == sum(pr["used"] for pr in probed)
+    assert len(samples["time"]) == len(obs.footprints)
+    assert samples["angles"].shape[1] == nav.arm.params.num_joints
+    footprint_rows = ev.table("footprints")["sample"]
+    assert footprint_rows.min() == 0 and footprint_rows.max() == len(samples["time"]) - 1
+    for m in ev.methods():
+        rows = ev.end_index(m)
+        assert rows.max() < len(ends["time"])
+        if m != "m0":  # every analysed point comes from an end D1 detected
+            assert (rows >= 0).all() and ends["detected"][rows].all()
+    assert any(m.startswith("probe_") for m in ev.methods())
+
+    # the truth store has the same rows, and placing the evidence in the world through the
+    # true start pose lands it on the truth, up to odometry drift
+    gt = obs.truth
+    for t in ("sweeps", "samples", "footprints", "ends"):
+        assert gt.rows(t) == ev.rows(t), t
+    np.testing.assert_array_equal(gt.table("footprints")["sample"], footprint_rows)
+    x, y, a = gt.table("sweeps")["root_world"][0]
+    rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    placed = ev.table("footprints")["quad_node"] @ rot.T + [x, y]
+    assert np.abs(placed - gt.table("footprints")["quad_world"]).max() < 0.01
+    touched = gt.table("ends")["touching"].any(1)
+    contacts = gt.table("contacts")
+    on_links = (contacts["end"] >= 0) & (contacts["link"] >= 0)
+    assert touched.any() and set(contacts["end"][on_links]) <= set(np.flatnonzero(touched))
+
 
 def test_a_used_probe_keeps_some_candidates() -> None:
     """A probe that narrows an end to no candidates is not used, so the end's own answer stands:

@@ -8,9 +8,11 @@ import math
 from collections.abc import Generator
 from typing import Any
 
+import numpy as np
+
 from darkmapper.robot import Observation, Piece
 from darkmapper.robots.arm.io import SimArm
-from darkmapper.robots.arm.navigator import ArmNavigator
+from darkmapper.robots.arm.navigator import ArmNavigator, readings
 from darkmapper.robots.ideal.sensor import free_region, sense
 
 
@@ -46,4 +48,25 @@ class IdealNavigator(ArmNavigator):
         cells = [Piece(part, -1, q) for q in reach.quads()]
         obs.footprints.append((body.footprint(zero) + cells, body.footprint(zero, face) + cells))
         obs.contacts.extend(reach.contacts)
+        obs.evidence.add_sweep(obs)
+        root = self.truth.root_pose()
+        obs.truth.add("sweeps", root_world=root)
+        k = obs.truth.add("samples", sweep=0, root_world=root)
+        x, y, a = root
+        rot = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+        cells_world = np.asarray(reach.quads(), float).reshape(-1, 4, 2) @ rot.T + [x, y]
+        quads = np.concatenate(
+            [np.array([pc.quad for pc in body.footprint(root)], float), cells_world]
+        )
+        obs.truth.add_rows(
+            "footprints", len(quads), sample=np.full(len(quads), k), quad_world=quads
+        )
+        obs.evidence.add_sample(
+            body.footprint(zero) + cells,
+            time=self.arm.time,
+            root_node=zero,
+            posture_node=body.posture(zero),
+            **readings(self.arm),
+        )
+        obs.evidence.add_points("ideal", [(x, y) for _, x, y in reach.contacts])
         return obs

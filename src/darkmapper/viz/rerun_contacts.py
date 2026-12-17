@@ -1,42 +1,43 @@
-"""Contact layers for rerun (``RerunLog``): what the contact methods
-(``darkmapper.robots.arm.contacts``), the probes (``darkmapper.robots.arm.probes``) and the
-mapper's own evidence find, grouped by the behavior that produced them and then by layer, so
-the viewer's entity tree toggles one layer for every node at once.
+"""Contact layers for rerun (``RerunLog``), grouped by the behavior that produced them and then
+by layer, so the viewer's entity tree toggles one layer for every node at once. The node layers
+are drawn from each node's evidence and truth stores (``node.evidence``, ``node.truth``,
+``darkmapper.evidence``; ``log_node``), live or from a run's saved files (``log_run``): this
+module consumes them and computes nothing of its own. Methods that read the simulator
+(``ideal``) go under ``map/simulated``, ground truth under ``map/truth`` and ``world/truth``.
 
-Accumulated per node, in the map frame at the node's current pose:
+Per node, in the map frame at the node's current pose:
 
 - ``map/sweep/free/node<k>``: the free space of the node's sweeps (free pixels of its occupancy
   image), for every robot.
-- ``map/sweep/m0/node<k>``: the mapper's obstacle pixels: the legacy stall detector's tip
-  obstacles for the arms, the walls the ideal sensor found for the ideal robot.
-- ``map/sweep/<layer>/node<k>`` for each target end D1 detects: ``d1`` (the swept arm),
-  ``m1_link`` (the link M1 names), ``m1_wall`` (M1+ wall hypotheses), ``m2`` (single-contact
-  candidates from the torques), ``m2p`` (two-contact candidates from the torques),
-  ``m2_force`` (candidates of the fit with the mount force), ``m4_dropped`` (candidates M4
-  removed) and ``mount_force`` (the wall force on the arm at its mount, ``FORCE_SCALE`` m per N).
+- ``map/sweep/<method>/node<k>``: one layer per method of ``darkmapper.evidence.METHODS`` that
+  found points (``m0``, ``ideal``, ``m1_wall``, ``m2``, ``m2p``, ``m2_force``, ``m2p_force``,
+  ``m4_dropped``); for the arms also, from the ends table, ``d1`` (the swept arm at each end
+  D1 detects), ``m1_link`` (the link M1 names) and ``mount_force`` (the wall force on the arm
+  at its mount, ``FORCE_SCALE`` m per N).
 - ``map/probe/<kind>/config/node<k>``: the arm at each probe configuration of that kind,
-  coloured and labelled by the result (kept candidates, emptied, not used), and
+  coloured and labelled by the result (kept candidates or not used), and
   ``map/probe/<kind>/kept/node<k>``: the candidates it kept.
 
 Live, at the frame of each target end, at the estimated root pose then: ``map/live/<layer>``,
 the same layers for the latest end only (empty layers cleared), with a label on ``d1`` that
 gives the end's outcome, D1, M1 and the answer's kind; ``map/live/probe_config`` and
-``map/live/probe_kept`` when its probe finishes. Scrubbing the timeline steps through the ends.
+``map/live/probe_kept`` when its probe finishes. They use the navigator's analysis of the end
+(``ArmNavigator.ends``). Scrubbing the timeline steps through the ends.
 
 ``sensors/mount_force/<front|back>_<x|y>``: the mount force readings over time.
-
-Each end is analysed once, when it happens, with M4 on the footprints its sweep had sampled
-until then (the navigator's ``ends``, ``robots.arm.navigator.observe``); the node layers reuse
-that analysis.
 """
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import rerun as rr
 
+from darkmapper.evidence import METHODS, Evidence, Truth
 from darkmapper.robots.arm import contacts as C
 
 FORCE_SCALE = 0.02  # m of arrow per N of mount force
@@ -47,17 +48,21 @@ POINTS = {
     "m2": ((210, 60, 60), 0.012),
     "m2p": ((150, 60, 200), 0.012),
     "m2_force": ((40, 160, 160), 0.012),
+    "m2p_force": ((20, 120, 140), 0.012),
+    "ideal": ((120, 60, 20), 0.008),
     "m4_dropped": ((140, 140, 140), 0.008),
     "m0": ((120, 60, 20), 0.012),
     "kept": ((20, 90, 200), 0.014),
+    "truth": ((230, 30, 180), 0.008),
 }
 D1_COLOR, M1_COLOR, FORCE_COLOR = (230, 180, 40), (230, 120, 40), (40, 160, 160)
 PROBE_COLORS = {"kept": (20, 90, 200), "emptied": (210, 60, 60), "not used": (150, 150, 150)}
 # layers that hide by default (blueprint overrides in ``RerunLog``)
-HIDDEN = ("map/sweep/free", "map/sweep/m4_dropped")
+HIDDEN = ("map/sweep/free", "map/sweep/footprints", "map/sweep/m4_dropped")
+TRUTH_COLOR = (230, 30, 180)
 
 
-def place(pose: list[float], pts: np.ndarray) -> np.ndarray:
+def place(pose: list[float], pts: Any) -> np.ndarray:
     """Points (n, 2) of a node or root frame in the map frame, through its pose (x, y, angle)."""
     x, y, a = pose
     c, s = np.cos(a), np.sin(a)
@@ -102,33 +107,161 @@ def end_label(e: C.EndContacts) -> str:
     return f"{arm} {e.outcome}: D1, M1 link {e.link}, {kind}{force}"
 
 
-def node_maps(node: Any, pose: list[float]) -> None:
-    """``map/sweep/free`` and ``map/sweep/m0`` of ``node`` (a ``LocalNode``) at its map pose,
-    for every robot."""
-    k = node.nodeID
+def node_layers(node: Any, pose: list[float], params: Any = None) -> None:
+    """``log_node`` for a live ``LocalNode``: its stores and its occupancy map's free pixels."""
     free = node.grid.points(node.maps.occ)
-    if len(free):
+    log_node(
+        node.nodeID,
+        pose,
+        node.evidence,
+        node.truth,
+        params,
+        free=(free, node.grid.pixel_size / 2) if len(free) else None,
+    )
+
+
+def log_node(
+    k: int,
+    pose: list[float],
+    ev: Evidence,
+    truth: Truth | None = None,
+    params: Any = None,
+    free: tuple[np.ndarray, float] | None = None,
+) -> None:
+    """The layers of node ``k`` at its map pose from its stores (``darkmapper.evidence``):
+
+    - evidence: ``map/sweep/free`` (``free``: node-frame points and their radius; without it
+      the footprint quads, ``map/sweep/footprints``), a ``map/sweep/<method>`` per sensor
+      method, ``map/simulated/<method>`` per method that reads the simulator (``ideal``),
+      ``map/probe/<kind>/kept`` per probe kind and, with the arm's ``params``, the layers drawn
+      from the ends table: ``d1``, ``m1_link``, ``mount_force`` and ``map/probe/<kind>/config``;
+    - truth: ``map/truth/contacts`` (the true wall contacts at the ends, placed through the
+      node's true frame and then its map pose, so they overlay the evidence) and
+      ``world/truth/contacts`` (the same in the world frame)."""
+    if free is not None:
+        pts, radius = free
         rr.log(
             f"map/sweep/free/node{k}",
-            rr.Points2D(place(pose, free), radii=node.grid.pixel_size / 2, colors=FREE_COLOR),
+            rr.Points2D(place(pose, pts), radii=radius, colors=FREE_COLOR),
         )
-    top = int(node.maps.obstacle.max())
-    if top > 0:
-        _points(
-            f"map/sweep/m0/node{k}", [node.grid.points(node.maps.obstacle, top)], pose, "m0", False
+    elif ev.rows("footprints"):
+        quads = ev.table("footprints")["quad_node"]
+        strips = [place(pose, np.vstack([q, q[:1]])) for q in quads]
+        rr.log(
+            f"map/sweep/footprints/node{k}",
+            rr.LineStrips2D(strips, colors=FREE_COLOR, radii=0.001),
+        )
+    for method in ev.methods():
+        if method.startswith("probe_"):
+            path, layer = f"map/probe/{method[len('probe_') :]}/kept/node{k}", "kept"
+        elif METHODS[method].source == "simulator":
+            path, layer = f"map/simulated/{method}/node{k}", method
+        else:
+            path, layer = f"map/sweep/{method}/node{k}", method
+        _points(path, [ev.points(method)], pose, layer, False)
+    if params is not None and ev.rows("ends"):
+        _end_layers(ev.table("ends"), params, lambda layer: f"map/sweep/{layer}/node{k}", pose)
+        _probe_configs(ev.table("ends"), params, k, pose)
+    if truth is not None and truth.rows("contacts") and truth.rows("sweeps"):
+        c = truth.table("contacts")
+        world = c["xy_world"][c["end"] >= 0]
+        if len(world):
+            rr.log(
+                f"world/truth/contacts/node{k}",
+                rr.Points2D(world, colors=TRUTH_COLOR, radii=0.008),
+            )
+            node = _unplace(list(truth.table("sweeps")["root_world"][0]), world)
+            _points(f"map/truth/contacts/node{k}", [node], pose, "truth", False)
+
+
+def _unplace(pose: list[float], pts: np.ndarray) -> np.ndarray:
+    """Points in the frame at ``pose``; the inverse of ``place``."""
+    x, y, a = pose
+    c, s = np.cos(a), np.sin(a)
+    d = np.asarray(pts, float).reshape(-1, 2) - [x, y]
+    return np.column_stack([c * d[:, 0] + s * d[:, 1], -s * d[:, 0] + c * d[:, 1]])
+
+
+def log_run(run_dir: str | Path) -> int:
+    """Log the stores a run saved (``node<k>_evidence.npz`` and ``node<k>_truth.npz``) with
+    ``log_node``, each node at its estimated pose when its sweep started (``sweeps`` column
+    ``pose_map``; the mapper may have moved it since), with the arm's geometry from
+    ``sim_params.json`` when there is one. Returns the number of nodes."""
+    run = Path(run_dir)
+    params = None
+    if (run / "sim_params.json").exists():
+        params = SimpleNamespace(**json.loads((run / "sim_params.json").read_text()))
+    files = sorted(run.glob("node*_evidence.npz"))
+    for f in files:
+        k = int(f.name[len("node") : -len("_evidence.npz")])
+        ev = Evidence.load(f)
+        t = run / f"node{k:04d}_truth.npz"
+        truth = Truth.load(t) if t.exists() else None
+        pose = list(ev.table("sweeps")["pose_map"][0])
+        log_node(k, pose, ev, truth, params)
+    return len(files)
+
+
+def _joints(params: Any, angles: np.ndarray, face: bool) -> list:
+    return C.links(C.arm_geometry(params), angles, face)
+
+
+def _end_layers(t: dict, params: Any, path: Any, pose: list[float]) -> None:
+    """``d1``, ``m1_link`` and ``mount_force`` of the detected ends of an ends table."""
+    length, r = params.link_length, params.base_radius
+    strips, links, origins, vectors = [], [], [], []
+    for i in np.flatnonzero(t["detected"]):
+        root = list(t["root_node"][i])
+        joints = _joints(params, t["angles"][i], bool(t["face"][i]))
+        strips.append(place(pose, place(root, _arm_strip(joints, length))))
+        if t["link"][i] >= 0:
+            x, y, h = joints[t["link"][i]]
+            seg = np.array([[x, y], [x + length * np.cos(h), y + length * np.sin(h)]])
+            links.append(place(pose, place(root, seg)))
+        if not np.isnan(t["force_end"][i]).any():
+            origins.append(place(root, [[-r if t["face"][i] else r, 0.0]])[0])
+            vectors.append(place([0.0, 0.0, root[2]], FORCE_SCALE * t["force_end"][i][None])[0])
+    if strips:
+        rr.log(path("d1"), rr.LineStrips2D(strips, colors=D1_COLOR, radii=0.003))
+    if links:
+        rr.log(path("m1_link"), rr.LineStrips2D(links, colors=M1_COLOR, radii=0.012))
+    if origins:
+        rr.log(
+            path("mount_force"),
+            rr.Arrows2D(
+                origins=place(pose, np.array(origins)),
+                vectors=place([0.0, 0.0, pose[2]], np.array(vectors)),
+                colors=FORCE_COLOR,
+            ),
+        )
+
+
+def _probe_configs(t: dict, params: Any, k: int, pose: list[float]) -> None:
+    """``map/probe/<kind>/config``: the arm at each probe configuration, by result."""
+    for kind in sorted(set(t["probe"]) - {""}):
+        strips, colors, labels = [], [], []
+        for i in np.flatnonzero(t["probe"] == kind):
+            root, rel = list(t["root_node"][i]), list(t["probe_root_end"][i])
+            joints = _joints(params, t["probe_angles"][i], bool(t["face"][i]))
+            strip = place(root, place(rel, _arm_strip(joints, params.link_length)))
+            strips.append(place(pose, strip))
+            result = "kept" if t["probe_used"][i] else "not used"
+            colors.append(PROBE_COLORS[result])
+            labels.append(f"{kind}: {result}, {t['probe_frames'][i]} frames")
+        rr.log(
+            f"map/probe/{kind}/config/node{k}",
+            rr.LineStrips2D(strips, colors=colors, radii=0.004, labels=labels),
         )
 
 
 class ContactLog:
-    """Logs the layers of the module doc for an arm navigator (``navigator.ends``,
-    ``navigator.contact_params``, ``navigator.arm``)."""
+    """Logs ``map/live`` and ``sensors/mount_force`` for an arm navigator (``navigator.ends``,
+    ``navigator.arm``)."""
 
     def __init__(self, navigator: Any):
         self.nav = navigator
         self.arm = navigator.arm
         self.p = navigator.arm.params
-        self.cp = navigator.contact_params
-        self.analysed: dict[int, C.EndContacts] = {}  # id of an end's record: its analysis
         self.seen = 0  # entries of navigator.ends logged
         self.last: dict | None = None  # the latest detected end, until its probe is logged
 
@@ -139,18 +272,13 @@ class ContactLog:
         last = self.last
         if last is not None and "probe" in last["ev"]:
             self.last = None
-            self._probes(
-                lambda part, kind: f"map/live/probe_{part}",
-                [last["ev"]],
-                {id(last["ev"]): last["face"]},
-                last["root"],
-            )
+            self._probe(last["ev"]["probe"], last["face"], last["root"])
         ends = self.nav.ends
         for entry in ends[self.seen :]:
-            ev = entry["ev"]
-            e = C.end_contacts(ev, entry["face"], self.p, self.cp, entry["free"])
-            self.analysed[id(ev)] = e
-            self._layers(lambda layer: f"map/live/{layer}", [(ev, e)], entry["root"], True)
+            e = entry["end"]
+            if e is None:
+                continue
+            self._live(e, entry["root"])
             rr.log(
                 "map/live/d1",
                 rr.LineStrips2D(
@@ -174,84 +302,59 @@ class ContactLog:
         for k, name in enumerate(("front_x", "front_y", "back_x", "back_y")):
             rr.log(f"sensors/mount_force/{name}", rr.Scalars(float(f[k])))
 
-    def node(self, node: Any, pose: list[float]) -> None:
-        """The contact layers of ``node`` (a ``LocalNode``) at its map pose."""
-        k = node.nodeID
-        pairs = [(ev, self.analysed[id(ev)]) for ev in node.events if id(ev) in self.analysed]
-        self._layers(lambda layer: f"map/sweep/{layer}/node{k}", pairs, pose, False)
-        faces = {id(ev): e.face for ev, e in pairs}
-        self._probes(
-            lambda part, kind: f"map/probe/{kind}/{part}/node{k}",
-            [ev for ev, _ in pairs],
-            faces,
-            pose,
-        )
-
-    def _layers(self, path: Any, pairs: list, pose: list[float], clear: bool) -> None:
-        """The sweep layers of the detected ends among ``pairs`` (record, ``EndContacts``)."""
-        det = [e for _, e in pairs if e.detected]
-        length = self.p.link_length
-        torques = [e for e in det if not e.with_force]
-        layers = {
-            "m1_wall": [e.wall for e in det],
-            "m2": [e.single for e in torques],
-            "m2p": [e.pair for e in torques],
-            "m2_force": [x for e in det if e.with_force for x in (e.single, e.pair)],
-            "m4_dropped": [e.dropped for e in det],
-        }
+    def _live(self, e: C.EndContacts, root: list[float]) -> None:
+        """The point layers, M1's link and the mount force of one end, at its root pose; layers
+        it has nothing for are cleared."""
+        det = e.detected
+        fit = "_force" if e.with_force else ""
+        layers = dict.fromkeys(("m1_wall", "m2", "m2p", "m2_force", "m2p_force", "m4_dropped"), [])
+        if det:
+            layers |= {
+                "m1_wall": [e.wall],
+                f"m2{fit}": [e.single],
+                f"m2p{fit}": [e.pair],
+                "m4_dropped": [e.dropped],
+            }
         for layer, pts in layers.items():
-            _points(path(layer), pts, pose, layer, clear)
-        if not clear:  # live, ``update`` logs d1 with its label
-            strips = [place(pose, _arm_strip(e.joints, length)) for e in det]
-            if strips:
-                rr.log(path("d1"), rr.LineStrips2D(strips, colors=D1_COLOR, radii=0.003))
-        links = []
-        for e in det:
-            if e.link is not None:
-                x, y, h = e.joints[e.link]
-                seg = np.array([[x, y], [x + length * np.cos(h), y + length * np.sin(h)]])
-                links.append(place(pose, seg))
-        if links:
-            rr.log(path("m1_link"), rr.LineStrips2D(links, colors=M1_COLOR, radii=0.012))
-        elif clear:
-            rr.log(path("m1_link"), rr.Clear(recursive=False))
-        forced = [e for e in det if e.force is not None]
-        if forced:
-            r = self.p.base_radius
-            origins = np.array([[-r if e.face else r, 0.0] for e in forced])
-            vectors = np.array([FORCE_SCALE * e.force for e in forced])
+            _points(f"map/live/{layer}", pts, root, layer, True)
+        length = self.p.link_length
+        if det and e.link is not None:
+            x, y, h = e.joints[e.link]
+            seg = np.array([[x, y], [x + length * np.cos(h), y + length * np.sin(h)]])
             rr.log(
-                path("mount_force"),
+                "map/live/m1_link",
+                rr.LineStrips2D([place(root, seg)], colors=M1_COLOR, radii=0.012),
+            )
+        else:
+            rr.log("map/live/m1_link", rr.Clear(recursive=False))
+        if det and e.force is not None:
+            r = self.p.base_radius
+            rr.log(
+                "map/live/mount_force",
                 rr.Arrows2D(
-                    origins=place(pose, origins),
-                    vectors=place([0.0, 0.0, pose[2]], vectors),
+                    origins=place(root, [[-r if e.face else r, 0.0]]),
+                    vectors=place([0.0, 0.0, root[2]], FORCE_SCALE * e.force[None]),
                     colors=FORCE_COLOR,
                 ),
             )
-        elif clear:
-            rr.log(path("mount_force"), rr.Clear(recursive=False))
+        else:
+            rr.log("map/live/mount_force", rr.Clear(recursive=False))
 
-    def _probes(self, path: Any, events: list, faces: dict, pose: list[float]) -> None:
-        """Probe configurations and kept candidates of the records among ``events``."""
-        by_kind: dict[str, list[tuple[dict, bool]]] = {}
-        for ev in events:
-            pr = ev.get("probe")
-            if pr is not None and "angles" in pr:
-                by_kind.setdefault(pr["kind"], []).append((pr, faces[id(ev)]))
-        for kind, probes in by_kind.items():
-            strips, colors, labels, kept = [], [], [], []
-            for pr, face in probes:
-                joints = C.links(C.arm_geometry(self.p), np.asarray(pr["angles"]), face)
-                strip = _arm_strip(joints, self.p.link_length)
-                strips.append(place(pose, place(pr["rel"], strip)))
-                colors.append(PROBE_COLORS[probe_result(pr)])
-                labels.append(probe_label(pr))
-                if probe_result(pr) == "kept":
-                    kept.append(pr["points"])
-            rr.log(
-                path("config", kind),
-                rr.LineStrips2D(
-                    strips, colors=colors, radii=0.004, labels=labels, show_labels=len(strips) == 1
-                ),
-            )
-            _points(path("kept", kind), kept, pose, "kept", True)
+    def _probe(self, pr: dict, face: bool, root: list[float]) -> None:
+        """``map/live/probe_config`` and ``probe_kept`` of a finished probe."""
+        if "angles" not in pr:
+            return
+        joints = C.links(C.arm_geometry(self.p), np.asarray(pr["angles"]), face)
+        strip = place(root, place(pr["rel"], _arm_strip(joints, self.p.link_length)))
+        rr.log(
+            "map/live/probe_config",
+            rr.LineStrips2D(
+                [strip],
+                colors=PROBE_COLORS[probe_result(pr)],
+                radii=0.004,
+                labels=[probe_label(pr)],
+                show_labels=True,
+            ),
+        )
+        kept = [pr["points"]] if probe_result(pr) == "kept" else []
+        _points("map/live/probe_kept", kept, root, "kept", True)

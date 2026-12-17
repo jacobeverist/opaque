@@ -75,6 +75,13 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("--robot", dest="robot_type", choices=["arm", "longarm"], default="arm")
     e.add_argument("--config", type=Path, help="TOML run config (its [arm] or [longarm] table)")
     e.add_argument("--out", type=Path, required=True, help="MJCF file to write")
+    v = sub.add_parser(
+        "evidence", help="show the evidence and truth a run saved (node<k>_*.npz) in rerun"
+    )
+    v.add_argument("run_dir", type=Path, help="run directory")
+    v.add_argument(
+        "--rerun", default="spawn", help='"spawn" (desktop viewer, default) or a .rrd file'
+    )
     p = sub.add_parser("run", help="explore a wall map and build a map")
     p.add_argument("--config", type=Path, help="TOML run config (see darkmapper.config)")
     p.add_argument("--map", dest="map_file", help="wall map file (default: the junction map)")
@@ -150,6 +157,10 @@ def run_main(argv: list[str] | None = None) -> Any:
     args = _parser().parse_args(argv)
     if args.command == "export-model":
         return export_model(args)
+    if args.command == "evidence":
+        from darkmapper.viz.rerun_log import view_run
+
+        return view_run(args.run_dir, args.rerun)
     cfg = config_from_args(args)
     # plots are only saved to files; a GUI backend fails when mjpython runs this off the main
     # thread for --viewer
