@@ -50,8 +50,17 @@ import rerun.blueprint as rrb
 import rerun_bindings
 from py_trees.common import Status
 
+from darkmapper.mapping.map_user import PIXELSIZE
+from darkmapper.perception.local_maps import Grid, fill_quad
 from darkmapper.viz import tree_info
-from darkmapper.viz.rerun_contacts import HIDDEN, ContactLog, log_run, node_layers, place
+from darkmapper.viz.rerun_contacts import (
+    FREE_COLOR,
+    HIDDEN,
+    ContactLog,
+    log_run,
+    node_layers,
+    place,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,9 +82,10 @@ STATUS_COLORS = {
 }
 
 
-def blueprint(scene: Any = None) -> rrb.Blueprint:
+def blueprint(scene: Any = None, follow: bool = True) -> rrb.Blueprint:
     """The layout: the 3D scene following the robot and the 2D map on the left, the tree on the
-    right. Each view has its own origin, so 2D entities stay out of the 3D view."""
+    right. Each view has its own origin, so 2D entities stay out of the 3D view. ``follow``: the
+    contact tabs follow the robot (``contact_views``)."""
     eye = None
     if scene is not None:
         # above and behind the robot's start, looking down at it, so the walls do not hide it
@@ -106,7 +116,7 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
                         ],
                         name="Map (2D)",
                     ),
-                    *contact_views(),
+                    *contact_views(follow),
                 ),
                 row_shares=[3, 2],
             ),
@@ -123,6 +133,12 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
         ),
     )
 
+
+# the frame the contact tabs follow, at the estimated root position, and the part of it they show
+FOLLOW = "/map/follow"
+FOLLOW_BOUNDS = ([-1.6, 1.6], [-1.2, 1.2])
+# the free space of the sweep in progress, until its node's free layer replaces it
+LIVE_FREE = "map/sweep/free/live"
 
 # contact tabs on the map frame, one per behavior: (name, layers, each included unless it
 # starts with "- "); each also shows the walls and the estimated robot
@@ -145,12 +161,16 @@ CONTACT_TABS = (
 )
 
 
-def contact_views() -> list[rrb.Spatial2DView]:
+def contact_views(follow: bool = True) -> list[rrb.Spatial2DView]:
     """A 2D view per entry of ``CONTACT_TABS``, the layers of ``rerun_contacts.HIDDEN`` hidden
-    until shown with their eye icon."""
+    until shown with their eye icon. With ``follow`` each view's origin is ``FOLLOW``, a frame
+    at the estimated root position (``RerunLog`` logs its translation), so the robot stays in the
+    middle of the view, within ``FOLLOW_BOUNDS`` of it; the map keeps its orientation."""
+    bounds = rrb.VisualBounds2D(x_range=FOLLOW_BOUNDS[0], y_range=FOLLOW_BOUNDS[1])
     return [
         rrb.Spatial2DView(
-            origin="/",
+            origin=FOLLOW if follow else "/",
+            visual_bounds=bounds if follow else None,
             contents=[
                 "+ /world/walls",
                 "+ /map/robot",
@@ -193,6 +213,8 @@ class RerunLog:
         self.every = every
         self.frame = 0
         self.logged_nodes = -1
+        # the sweep in progress: its footprints filled into a grid around where it started
+        self.live: tuple[Grid, np.ndarray, Any] | None = None
         self.logged_tree: tuple | None = None
         self.inspected = -1  # the frame of the last tree/inspect
         arm = getattr(navigator, "arm", None)
@@ -267,7 +289,14 @@ class RerunLog:
             poses.append(("map", body.est_root_pose(), (220, 120, 40)))
         for frame, root, color in poses:
             quads = [np.vstack([pc.quad, pc.quad[:1]]) for pc in body.footprint(root)]
-            rr.log(f"{frame}/robot", rr.LineStrips2D(quads, colors=color, radii=0.004))
+            # over the free space and contact points
+            rr.log(
+                f"{frame}/robot",
+                rr.LineStrips2D(quads, colors=color, radii=0.004, draw_order=40.0),
+            )
+            if frame == "map":
+                rr.log(FOLLOW, rr.Transform3D(translation=[root[0], root[1], 0.0]))
+                self._live_free(body, root, quads)
         poses = [(f"{frame}/pose", root, color) for frame, root, color in poses]
         if hasattr(body, "odometry_root"):
             poses.append(("map/pose/odom", body.odometry_root(), (150, 90, 200)))
@@ -282,6 +311,23 @@ class RerunLog:
         if mapper is not None and mapper.numNodes != self.logged_nodes:
             self.logged_nodes = mapper.numNodes
             self._log_map(mapper)
+            # the node's free layer now shows what the live one did
+            self.live = None
+            rr.log(LIVE_FREE, rr.Clear(recursive=False))
+
+    def _live_free(self, body: Any, root: Any, quads: list[np.ndarray]) -> None:
+        """Add the footprint (``quads``, at the estimated root) to the free space of the sweep
+        in progress and log its cells (``LIVE_FREE``): nodes' free layers appear only when
+        their sweep ends. The footprints of drives between stops are included."""
+        # ponytail: refilled and relogged in full every `every` frames, a few thousand cells
+        if self.live is None:
+            grid = Grid(PIXELSIZE, body.map_size)
+            self.live = (grid, grid.blank(0), np.array(root[:2], float))
+        grid, image, origin = self.live
+        for q in quads:
+            fill_quad(image, q[:4] - origin, grid)
+        pts = grid.points(image) + origin
+        rr.log(LIVE_FREE, rr.Points2D(pts, radii=PIXELSIZE / 2, colors=FREE_COLOR))
 
     def _log_torques(self) -> None:
         """Each arm joint's external torque, minus its effort reading, and D1's threshold."""
@@ -386,7 +432,7 @@ def view_run(run_dir: Path, target: str = "spawn") -> int:
         rr.spawn(executable_path=shutil.which("rerun") or (str(here) if here.exists() else None))
     else:
         rr.save(target)
-    rr.send_blueprint(blueprint())
+    rr.send_blueprint(blueprint(follow=False))
     cfg_file = Path(run_dir) / "config.toml"
     if cfg_file.exists():
         walls = load_walls(load(cfg_file).map_file)
