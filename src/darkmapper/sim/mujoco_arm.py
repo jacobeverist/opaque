@@ -11,9 +11,11 @@
   is the contact signal. The servo model (gains, torque limit, armature, friction, encoder
   quantization, torque reading noise) comes from ``darkmapper.config.ActuatorConfig``; the
   defaults are an ideal servo.
-- The robot does not collide with itself (contype 2, conaffinity 1; walls 1 and 2); there is no
-  gravity and no ground, as in the snake model. Contacts are frictionless unless
-  ``wall_friction`` is set.
+- The robot collides with itself and with walls (robot contype 2, conaffinity 3; walls 1 and 2).
+  MuJoCo leaves out contacts between a body and its parent, so links that share a joint, and
+  the base and each arm's first link, do not collide; the joint limits stand in for the
+  hardware's joint clearance. There is no gravity and no ground, as in the snake model.
+  Contacts are frictionless unless ``wall_friction`` is set.
 - The base's velocity command can be limited in acceleration and speed.
 - Odometry integrates the base's actual displacement per frame in the base frame, with Gaussian
   noise proportional to it and a fixed scale error, from the start pose.
@@ -40,7 +42,7 @@ from .walls import wall_geoms
 mujoco: Any = _mujoco  # the mujoco bindings ship no type information for pyright
 
 HOLD_GAIN = 20.0  # 1/s, velocity command per unit pose error while holding
-ROBOT_CONTACT = ' contype="2" conaffinity="1" condim="1"'
+ROBOT_CONTACT = ' contype="2" conaffinity="3" condim="1"'
 WALL_CONTACT = ' contype="1" conaffinity="2" condim="1"'
 
 

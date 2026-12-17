@@ -15,6 +15,8 @@ This report records the stages of the contact-methods plan: alternative detectio
 
 R-numbers refer to [CONTACT_LOCALIZATION_LITERATURE.md](CONTACT_LOCALIZATION_LITERATURE.md). [CONTACT_METHOD_CATALOG.md](CONTACT_METHOD_CATALOG.md) lists every method of the study, including the later ones, with its source and how it works. The cited methods assume a measured joint-torque residual. Here the residual is the servo-law torque `clip(kp·(command − angle), ±τmax) − damping·velocity`, from encoders and commands, or the simulated `arm_efforts()`. That substitution is this project's adaptation. It holds for P-only position servos with known gains in a simulator without gravity, and it does not hold for an integral term or for raw motor current.
 
+Model note (December 2026): every recording and route in this study was made before the arm robots collided with themselves. The links then passed through each other and through the base, and the 6-link sweep folded into a coil that intersects itself in 56 of its 84 front targets. The robot now collides with itself and the 6-link sweep folds into an accordion (`behaviors._reach`). The results here were not re-run. The long-link arm's targets never intersected, but its arms could pass through each other: in a 10-pose run on short_junction, 6 of its sweep ends now hold front link 0 against back link 2.
+
 ## Stage 0: facts about the recorded data
 
 Revision: `contact-methods` branch from `main` at `98044f838`. Script: `tools/analysis/contact_methods/stage0_facts.py`, reading the study's committed workbook and contact geometry and the local `sweep_traces.npz`. The study's 31 targeted tests pass on this revision (Python 3.13, macOS).

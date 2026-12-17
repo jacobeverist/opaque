@@ -26,16 +26,20 @@ SAMPLE_EVERY = 4  # frames between footprint samples
 DRIVE_SLACK = 3.0  # a drive taking this many times its straight-line time at full speed is blocked
 
 
-FOLD = 2.5  # rad; every joint of the folded arm bends this much one way: a coil within 0.16 m
+FOLD = 2.5  # rad (143 degrees); joint bend of the folded arm, alternating in sign
 
 
 def _reach(a: float, num_links: int) -> list[list[float]]:
-    """Fold into a coil, turn joint 0 to heading ``a``, then straighten one joint at a time from
-    the base, so the rest of the arm stays a small coil while it turns. The coil curls toward
-    the arm's straight direction: curling away from it (counter-clockwise on the arm's left), the
-    coil slides back across the base into the other arm's side when it meets the near wall."""
-    bend = -FOLD if a > 0 else FOLD
-    return [[a] + [0.0] * k + [bend] * (num_links - 1 - k) for k in range(num_links)]
+    """Fold, turn joint 0 to heading ``a``, then straighten one joint at a time from the base, so
+    the rest of the arm stays folded while it turns: a straight arm cannot turn in a tube
+    narrower than its length. The fold is an accordion, the joints after the first bending by
+    ``FOLD`` alternately one way and the other, the first toward the arm's straight direction.
+    It retracts the 6-link arm to within about 0.30 m of its mount, and at every heading and
+    stage of straightening its links stay clear of each other and of the base (a curl with
+    every joint bent one way intersects itself once the bend exceeds about 50 degrees)."""
+    s = -1.0 if a > 0 else 1.0
+    zig = [s * FOLD * (1 if k % 2 == 0 else -1) for k in range(num_links - 1)]
+    return [[a] + [0.0] * k + zig[k:] for k in range(num_links)]
 
 
 def fan(direction: bool, num_links: int, step_deg: float = 15.0) -> list[list[float]]:
