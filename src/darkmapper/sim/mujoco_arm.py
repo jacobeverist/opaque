@@ -238,6 +238,11 @@ class MuJoCoArm:
         self._targets = np.zeros(self.params.num_joints)
         self._rng = np.random.default_rng(seed)
         self._sensor_rng = np.random.default_rng([seed, 2])  # a stream apart from the odometry's
+        # sensor noise of the current control period, drawn once per step (``_draw_noise``), so
+        # a reading is the same however often it is read (a visualizer reading it does not
+        # change the run)
+        self._effort_noise = np.zeros(self.params.num_joints)
+        self._mount_noise = np.zeros(4)
         self._base_vel = np.zeros(3)  # base velocity command after the limits
         self._odom = np.array(start, dtype=float)
         mujoco.mj_forward(self.model, self.data)
@@ -297,6 +302,14 @@ class MuJoCoArm:
             x0, y0, yaw0, float(qpos[ix]), float(qpos[iy]), _wrap(float(qpos[iyaw]))
         )
         self.time += self.dt
+        self._draw_noise()
+
+    def _draw_noise(self) -> None:
+        p = self.params
+        if p.effort_noise:
+            self._effort_noise = self._sensor_rng.normal(0.0, p.effort_noise, p.num_joints)
+        if p.mount_force and p.mount_force_noise:
+            self._mount_noise = self._sensor_rng.normal(0.0, p.mount_force_noise, 4)
 
     def _at_actuators(self) -> np.ndarray:
         """The arm targets the actuators hold now."""
@@ -381,11 +394,10 @@ class MuJoCoArm:
         return self.params.joint_names()
 
     def arm_efforts(self) -> np.ndarray:
-        """Arm joint torques from the servos (N m)."""
+        """Arm joint torques from the servos (N m), with the effort noise drawn for this control
+        period."""
         n = self.params.num_joints
-        effort = self.data.actuator_force[3 : 3 + n].copy()
-        if self.params.effort_noise:
-            effort += self._sensor_rng.normal(0.0, self.params.effort_noise, n)
+        effort = self.data.actuator_force[3 : 3 + n] + self._effort_noise
         kt, quantum = self.params.torque_constant, self.params.current_quantum
         if kt and quantum:
             # the reading is a motor current in counts, returned as torque
@@ -395,7 +407,8 @@ class MuJoCoArm:
     def mount_force(self) -> np.ndarray | None:
         """The wall force on each arm in the base frame (N): front (x, y) then back (x, y), as a
         force sensor between the base and the arm reads it, with Gaussian noise of
-        ``mount_force_noise`` per component; None without the sensors (``mount_force`` off).
+        ``mount_force_noise`` per component drawn for this control period; None without the
+        sensors (``mount_force`` off).
         MuJoCo's force sensor gives the force the base exerts on the arm in link 0's frame; at
         rest and without gravity in the plane the wall force is its opposite."""
         p = self.params
@@ -408,10 +421,7 @@ class MuJoCoArm:
             f = self.data.sensor(f"mount{side}").data
             world = self.data.site(f"mount{side}").xmat.reshape(3, 3) @ f
             out += [-(c * world[0] + s * world[1]), -(-s * world[0] + c * world[1])]
-        reading = np.array(out)
-        if p.mount_force_noise:
-            reading += self._sensor_rng.normal(0.0, p.mount_force_noise, 4)
-        return reading
+        return np.array(out) + self._mount_noise
 
     def arm_errors(self) -> np.ndarray:
         """|target - angle| per arm joint; large where a link is held off its target."""

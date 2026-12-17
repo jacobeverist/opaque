@@ -53,6 +53,7 @@ def observe(
     travel_dir: bool,
     probes: list[str] | None = None,
     cp: contacts.ContactParams | None = None,
+    ends: list[dict[str, Any]] | None = None,
 ) -> Generator[None, None, Observation]:
     """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
     ``Observation``: the state at the start, a footprint every few frames and one at the end,
@@ -60,7 +61,9 @@ def observe(
     force reading when the robot has the sensor). With ``probes`` (``probes.KINDS``), a target
     end whose contact answer (``contacts.end_contacts`` with ``cp``, M4 on the footprints
     sampled so far) is wide runs the probe ``probes.choose`` picks before the next target; its
-    result is the record's ``probe``."""
+    result is the record's ``probe``. ``ends`` gets an entry per target end as it happens (for
+    ``darkmapper.viz``): ``ev`` (the record), ``face``, ``root`` (the estimated root pose then)
+    and ``free`` (M4 on the footprints sampled so far)."""
     zero = [0.0, 0.0, 0.0]
     obs = Observation(
         face=face,
@@ -98,6 +101,8 @@ def observe(
         if mount is not None:
             ev["mount_force"] = mount
         obs.events.append(ev)
+        if ends is not None:
+            ends.append(dict(ev=ev, face=face, root=body.est_root_pose(), free=free))
         if not probes or cp is None:
             return None
         e = contacts.end_contacts(ev, face, arm.params, cp, free)
@@ -138,6 +143,7 @@ class ArmNavigator:
         if unknown:
             raise ValueError(f"arm.probes {sorted(unknown)}: each one of {KINDS}")
         self.contact_params = contacts.contact_params(self.arm_cfg)
+        self.ends: list[dict[str, Any]] = []  # every sweep target end (``observe``)
         self.mapGraph: Any = None
         self.tree: Any = None
 
@@ -162,6 +168,7 @@ class ArmNavigator:
                 travel_dir,
                 self.probes,
                 self.contact_params,
+                self.ends,
             )
         )
 
