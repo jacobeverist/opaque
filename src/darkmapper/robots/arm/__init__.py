@@ -54,6 +54,8 @@ def make_arm(cfg: Any, a: Any = None) -> tuple[Any, list]:
         control_dt=a.control_dt,
         timestep=a.timestep,
         latency=a.latency,
+        mount_force=a.mount_force,
+        mount_force_noise=a.mount_force_noise,
     )
     walls = cfg_mod.load_walls(cfg.map_file)
     seed = cfg_mod.seed()

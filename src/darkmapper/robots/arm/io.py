@@ -61,6 +61,9 @@ class ArmIO(Protocol):
     def arm_errors(self) -> np.ndarray: ...  # |target - measured angle|
     def arm_efforts(self) -> np.ndarray: ...  # joint torque (N m)
     def odometry(self) -> np.ndarray: ...  # base (x, y, yaw) from wheel odometry
+    # wall force on each arm at its mount, base frame (N): front (x, y), back (x, y); None
+    # without the mount force sensors
+    def mount_force(self) -> np.ndarray | None: ...
     def base_speed(self) -> float: ...  # base translational speed (m/s)
 
 

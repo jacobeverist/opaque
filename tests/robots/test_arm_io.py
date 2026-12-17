@@ -65,6 +65,9 @@ class KinematicArm:
     def odometry(self) -> np.ndarray:
         return self._pose.copy()
 
+    def mount_force(self) -> np.ndarray | None:
+        return None
+
     def base_speed(self) -> float:
         return float(math.hypot(*self._cmd[:2]))
 

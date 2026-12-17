@@ -23,7 +23,10 @@ of its occupancy image), and for the arm robots ``node<k>/contacts/``, the conta
 arm at each end D1 detects, the M1 link drawn thick), ``m1`` (M1+ wall hypotheses: the surface of
 M1's link and the next, outside the free space), ``m2`` (single-contact candidates), ``m2p``
 (two-contact candidates where M2 has none) and ``m4_dropped`` (candidates inside the free
-space, which M4 removes). ``servo/<joint>`` plots each arm joint's external torque (minus the
+space, which M4 removes); with the mount force sensor, ``mount_force`` (the wall force on the
+arm at its mount, an arrow of ``FORCE_SCALE`` m per N); with probes (``robots.arm.probes``),
+``probe_config`` (the arm at each probe configuration) and ``probed`` (the candidates a probe
+kept). ``servo/<joint>`` plots each arm joint's external torque (minus the
 effort reading) every ``SIM_EVERY`` frames, with D1's threshold as ``servo/d1``.
 """
 
@@ -121,6 +124,7 @@ def tree_graph(root: Any) -> dict[str, list]:
 
 
 FREE_COLOR = (170, 210, 240)
+FORCE_SCALE = 0.02  # m of arrow per N of mount force
 # (entity, EndContacts field, colour, radius)
 CONTACT_LAYERS = (
     ("m1", "wall", (60, 170, 80), 0.006),
@@ -160,6 +164,11 @@ class RerunLog:
         arm_cfg = getattr(navigator, "arm_cfg", None)
         self.arm = arm if hasattr(arm, "arm_efforts") else None
         self.d1 = arm_cfg.actuator.contact_d1 if arm_cfg is not None else 0.0
+        self.contact_params: Any = None
+        if arm_cfg is not None:
+            from darkmapper.robots.arm.contacts import contact_params
+
+            self.contact_params = contact_params(arm_cfg)
         self.web = target == "web"
         self.hold = hold
         if rerun_bindings.analytics_allowed():
@@ -322,17 +331,18 @@ class RerunLog:
     def _log_contacts(self, path: str, node: Any, pose: list[float]) -> None:
         """The contact methods on the node's target ends (``contacts.end_contacts``), computed
         once per new end; placed in the map at the node's current pose."""
-        from darkmapper.robots.arm.contacts import ContactParams, end_contacts
+        from darkmapper.robots.arm.contacts import end_contacts, outside_free
 
         seen, ends = self.contacts.get(node.nodeID, (0, []))
         if seen < len(node.events):
             assert self.arm is not None
-            cp = ContactParams(d1_torque=self.d1)
+            cp = self.contact_params
             p = self.arm.params
-            ends = ends + [
-                end_contacts(ev, node.faceDir, p, cp, node.maps.occ, node.grid)
-                for ev in node.events[seen:]
-            ]
+
+            def free(pts: np.ndarray) -> np.ndarray:
+                return outside_free(pts, node.maps.occ, node.grid)
+
+            ends = ends + [end_contacts(ev, node.faceDir, p, cp, free) for ev in node.events[seen:]]
             self.contacts[node.nodeID] = (len(node.events), ends)
         det = [e for e in ends if e.detected]
         if not det:
@@ -358,6 +368,51 @@ class RerunLog:
                     f"{path}/{name}",
                     rr.Points2D(_place(pose, np.vstack(pts)), colors=color, radii=radius),
                 )
+        self._log_probes(path, node.events, ends, pose)
+
+    def _log_probes(self, path: str, events: list, ends: list, pose: list[float]) -> None:
+        """Per detected end: the mount force (an arrow from the arm's mount, ``FORCE_SCALE`` m
+        per N) and, after a probe (``robots.arm.probes``), the arm at the probe configuration
+        and the candidates the probe kept."""
+        from darkmapper.robots.arm.contacts import arm_geometry, links
+
+        assert self.arm is not None
+        p = self.arm.params
+        origins, vectors, configs, probed = [], [], [], []
+        for ev, e in zip(events, ends, strict=True):
+            if not e.detected:
+                continue
+            if e.force is not None:
+                origins.append([-p.base_radius if e.face else p.base_radius, 0.0])
+                vectors.append(FORCE_SCALE * e.force)
+            pr = ev.get("probe")
+            if not pr:
+                continue
+            if pr.get("points") is not None and len(pr["points"]):
+                probed.append(pr["points"])
+            if "angles" in pr:
+                j = np.array(links(arm_geometry(p), pr["angles"], e.face), float)
+                tip = j[-1, :2] + p.link_length * np.array([np.cos(j[-1, 2]), np.sin(j[-1, 2])])
+                configs.append(_place(pose, _place(pr["rel"], np.vstack([j[:, :2], tip]))))
+        if origins:
+            turn = [0.0, 0.0, pose[2]]
+            rr.log(
+                f"{path}/mount_force",
+                rr.Arrows2D(
+                    origins=_place(pose, np.array(origins)),
+                    vectors=_place(turn, np.array(vectors)),
+                    colors=(40, 160, 160),
+                ),
+            )
+        if configs:
+            rr.log(
+                f"{path}/probe_config", rr.LineStrips2D(configs, colors=(60, 120, 220), radii=0.004)
+            )
+        if probed:
+            rr.log(
+                f"{path}/probed",
+                rr.Points2D(_place(pose, np.vstack(probed)), colors=(20, 90, 200), radii=0.014),
+            )
 
     def close(self) -> None:
         # the navigator ends the run right after its last node, before the next update

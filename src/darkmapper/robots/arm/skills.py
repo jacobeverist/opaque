@@ -3,14 +3,15 @@ long-link robots and the ideal robot's drive."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import numpy as np
 
+from darkmapper.robots.arm import probes
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep
 from darkmapper.robots.arm.io import ArmIO
-from darkmapper.skills import Check, Outcome, Skill
+from darkmapper.skills import Check, Motion, Outcome, Skill
 
 
 def _finite(arm: ArmIO) -> Check:
@@ -34,7 +35,7 @@ def sweep(
     on_sample: Callable[[], None],
     on_contact: Callable[[], None],
     name: str = "sweep",
-    on_end: Callable[[Outcome], None] | None = None,
+    on_end: Callable[[Outcome], Iterator[None] | None] | None = None,
 ) -> Skill:
     """``Sweep`` as a skill. Precondition: one or more targets, one angle per arm joint."""
     n = arm.params.num_joints
@@ -49,6 +50,31 @@ def sweep(
     return Skill(
         name,
         lambda: Sweep(arm, targets, on_sample, on_contact, on_end),
+        success=[Outcome.DONE],
+        pre=pre,
+        invariant=_finite(arm),
+        halt=_stop_base(arm),
+    )
+
+
+def probe(
+    arm: ArmIO,
+    kind: str,
+    ev: dict[str, Any],
+    end: Any,
+    cp: Any,
+    free: Callable[[np.ndarray], np.ndarray],
+    home: np.ndarray,
+) -> Skill:
+    """A probe after a sweep target end (``probes.probe``) as a skill. Precondition: a probe
+    kind ``probes.KINDS`` names."""
+
+    def pre() -> str | None:
+        return None if kind in probes.KINDS else f"probe {kind!r}: one of {probes.KINDS}"
+
+    return Skill(
+        f"probe {kind}",
+        lambda: Motion(lambda: probes.probe(arm, kind, ev, end, cp, free, home)),
         success=[Outcome.DONE],
         pre=pre,
         invariant=_finite(arm),

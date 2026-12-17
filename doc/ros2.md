@@ -16,6 +16,7 @@ The control code (`darkmapper/robots/arm/{behaviors,body,detectors,navigator,ski
 | `arm_errors()` | computed from the two above | computed |
 | `arm_efforts()` | `sensor_msgs/JointState.effort` | Present Current (address 126), about 2.69 mA per count, times the torque constant |
 | `odometry()` | `nav_msgs/Odometry` pose, `odom` frame | wheel encoders |
+| `mount_force()` (optional, `[arm] mount_force`) | `geometry_msgs/WrenchStamped` per arm, base frame | a force sensor between the base and each arm's first servo; x and y only. None when the robot has none |
 | `base_speed()` | `nav_msgs/Odometry` twist | wheel encoders |
 | `dt`, `step()` | the control loop period; `step()` waits for the next tick of the control timer and takes the latest messages | the bus read and write cycle |
 | `time` | the node's clock | |

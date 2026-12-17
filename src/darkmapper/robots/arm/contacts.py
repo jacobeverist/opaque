@@ -9,8 +9,11 @@ uses these functions). The mapper does not read them; ``darkmapper.viz.rerun_log
 - M2, torque-consistent contact-point search (Popov, Klimchik & Pashkevich, "Real-Time
   Estimation of Multiple Potential Contact Locations and Forces", IEEE RA-L 6(4), 2021, eq. 4):
   ``fit_contact`` and ``candidates``; M2p, two contacts: ``fit_pair``.
-- M4, free-space consistency (Everist 2015 dissertation, Sec. 2.2): ``outside_free`` drops
-  candidates inside the swept free space.
+- M4, free-space consistency (Everist 2015 dissertation, Sec. 2.2): ``outside_free`` and
+  ``outside_swept`` drop candidates inside the swept free space.
+- With a force sensor at the arm's mount: ``place`` (Buondonno & De Luca 2016; Iskandar et
+  al. 2021).
+- Probes that narrow a wide answer: ``darkmapper.robots.arm.probes``.
 
 Frames: points are in the root frame of ``darkmapper.robots.arm.body`` (base centre, x toward
 the back, so the front arm starts at (-r, 0) heading pi). Joint i of an arm turns links i..n-1
@@ -21,13 +24,14 @@ The external torque is minus the servo's effort at rest (``end_contacts``).
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 
-from darkmapper.perception.local_maps import FREE, Grid
+from darkmapper.perception.local_maps import FREE
 from darkmapper.robots.arm.body import ArmBody
 
 # surface samples of a link rectangle: spacing along the sides and across the end cap (m)
@@ -192,17 +196,28 @@ def fit_pair(
     return pair_candidates(P, L, res, valid, keep, floor)
 
 
-def pair_residuals(tau, joints, length, width, min_force, min_gap=0.03):
+def columns(joints, length: float, width: float, ell: float = 0.0):
+    """Surface samples (points, links) and, per sample, the reading per unit compressive force:
+    the joint torques and, with ``ell`` > 0, ``ell`` times the force on the arm (-normal), the
+    rows of a force sensor at the mount (``place``)."""
+    pts, lks, cols = [], [], []
+    for k, p, n in surface(joints, length, width):
+        a = point_torques(joints, k, p, n)
+        if ell:
+            a = np.hstack([a, -ell * n])
+        pts.append(p)
+        lks.append(np.full(len(p), k))
+        cols.append(a)
+    return np.vstack(pts), np.concatenate(lks), np.vstack(cols)
+
+
+def pair_residuals(tau, joints, length, width, min_force, min_gap=0.03, ell: float = 0.0):
     """``fit_pair``'s search: (points, links, residual (m, m), valid (m, m)) over every pair of
     surface samples; valid pairs are at least ``min_gap`` apart with both forces at least
     ``min_force``. Samples keep their order for a given arm, so residuals of several
-    configurations can be combined per pair (``probe.py``)."""
-    pts, lks, cols = [], [], []
-    for k, p, n in surface(joints, length, width):
-        pts.append(p)
-        lks.append(np.full(len(p), k))
-        cols.append(point_torques(joints, k, p, n))
-    P, L, A = np.vstack(pts), np.concatenate(lks), np.vstack(cols)
+    configurations can be combined per pair (``probe.py``). With ``ell``, ``tau`` carries the
+    mount force rows (``columns``)."""
+    P, L, A = columns(joints, length, width, ell)
     G = A @ A.T
     b = A @ tau
     d = np.diag(G)
@@ -230,12 +245,53 @@ def pair_candidates(P, L, res, valid, keep: float, floor: float):
     return P[sel], L[sel]
 
 
+def place(y, joints, length: float, width: float, ell: float, keep, floor, min_force):
+    """Contacts from the joint torques and a force sensor at the arm's mount (Buondonno & De
+    Luca, "Combining real and virtual sensors for measuring interaction forces and moments
+    acting on a robot", IROS 2016; Iskandar et al., "Collision detection, identification, and
+    localization on the DLR SARA robot with sensing redundancy", ICRA 2021): ``y`` is the
+    torques followed by ``ell`` times the wall force on the arm (root frame). In the plane the
+    sensor adds two equations, so a single contact on link 0 and two contacts on two links are
+    placed from one reading. Returns (points, links, kind): the single fit's candidates, else
+    the pair fit's (kind "pair"), else none."""
+    P, L, A = columns(joints, length, width, ell)
+    aa = (A * A).sum(1)
+    lam = np.where(aa > 1e-6, np.maximum(0.0, (A @ y) / np.where(aa > 1e-6, aa, 1.0)), 0.0)
+    r = np.linalg.norm(y[None] - lam[:, None] * A, axis=1)
+    ok = (r <= r.min() + keep) & (r <= floor) & (lam >= min_force)
+    if ok.any():
+        return P[ok], L[ok], "single"
+    P, L, res, valid = pair_residuals(y, joints, length, width, min_force, ell=ell)
+    cp, cl = pair_candidates(P, L, res, valid, keep, floor)
+    return cp, cl, "pair" if len(cp) else "none"
+
+
 def candidates(points, links_, res, lam, keep: float, floor: float, min_force: float):
     """Candidate set of a fit: samples whose residual is within ``keep`` (N m) of the best and
     under ``floor``, with a force of at least ``min_force`` N. Empty means unresolved."""
     best = res.min()
     ok = (res <= best + keep) & (res <= floor) & (lam >= min_force)
     return points[ok], links_[ok]
+
+
+def outside_swept(points: np.ndarray, quads: list, margin: float) -> np.ndarray:
+    """M4 on exact footprints: True for points not ``margin`` or more inside any earlier
+    footprint rectangle (base and links, in the sweep's first root frame)."""
+    if len(points) == 0 or not quads:
+        return np.ones(len(points), bool)
+    q = np.asarray(quads, float)  # (k, 4, 2), corners in order
+    centre = q.mean(1)
+    near = np.linalg.norm(centre - points.mean(0), axis=1) < 0.3 + np.ptp(points, 0).max()
+    q = q[near]
+    if len(q) == 0:
+        return np.ones(len(points), bool)
+    edge = np.roll(q, -1, axis=1) - q  # (k, 4, 2)
+    normal = np.stack([-edge[..., 1], edge[..., 0]], -1) / np.linalg.norm(edge, axis=-1)[..., None]
+    sign = np.sign(((q.mean(1)[:, None] - q) * normal).sum(-1, keepdims=True))  # point inward
+    normal = normal * sign
+    d = ((points[:, None, None, :] - q[None]) * normal[None]).sum(-1)  # (p, k, 4)
+    inside = (d.min(-1) >= margin).any(1)
+    return ~inside
 
 
 def outside_free(points: np.ndarray, occ: np.ndarray, grid) -> np.ndarray:
@@ -255,7 +311,8 @@ def outside_free(points: np.ndarray, occ: np.ndarray, grid) -> np.ndarray:
 class ContactParams:
     """Thresholds of the methods, as frozen in the study (``tools/analysis/contact_methods/
     params.json``), except ``d1_torque``, which depends on the plant
-    (``config.ActuatorConfig.contact_d1``)."""
+    (``config.ActuatorConfig.contact_d1``), and ``ell``, the mount force rows' weight
+    (``config.ArmConfig.mount_force_ell``)."""
 
     d1_torque: float = 0.4  # N m: D1 declares a contact above this
     m1_torque: float = 0.05  # N m: M1's loaded-joint threshold
@@ -263,6 +320,8 @@ class ContactParams:
     m2_floor: float = 0.1  # N m: and under this, widened by the servo's torque error
     m2_floor_noise: float = 1.0  # times the norm of the per-joint torque error bound
     m2_force: float = 0.5  # N: smallest contact force of a candidate
+    m4_margin: float = 0.01  # m: a point this far inside a footprint rectangle is free (M4)
+    ell: float = 0.05  # m: weight of the mount force rows against the torques
 
 
 def _no_points() -> np.ndarray:
@@ -279,24 +338,47 @@ class EndContacts:
     torque: np.ndarray  # external torque on each joint of the swept arm (N m)
     detected: bool  # D1
     link: int | None = None  # M1: the outermost loaded link
+    force: np.ndarray | None = None  # wall force on the arm at its mount, root frame (N)
     wall: np.ndarray = field(default_factory=_no_points)  # M1+: M1's link and the next, M4 kept
-    single: np.ndarray = field(default_factory=_no_points)  # M2 candidates, M4 kept
-    pair: np.ndarray = field(default_factory=_no_points)  # M2p candidates (M2 empty), M4 kept
-    dropped: np.ndarray = field(default_factory=_no_points)  # M2 or M2p candidates M4 removed
+    single: np.ndarray = field(default_factory=_no_points)  # one-contact candidates, M4 kept
+    pair: np.ndarray = field(default_factory=_no_points)  # two-contact candidates, M4 kept
+    dropped: np.ndarray = field(default_factory=_no_points)  # candidates M4 removed
+    with_force: bool = False  # the candidates came from the fit with the mount force
+
+
+def floor(params: Any, cp: ContactParams) -> float:
+    """M2's residual floor for the effort reading of ``params``' servo."""
+    err = np.sqrt(params.num_links) * torque_error(asdict(params), effort=True)
+    return cp.m2_floor + cp.m2_floor_noise * err
 
 
 def end_contacts(
-    ev: dict[str, Any], face: bool, params: Any, cp: ContactParams, occ: np.ndarray, grid: Grid
+    ev: dict[str, Any],
+    face: bool,
+    params: Any,
+    cp: ContactParams,
+    free: Callable[[np.ndarray], np.ndarray],
 ) -> EndContacts:
     """D1, M1, M2 (M2p when M2 has no answer) and M4 for one target-end record
     (``Observation.events``) of the ``face`` arm's sweep. ``params``: the robot's ``ArmParams``;
-    ``occ``, ``grid``: the node's free-space image, in the same root frame. The arm is taken as
-    at rest, so the external torque is minus the effort reading (no velocity in the record)."""
+    ``free(points)``: True for root-frame points outside the swept free space (M4, e.g.
+    ``outside_free`` on a node's image or ``outside_swept`` on footprint quads). The arm is
+    taken as at rest, so the external torque is minus the effort reading (no velocity in the
+    record).
+
+    With a mount force reading in the record (``mount_force``, base frame) and ``cp.ell``, a
+    contact M1 puts on link 0, or one the torques leave without a single answer, is placed by
+    ``place`` with the force rows (CONTACT_METHODS.md, "A force sensor at the arm mount": they
+    place link-0 contacts and pairs and widen link-1 answers, which the torques place)."""
     n = params.num_links
     sl = slice(0, n) if face else slice(n, 2 * n)
     joints = links(arm_geometry(params), np.asarray(ev["angles"], float), face)
     tau = -np.asarray(ev["efforts"], float)[sl]
     out = EndContacts(face, ev["outcome"], joints, tau, bool(np.abs(tau).max() > cp.d1_torque))
+    if ev.get("mount_force") is not None:
+        # base frame to root frame (root yaw = base yaw + pi): both components change sign
+        mf = np.asarray(ev["mount_force"], float)
+        out.force = -(mf[0:2] if face else mf[2:4])
     if not out.detected:
         return out
     length, width = params.link_length, params.link_width
@@ -304,18 +386,25 @@ def end_contacts(
     if out.link is not None:
         near = (out.link, out.link + 1)
         sp = np.vstack([p for k, p, _ in surface(joints, length, width) if k in near])
-        out.wall = sp[outside_free(sp, occ, grid)]
-    err = np.sqrt(n) * torque_error(asdict(params), effort=True)
-    floor = cp.m2_floor + cp.m2_floor_noise * err
+        out.wall = sp[free(sp)]
+    top = floor(params, cp)
     pts, lks, res, lam = fit_contact(tau, joints, length, width)
-    found, _ = candidates(pts, lks, res, lam, cp.m2_keep, floor, cp.m2_force)
-    single = len(found) > 0
-    if not single:
-        found, _ = fit_pair(tau, joints, length, width, cp.m2_keep, floor, cp.m2_force)
-    keep = outside_free(found, occ, grid)
-    if single:
-        out.single = found[keep]
-    else:
-        out.pair = found[keep]
+    found, _ = candidates(pts, lks, res, lam, cp.m2_keep, top, cp.m2_force)
+    kind = "single" if len(found) else "none"
+    if out.force is not None and cp.ell and (out.link == 0 or kind == "none"):
+        y = np.concatenate([tau, cp.ell * out.force])
+        found, _, kind = place(y, joints, length, width, cp.ell, cp.m2_keep, top, cp.m2_force)
+        out.with_force = True
+    elif kind == "none":
+        found, _ = fit_pair(tau, joints, length, width, cp.m2_keep, top, cp.m2_force)
+        kind = "pair"
+    keep = free(found)
+    setattr(out, "pair" if kind == "pair" else "single", found[keep])
     out.dropped = found[~keep]
     return out
+
+
+def contact_params(arm_cfg: Any) -> ContactParams:
+    """The thresholds for a robot's ``ArmConfig``: D1 from its actuator preset, the mount force
+    weight from the arm's settings."""
+    return ContactParams(d1_torque=arm_cfg.actuator.contact_d1, ell=arm_cfg.mount_force_ell)

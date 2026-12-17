@@ -62,7 +62,8 @@ class Sweep:
     ``on_contact`` is called once for it) or after ``MAX_FRAMES``; ``ends`` counts the targets
     by ``Outcome``. ``on_sample`` is called every ``SAMPLE_EVERY`` frames, to add the footprint
     to a node, and ``on_end`` with the ``Outcome`` at each target's end, before the next target
-    is commanded."""
+    is commanded; when it returns a motion (an iterator, one control step per item, such as a
+    probe, ``robots.arm.probes``), the sweep runs it first and then commands the next target."""
 
     def __init__(
         self,
@@ -70,7 +71,7 @@ class Sweep:
         targets: list[list[float]],
         on_sample: Callable[[], None],
         on_contact: Callable[[], None],
-        on_end: Callable[[Outcome], None] | None = None,
+        on_end: Callable[[Outcome], Iterator[None] | None] | None = None,
     ):
         self.arm = arm
         self.targets = targets
@@ -94,10 +95,16 @@ class Sweep:
     def run(self) -> Iterator[None]:
         while self.index < len(self.targets):
             yield
-            self._after_step()
+            then = self._after_step()
+            if then is not None:
+                yield from then
+                self.frames = 0
+                if self.index < len(self.targets):
+                    self.arm.set_arm_targets(self.targets[self.index])
+                    self.detector.reset(self.arm.params.latency)
         self.outcome = Outcome.DONE
 
-    def _after_step(self) -> None:
+    def _after_step(self) -> Iterator[None] | None:
         self.frames += 1
         if self.frames % self.sample_every == 0:
             self.on_sample()
@@ -116,13 +123,15 @@ class Sweep:
         if end is not None:
             self.ends[end] += 1
             self.last_end = end
-            if self.on_end is not None:
-                self.on_end(end)
+            then = self.on_end(end) if self.on_end is not None else None
             self.index += 1
             self.frames = 0
+            if then is not None:
+                return then
             if self.index < len(self.targets):
                 self.arm.set_arm_targets(self.targets[self.index])
                 self.detector.reset(self.arm.params.latency)
+        return None
 
 
 class DriveTo:
