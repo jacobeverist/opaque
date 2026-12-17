@@ -37,7 +37,8 @@ import methods as M  # noqa: E402
 from contact_localization import inverse  # noqa: E402
 
 from darkmapper.geometry.pose import Pose  # noqa: E402
-from darkmapper.perception.local_maps import FREE, Grid, LocalMaps, obstacle_quad  # noqa: E402
+from darkmapper.perception.local_maps import Grid, LocalMaps, obstacle_quad  # noqa: E402
+from darkmapper.robots.arm.contacts import outside_free  # noqa: E402, F401
 from darkmapper.sim.mujoco_arm import ArmParams  # noqa: E402
 
 WINDOW = 5  # frames before a target's end that label it (as the study and tools/contact_pr.py)
@@ -237,19 +238,6 @@ def quad_samples(quad, step: float = 0.01) -> np.ndarray:
     xs, ys = np.meshgrid(np.arange(x0, x1 + 1e-9, step), np.arange(y0, y1 + 1e-9, step))
     pts = np.column_stack([xs.ravel(), ys.ravel()])
     return pts[[poly.covers(Point(*q)) for q in pts]]
-
-
-def outside_free(points: np.ndarray, occ: np.ndarray, grid) -> np.ndarray:
-    """M4: True for points not deep inside swept free space (their pixel and its 8 neighbours
-    all free means the arm has been there)."""
-    if len(points) == 0:
-        return np.zeros(0, bool)
-    keep = np.ones(len(points), bool)
-    for i, (x, y) in enumerate(points):
-        ix, iy = grid.real_to_grid(x, y)
-        patch = occ[max(iy - 1, 0): iy + 2, max(ix - 1, 0): ix + 2]
-        keep[i] = not (patch == FREE).all()
-    return keep
 
 
 def label(rows: list[dict], sens: dict, truth: dict, man: dict) -> None:
