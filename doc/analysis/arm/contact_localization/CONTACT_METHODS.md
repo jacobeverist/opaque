@@ -15,7 +15,7 @@ This report records the stages of the contact-methods plan: alternative detectio
 
 R-numbers refer to [CONTACT_LOCALIZATION_LITERATURE.md](CONTACT_LOCALIZATION_LITERATURE.md). [CONTACT_METHOD_CATALOG.md](CONTACT_METHOD_CATALOG.md) lists every method of the study, including the later ones, with its source and how it works. The cited methods assume a measured joint-torque residual. Here the residual is the servo-law torque `clip(kp·(command − angle), ±τmax) − damping·velocity`, from encoders and commands, or the simulated `arm_efforts()`. That substitution is this project's adaptation. It holds for P-only position servos with known gains in a simulator without gravity, and it does not hold for an integral term or for raw motor current.
 
-Model note (December 2026): every recording and route in this study was made before the arm robots collided with themselves. The links then passed through each other and through the base, and the 6-link sweep folded into a coil that intersects itself in 56 of its 84 front targets. The robot now collides with itself and the 6-link sweep folds into an accordion (`behaviors._reach`). The results here were not re-run. The long-link arm's targets never intersected, but its arms could pass through each other: in a 10-pose run on short_junction, 6 of its sweep ends now hold front link 0 against back link 2.
+Model note (December 2026): every recording and route in this study was made before the arm robots collided with themselves. The links then passed through each other and through the base, and the 6-link sweep folded into a coil that intersects itself in 56 of its 84 front targets. The robot now collides with itself and the 6-link sweep folds into an accordion (`behaviors._reach`). The recordings and routes were re-run on the new model: "Re-run with self-collision and the `src` pipeline" in CONTACT_METHODS.md gives the changes; the tables in the earlier sections are from the old model. The long-link geometry recordings are unchanged (bit-identical sensors), so its results stand.
 
 ## Stage 0: facts about the recorded data
 
@@ -765,4 +765,68 @@ Recordings `runs/geometry-longarm-ft-01` and `runs/geometry-longarm-xm430pid-ft-
 - `src/darkmapper/robots/arm/contacts.py` holds the fits (`methods.py` and `evaluate.py` re-export them). `darkmapper run --rerun` shows D1, M1, M1+, M2, M2p and M4 per node from the target-end records; the mapper does not read them.
 - Mount force (`[arm] mount_force = true`): a MuJoCo `force` sensor on a site at each arm's mount, read through `ArmIO.mount_force()`. It equals the reading `record.py` takes from `cfrc_int` to 1e-9 N at the same state. `end_contacts` uses it for link-0 contacts and for ends the torques leave unanswered, with `mount_force_ell` (default 0.05, this study's choice on the ideal plant).
 - Probes (`[arm] probes`): T4 (`shift`), T3 (`bend`) and the pair shift (`pair_shift`), as `probe.py --mode dispatch` chooses them, run inside the sweep as skills. Differences from `probe.py`: M4 uses the footprints the sweep sampled so far, not the probe configurations' rectangles; D1 is the one-frame form of the end record (the record has no rest window); after a base move the base returns to the sweep's start pose by odometry, not to the target end's pose (see CLAUDE.md, arm robot). With the mount force, ends it placed are not probed: the probes refit the torques alone.
-- On short_junction, 4 poses, long-link arm, ideal plant, all three probes (seed 0; distances through the nodes' true poses): 117 probes and about 24,000 probe frames; the pair shift moves candidates from a median 0.104 m to 0.058 m from the walls and leaves no candidate in 44 of 114 events; 2 shifts, from 0.114 m to 0.085 m. With the mount force on, one end is probed (a bend). The 6-link arm probes no end on this route. One route; not a scored evaluation (no truth contact points are recorded in a run).
+- On short_junction, 4 poses, long-link arm, ideal plant, all three probes (seed 0; distances through the nodes' true poses): 117 probes and about 24,000 probe frames; the pair shift moves candidates from a median 0.104 m to 0.058 m from the walls and left no candidate in 44 of 114 events (since December 2026 such a probe is not used and the end keeps its own answer); 2 shifts, from 0.114 m to 0.085 m. With the mount force on, one end is probed (a bend). The 6-link arm probes no end on this route. One route; not a scored evaluation (no truth contact points are recorded in a run).
+
+## Re-run with self-collision and the `src` pipeline
+
+December 2026. The arm robots now collide with themselves, and the 6-link sweep folds into an accordion instead of the self-intersecting coil (CLAUDE.md, arm robot). Every recording was made again on this model with the earlier commands (`record.py`; suffix -02, the earlier ones -01) and evaluated with `evaluate.py --calibrate-d1`, as before. The probes and the mount force were scored through the code in `src` (`src_probe.py`, below), not through the study's `probe.py`.
+
+### 6-link arm: detection and localization
+
+Methods recordings, test split; M2p+M4 pooled over the intermediate and distal classes:
+
+| Plant | D1 threshold (calibrated) | Touching ends | D1 recall | D2 recall | M2p+M4 resolved | M2p+M4 covered |
+|---|---|---|---|---|---|---|
+| ideal, -01 | 0.4 | 1008 | 0.953 | 0.973 | 0.998 | 0.982 |
+| ideal, -02 | 0.1 | 1333 | 0.785 | 0.953 | 0.986 | 0.886 |
+| xm430_pid, -01 | 1.8 | 1019 | 0.926 | 0.968 | 0.997 | 0.989 |
+| xm430_pid, -02 | 1.4 | 1312 | 0.871 | 0.942 | 0.949 | 0.945 |
+
+- The accordion reaches farther from the mount than the coil (about 0.30 m against 0.16 m), so more target ends touch a wall: about 30% more on both plants. The added ends are mostly ones that time out or settle while touching (ideal: 491 timeouts touching against 268, 134 settled against 39), which D1 detects less often. `contact_pr.py` shows the same drop for the run's detector (recall 0.76 to 0.54; CLAUDE.md).
+- The geometry recordings (ideal, friction, xm430, xm430_pid, latency, two randomized seeds; 63 plant and map pairs) follow the same pattern: D1 recall falls on 56 pairs, by up to 0.22, and rises on 7, by up to 0.13; M2p+M4 covered per pair goes from 0.94 to 1.00 to 0.86 to 1.00.
+- Link isolation (`link_isolation.py`, xm430_pid) improves: held-out exact link from 0.75 to 0.81 to 0.99 (methods) and 0.96 (geometry), with the threshold chosen on dev. The cause was not checked; the coil laid links over each other, which is one candidate.
+
+### Long-link arm
+
+The long-link recordings (ideal, xm430, xm430_pid) are bit-identical to -01, apart from the mount force column now recorded in every run: its targets never touched themselves. Its evaluations, link isolation and mount force results (`mount_force.py`, identical to the -ft-01 recordings) stand.
+
+### Routes
+
+`route.py` on the -05 run directories (6-link arm; the long-link routes are identical to the earlier ones):
+
+| Split | Rule | Wall recall before | Wall recall after | Path ends correct before | Path ends correct after |
+|---|---|---|---|---|---|
+| dev | M1+ | 0.707 | 0.803 | 13 of 17 | 9 of 17 |
+| dev | B_reach | 0.803 | 0.798 | 14 of 17 | 10 of 17 |
+| test | M1+ | 0.738 | 0.837 | 6 of 12 | 6 of 12 |
+| geometry | B_reach | 0.820 | 0.821 | 11 of 12 | 8 of 14 |
+
+Wall precision of M1+ stays 0.997 to 1.000. The hull vertices gain recall because more sweep ends touch the walls. The path-end calls get worse: B_reach calls 3 open ends closed on dev (none before) and 4 on geometry, The cause was not checked. The path-end rules were set on the coil and have not been tuned again.
+
+### The `src` pipeline on the geometry cases
+
+`tools/analysis/contact_methods/src_probe.py` runs each geometry case through `navigator.observe`, as a run does, with `[arm] probes` and optionally `[arm] mount_force`, and scores each detected touching end against the simulator's contact points at the end (truth read every control step, used only to score): before is the end's own answer (`end_contacts`, with M4), after is the probe's points when a probe was used. Covered: every touching link has a candidate within 2 cm of one of its contact points; false: share of candidates more than 5 cm from every contact point.
+
+It found two bugs in `src`, both fixed:
+
+- M4 drew the sweep's footprints at the base pose of the current end. The base turns up to 0.02 rad during a long-link sweep, which moves a footprint at full reach by more than the 1 cm margin, so M4 removed wall points the arm had touched (14 of 80 in one narrow-tube sweep). Footprints are now placed by odometry in the sweep's first frame, as the study's M4 did ("M4 with odometry, and the momentum observer (D2)"). On narrow_tube_0 without probes, covered rose from 0.73 to 1.00.
+- A probe that kept none of the candidates was marked used, replacing the end's answer with nothing (4 of the 10 probes on the 6-link arm). Such a probe is now not used.
+
+Results with both fixes (all geometry cases, all three probes):
+
+| Robot, plant | Setup | Ends | Covered | False | Probe frames per sweep frame |
+|---|---|---|---|---|---|
+| long-link, ideal | no probes | 1166 | 0.860 | 0.340 | 0 |
+| long-link, ideal | probes | 1157 | 0.804 to 0.803 | 0.336 to 0.279 | 0.72 |
+| long-link, ideal | mount force and probes | 1166 | 0.840 | 0.133 | 0.001 |
+| long-link, xm430_pid | no probes | 1164 | 0.819 | 0.331 | 0 |
+| long-link, xm430_pid | probes | 1176 | 0.692 to 0.683 | 0.277 to 0.198 | 0.63 |
+| long-link, xm430_pid | mount force and probes | 1164 | 0.749 | 0.167 to 0.164 | 0.010 |
+| 6-link, ideal | probes | 2783 | 0.839 | 0.076 | 0.006 |
+| 6-link, xm430_pid | probes | 2821 | 0.873 to 0.872 | 0.038 to 0.039 | 0.000 |
+
+- Before the second fix the long-link probes kept no candidate in 37 of 492 used probes (ideal) and 76 of 405 (xm430_pid), and probing lowered covered from 0.804 to 0.790 and from 0.692 to 0.631.
+- The mount force halves the false share for 0.1 to 1% more frames; the probes cut it by 17% (ideal) and 29% (xm430_pid) for 63 to 72% more frames, at about the same coverage. The pair shift does most of it: on xm430_pid its used probes go from 0.411 to 0.136 false. 31 (ideal) and 64 (xm430_pid) pair shifts keep no candidate and are not used.
+- The covered share before probing differs between runs with and without probes (0.804 against 0.860): a probe pushes the base, and the rest of the sweep touches other places.
+- The 6-link arm's ends are narrow (median extent 1 cm or less), so the dispatch rarely probes (about 10 of 2800 ends).
+

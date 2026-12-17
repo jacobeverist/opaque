@@ -263,6 +263,9 @@ def probe(
         arm.set_arm_targets(q_end.tolist())
         yield from steps(_settle(arm, sl, frames))
         yield from steps(_return_base(arm, home, sl, frames))
+    if result["used"] and len(result["points"]) == 0:
+        # the probe kept none of the candidates: the end's own answer stands
+        result.update(used=False, points=None)
     result.update(angles=qk, rel=[float(t[0]), float(t[1]), float(np.arctan2(R[1, 0], R[0, 0]))])
     result["frames"] = count[0]
     ev["probe"] = result

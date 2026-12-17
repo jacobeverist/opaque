@@ -58,3 +58,50 @@ def test_mount_force_places_a_link0_contact_the_torques_cannot() -> None:
     assert out.with_force and len(out.single)
     d = np.linalg.norm(out.single - p, axis=1)
     assert d.min() < 0.01 and d.max() < 0.05
+
+
+def test_m4_keeps_the_wall_contacts_while_the_base_turns(monkeypatch) -> None:
+    """At every end of a long-link sweep in a narrow tube, M4 (``navigator.observe``'s free
+    test) keeps the simulator's own wall contact points: the base turns about 0.02 rad during the
+    sweep, and a footprint drawn at the current pose instead of by odometry covers them."""
+    from pathlib import Path
+
+    from darkmapper.config import RunConfig
+    from darkmapper.robots.arm import make_arm
+    from darkmapper.robots.arm import navigator as N
+
+    cfg = RunConfig()
+    root = Path(__file__).resolve().parents[2]
+    cfg.map_file = str(root / "tools/analysis/contact_methods/maps/narrow_tube.txt")
+    cfg.start_offset = 0.0
+    a = cfg.longarm
+    a.start = [0.4, 0.0, 0.0]
+    sim, walls = make_arm(cfg, a)
+    nav = N.ArmNavigator(sim, walls, cfg, a)
+    m, d = sim.model, sim.data
+    links = {m.body(f"link{i}").id for i in range(a.num_links)}  # the front arm
+    kept: list[bool] = []
+    real = C.end_contacts
+
+    def check(ev, face, params, cp, free):
+        x, y, yaw = sim.base_pose()
+        c, s = np.cos(yaw + np.pi), np.sin(yaw + np.pi)
+        for con in d.contact[: d.ncon]:
+            g = {int(con.geom1), int(con.geom2)}
+            if any(m.geom_contype[k] == 1 for k in g) and any(m.geom_bodyid[k] in links for k in g):
+                dx, dy = con.pos[0] - x, con.pos[1] - y
+                kept.append(bool(free(np.array([[c * dx + s * dy, -s * dx + c * dy]]))[0]))
+        return real(ev, face, params, cp, free)
+
+    monkeypatch.setattr(C, "end_contacts", check)
+    monkeypatch.setattr(N, "choose", lambda e, enabled: None)  # no probe moves the base
+    gen = N.observe(sim, nav.body, nav.truth, True, True, ["shift"], nav.contact_params)
+    try:
+        next(gen)
+        while True:
+            sim.step()
+            next(gen)
+    except StopIteration:
+        pass
+    assert len(kept) > 50
+    assert all(kept)
