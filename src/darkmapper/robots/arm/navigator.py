@@ -14,13 +14,14 @@ from typing import Any
 
 import numpy as np
 
+from darkmapper.evidence import Evidence
 from darkmapper.explore import explore
 from darkmapper.geometry.pose import Pose
-from darkmapper.robot import GroundTruth, MoveResult, Observation
+from darkmapper.robot import MoveResult, Observation
 from darkmapper.robots.arm import contacts, skills
 from darkmapper.robots.arm.behaviors import fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
-from darkmapper.robots.arm.io import ArmIO, SimArm
+from darkmapper.robots.arm.io import ArmIO, ArmTruth, SimArm
 from darkmapper.robots.arm.probes import KINDS, choose
 from darkmapper.skills import Outcome, run
 
@@ -49,7 +50,7 @@ def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.nd
 def observe(
     arm: ArmIO,
     body: ArmBody,
-    truth: GroundTruth,
+    truth: ArmGroundTruth,
     face: bool,
     travel_dir: bool,
     probes: list[str] | None = None,
@@ -62,8 +63,11 @@ def observe(
     force reading when the robot has the sensor). With ``probes`` (``probes.KINDS``), a target
     end whose contact answer (``contacts.end_contacts`` with ``cp``, M4 on the footprints
     sampled so far) is wide runs the probe ``probes.choose`` picks before the next target; its
-    result is the record's ``probe``. ``ends`` gets an entry per target end as it happens (for
-    ``darkmapper.viz``): ``ev`` (the record), ``face``, ``root`` (the estimated root pose then)
+    result is the record's ``probe``. With ``cp``, every end is analysed once
+    (``contacts.end_contacts``), and ``Observation.evidence`` gets the methods' points and an end
+    row per target end, in the node frame by odometry, when the sweep ends. ``ends`` gets an
+    entry per target end as it happens (for ``darkmapper.viz``): ``ev`` (the record), ``end``
+    (its ``EndContacts``, None without ``cp``), ``face``, ``root`` (the estimated root pose then)
     and ``free`` (M4 on the footprints sampled so far)."""
     zero = [0.0, 0.0, 0.0]
     obs = Observation(
@@ -77,9 +81,36 @@ def observe(
     )
 
     n = arm.params.num_links
+    out = obs.evidence
+    out.add_sweep(obs)
+    gt = obs.truth  # the same rows from the simulator, for evaluation (``evidence.Truth``)
+    sim: ArmTruth = truth.arm
+    gt.add("sweeps", root_world=truth.root_pose())
+
+    def true_state(table: str) -> int:
+        """Add a ``samples`` or ``ends`` row of the true state and its wall contacts."""
+        links = sim.link_poses()
+        contacts_now = sim.wall_contacts()
+        touching = np.zeros(len(links), bool)
+        touching[[int(k) for k in contacts_now[:, 0] if k >= 0]] = True
+        k = gt.add(
+            table, sweep=0, root_world=truth.root_pose(), links_world=links, touching=touching
+        )
+        ref = np.full(len(contacts_now), k)
+        none = np.full(len(contacts_now), -1)
+        gt.add_rows(
+            "contacts",
+            len(contacts_now),
+            xy_world=contacts_now[:, 1:],
+            link=contacts_now[:, 0].astype(int),
+            sample=ref if table == "samples" else none,
+            end=ref if table == "ends" else none,
+        )
+        return k
 
     start = body.odometry_root()
-    swept: list[np.ndarray] = []  # footprint quads placed by odometry in the sweep's start frame
+    # footprint quads placed by odometry in the sweep's start frame, for M4 at every end
+    swept = contacts.SweptIndex(cp.m4_margin if cp else 0.01)
 
     def moved() -> list[float]:
         """The root pose now in the sweep's start root frame, by odometry."""
@@ -87,13 +118,28 @@ def observe(
 
     def sample() -> None:
         obs.footprints.append((body.footprint(zero), body.footprint(zero, face)))
-        if probes and cp is not None:
-            swept.extend(pc.quad for pc in body.footprint(moved()))
+        rel = moved()
+        pieces = body.footprint(rel)
+        quads = np.array([pc.quad for pc in pieces], float)
+        swept.add(quads)
+        out.add_sample(pieces, time=arm.time, root_node=rel, **readings(arm))
+        k = true_state("samples")
+        true_quads = [pc.quad for pc in truth.footprint()]
+        gt.add_rows(
+            "footprints",
+            len(true_quads),
+            sample=np.full(len(true_quads), k),
+            quad_world=true_quads,
+        )
 
     def contact() -> None:
-        obs.contacts.append(body.tip(face))
+        tip = body.tip(face)
+        obs.contacts.append(tip)
+        out.add_points("m0", _place(moved(), [tip[1:]]))
 
     home = arm.odometry()  # the base pose probes return to
+    # record, answer (None without ``cp``), root pose in the sweep's start frame
+    analysed: list[tuple[dict, contacts.EndContacts | None, list[float]]] = []
 
     def free(pts: np.ndarray) -> np.ndarray:
         """M4 for root-frame points of the current pose. Each footprint is placed by the
@@ -104,7 +150,7 @@ def observe(
         if len(pts) == 0:
             return np.zeros(0, bool)
         here = Pose(moved()).local_points_to_global(np.asarray(pts, float).tolist())
-        return contacts.outside_swept(np.asarray(here), swept, cp.m4_margin if cp else 0.01)
+        return swept.outside(np.asarray(here))
 
     def end(outcome: Outcome) -> Iterator[None] | None:
         ev = dict(
@@ -118,11 +164,13 @@ def observe(
         if mount is not None:
             ev["mount_force"] = mount
         obs.events.append(ev)
+        true_state("ends")  # the same order as the evidence's ends rows (``_record``)
+        e = None if cp is None else contacts.end_contacts(ev, face, arm.params, cp, free)
+        analysed.append((ev, e, moved()))
         if ends is not None:
-            ends.append(dict(ev=ev, face=face, root=body.est_root_pose(), free=free))
-        if not probes or cp is None:
+            ends.append(dict(ev=ev, end=e, face=face, root=body.est_root_pose(), free=free))
+        if not probes or e is None:
             return None
-        e = contacts.end_contacts(ev, face, arm.params, cp, free)
         kind = choose(e, probes)
         if kind is None:
             return None
@@ -139,7 +187,74 @@ def observe(
     yield from run(skill)
     logger.debug("sweep %s: targets %s", "front" if face else "back", dict(skill.motion.ends))
     sample()
+    for ev, e, rel in analysed:  # after the sweep, so each end's probe has finished
+        _record(out, ev, face, e, rel)
     return obs
+
+
+def _place(pose: list[float], pts: Any) -> np.ndarray:
+    """Points (n, 2) of the frame at ``pose`` in the frame ``pose`` is given in."""
+    x, y, a = pose
+    c, s = np.cos(a), np.sin(a)
+    p = np.asarray(pts, float).reshape(-1, 2)
+    return np.column_stack([x + c * p[:, 0] - s * p[:, 1], y + s * p[:, 0] + c * p[:, 1]])
+
+
+def readings(arm: ArmIO) -> dict[str, Any]:
+    """The joint and force readings for an ``evidence`` row."""
+    return dict(
+        angles=arm.arm_angles(),
+        targets=arm.arm_targets(),
+        efforts=arm.arm_efforts(),
+        mount_force_base=arm.mount_force(),
+    )
+
+
+def _record(
+    out: Evidence, ev: dict, face: bool, e: contacts.EndContacts | None, rel: list[float]
+) -> None:
+    """Add a target end, its readings and its methods' points, placed from the end's root frame
+    (at ``rel`` in the sweep's start frame, the node frame) into the node frame. The
+    candidates of the end's own fit go to the torque methods (``m2``, ``m2p``) or, when the
+    mount force was used, to the force methods (``m2_force``, ``m2p_force``)."""
+    pr = ev.get("probe") or {}
+    row: dict[str, Any] = dict(
+        sweep=0,
+        time=ev["time"],
+        face=face,
+        outcome=ev["outcome"],
+        root_node=rel,
+        angles=ev["angles"],
+        targets=ev["targets"],
+        efforts=ev["efforts"],
+        mount_force_base=ev.get("mount_force"),
+        probe=pr.get("kind", ""),
+        probe_used=bool(pr.get("used", False)),
+        probe_frames=pr.get("frames", 0),
+        probe_angles=pr.get("angles"),
+        probe_root_end=pr.get("rel"),
+    )
+    if e is not None:
+        row |= dict(
+            torque=e.torque,
+            detected=e.detected,
+            link=-1 if e.link is None else e.link,
+            force_end=e.force,
+            with_force=e.with_force,
+        )
+    k = out.add("ends", **row)
+    if e is None:
+        return
+    fit = "_force" if e.with_force else ""
+    for method, pts in (
+        ("m1_wall", e.wall),
+        (f"m2{fit}", e.single),
+        (f"m2p{fit}", e.pair),
+        ("m4_dropped", e.dropped),
+    ):
+        out.add_points(method, _place(rel, pts), k)
+    if pr.get("used") and pr.get("points") is not None:
+        out.add_points(f"probe_{pr['kind']}", _place(rel, pr["points"]), k)
 
 
 class ArmNavigator:

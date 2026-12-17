@@ -434,15 +434,20 @@ class MuJoCoArm:
     def link_wall_contacts(self) -> set[int]:
         """Indices of the arm links touching a wall; evaluation only (labels for the contact
         detector, ``tools/contact_pr.py``)."""
+        return {int(k) for k in self.wall_contacts()[:, 0] if k >= 0}
+
+    def wall_contacts(self) -> np.ndarray:
+        """The robot's wall contacts, one row each: the arm link (front arm first, -1 the
+        base) and the contact point (x, y) in the world; evaluation only."""
         m, d = self.model, self.data
-        link = {int(b): i for i, b in enumerate(self._links)}
-        touching = set()
+        link = {int(b): i for i, b in enumerate(self._links)} | {int(self._bodies[0]): -1}
+        rows = []
         for c in d.contact[: d.ncon]:
             b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
             for b, other in ((b1, c.geom2), (b2, c.geom1)):
                 if b in link and m.geom_contype[other] == 1:
-                    touching.add(link[b])
-        return touching
+                    rows.append((link[b], c.pos[0], c.pos[1]))
+        return np.array(rows, float).reshape(-1, 3)
 
     def link_poses(self) -> np.ndarray:
         """Actual (x, y, heading) of each link's joint."""

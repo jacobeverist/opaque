@@ -196,11 +196,27 @@ class SnakeNavigator:
         zero = [0.0, 0.0, 0.0]
         self._root = zero
 
+        obs.evidence.add_sweep(obs)
+        obs.truth.add("sweeps", root_world=self.truth.root_pose())
+
         def footprint() -> None:
             self._root = stabilized_root_pose(obs.posture, self.body.posture(zero))
-            obs.footprints.append(
-                (self.body.footprint(self._root), self.body.footprint(self._root, face))
+            pieces = self.body.footprint(self._root)
+            obs.footprints.append((pieces, self.body.footprint(self._root, face)))
+            obs.evidence.add_sample(
+                pieces, root_node=self._root, posture_node=self.body.posture(self._root)
             )
+            # the snake's truth has no footprints table (its true footprint is not modelled)
+            obs.truth.add(
+                "samples",
+                sweep=0,
+                root_world=self.truth.root_pose(),
+                posture_world=self.truth.posture(),
+            )
+
+        def contact(tip: tuple[float, float, float]) -> None:
+            obs.contacts.append(tip)
+            obs.evidence.add_points("m0", [tip[1:]])
 
         footprint()
         stable = StablePose(self.probe, self.body.root_node)
@@ -208,7 +224,7 @@ class SnakeNavigator:
             self.robotParam,
             self.contacts,
             face,
-            lambda direction: obs.contacts.append(self.body.tip(direction)),
+            lambda direction: contact(self.body.tip(direction)),
         )
         self.isAnchored = True
         while True:

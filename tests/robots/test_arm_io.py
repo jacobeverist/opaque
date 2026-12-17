@@ -80,6 +80,9 @@ class KinematicArm:
     def link_wall_contacts(self) -> set[int]:
         return set()
 
+    def wall_contacts(self) -> np.ndarray:
+        return np.zeros((0, 3))
+
 
 def finish(gen, arm: SimArm, steps: int = 20000):
     for _ in range(steps):

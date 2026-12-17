@@ -73,6 +73,7 @@ class ArmTruth(Protocol):
     def base_pose(self) -> np.ndarray: ...  # actual base (x, y, yaw)
     def link_poses(self) -> np.ndarray: ...  # actual (x, y, heading) of each link's joint
     def link_wall_contacts(self) -> set[int]: ...  # links touching a wall
+    def wall_contacts(self) -> np.ndarray: ...  # (link, x, y) per wall contact, -1 the base
 
 
 class SimArm(ArmIO, ArmTruth, Protocol):

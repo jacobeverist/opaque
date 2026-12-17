@@ -168,3 +168,18 @@ class ArmGroundTruth:
 
     def walls(self) -> list:
         return self._walls
+
+    def footprint(self) -> list[Piece]:
+        """The robot's footprint in the world from the simulator's true base and link poses
+        (``ArmBody.footprint`` places the measured joint angles instead), the same pieces in
+        the same order."""
+        p = self.body.arm.params
+        r, n = p.base_radius, p.num_links
+        L, W = self.body.seg_length, self.body.seg_width
+        base = Pose(self.root_pose()).local_points_to_global(_rect(-r, 0.0, 0.0, 2 * r, 2 * r))
+        pieces = [Piece("base", 0, base)]
+        links = self.arm.link_poses()
+        for part, rows in (("front", links[:n]), ("back", links[n:])):
+            for j, (x, y, h) in enumerate(rows):
+                pieces.append(Piece(part, j, _rect(float(x), float(y), float(h), L, W)))
+        return pieces

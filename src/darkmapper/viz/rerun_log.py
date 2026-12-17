@@ -50,7 +50,7 @@ import rerun_bindings
 from py_trees.common import Status
 
 from darkmapper.viz import tree_info
-from darkmapper.viz.rerun_contacts import HIDDEN, ContactLog, node_maps, place
+from darkmapper.viz.rerun_contacts import HIDDEN, ContactLog, log_run, node_layers, place
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,8 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
                             "- /map/sweep/**",
                             "- /map/probe/**",
                             "- /map/live/**",
+                            "- /map/simulated/**",
+                            "- /map/truth/**",
                         ],
                         name="Map (2D)",
                     ),
@@ -111,6 +113,8 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
                             "+ /map/sweep/**",
                             "+ /map/probe/**",
                             "+ /map/live/**",
+                            "+ /map/simulated/**",
+                            "+ /map/truth/**",
                         ],
                         overrides={path: rrb.EntityBehavior(visible=False) for path in HIDDEN},
                         name="Contacts",
@@ -322,9 +326,7 @@ class RerunLog:
             if node.nodeID not in hyp.nodePoses:
                 continue
             pose = hyp.nodePoses[node.nodeID]
-            node_maps(node, pose)
-            if self.contacts is not None:
-                self.contacts.node(node, pose)
+            node_layers(node, pose, None if self.arm is None else self.arm.params)
 
     def close(self) -> None:
         # the navigator ends the run right after its last node, before the next update
@@ -344,3 +346,25 @@ class RerunLog:
             with contextlib.suppress(KeyboardInterrupt):
                 while True:
                     time.sleep(0.2)
+
+
+def view_run(run_dir: Path, target: str = "spawn") -> int:
+    """Show the evidence and truth stores a run saved (``rerun_contacts.log_run``) with the
+    run's walls, in a spawned viewer or written to a ``.rrd`` file. Returns the node count."""
+    from darkmapper.config import load, load_walls
+
+    rr.init("darkmapper-evidence")
+    if target == "spawn":
+        here = Path(sys.executable).with_name("rerun")
+        rr.spawn(executable_path=shutil.which("rerun") or (str(here) if here.exists() else None))
+    else:
+        rr.save(target)
+    rr.send_blueprint(blueprint())
+    cfg_file = Path(run_dir) / "config.toml"
+    if cfg_file.exists():
+        walls = load_walls(load(cfg_file).map_file)
+        strips = [np.asarray(w, float)[:, :2] for w in walls]
+        rr.log("world/walls", rr.LineStrips2D(strips, colors=[90, 90, 90]), static=True)
+    n = log_run(run_dir)
+    logger.info("%d nodes from %s", n, run_dir)
+    return n

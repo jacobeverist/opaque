@@ -10,6 +10,7 @@ from copy import copy, deepcopy
 
 from darkmapper import fallbacks
 from darkmapper.errors import DegenerateInputError
+from darkmapper.evidence import Evidence, Truth
 from darkmapper.geometry.pose import Pose, legacy_normalize
 from darkmapper.perception import io as node_io
 from darkmapper.perception.hull import gpac_hull, map_hull, static_hull
@@ -96,6 +97,12 @@ class LocalNode:
         self.numLeafs = 0
         self._reset()
         self.events = []  # per target end of the node's sweeps (Observation.events); not saved
+        # everything the node's sweeps collected (``darkmapper.evidence``), saved as
+        # node<k>_evidence.npz
+        self.evidence = Evidence()
+        # the simulator's side of the same rows (``evidence.Truth``), evaluation only, saved
+        # apart as node<k>_truth.npz
+        self.truth = Truth()
         self.add_sweep(obs)
 
     def add_sweep(self, obs):
@@ -107,6 +114,8 @@ class LocalNode:
         for tip in obs.contacts:
             self.maps.add_contact(*tip)
         self.events.extend(obs.events)
+        self.evidence.extend(obs.evidence)
+        self.truth.extend(obs.truth)
         self.dirty = self.dirty or bool(obs.footprints)
         self._reset()
 
@@ -208,6 +217,10 @@ class LocalNode:
         }
         maps = {"occ": self.maps.occ, "sweep": self.maps.sweep, "obstacle": self.maps.obstacle}
         node_io.save_node(".", self.nodeID, state, maps)
+        if self.evidence.tables():
+            self.evidence.save(f"node{self.nodeID:04d}_evidence.npz")
+        if self.truth.tables():
+            self.truth.save(f"node{self.nodeID:04d}_truth.npz")
         self.saveCount += 1
 
     # hulls and medial axis

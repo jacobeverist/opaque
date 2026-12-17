@@ -14,6 +14,8 @@ from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, Protocol, runtime_checkable
 
+from darkmapper.evidence import Evidence, Truth
+
 Pose = list[float]
 Quad = list[list[float]]
 
@@ -53,6 +55,11 @@ class Observation:
     # per sweep target end: time, outcome, measured angles, targets and efforts of all joints;
     # analysis only (tools/analysis/contact_methods), the mapper does not read it
     events: list[dict[str, Any]] = field(default_factory=list)
+    # everything the sweep collected, a table per kind and per contact method
+    # (``darkmapper.evidence``)
+    evidence: Evidence = field(default_factory=Evidence)
+    # the simulator's side of the same rows; evaluation only (``evidence.Truth``)
+    truth: Truth = field(default_factory=Truth)
 
 
 @dataclass
