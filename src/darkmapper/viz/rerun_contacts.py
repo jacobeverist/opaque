@@ -58,7 +58,7 @@ POINTS = {
 D1_COLOR, M1_COLOR, FORCE_COLOR = (230, 180, 40), (230, 120, 40), (40, 160, 160)
 PROBE_COLORS = {"kept": (20, 90, 200), "emptied": (210, 60, 60), "not used": (150, 150, 150)}
 # layers that hide by default (blueprint overrides in ``RerunLog``)
-HIDDEN = ("map/sweep/free", "map/sweep/footprints", "map/sweep/m4_dropped")
+HIDDEN = ("map/sweep/m4_dropped",)
 TRUTH_COLOR = (230, 30, 180)
 
 
