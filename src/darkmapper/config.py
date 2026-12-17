@@ -138,6 +138,16 @@ class ArmConfig:
     # sweeps per stop, in order: True the front arm, False the back arm. The first must be the
     # front arm (the stop's anchor) and both arms must sweep; a repeated arm adds to its node
     faces: list[bool] = field(default_factory=lambda: [True, False])
+    # a force sensor between the base and each arm (``MuJoCoArm.mount_force``), its noise per
+    # component (N) and the weight (m) of its rows against the joint torques in the contact fit
+    # (``robots.arm.contacts``; CONTACT_METHODS.md, "A force sensor at the arm mount": 0.05 on
+    # the ideal plant, 0.02 on xm430_pid)
+    mount_force: bool = False
+    mount_force_noise: float = 0.1
+    mount_force_ell: float = 0.05
+    # probes after a sweep target end with a wide contact answer (``robots.arm.probes``): any of
+    # "shift" (T4), "bend" (T3) and "pair_shift"; none by default
+    probes: list[str] = field(default_factory=list)
     actuator: ActuatorConfig = field(default_factory=ActuatorConfig)
     randomize: RandomizeConfig = field(default_factory=RandomizeConfig)
 

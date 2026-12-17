@@ -38,7 +38,7 @@ from contact_localization import inverse  # noqa: E402
 
 from darkmapper.geometry.pose import Pose  # noqa: E402
 from darkmapper.perception.local_maps import Grid, LocalMaps, obstacle_quad  # noqa: E402
-from darkmapper.robots.arm.contacts import outside_free  # noqa: E402, F401
+from darkmapper.robots.arm.contacts import outside_free, outside_swept  # noqa: E402, F401
 from darkmapper.sim.mujoco_arm import ArmParams  # noqa: E402
 
 WINDOW = 5  # frames before a target's end that label it (as the study and tools/contact_pr.py)
@@ -210,26 +210,6 @@ def m4_keep(points, rel, quads, occ, grid, prm) -> np.ndarray:
     if "m4_margin" not in prm:
         return outside_free(points, occ, grid)
     return outside_swept(to_start(points, rel), quads, prm["m4_margin"])
-
-
-def outside_swept(points: np.ndarray, quads: list, margin: float) -> np.ndarray:
-    """M4 on exact footprints: True for points not ``margin`` or more inside any earlier
-    footprint rectangle (base and links, in the sweep's first root frame)."""
-    if len(points) == 0 or not quads:
-        return np.ones(len(points), bool)
-    q = np.asarray(quads, float)  # (k, 4, 2), corners in order
-    centre = q.mean(1)
-    near = np.linalg.norm(centre - points.mean(0), axis=1) < 0.3 + np.ptp(points, 0).max()
-    q = q[near]
-    if len(q) == 0:
-        return np.ones(len(points), bool)
-    edge = np.roll(q, -1, axis=1) - q  # (k, 4, 2)
-    normal = np.stack([-edge[..., 1], edge[..., 0]], -1) / np.linalg.norm(edge, axis=-1)[..., None]
-    sign = np.sign(((q.mean(1)[:, None] - q) * normal).sum(-1, keepdims=True))  # point inward
-    normal = normal * sign
-    d = ((points[:, None, None, :] - q[None]) * normal[None]).sum(-1)  # (p, k, 4)
-    inside = (d.min(-1) >= margin).any(1)
-    return ~inside
 
 
 def quad_samples(quad, step: float = 0.01) -> np.ndarray:

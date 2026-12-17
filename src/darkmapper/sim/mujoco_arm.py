@@ -79,6 +79,9 @@ class ArmParams:
     ki: float = 0.0  # integral gain of the "pid" controller (N m / (rad s))
     torque_constant: float = 0.0  # N m / A; with it the effort reading is a quantized current
     current_quantum: float = 0.0  # A per count of the current reading; 0 unquantized
+    # a force sensor between the base and each arm (``MuJoCoArm.mount_force``); off by default
+    mount_force: bool = False
+    mount_force_noise: float = 0.1  # standard deviation per force component (N)
 
     @property
     def substeps(self) -> int:
@@ -126,10 +129,11 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
             i = side * p.num_links + j
             pos = f'{x0} 0 0" euler="0 0 {yaw0}' if j == 0 else f"{p.link_length} 0 0"
             limit = "" if j == 0 else f' limited="true" range="{-lim} {lim}"'
+            site = f'<site name="mount{side}"/>' if j == 0 and p.mount_force else ""
             arm += (
                 f'<body name="link{i}" pos="{pos}">'
                 f'<joint name="{names[i]}" type="hinge" axis="0 0 1" damping="{p.joint_damping}"'
-                f"{extra}{limit}/>"
+                f"{extra}{limit}/>{site}"
                 f'<geom type="box" pos="{hl} 0 0" size="{hl} {hw} {hz}" mass="{p.link_mass}" '
                 f'rgba="0.2 0.5 0.8 1"{robot_contact}/>'
             )
@@ -149,6 +153,12 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
         f'forcerange="{-p.base_force} {p.base_force}"/>'
         f'<velocity name="wz" joint="base_yaw" kv="{p.yaw_kv}" forcelimited="true" '
         f'forcerange="{-p.base_torque} {p.base_torque}"/>'
+    )
+    # the force between each arm and the base, at the arm's mount, in the site's (link 0's) frame
+    sensors = (
+        '<sensor><force name="mount0" site="mount0"/><force name="mount1" site="mount1"/></sensor>'
+        if p.mount_force
+        else ""
     )
     if p.controller not in ("position", "pid"):
         raise ValueError(f"controller {p.controller!r}: 'position' or 'pid'")
@@ -183,6 +193,7 @@ def build_mjcf(params: ArmParams, walls: Sequence[np.ndarray], start: Sequence[f
     {base}
   </worldbody>
   <actuator>{act}</actuator>
+  {sensors}
 </mujoco>"""
 
 
@@ -380,6 +391,27 @@ class MuJoCoArm:
             # the reading is a motor current in counts, returned as torque
             effort = np.round(effort / kt / quantum) * quantum * kt
         return effort
+
+    def mount_force(self) -> np.ndarray | None:
+        """The wall force on each arm in the base frame (N): front (x, y) then back (x, y), as a
+        force sensor between the base and the arm reads it, with Gaussian noise of
+        ``mount_force_noise`` per component; None without the sensors (``mount_force`` off).
+        MuJoCo's force sensor gives the force the base exerts on the arm in link 0's frame; at
+        rest and without gravity in the plane the wall force is its opposite."""
+        p = self.params
+        if not p.mount_force:
+            return None
+        yaw = float(self.data.qpos[self._base_q[2]])
+        c, s = math.cos(yaw), math.sin(yaw)
+        out = []
+        for side in (0, 1):
+            f = self.data.sensor(f"mount{side}").data
+            world = self.data.site(f"mount{side}").xmat.reshape(3, 3) @ f
+            out += [-(c * world[0] + s * world[1]), -(-s * world[0] + c * world[1])]
+        reading = np.array(out)
+        if p.mount_force_noise:
+            reading += self._sensor_rng.normal(0.0, p.mount_force_noise, 4)
+        return reading
 
     def arm_errors(self) -> np.ndarray:
         """|target - angle| per arm joint; large where a link is held off its target."""

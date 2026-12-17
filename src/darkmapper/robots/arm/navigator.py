@@ -16,10 +16,11 @@ import numpy as np
 
 from darkmapper.explore import explore
 from darkmapper.robot import GroundTruth, MoveResult, Observation
-from darkmapper.robots.arm import skills
+from darkmapper.robots.arm import contacts, skills
 from darkmapper.robots.arm.behaviors import fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
 from darkmapper.robots.arm.io import ArmIO, SimArm
+from darkmapper.robots.arm.probes import KINDS, choose
 from darkmapper.skills import Outcome, run
 
 logger = logging.getLogger(__name__)
@@ -45,11 +46,21 @@ def point_along(path: np.ndarray, start: np.ndarray, dist: float) -> tuple[np.nd
 
 
 def observe(
-    arm: ArmIO, body: ArmBody, truth: GroundTruth, face: bool, travel_dir: bool
+    arm: ArmIO,
+    body: ArmBody,
+    truth: GroundTruth,
+    face: bool,
+    travel_dir: bool,
+    probes: list[str] | None = None,
+    cp: contacts.ContactParams | None = None,
 ) -> Generator[None, None, Observation]:
     """Sweep the front (``face`` True) or back arm, one frame per yield. Returns the
     ``Observation``: the state at the start, a footprint every few frames and one at the end,
-    and the tip at each contact."""
+    the tip at each contact and a record per target end (``Observation.events``, with the mount
+    force reading when the robot has the sensor). With ``probes`` (``probes.KINDS``), a target
+    end whose contact answer (``contacts.end_contacts`` with ``cp``, M4 on the footprints
+    sampled so far) is wide runs the probe ``probes.choose`` picks before the next target; its
+    result is the record's ``probe``."""
     zero = [0.0, 0.0, 0.0]
     obs = Observation(
         face=face,
@@ -69,16 +80,31 @@ def observe(
     def contact() -> None:
         obs.contacts.append(body.tip(face))
 
-    def end(outcome: Outcome) -> None:
-        obs.events.append(
-            dict(
-                time=arm.time,
-                outcome=outcome.value,
-                angles=arm.arm_angles().copy(),
-                targets=arm.arm_targets().copy(),
-                efforts=arm.arm_efforts().copy(),
-            )
+    home = arm.odometry()  # the base pose probes return to
+
+    def free(pts: np.ndarray) -> np.ndarray:
+        quads = [pc.quad for occ, _ in obs.footprints for pc in occ]
+        return contacts.outside_swept(pts, quads, cp.m4_margin if cp else 0.01)
+
+    def end(outcome: Outcome) -> Iterator[None] | None:
+        ev = dict(
+            time=arm.time,
+            outcome=outcome.value,
+            angles=arm.arm_angles().copy(),
+            targets=arm.arm_targets().copy(),
+            efforts=arm.arm_efforts().copy(),
         )
+        mount = arm.mount_force()
+        if mount is not None:
+            ev["mount_force"] = mount
+        obs.events.append(ev)
+        if not probes or cp is None:
+            return None
+        e = contacts.end_contacts(ev, face, arm.params, cp, free)
+        kind = choose(e, probes)
+        if kind is None:
+            return None
+        return run(skills.probe(arm, kind, ev, e, cp, free, home))
 
     skill = skills.sweep(
         arm,
@@ -107,6 +133,11 @@ class ArmNavigator:
         self.cfg = cfg
         self.arm_cfg = cfg.arm if arm_cfg is None else arm_cfg
         self.faces = list(self.arm_cfg.faces)
+        self.probes = list(self.arm_cfg.probes)
+        unknown = set(self.probes) - set(KINDS)
+        if unknown:
+            raise ValueError(f"arm.probes {sorted(unknown)}: each one of {KINDS}")
+        self.contact_params = contacts.contact_params(self.arm_cfg)
         self.mapGraph: Any = None
         self.tree: Any = None
 
@@ -122,7 +153,17 @@ class ArmNavigator:
         yield from ()
 
     def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
-        return (yield from observe(self.arm, self.body, self.truth, face, travel_dir))
+        return (
+            yield from observe(
+                self.arm,
+                self.body,
+                self.truth,
+                face,
+                travel_dir,
+                self.probes,
+                self.contact_params,
+            )
+        )
 
     def reset_pose(self, pose: list[float]) -> None:
         self.body.reset_pose(pose)
