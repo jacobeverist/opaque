@@ -11,6 +11,20 @@ source, their state and the generators they are suspended in with their locals, 
 every tree change and, with ``--control``, at every frame where the run waits. ``sim/``
 holds the MuJoCo scene in 3D (``darkmapper.viz.rerun_sim``), ground truth like ``world/``,
 every ``SIM_EVERY`` frames.
+
+Robot configuration and poses, every ``every`` frames: ``world/robot`` (the footprint quads, base
+and links, at the true root pose) and ``world/pose`` (the true root pose); ``map/robot`` at the
+estimated root pose, ``map/pose`` and, for the arm robots, ``map/pose/odom`` (the raw
+odometry). An arrow points along the root's x axis (for the arms, toward the back arm).
+
+Per node, in the map frame: ``node<k>/free``, the free space of its sweeps (the free pixels
+of its occupancy image), and for the arm robots ``node<k>/contacts/``, the contact methods
+(``darkmapper.robots.arm.contacts``) on each target end of its sweeps: ``detected`` (the swept
+arm at each end D1 detects, the M1 link drawn thick), ``m1`` (M1+ wall hypotheses: the surface of
+M1's link and the next, outside the free space), ``m2`` (single-contact candidates), ``m2p``
+(two-contact candidates where M2 has none) and ``m4_dropped`` (candidates inside the free
+space, which M4 removes). ``servo/<joint>`` plots each arm joint's external torque (minus the
+effort reading) every ``SIM_EVERY`` frames, with D1's threshold as ``servo/d1``.
 """
 
 from __future__ import annotations
@@ -83,6 +97,7 @@ def blueprint(scene: Any = None) -> rrb.Blueprint:
                 rrb.Tabs(
                     rrb.TextDocumentView(origin="/tree/inspect", name="Inspector"),
                     rrb.TextDocumentView(origin="/tree/text", name="Tree status"),
+                    rrb.TimeSeriesView(origin="/servo", name="Joint torques"),
                 ),
             ),
             column_shares=[3, 2],
@@ -105,6 +120,24 @@ def tree_graph(root: Any) -> dict[str, list]:
     return g
 
 
+FREE_COLOR = (170, 210, 240)
+# (entity, EndContacts field, colour, radius)
+CONTACT_LAYERS = (
+    ("m1", "wall", (60, 170, 80), 0.006),
+    ("m2", "single", (210, 60, 60), 0.012),
+    ("m2p", "pair", (150, 60, 200), 0.012),
+    ("m4_dropped", "dropped", (140, 140, 140), 0.008),
+)
+
+
+def _place(pose: list[float], pts: np.ndarray) -> np.ndarray:
+    """Points (n, 2) of a node frame in the map frame, through the node's pose (x, y, angle)."""
+    x, y, a = pose
+    c, s = np.cos(a), np.sin(a)
+    p = np.asarray(pts, float)[:, :2]
+    return np.column_stack([x + c * p[:, 0] - s * p[:, 1], y + s * p[:, 0] + c * p[:, 1]])
+
+
 class RerunLog:
     """Visualizer with the ``update``/``close`` interface of ``LiveViewer``. ``target`` is
     "spawn" (open the rerun viewer), "web" (serve the rerun web viewer, its address in
@@ -122,6 +155,11 @@ class RerunLog:
         self.logged_nodes = -1
         self.logged_tree: tuple | None = None
         self.inspected = -1  # the frame of the last tree/inspect
+        self.contacts: dict[int, tuple[int, list]] = {}  # node id: (events seen, EndContacts)
+        arm = getattr(navigator, "arm", None)
+        arm_cfg = getattr(navigator, "arm_cfg", None)
+        self.arm = arm if hasattr(arm, "arm_efforts") else None
+        self.d1 = arm_cfg.actuator.contact_d1 if arm_cfg is not None else 0.0
         self.web = target == "web"
         self.hold = hold
         if rerun_bindings.analytics_allowed():
@@ -164,21 +202,47 @@ class RerunLog:
     def update(self, errors: np.ndarray | None = None) -> None:
         self.frame += 1
         self._log_tree()
-        if self.scene is not None and self.frame % SIM_EVERY == 0:
+        if self.frame % SIM_EVERY == 0:
             rr.set_time("frame", sequence=self.frame)
-            self.scene.log()
+            if self.scene is not None:
+                self.scene.log()
+            if self.arm is not None:
+                self._log_torques()
         if self.frame % self.every:
             return
         rr.set_time("frame", sequence=self.frame)
         truth = self.nav.truth
+        body = self.nav.body
         rr.log("world/posture", rr.LineStrips2D([truth.posture()], colors=[40, 120, 220]))
-        est = self.nav.body.est_posture()
-        if est is not None:
+        poses = [("world", truth.root_pose(), (40, 120, 220))]
+        est = body.est_posture()
+        if est is not None:  # the snake has no estimate before its estimator starts
             rr.log("map/posture", rr.LineStrips2D([est], colors=[220, 120, 40]))
+            poses.append(("map", body.est_root_pose(), (220, 120, 40)))
+        for frame, root, color in poses:
+            quads = [np.vstack([pc.quad, pc.quad[:1]]) for pc in body.footprint(root)]
+            rr.log(f"{frame}/robot", rr.LineStrips2D(quads, colors=color, radii=0.004))
+        poses = [(f"{frame}/pose", root, color) for frame, root, color in poses]
+        if hasattr(body, "odometry_root"):
+            poses.append(("map/pose/odom", body.odometry_root(), (150, 90, 200)))
+        for path, (x, y, a), color in poses:
+            rr.log(
+                path,
+                rr.Arrows2D(
+                    origins=[[x, y]], vectors=[[0.2 * np.cos(a), 0.2 * np.sin(a)]], colors=color
+                ),
+            )
         mapper = getattr(self.nav, "mapGraph", None)
         if mapper is not None and mapper.numNodes != self.logged_nodes:
             self.logged_nodes = mapper.numNodes
             self._log_map(mapper)
+
+    def _log_torques(self) -> None:
+        """Each arm joint's external torque, minus its effort reading, and D1's threshold."""
+        assert self.arm is not None
+        for name, tau in zip(self.arm.joint_names(), -self.arm.arm_efforts(), strict=True):
+            rr.log(f"servo/{name}", rr.Scalars(float(tau)))
+        rr.log("servo/d1", rr.Scalars(self.d1))
 
     def _log_tree(self) -> None:
         root = getattr(self.nav, "tree", None)
@@ -232,19 +296,68 @@ class RerunLog:
             rr.log(f"{h}/particles", rr.Points2D(pts, radii=0.03))
         for k in ids:
             # hull and medial axis are in the node's GPAC frame; place them with the node pose
-            x, y, a = hyp.nodePoses[k]
-            c, s = np.cos(a), np.sin(a)
             for name, pts in (
                 ("hull", getattr(pose_data.nodes.get(k), "aHull", None)),
                 ("medial", getattr(pose_data.nodes.get(k), "medialAxis", None)),
             ):
                 if pts is None or not len(pts):
                     continue
-                p = np.asarray(pts, float)[:, :2]
-                gx = x + c * p[:, 0] - s * p[:, 1]
-                gy = y + s * p[:, 0] + c * p[:, 1]
-                g = np.column_stack([gx, gy])
-                rr.log(f"{h}/node{k}/{name}", rr.LineStrips2D([g]))
+                rr.log(f"{h}/node{k}/{name}", rr.LineStrips2D([_place(hyp.nodePoses[k], pts)]))
+        for node in getattr(mapper, "localNodes", []):
+            k = node.nodeID
+            if k not in hyp.nodePoses:
+                continue
+            pose = hyp.nodePoses[k]
+            free = node.grid.points(node.maps.occ)
+            if len(free):
+                rr.log(
+                    f"{h}/node{k}/free",
+                    rr.Points2D(
+                        _place(pose, free), radii=node.grid.pixel_size / 2, colors=FREE_COLOR
+                    ),
+                )
+            if self.arm is not None:
+                self._log_contacts(f"{h}/node{k}/contacts", node, pose)
+
+    def _log_contacts(self, path: str, node: Any, pose: list[float]) -> None:
+        """The contact methods on the node's target ends (``contacts.end_contacts``), computed
+        once per new end; placed in the map at the node's current pose."""
+        from darkmapper.robots.arm.contacts import ContactParams, end_contacts
+
+        seen, ends = self.contacts.get(node.nodeID, (0, []))
+        if seen < len(node.events):
+            assert self.arm is not None
+            cp = ContactParams(d1_torque=self.d1)
+            p = self.arm.params
+            ends = ends + [
+                end_contacts(ev, node.faceDir, p, cp, node.maps.occ, node.grid)
+                for ev in node.events[seen:]
+            ]
+            self.contacts[node.nodeID] = (len(node.events), ends)
+        det = [e for e in ends if e.detected]
+        if not det:
+            return
+        length = self.arm.params.link_length if self.arm is not None else 0.0
+        strips, thick = [], []
+        for e in det:
+            j = np.array(e.joints, float)
+            tip = j[-1, :2] + length * np.array([np.cos(j[-1, 2]), np.sin(j[-1, 2])])
+            strips.append(_place(pose, np.vstack([j[:, :2], tip])))
+            if e.link is not None:
+                a = j[e.link]
+                end = a[:2] + length * np.array([np.cos(a[2]), np.sin(a[2])])
+                thick.append(_place(pose, np.vstack([a[:2], end])))
+        rr.log(f"{path}/detected", rr.LineStrips2D(strips, colors=(230, 180, 40), radii=0.003))
+        rr.log(
+            f"{path}/detected/m1_link", rr.LineStrips2D(thick, colors=(230, 120, 40), radii=0.012)
+        )
+        for name, attr, color, radius in CONTACT_LAYERS:
+            pts = [getattr(e, attr) for e in det if len(getattr(e, attr))]
+            if pts:
+                rr.log(
+                    f"{path}/{name}",
+                    rr.Points2D(_place(pose, np.vstack(pts)), colors=color, radii=radius),
+                )
 
     def close(self) -> None:
         # the navigator ends the run right after its last node, before the next update

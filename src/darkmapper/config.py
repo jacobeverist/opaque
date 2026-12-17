@@ -49,6 +49,10 @@ class ActuatorConfig:
     ki: float = 0.0  # integral gain of the "pid" controller (N m / (rad s))
     torque_constant: float = 0.0  # N m / A; with it the effort reading is a motor current
     current_quantum: float = 0.0  # A per count of the current reading; 0 unquantized
+    # D1's threshold (N m) on the effort reading, shown by ``darkmapper run --rerun``
+    # (``robots.arm.contacts``): above the largest static torque at the target ends of no-wall
+    # sweeps on this plant (CONTACT_METHODS.md, Stages 2 and 3, and "PID servo")
+    contact_d1: float = 0.4
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> ActuatorConfig:
@@ -76,6 +80,7 @@ ACTUATOR_PRESETS = {
         frictionloss=0.05,
         encoder_counts=4096,
         effort_noise=0.02,
+        contact_d1=0.1,
     ),
 }
 # The XM430's position mode: a PID on the encoder angle whose output sets the motor current
@@ -89,6 +94,7 @@ ACTUATOR_PRESETS["xm430_pid"] = replace(
     ki=40.0,
     torque_constant=4.1 / 2.3,
     current_quantum=0.00269,
+    contact_d1=1.3,
 )
 
 

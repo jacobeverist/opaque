@@ -105,7 +105,8 @@ class ArmNavigator:
         self.body = ArmBody(arm)
         self.truth = ArmGroundTruth(arm, self.body, walls)
         self.cfg = cfg
-        self.faces = list((cfg.arm if arm_cfg is None else arm_cfg).faces)
+        self.arm_cfg = cfg.arm if arm_cfg is None else arm_cfg
+        self.faces = list(self.arm_cfg.faces)
         self.mapGraph: Any = None
         self.tree: Any = None
 
