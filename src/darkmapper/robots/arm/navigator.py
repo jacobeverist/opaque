@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from darkmapper.explore import explore
+from darkmapper.geometry.pose import Pose
 from darkmapper.robot import GroundTruth, MoveResult, Observation
 from darkmapper.robots.arm import contacts, skills
 from darkmapper.robots.arm.behaviors import fan
@@ -74,8 +75,17 @@ def observe(
 
     n = arm.params.num_links
 
+    start = body.odometry_root()
+    swept: list[np.ndarray] = []  # footprint quads placed by odometry in the sweep's start frame
+
+    def moved() -> list[float]:
+        """The root pose now in the sweep's start root frame, by odometry."""
+        return list(Pose(start).global_pose_to_local(body.odometry_root()))
+
     def sample() -> None:
         obs.footprints.append((body.footprint(zero), body.footprint(zero, face)))
+        if probes and cp is not None:
+            swept.extend(pc.quad for pc in body.footprint(moved()))
 
     def contact() -> None:
         obs.contacts.append(body.tip(face))
@@ -83,8 +93,15 @@ def observe(
     home = arm.odometry()  # the base pose probes return to
 
     def free(pts: np.ndarray) -> np.ndarray:
-        quads = [pc.quad for occ, _ in obs.footprints for pc in occ]
-        return contacts.outside_swept(pts, quads, cp.m4_margin if cp else 0.01)
+        """M4 for root-frame points of the current pose. Each footprint is placed by the
+        odometry of its frame, as in the study (CONTACT_METHODS.md, "M4 on exact footprints
+        placed by odometry"): the base turns up to 0.02 rad during a sweep, which moves a
+        footprint at full reach by more than the margin, so a footprint drawn at the current pose
+        covers wall contacts."""
+        if len(pts) == 0:
+            return np.zeros(0, bool)
+        here = Pose(moved()).local_points_to_global(np.asarray(pts, float).tolist())
+        return contacts.outside_swept(np.asarray(here), swept, cp.m4_margin if cp else 0.01)
 
     def end(outcome: Outcome) -> Iterator[None] | None:
         ev = dict(
