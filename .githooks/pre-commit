@@ -1,3 +1,6 @@
 #!/bin/sh
-# Fast checks before each commit. Install once per clone: git config core.hooksPath .githooks
-exec "$(git rev-parse --show-toplevel)/tools/check.sh" --fast
+# Checks before each commit. Install once per clone: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)"
+# this repository is public: refuse text copied from the private DCC repositories
+python3 "$root/tools/check_private.py" --staged || exit 1
+exec "$root/tools/check.sh" --fast
