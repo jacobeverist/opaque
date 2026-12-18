@@ -52,7 +52,7 @@ from py_trees.common import Status
 
 from darkmapper.mapping.map_user import PIXELSIZE
 from darkmapper.perception.local_maps import Grid, fill_quad
-from darkmapper.viz import tree_info
+from darkmapper.viz import rerun_cortex, tree_info
 from darkmapper.viz.rerun_contacts import (
     FREE_COLOR,
     HIDDEN,
@@ -82,10 +82,11 @@ STATUS_COLORS = {
 }
 
 
-def blueprint(scene: Any = None, follow: bool = True) -> rrb.Blueprint:
+def blueprint(scene: Any = None, follow: bool = True, cortex: bool = False) -> rrb.Blueprint:
     """The layout: the 3D scene following the robot and the 2D map on the left, the tree on the
     right. Each view has its own origin, so 2D entities stay out of the 3D view. ``follow``: the
-    contact tabs follow the robot (``contact_views``)."""
+    contact tabs follow the robot (``contact_views``). ``cortex``: a tab with the cortex's SDRs
+    (``rerun_cortex``) beside the 2D tabs."""
     eye = None
     if scene is not None:
         # above and behind the robot's start, looking down at it, so the walls do not hide it
@@ -117,6 +118,7 @@ def blueprint(scene: Any = None, follow: bool = True) -> rrb.Blueprint:
                         name="Map (2D)",
                     ),
                     *contact_views(follow),
+                    *([rerun_cortex.views()] if cortex else []),
                 ),
                 row_shares=[3, 2],
             ),
@@ -214,6 +216,7 @@ class RerunLog:
         self.frame = 0
         self.logged_nodes = -1
         self.logged_stops = 0  # cortex stops logged
+        self.logged_samples = 0  # cortex forward-model samples logged
         # the sweep in progress: its footprints filled into a grid around where it started
         self.live: tuple[Grid, np.ndarray, Any] | None = None
         self.logged_tree: tuple | None = None
@@ -259,7 +262,8 @@ class RerunLog:
             bodies = getattr(sim, "_bodies", None)
             track = int(bodies[getattr(navigator, "camera_body", 0)]) if bodies is not None else 1
             self.scene = SimScene(sim.model, sim.data, track)
-        rr.send_blueprint(blueprint(self.scene))
+        cortex = getattr(getattr(navigator, "cfg", None), "cortex", None)
+        rr.send_blueprint(blueprint(self.scene, cortex=bool(cortex and cortex.enabled)))
         strips = [np.asarray(w, float)[:, :2] for w in walls]
         rr.log("world/walls", rr.LineStrips2D(strips, colors=[90, 90, 90]), static=True)
 
@@ -332,22 +336,25 @@ class RerunLog:
         rr.log(LIVE_FREE, rr.Points2D(pts, radii=PIXELSIZE / 2, colors=FREE_COLOR))
 
     def _log_cortex(self) -> None:
-        """Per new stop of the cortex (``darkmapper.cortex``): its view surprise and best
-        overlap, and its sweeps' mean forward-model error beside persistence's."""
+        """Per new stop of the cortex (``darkmapper.cortex``): its view SDRs and scores at this
+        frame, and its sweeps' forward-model SDRs at the frames of their samples
+        (``rerun_cortex``)."""
         cx = getattr(self.nav, "cortex", None)
         if cx is None or len(cx.stops["surprise"]) == self.logged_stops:
             return
         rr.set_time("frame", sequence=self.frame)
-        stop_of = np.asarray(cx.samples["stop"])
         for k in range(self.logged_stops, len(cx.stops["surprise"])):
-            rr.log("cortex/view_surprise", rr.Scalars(float(cx.stops["surprise"][k])))
-            rr.log("cortex/best_overlap", rr.Scalars(float(cx.stops["best_overlap"][k])))
-            m = stop_of == k
-            if m.any():
-                for key in ("surprise", "persistence"):
-                    v = float(np.nanmean(np.asarray(cx.samples[key])[m]))
-                    rr.log(f"cortex/forward_{key}", rr.Scalars(v))
+            rerun_cortex.log_stop(cx, k)
         self.logged_stops = len(cx.stops["surprise"])
+        times = cx.samples["time"]
+        arm = getattr(self.nav, "arm", None)
+        now, dt = (arm.time, arm.dt) if arm is not None else (0.0, 0.0)
+        for i in range(self.logged_samples, len(times)):
+            # the frame of the sample: this frame less the control steps since it
+            back = round((now - times[i]) / dt) if dt else 0
+            rr.set_time("frame", sequence=self.frame - back)
+            rerun_cortex.log_sample(cx, i)
+        self.logged_samples = len(times)
 
     def _log_torques(self) -> None:
         """Each arm joint's external torque, minus its effort reading, and D1's threshold."""

@@ -65,6 +65,12 @@ def test_a_run_with_the_cortex_maps_as_without(tmp_path: Path, monkeypatch, caps
         assert len(stops) == len(list((tmp_path / "on").glob("node*.json"))) // 2
         assert np.isfinite(stops).all()
         assert len(samples) > 100 and np.isfinite(samples[1:]).any()
+        # the SDRs: a row per stop and per sample, the learner's active columns the view code
+        w = {k: int(f[f"sdr/width/{k}"]) for k in ("stops/view", "stops/learner", "samples/state")}
+        view = np.unpackbits(f["sdr/stops/view"], axis=1, count=w["stops/view"]).astype(bool)
+        cells = np.unpackbits(f["sdr/stops/learner"], axis=1, count=w["stops/learner"])
+        assert len(view) == len(stops) and len(f["sdr/samples/state"]) == len(samples)
+        assert (cells.reshape(len(view), view.shape[1], -1).any(axis=2) == view).all()
     assert not (tmp_path / "off" / "cortex.npz").exists()
     on = sorted((tmp_path / "on").glob("mapStateSave_*.json"))
     assert on and [state(p) for p in on] == [state(tmp_path / "off" / p.name) for p in on]

@@ -56,6 +56,13 @@ def load_dcc(path: str = "") -> Any:
     return dcc
 
 
+def dense(acts, width: int) -> np.ndarray:
+    """Active bit indices as a bool row of ``width``."""
+    row = np.zeros(width, bool)
+    row[list(acts)] = True
+    return row
+
+
 class Codes:
     """One FixedWeightTransformNode per scalar, all feeding one port of ``target``."""
 
@@ -81,6 +88,9 @@ class Codes:
             out.update(off + a for a in n.acts())
             off += n.num_bits()
         return out
+
+    def width(self) -> int:
+        return sum(n.num_bits() for n in self.nodes)
 
 
 class ForwardModel:
@@ -119,6 +129,8 @@ class ForwardModel:
         vel = np.vstack([np.zeros((1, n)), np.diff(angles, axis=0)])  # vel[i]: into sample i
         surprise = np.full(len(angles), np.nan)
         base = np.full(len(angles), np.nan)
+        self.sdr = {k: [] for k in ("state", "credit", "predicted")}  # per sample, bool rows
+        ws, wc, wp = self.state.width(), self.credit.width(), self.pl.num_bits()
         pred = last = None
         for i in range(len(angles)):
             self.state.set(np.concatenate([targets[i] - angles[i], vel[i], efforts[i]]))
@@ -131,6 +143,10 @@ class ForwardModel:
             last = actual
             acts = np.array(self.pl.acts())
             pred = np.array([self._decode(acts, g) for g in range(n)])
+            # the state code, the velocity bins it is graded on, the bins predicted for the next
+            self.sdr["state"].append(dense(self.state.bits(), ws))
+            self.sdr["credit"].append(dense(self.credit.bits(), wc))
+            self.sdr["predicted"].append(dense(acts, wp))
         return surprise, base
 
     @staticmethod
@@ -262,6 +278,15 @@ class ViewModel:
         self.inp.set(prof)
         self.net.execute(learn=True)
         code = self.inp.bits()
+        self.sdr = dict(
+            view=dense(code, self.inp.width()),
+            learner=dense(self.cl.acts(), self.cl.num_bits()),
+        )
+        if self.ctx is not None:
+            self.sdr["prev"] = dense(self.ctx.bits(), self.ctx.width())
+        if self.place is not None:
+            self.sdr["place_xy"] = dense(self.place.xy.acts(), self.place.xy.num_bits())
+            self.sdr["place_yaw"] = dense(self.place.yaw.acts(), self.place.yaw.num_bits())
         ov = [len(code & c) / len(code) for c in self.codes[:-1]]
         self.codes.append(code)
         if self.place is not None:
@@ -299,6 +324,10 @@ class Cortex:
             )
         }
         self.sweeps = 0
+        # the SDRs, packed bits (``np.packbits``) per row: sdr/samples/* as samples, sdr/stops/*
+        # as stops; sdr/width/* the bits per row
+        self.sdr: dict[str, list[np.ndarray]] = {}
+        self.sdr_width: dict[str, int] = {}
 
     def add_stop(self, observations: list[Any]) -> None:
         """Learn a stop's sweeps (``Observation``s, in sweep order)."""
@@ -316,7 +345,10 @@ class Cortex:
             surprise=np.nan, best_overlap=np.nan, best_match=-1, loop_score=np.nan, loop_match=-1
         )
         if self.views is not None:
-            row |= self.views.stop(profile(np.concatenate(quads)), sw["pose_odom"][0])
+            prof = profile(np.concatenate(quads))
+            row |= self.views.stop(prof, sw["pose_odom"][0])
+            self._add_sdr("stops", self.views.sdr)
+            self.stops.setdefault("profile", []).append(prof)
             row |= self.views.loop_closure(LOOP_GATE)
         for k, v in row.items():
             self.stops[k].append(v)
@@ -338,6 +370,9 @@ class Cortex:
         if self.forward is None:
             self.forward = ForwardModel(n, ang, tgt, eff, self.seed)
         surprise, base = self.forward.sweep(ang, tgt, eff)
+        for key, rows in self.forward.sdr.items():
+            for r in rows:
+                self._add_sdr("samples", {key: r})
         k = len(ang)
         for key, v in (
             ("stop", [stop] * k),
@@ -349,7 +384,14 @@ class Cortex:
         ):
             self.samples[key].extend(v)
 
+    def _add_sdr(self, table: str, rows: dict[str, np.ndarray]) -> None:
+        for k, r in rows.items():
+            self.sdr.setdefault(f"sdr/{table}/{k}", []).append(np.packbits(r))
+            self.sdr_width[f"sdr/width/{table}/{k}"] = len(r)
+
     def save(self, path: str | Path) -> None:
         arrays: dict[str, Any] = {f"samples/{k}": np.asarray(v) for k, v in self.samples.items()}
         arrays |= {f"stops/{k}": np.asarray(v) for k, v in self.stops.items()}
+        arrays |= {k: np.asarray(v) for k, v in self.sdr.items()}
+        arrays |= {k: np.asarray(v) for k, v in self.sdr_width.items()}
         np.savez(path, **arrays)
