@@ -49,3 +49,15 @@ def test_no_departure_point_is_not_a_unique_branch():
         SimpleNamespace(), parentPathID=0, nodeID1=0, depAngle=0.0, depPoint=None
     )
     assert result == (False, -1)
+
+
+def test_a_visited_path_end_stays_visited_when_the_paths_are_regenerated():
+    """pathTermVisited marks pathTermsData too: generatePaths rebuilds pathTermsVisited from it.
+    Marking only pathTermsVisited made the explorer choose a blocked end at every stop."""
+    from darkmapper.mapping.map_state import MapState
+
+    ms = MapState.__new__(MapState)
+    ms.pathTermsVisited = {2: False}
+    ms.pathTermsData = {2: {"isVisited": False}}
+    ms.pathTermVisited(2)
+    assert ms.pathTermsData[2]["isVisited"] is True
