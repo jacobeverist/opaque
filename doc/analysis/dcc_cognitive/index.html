@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortical circuits on a proprioceptive robot</title>
+<meta name="claude:search" content="A research note on running discrete cortical circuit learners (sparse binary codes, place and grid transforms, predictive learners) on the joint readings and swept footprints of a simulated two-arm mapping robot. It reports a learned forward model of arm motion, a tactile view sequence model, the navigation failure the runs exposed, and next experiments. Black and white report with red accents, figures and tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--grey:light-dark(#6b6b6b,#9a9a9a);--rule:light-dark(#111,#eee);--red:#e4002b;--panel:light-dark(#f2f2f2,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scroll-padding-top:72px}
+main{max-width:1240px;margin:0 auto;padding:0 20px 80px}
+header{border-top:10px solid var(--rule);padding:28px 0 8px}
+h1{font-weight:800;font-stretch:112%;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;max-width:22ch}
+h2{font-weight:800;font-stretch:112%;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:56px 0 12px;border-top:3px solid var(--rule);padding-top:12px}
+h3{font-size:18px;margin:28px 0 6px}
+p,li{max-width:70ch}
+.sub{color:var(--grey);margin:0}
+nav{display:flex;gap:18px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--grey);font-size:15px}
+nav a{color:var(--ink)}
+@media(min-width:900px){nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:24px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.nums{display:grid;gap:18px}
+.num{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:14px;align-items:baseline;border-top:1px solid var(--grey);padding-top:10px}
+.num b{font-weight:800;font-stretch:112%;font-size:clamp(28px,4vw,40px);line-height:1;color:var(--red)}
+.num span{font-size:15.5px}
+figure{margin:18px 0}
+figure img{width:100%;height:auto;background:#fff;border:1px solid var(--grey)}
+figcaption{font-size:14px;color:var(--grey);margin-top:6px;max-width:90ch}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--grey);vertical-align:top}
+th{border-bottom:2px solid var(--rule)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;background:var(--red)}
+.bar.k{background:var(--ink)}
+.pair{display:grid;grid-template-columns:9em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14.5px;margin:6px 0}
+.note{background:var(--panel);padding:14px 18px;margin:18px 0;max-width:80ch}
+ol.ideas li{margin-bottom:8px}
+pre{background:var(--panel);padding:12px 14px;font-size:13.5px}
+.copy{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.copy:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--grey)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<header>
+<h1>A cortical forward model learns the arm; contact does not surprise it</h1>
+<p class="sub">Discrete cortical circuits (dcc-core) run on the opaque arm robot's own joint readings and footprints. First results for idea 1 (forward model) and idea 3 (tactile view sequences), December 2026.</p>
+</header>
+<nav class="scroll"><a href="#summary">Summary</a><a href="#success">Measure of success</a><a href="#forward">Idea 1: forward model</a><a href="#views">Idea 3: tactile views</a><a href="#stuck">Navigation failure</a><a href="#online">Online cortex</a><a href="#next">Next</a><a href="#ideas">All ideas</a><a href="#repro">Reproduce</a></nav>
+
+<section id="summary" class="top">
+<div>
+<p>The question is whether representations from cortical circuits (place and grid receptive fields, sparse codes, columnar and predictive learners) give a robot that can barely perceive its surroundings a model of them that it can use to navigate. The success measure is the robot's own ability to predict and navigate, not agreement with the simulator's ground truth. The map is for the robot to read.</p>
+<p>Three results from replaying 127,409 joint samples (86 sweeps, xm430 servo model, three maps) through dcc learners:</p>
+<ol>
+<li>A <code>PredictiveLearner</code> predicts each swept joint's next velocity bin from a sparse code of joint error, velocity and effort. With 32 dendrites per cell its error in the second half of the robot's life is 15% below a persistence predictor. With the default dendrite count it is 23% above.</li>
+<li>Contact gives that model no surprise: in a sweep through a tube, contact ends 41% of targets, so the model learns contact dynamics as normal. Surprise-based contact sensing needs a model of free motion only.</li>
+<li>A sequence model over per-stop tactile views drops to zero surprise in a featureless tube and when the robot stands still. It measures familiar transitions, not familiar places: on short_junction after the explorer fix, 8 of the 12 new tube stops past the start match a view more than 1 m away on the robot's own map.</li>
+<li>The first xm430 runs exposed an explorer bug: a path end found blocked was never kept visited, so the robot retried it at every stop (15 of 21 stops without moving). It is fixed; the rerun drives the trunk to its far end.</li>
+</ol>
+<p>No change to dcc-core or dcc-dashboard was needed: the study imports the <code>dcc</code> package from the dcc-core checkout.</p>
+</div>
+<div class="nums">
+<div class="num"><b>&minus;15%</b><span>velocity prediction error of the DCC forward model against persistence (0.0258 against 0.0303 of the bin range), second half of the robot's life</span></div>
+<div class="num"><b>1.3&times;</b><span>peak over median of the model's error in the 3 s before a contact ends a target; 6.1&times; before a timeout, where a new command arrives</span></div>
+<div class="num"><b>64 / 2388</b><span>targets that settle with the xm430 servo; the robot's own outcomes cannot label contact</span></div>
+<div class="num"><b>8 / 12</b><span>new tube stops whose best view match lies more than 1 m away on the robot's map (overlap 0.85 to 0.97), after the explorer fix</span></div>
+</div>
+</section>
+
+<section id="success">
+<h2>Measure of success: the robot's own prediction and navigation</h2>
+<p>Every score below is computed from data the robot has: its joint angles, targets, efforts, the outcome it assigned to each target, its footprints, its odometry and its own map pose. The truth store (<code>node&lt;k&gt;_truth.npz</code>) is not read. Learners run online and prequentially: each step is scored before the learner learns from it, as on a robot with one life.</p>
+<table class="stack">
+<thead><tr><th>Study</th><th>What the robot models</th><th>Scored by</th></tr></thead>
+<tbody>
+<tr><td>Forward model</td><td>the next velocity of each swept joint, from the previous error, velocity and effort</td><td>prediction error against a persistence predictor; error leading up to the targets that end in contact, timeout or settled</td></tr>
+<tr><td>Tactile views</td><td>the next stop's view (reach of its own body per 10&deg; sector) from the previous view and the drive</td><td>surprise on first visits against revisits, revisits judged by the robot's map pose; place recognition by code overlap</td></tr>
+<tr><td>Navigation (next)</td><td>where to go next</td><td>stops without progress, path ends reached, branches found, in closed-loop runs</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="forward">
+<h2>Idea 1: the forward model learns the arm</h2>
+<figure><img src="xm430/forward.png" alt="Left: mean velocity-bin error per sweep for the DCC forward model and the persistence predictor over 86 sweeps; the model falls below persistence after about 15 sweeps. Right: event-triggered averages of the error over the 3 s before targets end, by outcome."><figcaption>Left: prediction error per sweep over the robot's life (short_junction, then short_dead_end, then curve_junction). Right: mean error in the 3 s before a target ends, second half of the life. Dotted lines: persistence.</figcaption></figure>
+<h3>Circuit</h3>
+<p>Input: 18 <code>FixedWeightTransformNode</code> codes (32 cells, 4 active) for each swept joint's error, velocity and effort at tick t. Credit: each joint's velocity bin at t (6 groups of 16 cells, one active). <code>PredictiveLearner</code> with <code>credit_delay=1</code> and <code>num_dendrites_per_cell=32</code>: its output at t predicts the credit at t+1. Bounds come from the robot's first sweep. Samples are every 4 control frames (15 Hz).</p>
+<h3>Dendrites per cell set whether it beats persistence</h3>
+<div id="dend"></div>
+<p>Default receptive-field and pooling settings left the error unchanged; <code>learn_portion=1.0</code> raised it.</p>
+<h3>Contact gives no surprise</h3>
+<p>The first attempt used a <code>ContextLearner</code> anomaly. On the default-servo run it fell to about 0 after one sweep and separated nothing (AUROC 0.50), because the columnar learner evaluates dendrites only in active columns: it has no set of predicted-but-absent columns, so an observation that has occurred before in this context reads as predicted. The <code>PredictiveLearner</code> emits a prediction, and its error is flat into contact ends (peak 1.3&times; the median, 3 samples before the end). The persistence predictor's error rises earlier as the arm decelerates. The model predicts the stall from the state that precedes it. Its error peaks where new commands arrive (1.93 s before a timeout ends, which is the target's fixed duration).</p>
+<p>The robot's target outcomes cannot serve as labels either: with the xm430 servo, 64 of 2,388 targets settle, 977 end in contact (D1) and 1,347 time out.</p>
+<div class="note">The cue for contact is deviation from free motion. The next step trains the forward model only on samples the robot has evidence are free (its arm inside space its body already swept), then reads the deviation as contact, in place of D1's fixed threshold, in a closed-loop run.</div>
+</section>
+
+<section id="views">
+<h2>Idea 3: tactile views measure familiar transitions, not places</h2>
+<figure><img src="ideal/views_web-145441.png" alt="Three panels for a 20-node ideal-servo run on short_junction: stops on the robot's map coloured by surprise, the tactile view of each stop as reach per 10 degree sector, and surprise per stop with revisits in blue."><figcaption>Default servo, short_junction, 11 stops. Middle: each stop's view, the farthest reach of the robot's own footprint per 10&deg; sector. Stops 2 and 5 show the side opening of the junction (sectors 2 to 8). Right: surprise per stop; blue stops are revisits on the robot's map.</figcaption></figure>
+<p>Circuit: 36 sector codes (32 cells, 4 active) as input to a <code>ContextLearner</code>; context is the previous stop's 36 codes and the drive between the stops in the previous root frame (x, y). One step per stop.</p>
+<table class="stack">
+<thead><tr><th>Run</th><th>Stops</th><th>Revisits</th><th>Surprise, new</th><th>Surprise, revisit</th><th>Top-1 recognition, code overlap</th><th>Top-1, raw profile L1</th></tr></thead>
+<tbody id="vt"></tbody>
+</table>
+<p>On the default servo the robot drives back along the trunk at stops 5 to 7. Surprise there is 0.31, 0.84 and 0.02, higher than on first visits, because driving backward is a transition it has not seen. Stops 8 to 10 are new tube and get surprise 0: a featureless tube is the same view and the same transition everywhere. The learner answers "have I made this move here before", with "here" defined by the view alone. That is the aliasing the mapper's odometry guard deals with, now visible as a signal. Recognizing places needs a place code in the context (idea 5: grid-coded odometry), so the same view at two places can predict differently.</p>
+<p>The revisit numbers rest on 3 revisits in one run. In the xm430 runs the revisits are the robot standing still (next section), so their near-zero surprise and perfect recognition say that the representation is stable, not that it recognizes places.</p>
+<h3>After the explorer fix</h3>
+<figure><img src="xm430_fix/views_xm430_short_junction_fix.png" alt="Three panels for the xm430 short_junction run after the explorer fix: stops along the trunk from x 2.6 to minus 1.8 m coloured by surprise, the tactile views per stop, and surprise per stop with the three revisits in blue."><figcaption>xm430 servo, short_junction, 40 poses, after the fix. The robot drives back along the trunk (stops 6 to 8 are revisits) and on into new tube to x = &minus;1.8 m.</figcaption></figure>
+<p>Revisits (stops 6 to 8) have surprise 0.99, 0.28 and 0.12 against 0.10 on new stops; each is recognized (top-1 by code overlap and by raw profile, 3 of 3). The 12 new tube stops past the start (9 to 20) have surprise near 0, and 8 of them have their best view match more than 1 m away on the robot's map, at overlap 0.85 to 0.97.</p>
+<p>All three maps rerun with the fix (86 sweeps, one life: short_junction, short_dead_end, curve_junction). Forward model: error 0.0247 against 0.0305 for persistence (19% lower); the error before contact ends again stays flat (peak 1.27&times; the median). short_dead_end now drives back along the tube to x = &minus;0.67 m (one revisit, surprise 0.56, recognized). curve_junction still stalls 4 of 13 drives, for another reason: the mapper makes a second path at the curve at stop 7, and at stop 9 its map pose is 0.33 m behind odometry and truth, so waypoints fall off the tube.</p>
+</section>
+
+<section id="stuck">
+<h2>Navigation failure: the explorer retried a blocked path end (fixed)</h2>
+<figure><img src="xm430/views_xm430_short_junction.png" alt="Three panels for the xm430 short_junction run: stops clustered at one map point from stop 6 on, the tactile views identical from stop 6 on, and surprise near 0 from stop 7 on."><figcaption>Before the fix. xm430 servo, short_junction, 40 poses. From stop 6 the map pose stays at (2.58, 0.21) m (stop 5 is 0.02 m away); the views repeat and surprise falls to about 0 within one stop.</figcaption></figure>
+<p>In <code>run.log</code> the explorer chooses path end 2 at (2.70, 0.84) m at every stop from stop 4 to stop 19 (16 times); each drive stalls and the end is reported <code>blocked True</code>, then chosen again. short_dead_end shows the same loop on end 0: all 10 drives stalled, and end 0 was reported blocked 9 times. These are opaque explorer and drive problems, not DCC problems.</p>
+<p>Cause: <code>MapState.pathTermVisited</code> set <code>pathTermsVisited[termID]</code> but not <code>pathTermsData[termID]["isVisited"]</code>, and <code>generatePaths</code> rebuilds <code>pathTermsVisited</code> from <code>pathTermsData</code> at every stop, so the mark was lost. The failure audit (commit <code>39e833907</code>) turned a <code>try/except/else</code> into <code>if/else</code> and the second assignment moved into the branch for an unknown end. Fixed in PR #92 (merged), with a regression test in <code>tests/test_audit_fixes.py</code>; <code>tools/check.sh</code> passes (211 tests). In the rerun, end 2 is marked once, and the robot then drives 16 times toward end 1, every drive reaching its waypoint, along the trunk to x = &minus;1.8 m.</p>
+<p>Bars: drives that stalled, of all drives in the run.</p>
+<p>The view learner's surprise falls to about 0 within one stop of the robot getting stuck. A habituation check in the behaviour tree (a <code>Check</code> leaf that fails after k stops with surprise under a threshold) is a cognitive answer to it: the robot notices it is learning nothing new and changes plan.</p>
+<div class="pair"><span>short_junction</span><div class="bar" style="width:85%"></div><span>17 / 20</span></div>
+<div class="pair"><span>short_dead_end</span><div class="bar" style="width:100%"></div><span>10 / 10</span></div>
+<div class="pair"><span>curve_junction</span><div class="bar k" style="width:40%"></div><span>4 / 10</span></div>
+</section>
+
+<section id="online">
+<h2>Online cortex: the models run during a run</h2>
+<p><code>[cortex] enabled = true</code> in a run config turns on <code>darkmapper/cortex.py</code>: the forward model and the view model of this page, fed at the end of every stop with that stop's sweeps, learning as the robot goes. It writes <code>cortex.npz</code> (per sample: model and persistence error; per stop: view surprise, best overlap, best match, map and odometry pose) and logs <code>cortex/</code> scalars to rerun. The mapper and the tree do not read it yet. <code>study.py</code> now uses the same model classes.</p>
+<p>Check on curve_junction, xm430, 20 poses (11 stops): the map states equal those of the run without the cortex at every stop (11 of 11); the forward model's per-sample error equals the offline replay of the same run (36,420 samples); in the second half of this single run its error is 0.0271 against persistence 0.0282, less than the 19% margin over the three runs as one life, because it has had one run to learn. View surprise (stops numbered from 0) is 1.0 at stops 0 and 1, 0.08 at stop 2, rises to 0.31 by stop 7, and is 0.65 and 0.99 at stops 8 and 9; stop 8 has the lowest best overlap with an earlier stop (0.45).</p>
+<p>Next: the aliasing measure (idea 4) from the view overlaps, logged against the mapper's odometry guard on curve_junction.</p>
+</section>
+
+<section id="next">
+<h2>Next experiments, scored by navigation</h2>
+<ol>
+<li>Done: the models run online (<code>[cortex]</code>, above). Done: the explorer keeps a blocked end visited (PR #92). Remaining: on curve_junction the mapper makes a second path at the curve and its pose falls 0.33 m behind odometry, so drives stall.</li>
+<li>Free-motion forward model: train only on samples the robot's own footprints mark free; use its deviation as the contact detector in <code>JointContactDetector</code>; compare closed-loop runs with D1 by stalls, branches found and path ends reached.</li>
+<li>Place in the context: add a HyperGrid code of odometry (x, y with custom per-axis moduli, yaw periodic) to the view learner's context, so a revisit is predicted by place and a featureless tube is not one place.</li>
+<li>Habituation check in <code>explore.xml</code>: a <code>Check</code> on view surprise that gives up a path end the robot learns nothing new at; the retry loop it was meant for is fixed, so it waits for a stall it fits.</li>
+<li>Longer default-servo runs with revisits (tens of stops) to measure place recognition with enough samples.</li>
+</ol>
+</section>
+
+<section id="ideas">
+<h2>All seven ideas</h2>
+<ol class="ideas">
+<li>Learned contact detector as a forward model (efference copy). Started here.</li>
+<li>Tactile view code per stop, as boundary vector cells: (heading, reach) to a sparse code; code overlap is local-geometry similarity without ICP. Built here as 36 sector codes.</li>
+<li>Sequence prediction over tactile views as a junction and novelty detector. Started here.</li>
+<li>Aliasing measure for the odometry guard: high view overlap with distant stops marks a featureless place; set the guard or particle weighting per node.</li>
+<li>Grid-coded path integration with landmark phase reset: context learner from place code to tactile view; a failed prediction on a revisit searches nearby grid phases (loop closure by recall).</li>
+<li>Topological graph of place codes beside the metric paths; path selection as a policy over place codes, after dcc's RL results improve.</li>
+<li>Body-schema code of the whole posture (periodic grid codes of joint angles) to index postures that were safe at a place.</li>
+</ol>
+</section>
+
+<section id="repro">
+<h2>Reproduce</h2>
+<p>Code: <code>tools/analysis/dcc_cognitive/study.py</code>. Data: three xm430 runs (config <code>[arm.actuator] preset = "xm430"</code>), about 95, 50 and 53 s each, and the 20-pose default run <code>runs/web-145441</code>. The dcc package comes from <code>DCC_PYTHON</code> (default <code>~/projects/dcc-workspace/dcc-core/bindings/python</code>, its built <code>_core.abi3.so</code>). Each study replays in about 20 s.</p>
+<p><button class="copy" id="cp">Copy commands</button></p>
+<pre id="cmds">for m in short_junction:40 short_dead_end:20 curve_junction:20; do n=${m%%:*}; p=${m##*:}
+  .venv/bin/darkmapper run --config runs/dcc/xm430.toml --map src/darkmapper/data/$n.txt \
+    --max-poses $p --out runs/dcc/xm430_$n
+done
+R=(runs/dcc/xm430_short_junction runs/dcc/xm430_short_dead_end runs/dcc/xm430_curve_junction)
+.venv/bin/python tools/analysis/dcc_cognitive/study.py forward $R --out doc/analysis/dcc_cognitive/xm430
+.venv/bin/python tools/analysis/dcc_cognitive/study.py views $R --out doc/analysis/dcc_cognitive/xm430
+.venv/bin/python tools/analysis/dcc_cognitive/study.py views runs/web-145441 --out doc/analysis/dcc_cognitive/ideal
+# after the explorer fix (PR #92): the same three runs into runs/dcc/xm430_&lt;map&gt;_fix, then
+F=(runs/dcc/xm430_short_junction_fix runs/dcc/xm430_short_dead_end_fix runs/dcc/xm430_curve_junction_fix)
+for s in forward views; do .venv/bin/python tools/analysis/dcc_cognitive/study.py $s $F --out doc/analysis/dcc_cognitive/xm430_fix; done</pre>
+<p class="sub">Single seed, one servo model per study, three maps. Learner settings are those named above; one sweep over dendrites per cell, none over the transforms.</p>
+</section>
+</main>
+<script>
+{
+const dend=[["default",0.0374],["4",0.0292],["16",0.0281],["32",0.0258],["64",0.0261]],per=0.0303,mx=0.04;
+document.getElementById('dend').innerHTML=dend.map(([k,v])=>`<div class="pair"><span>${k} dendrites</span><div class="bar${v<per?'':' k'}" style="width:${(v/mx*100).toFixed(1)}%"></div><span>${v.toFixed(4)}</span></div>`).join('')+`<div class="pair"><span>persistence</span><div class="bar k" style="width:${(per/mx*100).toFixed(1)}%;opacity:.4"></div><span>${per.toFixed(4)}</span></div>`;
+const vt=[["default servo, short_junction","11","3","0.07","0.39","1 / 3","2 / 3"],["xm430, short_junction","21","14","0.38","0.00","14 / 14","14 / 14"],["xm430, short_dead_end","11","9","no new stops after 2","0.24","9 / 9","9 / 9"],["xm430, curve_junction","11","0","0.37","none","none","none"],["xm430, short_junction after fix","21","3","0.10","0.46","3 / 3","3 / 3"],["xm430, short_dead_end after fix","11","1","0.22","0.56","1 / 1","1 / 1"],["xm430, curve_junction after fix","11","0","0.37","none","none","none"]];
+document.getElementById('vt').innerHTML=vt.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('');
+document.getElementById('cp').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(document.getElementById('cmds').textContent);e.target.textContent='Copied'}catch{e.target.textContent='Copy failed: select the text'}});
+}
+</script>
+</body>
+</html>

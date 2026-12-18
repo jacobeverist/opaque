@@ -48,9 +48,11 @@ def stop(robot: Robot, cfg: Any, travel: bool) -> Generator[None, None, Observat
     """Sweep, map the stop and reset the estimate; returns the first sweep facing ``travel``."""
     m = robot.mapGraph
     ahead = None
+    sweeps = []
     for face in robot.faces:
         obs = yield from robot.observe(face, travel)
         m.add_observation(obs)
+        sweeps.append(obs)
         if ahead is None and face == travel:
             ahead = obs
     m.pairDone()
@@ -58,6 +60,9 @@ def stop(robot: Robot, cfg: Any, travel: bool) -> Generator[None, None, Observat
     robot.reset_pose(m.getMaxPose())
     m.saveLocalMap()
     m.saveState()
+    if robot.cortex is not None:  # output only: nothing here reads it
+        robot.cortex.add_stop(sweeps)
+        robot.cortex.save("cortex.npz")
     # so far, so a run that hangs or is killed still leaves its fallbacks
     fallbacks.write("fallbacks.json")
     logger.info("stop: %d nodes, %d paths", m.numNodes, len(m.mapAlgorithm.mapState.paths))
@@ -129,6 +134,10 @@ def leaves(robot: Robot, cfg: Any) -> Leaves:
 
     def make_map() -> None:
         robot.mapGraph = MapUser(robot.body, robot.truth, args=cfg)
+        if cfg.cortex.enabled:
+            from darkmapper.cortex import Cortex
+
+            robot.cortex = Cortex(cfg.cortex)
 
     def do_stop() -> Generator[None, None, None]:
         s.ahead = yield from stop(robot, cfg, s.travel)
