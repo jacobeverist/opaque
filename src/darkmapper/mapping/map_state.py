@@ -478,11 +478,11 @@ class MapState:
 
         if termID in self.pathTermsVisited:
             self.pathTermsVisited[termID] = True
+            # generatePaths rebuilds pathTermsVisited from pathTermsData, so mark both
+            self.pathTermsData[termID]["isVisited"] = True
         else:
             # the path ends were renumbered (generatePaths) since the destination was chosen
             fallbacks.event("unknown_path_term", detail=f"path end {termID} not in the map")
-
-            self.pathTermsData[termID]["isVisited"] = True
 
         logger.debug("%s %s %s", "pathTermVisited(", termID, self.pathTermsVisited)
 
