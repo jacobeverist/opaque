@@ -171,6 +171,9 @@ class CortexConfig:
     forward: bool = True  # forward model of the swept arm's free motion (arm robots only)
     views: bool = True  # stop views and their recognition
     view_range: float = 1.2  # largest view radius (m): the profile's code range
+    # the view learner's context (cortex.ViewModel): "place" (a grid code of the odometry
+    # pose), "prev" (the previous view and the drive) or "both"
+    view_context: str = "place"
     dcc_python: str = ""  # directory holding the dcc package; empty: DCC_PYTHON or the default
 
 
