@@ -213,6 +213,7 @@ class RerunLog:
         self.every = every
         self.frame = 0
         self.logged_nodes = -1
+        self.logged_stops = 0  # cortex stops logged
         # the sweep in progress: its footprints filled into a grid around where it started
         self.live: tuple[Grid, np.ndarray, Any] | None = None
         self.logged_tree: tuple | None = None
@@ -265,6 +266,7 @@ class RerunLog:
     def update(self, errors: np.ndarray | None = None) -> None:
         self.frame += 1
         self._log_tree()
+        self._log_cortex()
         if self.contacts is not None:
             rr.set_time("frame", sequence=self.frame)
             self.contacts.update()
@@ -328,6 +330,24 @@ class RerunLog:
             fill_quad(image, q[:4] - origin, grid)
         pts = grid.points(image) + origin
         rr.log(LIVE_FREE, rr.Points2D(pts, radii=PIXELSIZE / 2, colors=FREE_COLOR))
+
+    def _log_cortex(self) -> None:
+        """Per new stop of the cortex (``darkmapper.cortex``): its view surprise and best
+        overlap, and its sweeps' mean forward-model error beside persistence's."""
+        cx = getattr(self.nav, "cortex", None)
+        if cx is None or len(cx.stops["surprise"]) == self.logged_stops:
+            return
+        rr.set_time("frame", sequence=self.frame)
+        stop_of = np.asarray(cx.samples["stop"])
+        for k in range(self.logged_stops, len(cx.stops["surprise"])):
+            rr.log("cortex/view_surprise", rr.Scalars(float(cx.stops["surprise"][k])))
+            rr.log("cortex/best_overlap", rr.Scalars(float(cx.stops["best_overlap"][k])))
+            m = stop_of == k
+            if m.any():
+                for key in ("surprise", "persistence"):
+                    v = float(np.nanmean(np.asarray(cx.samples[key])[m]))
+                    rr.log(f"cortex/forward_{key}", rr.Scalars(v))
+        self.logged_stops = len(cx.stops["surprise"])
 
     def _log_torques(self) -> None:
         """Each arm joint's external torque, minus its effort reading, and D1's threshold."""

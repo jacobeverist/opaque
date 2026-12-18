@@ -163,6 +163,18 @@ class LongArmConfig(ArmConfig):
 
 
 @dataclass
+class CortexConfig:
+    """DCC circuits learning from the run's sweeps (``darkmapper.cortex``); output only, the
+    mapper and the tree do not read them. Arm, ideal and longarm robots."""
+
+    enabled: bool = False
+    forward: bool = True  # forward model of the swept arm's free motion (arm robots only)
+    views: bool = True  # stop views and their recognition
+    view_range: float = 1.2  # largest view radius (m): the profile's code range
+    dcc_python: str = ""  # directory holding the dcc package; empty: DCC_PYTHON or the default
+
+
+@dataclass
 class RunConfig:
     max_poses: int = 300
     num_particles: int = 40
@@ -179,6 +191,7 @@ class RunConfig:
     robot: RobotConfig = field(default_factory=RobotConfig)
     arm: ArmConfig = field(default_factory=ArmConfig)
     longarm: LongArmConfig = field(default_factory=LongArmConfig)
+    cortex: CortexConfig = field(default_factory=CortexConfig)
 
 
 def load(path: str | Path) -> RunConfig:
@@ -186,11 +199,12 @@ def load(path: str | Path) -> RunConfig:
     robot = RobotConfig(**data.pop("robot", {}))
     arm = _arm(ArmConfig, data.pop("arm", {}))
     longarm = _arm(LongArmConfig, data.pop("longarm", {}))
+    cortex = CortexConfig(**data.pop("cortex", {}))
     known = {f.name for f in fields(RunConfig)}
     unknown = set(data) - known
     if unknown:
         raise ValueError(f"unknown config keys: {sorted(unknown)}")
-    return RunConfig(**data, robot=robot, arm=arm, longarm=longarm)
+    return RunConfig(**data, robot=robot, arm=arm, longarm=longarm, cortex=cortex)
 
 
 def _arm(cls: type, d: dict[str, Any]) -> Any:
@@ -216,7 +230,7 @@ def to_toml(cfg: RunConfig) -> str:
         return repr(v)
 
     d = asdict(cfg)
-    tables = {name: d.pop(name) for name in ("robot", "arm", "longarm")}
+    tables = {name: d.pop(name) for name in ("robot", "arm", "longarm", "cortex")}
     lines = [f"{k} = {value(v)}" for k, v in d.items()]
     for name, table in tables.items():
         subs = {k: table.pop(k) for k, v in list(table.items()) if isinstance(v, dict)}

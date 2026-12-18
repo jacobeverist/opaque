@@ -144,6 +144,8 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
     cfg = replace(cfg, **overrides)
     if cfg.robot_type not in ROBOTS:
         raise SystemExit(f"robot_type {cfg.robot_type!r}: not one of {sorted(ROBOTS)}")
+    if cfg.cortex.enabled and cfg.robot_type == "snake":
+        raise SystemExit("[cortex] needs a robot with one base pose per stop, not the snake")
     return cfg
 
 

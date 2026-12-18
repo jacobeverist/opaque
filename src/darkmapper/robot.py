@@ -138,6 +138,7 @@ class Robot(Protocol):
     truth: Any  # a GroundTruth
     faces: list[bool]  # sweeps per stop, in order; the first is the anchor and must be True
     mapGraph: Any  # the MapUser, set by explore
+    cortex: Any  # the darkmapper.cortex.Cortex with [cortex] enabled, set by explore; else None
     tree: Any  # the exploration tree (py_trees), set by explore
 
     def start(self) -> Iterator[None]:

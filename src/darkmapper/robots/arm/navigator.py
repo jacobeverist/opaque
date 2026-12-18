@@ -277,6 +277,7 @@ class ArmNavigator:
         self.contact_params = contacts.contact_params(self.arm_cfg)
         self.ends: list[dict[str, Any]] = []  # every sweep target end (``observe``)
         self.mapGraph: Any = None
+        self.cortex: Any = None
         self.tree: Any = None
 
     def frames(self) -> Iterator[np.ndarray]:
