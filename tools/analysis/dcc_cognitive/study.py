@@ -12,6 +12,15 @@ Two studies, both scored on what the robot can observe, never on the simulator's
   ContextLearner predicts a stop's view from the previous view and the drive between them.
   Scored on revisits, as the robot's own map pose judges them: is a revisited place
   predicted (low surprise), and does view overlap recognize it?
+- ``places``: the view learner with three contexts, ``prev`` (previous view and drive),
+  ``place`` (a grid code of the odometry pose, ``cortex.PlaceCode``) and ``both``. Scored on
+  revisits as the robot's map judges them: is a revisit predicted (low surprise)? And as a
+  loop-closure detector: the best view overlap with earlier stops whose place code overlaps
+  at least ``--gate``, against view overlap alone and place overlap alone.
+- ``aliasing``: per stop, its aliasing (best view overlap with stops more than ``--far`` away
+  by odometry) against how much the map step, from the stop's own saved map state, improves
+  on the odometry step. Truth scores the steps here, for diagnosis: does the map fit help
+  more at distinctive stops than at aliased ones?
 
 Every learner runs online and prequentially: each step is scored before it is learned.
 
@@ -20,6 +29,8 @@ package comes from ``DCC_PYTHON`` (default ``~/projects/dcc-workspace/dcc-core/b
 
     .venv/bin/python tools/analysis/dcc_cognitive/study.py forward RUN_DIR... --out DIR
     .venv/bin/python tools/analysis/dcc_cognitive/study.py views RUN_DIR... --out DIR
+    .venv/bin/python tools/analysis/dcc_cognitive/study.py places RUN_DIR... --out DIR
+    .venv/bin/python tools/analysis/dcc_cognitive/study.py aliasing RUN_DIR... --out DIR
 """
 
 from __future__ import annotations
@@ -30,8 +41,8 @@ from pathlib import Path
 
 import numpy as np
 
-from darkmapper.cortex import ForwardModel, ViewModel, load_dcc, profile
-from darkmapper.evidence import Evidence
+from darkmapper.cortex import ForwardModel, ViewModel, load_dcc, profile, rel
+from darkmapper.evidence import Evidence, Truth
 
 load_dcc()
 
@@ -246,17 +257,125 @@ def plot_views(name, st, rows, out: Path) -> None:
     fig.savefig(out / f"views_{name}.png", dpi=110)
 
 
+# --- place code -------------------------------------------------------------------------
+
+
+def places(runs: list[Path], out: Path, seed: int, near: float, gate: float) -> dict:
+    rows = []
+    for run in runs:
+        st = stops(run)
+        models = {c: ViewModel(1.2, seed, context=c) for c in ("prev", "place", "both")}
+        for i, (prof, odom, pmap) in enumerate(st):
+            row = dict(run=run.name, stop=i)
+            for c, m in models.items():
+                row[f"surprise_{c}"] = m.stop(prof, odom)["surprise"]
+            m = models["both"]
+            # the robot's belief: an earlier stop (not the previous one) within ``near`` on its map
+            row["revisit"] = any(np.hypot(*(st[j][2][:2] - pmap[:2])) < near for j in range(i - 1))
+            code, place = m.codes[-1], m.places[-1]
+            view = [len(code & m.codes[j]) / len(code) for j in range(i - 1)]
+            plc = [len(place & m.places[j]) / len(place) for j in range(i - 1)]
+            gated = [v for v, q in zip(view, plc, strict=True) if q >= gate]
+            row["score_view"] = max(view, default=0.0)
+            row["score_place"] = max(plc, default=0.0)
+            row["score_gated"] = max(gated, default=0.0)
+            # does the best view match lie near on the robot's map?
+            best = int(np.argmax(view)) if view else -1
+            row["view_match_near"] = best >= 0 and bool(np.hypot(*(st[best][2][:2] - pmap[:2])) < near)
+            rows.append(row)
+    scored = [r for r in rows if r["stop"] >= 2]
+    rv = [r for r in scored if r["revisit"]]
+    nw = [r for r in scored if not r["revisit"]]
+    res = dict(runs=[str(r) for r in runs], near=near, gate=gate, stops=len(scored), revisits=len(rv))
+    for c in ("prev", "place", "both"):
+        res[f"surprise_new_{c}"] = float(np.mean([r[f"surprise_{c}"] for r in nw]))
+        res[f"surprise_revisit_{c}"] = float(np.mean([r[f"surprise_{c}"] for r in rv])) if rv else float("nan")
+        # probability a revisit is less surprising than a new stop
+        res[f"auroc_revisit_low_surprise_{c}"] = auroc([-r[f"surprise_{c}"] for r in rv], [-r[f"surprise_{c}"] for r in nw])
+    for s in ("view", "place", "gated"):
+        res[f"auroc_loop_closure_{s}"] = auroc([r[f"score_{s}"] for r in rv], [r[f"score_{s}"] for r in nw])
+    res["view_match_near_revisits"] = float(np.mean([r["view_match_near"] for r in rv])) if rv else float("nan")
+    (out / "places.json").write_text(json.dumps(dict(result=res, stops=rows), indent=1))
+    return res
+
+
+# --- aliasing against the map's correction of odometry ----------------------------------
+
+
+def aliasing(runs: list[Path], out: Path, seed: int, far: float) -> dict:
+    rows = []
+    for run in runs:
+        st = stops(run)
+        model = ViewModel(1.2, seed)
+        for k, (prof, odom, _) in enumerate(st):
+            model.stop(prof, odom)
+            code = model.codes[-1]
+            ov = [
+                len(code & model.codes[j]) / len(code)
+                for j in range(k)
+                if np.hypot(*(st[j][1][:2] - odom[:2])) > far
+            ]
+            if not k:
+                continue
+            a, b = 2 * (k - 1), 2 * k  # the anchor nodes of the previous stop and this one
+            mp = json.loads((run / f"mapStateSave_0000_{b + 1:04d}.json").read_text())["nodePoses"]
+            tr = [Truth.load(run / f"node{n:04d}_truth.npz").table("sweeps")["root_world"][0] for n in (a, b)]
+            dm, do, dt = rel(mp[str(a)], mp[str(b)]), rel(st[k - 1][1], odom), rel(*tr)
+            rows.append(
+                dict(
+                    run=run.name,
+                    stop=k,
+                    alias=max(ov) if ov else float("nan"),
+                    correction=float(np.hypot(*(dm[:2] - do[:2]))),
+                    map_err=float(np.hypot(*(dm[:2] - dt[:2]))),
+                    odom_err=float(np.hypot(*(do[:2] - dt[:2]))),
+                    map_err_along=float(abs(dm[0] - dt[0])),
+                    odom_err_along=float(abs(do[0] - dt[0])),
+                )
+            )
+    scored = [r for r in rows if np.isfinite(r["alias"])]
+    al = np.array([r["alias"] for r in scored])
+
+    def rank(x):
+        return np.argsort(np.argsort(x))
+
+    res = dict(runs=[str(r) for r in runs], far=far, stops=len(rows), with_aliasing=len(scored))
+    for key, (m, o) in (("", ("map_err", "odom_err")), ("_along", ("map_err_along", "odom_err_along"))):
+        gain = np.array([r[o] - r[m] for r in scored])
+        res[f"mean_map_err{key}"] = float(np.mean([r[m] for r in rows]))
+        res[f"mean_odom_err{key}"] = float(np.mean([r[o] for r in rows]))
+        res[f"map_better{key}"] = int(sum(r[m] < r[o] for r in rows))
+        res[f"spearman_alias_gain{key}"] = float(np.corrcoef(rank(al), rank(gain))[0, 1])
+        for lo, hi in ((0, 0.75), (0.75, 0.9), (0.9, 1.01)):
+            sel = (al >= lo) & (al < hi)
+            res[f"alias_{lo:.2f}_{hi:.2f}{key}"] = dict(
+                n=int(sel.sum()), map_better=float(np.mean(gain[sel] > 0)), mean_gain_mm=float(gain[sel].mean() * 1000)
+            )
+    res["corrections_over_guard"] = int(sum(r["correction"] > 0.02 for r in rows))
+    (out / "aliasing.json").write_text(json.dumps(dict(result=res, stops=rows), indent=1))
+    return res
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("study", choices=["forward", "views"])
+    p.add_argument("study", choices=["forward", "views", "places", "aliasing"])
     p.add_argument("runs", nargs="+", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--param", action="append", default=[], help="forward: learner KEY=VALUE")
     p.add_argument("--near", type=float, default=0.15, help="views: map distance of a revisit (m)")
+    p.add_argument("--gate", type=float, default=0.5, help="places: place code overlap of a candidate")
+    p.add_argument("--far", type=float, default=0.5, help="aliasing: odometry distance of a far stop (m)")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    res = forward(a.runs, a.out, a.seed, {k: json.loads(v) for k, v in (x.split('=') for x in a.param)}) if a.study == "forward" else views(a.runs, a.out, a.seed, a.near)
+    if a.study == "forward":
+        res = forward(a.runs, a.out, a.seed, {k: json.loads(v) for k, v in (x.split("=") for x in a.param)})
+    elif a.study == "views":
+        res = views(a.runs, a.out, a.seed, a.near)
+    elif a.study == "places":
+        res = places(a.runs, a.out, a.seed, a.near, a.gate)
+    else:
+        res = aliasing(a.runs, a.out, a.seed, a.far)
     print(json.dumps(res, indent=1, default=str)[:4000])
 
 

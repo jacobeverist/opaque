@@ -76,3 +76,14 @@ def state(path: Path) -> dict:
     d = json.loads(path.read_text())
     d["pathTermsVisited"] = sorted(d["pathTermsVisited"].values())
     return d
+
+
+def test_place_context_predicts_a_revisit_and_proposes_it_for_loop_closure() -> None:
+    ang = np.linspace(-np.pi, np.pi, 36, endpoint=False)
+    views = [0.3 + 0.5 * np.abs(np.sin(k * ang)) for k in (1, 2, 3, 4)]
+    poses = [[0.6 * k, 0.0, 0.0] for k in range(4)]
+    model = cortex.ViewModel(view_range=1.2, seed=0, context="place")
+    first = [model.stop(v, p)["surprise"] for v, p in zip(views, poses, strict=True)]
+    row = model.stop(views[1], poses[1]) | model.loop_closure(0.5)
+    assert row["surprise"] < min(first[1:])  # the place is known, its view predicted
+    assert row["loop_match"] == 1 and row["loop_score"] == 1.0

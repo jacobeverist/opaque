@@ -53,7 +53,7 @@ pre{background:var(--panel);padding:12px 14px;font-size:13.5px}
 <h1>A cortical forward model learns the arm; contact does not surprise it</h1>
 <p class="sub">Discrete cortical circuits (dcc-core) run on the opaque arm robot's own joint readings and footprints. First results for idea 1 (forward model) and idea 3 (tactile view sequences), December 2026.</p>
 </header>
-<nav class="scroll"><a href="#summary">Summary</a><a href="#success">Measure of success</a><a href="#forward">Idea 1: forward model</a><a href="#views">Idea 3: tactile views</a><a href="#stuck">Navigation failure</a><a href="#online">Online cortex</a><a href="#next">Next</a><a href="#ideas">All ideas</a><a href="#repro">Reproduce</a></nav>
+<nav class="scroll"><a href="#summary">Summary</a><a href="#success">Measure of success</a><a href="#forward">Idea 1: forward model</a><a href="#views">Idea 3: tactile views</a><a href="#stuck">Navigation failure</a><a href="#online">Online cortex</a><a href="#aliasing">Aliasing</a><a href="#places">Place code</a><a href="#next">Next</a><a href="#ideas">All ideas</a><a href="#repro">Reproduce</a></nav>
 
 <section id="summary" class="top">
 <div>
@@ -137,12 +137,42 @@ pre{background:var(--panel);padding:12px 14px;font-size:13.5px}
 <p>Next: the aliasing measure (idea 4) from the view overlaps, logged against the mapper's odometry guard on curve_junction.</p>
 </section>
 
+<section id="aliasing">
+<h2>Idea 4, aliasing for the odometry guard: a negative result</h2>
+<p>Aliasing of a stop: its best view overlap with stops more than 0.5 m away by odometry. The idea: where a stop is aliased the map fit cannot place it, so the guard should hold the odometry pose; where it is distinctive the fit may correct it. Scored per stop by whether the map step (from the stop's own saved map state) is closer to the true step than the odometry step; truth is used here as the judge of the two estimates, not as a target for the map.</p>
+<p>First pass error: comparing the robot's estimates across stops showed six corrections larger than the guard (up to 0.36 m). They were a frame switch: the estimate stayed in the odometry frame until a destination was chosen while the map was in its own frame. Fixed in PR #94 (<code>MapUser.getMaxPose</code>), which cut curve_junction's stalled drives from 4 of 10 to 1 of 10.</p>
+<table class="stack">
+<thead><tr><th>Runs (xm430)</th><th>Stops</th><th>Mean step error, map / odometry</th><th>Map closer</th><th>Aliasing &lt; 0.75</th><th>0.75&ndash;0.9</th><th>&ge; 0.9</th><th>Rank corr. aliasing, gain</th></tr></thead>
+<tbody><tr><td>3 maps, seed 0, default odometry</td><td>40</td><td>8.7 / 2.1 mm</td><td>2</td><td>0% (n 8)</td><td>0% (15)</td><td>17% (12)</td><td>0.32</td></tr>
+<tr><td>3 maps &times; 3 seeds, 5% odometry scale error</td><td>120</td><td>12.0 / 13.1 mm</td><td>66</td><td>68% (25)</td><td>48% (48)</td><td>59% (32)</td><td>&minus;0.04</td></tr></tbody>
+</table>
+<p>Percentages: stops where the map step is closer to truth than odometry, by aliasing. With default odometry the fit only adds error (every correction, all within the 0.02 m guard). With a 5% scale error the fit helps a little, and as much at aliased stops as at distinctive ones; the along-tube component alone gives the same (rank correlation 0.00). Aliasing does not separate where the fit can be trusted, so it is not used for the guard. It does measure something the place code has to handle: tube stops look like distant stops.</p>
+<p>Code: <code>study.py aliasing</code>; results in <code>drift/aliasing.json</code> and <code>xm430_frame/aliasing.json</code>.</p>
+</section>
+
+<section id="places">
+<h2>Place code: the view learner predicts places, not transitions</h2>
+<p>Place code (<code>cortex.PlaceCode</code>): a <code>HyperGridTransformNode</code> over the odometry (x, y), 12 grids with moduli evenly spaced from 0.8 to 9 m, 2 active bins of 8 per axis (code overlap 0.83 on average for poses 0.15 m apart, 0.07 beyond 1 m, at most 0.29), and a <code>PeriodicScalarTransformNode</code> over the yaw. The view learner was run with three contexts: <code>prev</code> (the previous view and the drive, as above), <code>place</code> and <code>both</code>. A revisit is a stop within 0.15 m of an earlier stop (not the previous one) on the robot's own map.</p>
+<p>Runs: 16 runs, 274 scored stops, 63 revisits: the three xm430 runs after PR #94, the nine with a 5% odometry scale error, the 20-pose default run, and three 80-pose default-servo short_junction runs. Of those three, seeds 0 and 2 drive down the trunk to x = &minus;7.16 m without entering the side branch; seed 1 stalls 26 of 40 drives and shuttles near the junction (x 1.65 to 2.61 m), which gives 27 of the 63 revisits. Without seed 1 (31 revisits) every number below is within 0.1.</p>
+<table class="stack">
+<thead><tr><th>Context</th><th>Surprise, new stops</th><th>Surprise, revisits</th><th>A revisit is less surprising than a new stop (AUROC)</th></tr></thead>
+<tbody>
+<tr><td><code>prev</code></td><td>0.11</td><td>0.48</td><td>0.15</td></tr>
+<tr><td><code>place</code></td><td>0.51</td><td>0.20</td><td>0.84</td></tr>
+<tr><td><code>both</code></td><td>0.24</td><td>0.39</td><td>0.33</td></tr>
+</tbody>
+</table>
+<p>With the previous view as context the learner predicts transitions: a revisit, reached from a new direction or a new neighbour, surprises it more than a new stop in the tube. With the place code it predicts places: a revisit is expected and a new place surprises it. Both together behave mostly like <code>prev</code>, because the previous view makes every context new.</p>
+<p>Loop closure, scored as revisit against new stop (AUROC): best view overlap with any earlier stop 0.24 (the tube's aliasing: views match distant stops); best place-code overlap 0.99; best view overlap among earlier stops whose place code overlaps by 0.5 or more 0.83. The place-only score is close to circular here, since odometry and the map agree within centimetres and the revisits are judged on the map; the gated score is what a closure needs where odometry has drifted, which these runs do not test. <code>[cortex]</code> now uses the place context by default (<code>view_context = "place"</code>) and records each stop's gated candidate (<code>loop_match</code>, <code>loop_score</code>) in <code>cortex.npz</code>; the mapper does not read it.</p>
+<p>Code: <code>study.py places</code>; results in <code>places_all/places.json</code>.</p>
+</section>
+
 <section id="next">
 <h2>Next experiments, scored by navigation</h2>
 <ol>
 <li>Done: the models run online (<code>[cortex]</code>, above). Done: the explorer keeps a blocked end visited (PR #92). Done: the robot's estimate takes the map frame from the first stop (<code>getMaxPose</code>); curve_junction stalls 1 of 10 drives (4 before). Remaining: the second path the mapper makes at the curve of curve_junction, a map with one tube.</li>
 <li>Free-motion forward model: train only on samples the robot's own footprints mark free; use its deviation as the contact detector in <code>JointContactDetector</code>; compare closed-loop runs with D1 by stalls, branches found and path ends reached.</li>
-<li>Place in the context: add a HyperGrid code of odometry (x, y with custom per-axis moduli, yaw periodic) to the view learner's context, so a revisit is predicted by place and a featureless tube is not one place.</li>
+<li>Done: the place code in the view learner's context (above). Next for it: runs where odometry drifts over a loop, so that the gated candidates are tested against a map that has drifted, then offered to the mapper.</li><li>Seed 1 of the 80-pose short_junction runs stalls 26 of 40 drives near the junction; not yet traced.</li>
 <li>Habituation check in <code>explore.xml</code>: a <code>Check</code> on view surprise that gives up a path end the robot learns nothing new at; the retry loop it was meant for is fixed, so it waits for a stall it fits.</li>
 <li>Longer default-servo runs with revisits (tens of stops) to measure place recognition with enough samples.</li>
 </ol>

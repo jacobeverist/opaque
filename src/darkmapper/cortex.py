@@ -7,8 +7,11 @@ online and prequentially (each step is scored before it is learned):
   error, velocity and effort, a forward model of free motion; its error per sample is the
   surprise, beside the persistence baseline (next bin = this one).
 - ``ViewModel``: a ContextLearner predicts a stop's tactile view (the polar profile of the
-  space the body's footprints occupied during the stop) from the previous view and the
-  drive by odometry; it records the surprise and the earlier stop whose code overlaps most.
+  space the body's footprints occupied during the stop) from a place code of the odometry
+  pose (``PlaceCode``; ``[cortex] view_context``, or from the previous view and the drive);
+  it records the surprise, the earlier stop whose view code overlaps most, and a
+  loop-closure candidate: the best view match among earlier stops whose place code overlaps
+  by ``LOOP_GATE`` or more.
 
 ``Cortex`` feeds both at the end of each stop (``explore.stop``) and saves ``cortex.npz``. The
 mapper and the tree do not read it. The ``dcc`` package comes from a dcc-core checkout, which
@@ -30,6 +33,7 @@ from darkmapper.config import CortexConfig, seed
 
 VBINS = 16  # velocity bins per joint (forward model)
 SECTORS = 36  # view profile sectors
+LOOP_GATE = 0.5  # place code overlap of a loop-closure candidate
 DEFAULT_DCC = Path.home() / "projects/dcc-workspace/dcc-core/bindings/python"
 
 dcc: Any = None
@@ -156,11 +160,56 @@ def rel(a, b) -> np.ndarray:
     )
 
 
-class ViewModel:
-    """Stop views: a ContextLearner over the profile's code, in the context of the previous
-    view and the drive (dx, dy in the previous stop's odometry frame)."""
+class PlaceCode:
+    """A place code of an odometry pose: a HyperGridTransformNode over (x, y) (12 grids, moduli
+    0.8 to 9 m, 2 active bins of 8 per axis: code overlap 0.83 on average for poses 0.15 m
+    apart, 0.07 beyond 1 m) and a PeriodicScalarTransformNode over the yaw, both feeding
+    ``port`` of ``target``."""
 
-    def __init__(self, view_range: float, seed: int):
+    def __init__(self, net, target, port: str, seed: int):
+        self.xy = net.add(
+            dcc.HyperGridTransformNode(
+                input_dims=2,
+                subspace_dims=2,
+                num_grids=12,
+                num_bins=8,
+                num_acts=2,
+                modulus_method="evenly_spaced",
+                min_modulus=0.8,
+                max_modulus=9.0,
+                seed=seed,
+            )
+        )
+        self.yaw = net.add(
+            dcc.PeriodicScalarTransformNode(
+                lower_bound=-np.pi,
+                upper_bound=np.pi,
+                modulus=2 * np.pi,
+                num_cells=32,
+                weight=4,
+                seed=seed + 1,
+            )
+        )
+        net.connect(self.xy, target, port)
+        net.connect(self.yaw, target, port)
+
+    def set(self, pose) -> None:
+        self.xy.vector = [float(pose[0]), float(pose[1])]
+        self.yaw.value = float((pose[2] + np.pi) % (2 * np.pi) - np.pi)
+
+    def bits(self) -> set[int]:
+        """The (x, y) code's active bits (the yaw left out: a place is visited both ways)."""
+        return set(self.xy.acts())
+
+
+class ViewModel:
+    """Stop views: a ContextLearner over the profile's code, in a context of ``context``:
+    ``prev``, the previous view and the drive (dx, dy in the previous stop's odometry frame);
+    ``place``, the place code of the odometry pose (``PlaceCode``); or ``both``."""
+
+    def __init__(self, view_range: float, seed: int, context: str = "prev"):
+        if context not in ("prev", "place", "both"):
+            raise ValueError(f"context {context!r}: not prev, place or both")
         net = dcc.Network()
         self.cl = net.add(
             dcc.ContextLearner(
@@ -173,25 +222,50 @@ class ViewModel:
             )
         )
         self.inp = Codes(net, self.cl, "input", [(0, view_range)] * SECTORS, 32, 4, seed)
-        ctx = [(0, view_range)] * SECTORS + [(-0.6, 0.6)] * 2
-        self.ctx = Codes(net, self.cl, "context", ctx, 32, 4, seed + 100)
+        self.ctx = None
+        if context != "place":
+            ctx = [(0, view_range)] * SECTORS + [(-0.6, 0.6)] * 2
+            self.ctx = Codes(net, self.cl, "context", ctx, 32, 4, seed + 100)
+        self.place = PlaceCode(net, self.cl, "context", seed + 200) if context != "prev" else None
         net.build()
         self.net = net
         self.codes: list[set[int]] = []
+        self.places: list[set[int]] = []
         self.prev: tuple[np.ndarray, np.ndarray] | None = None  # profile, odometry pose
+
+    def loop_closure(self, gate: float) -> dict[str, Any]:
+        """The last stop's loop-closure candidate: of the earlier stops (the previous one
+        excluded) whose place code overlaps the last one's by ``gate`` or more, the one whose
+        view code overlaps most, and that overlap (-1 and NaN without a place code or a
+        candidate)."""
+        if not self.places:
+            return dict(loop_score=np.nan, loop_match=-1)
+        place, code = self.places[-1], self.codes[-1]
+        cands = [
+            (len(code & self.codes[j]) / len(code), j)
+            for j in range(len(self.places) - 2)
+            if len(place & self.places[j]) / len(place) >= gate
+        ]
+        score, match = max(cands, default=(np.nan, -1))
+        return dict(loop_score=float(score), loop_match=int(match))
 
     def stop(self, prof: np.ndarray, odom) -> dict[str, Any]:
         """Learn one stop's view; its surprise and best overlap with an earlier stop, the
         previous one excluded (``best_match`` -1 when there is none)."""
-        if self.prev is None:
-            self.ctx.set(np.zeros(SECTORS + 2))
-        else:
-            self.ctx.set(np.concatenate([self.prev[0], rel(self.prev[1], odom)[:2]]))
+        if self.ctx is not None:
+            if self.prev is None:
+                self.ctx.set(np.zeros(SECTORS + 2))
+            else:
+                self.ctx.set(np.concatenate([self.prev[0], rel(self.prev[1], odom)[:2]]))
+        if self.place is not None:
+            self.place.set(odom)
         self.inp.set(prof)
         self.net.execute(learn=True)
         code = self.inp.bits()
         ov = [len(code & c) / len(code) for c in self.codes[:-1]]
         self.codes.append(code)
+        if self.place is not None:
+            self.places.append(self.place.bits())
         self.prev = (prof, np.asarray(odom, float))
         return dict(
             surprise=float(self.cl.anomaly_score),
@@ -208,12 +282,21 @@ class Cortex:
         self.cfg = cfg
         self.seed = seed()
         self.forward: ForwardModel | None = None
-        self.views = ViewModel(cfg.view_range, self.seed) if cfg.views else None
+        self.views = ViewModel(cfg.view_range, self.seed, cfg.view_context) if cfg.views else None
         self.samples: dict[str, list] = {
             k: [] for k in ("stop", "sweep", "face", "time", "surprise", "persistence")
         }
         self.stops: dict[str, list] = {
-            k: [] for k in ("surprise", "best_overlap", "best_match", "pose_map", "pose_odom")
+            k: []
+            for k in (
+                "surprise",
+                "best_overlap",
+                "best_match",
+                "loop_score",
+                "loop_match",
+                "pose_map",
+                "pose_odom",
+            )
         }
         self.sweeps = 0
 
@@ -229,9 +312,12 @@ class Cortex:
                 self._sweep(stop, obs.face, s)
             self.sweeps += 1
         sw = observations[0].evidence.table("sweeps")
-        row = dict(surprise=np.nan, best_overlap=np.nan, best_match=-1)
+        row = dict(
+            surprise=np.nan, best_overlap=np.nan, best_match=-1, loop_score=np.nan, loop_match=-1
+        )
         if self.views is not None:
-            row = self.views.stop(profile(np.concatenate(quads)), sw["pose_odom"][0])
+            row |= self.views.stop(profile(np.concatenate(quads)), sw["pose_odom"][0])
+            row |= self.views.loop_closure(LOOP_GATE)
         for k, v in row.items():
             self.stops[k].append(v)
         self.stops["pose_map"].append(sw["pose_map"][0])

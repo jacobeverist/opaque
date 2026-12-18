@@ -1,0 +1,1259 @@
+{
+ "result": {
+  "runs": [
+   "runs/dcc/drift/curve_junction_s0",
+   "runs/dcc/drift/curve_junction_s1",
+   "runs/dcc/drift/curve_junction_s2",
+   "runs/dcc/drift/short_dead_end_s0",
+   "runs/dcc/drift/short_dead_end_s1",
+   "runs/dcc/drift/short_dead_end_s2",
+   "runs/dcc/drift/short_junction_s0",
+   "runs/dcc/drift/short_junction_s1",
+   "runs/dcc/drift/short_junction_s2"
+  ],
+  "far": 0.5,
+  "stops": 120,
+  "with_aliasing": 105,
+  "mean_map_err": 0.012037971020901287,
+  "mean_odom_err": 0.01308265076366872,
+  "map_better": 66,
+  "spearman_alias_gain": -0.04058677171884719,
+  "alias_0.00_0.75": {
+   "n": 25,
+   "map_better": 0.68,
+   "mean_gain_mm": 2.7999750426074255
+  },
+  "alias_0.75_0.90": {
+   "n": 48,
+   "map_better": 0.4791666666666667,
+   "mean_gain_mm": -0.1136195077530208
+  },
+  "alias_0.90_1.01": {
+   "n": 32,
+   "map_better": 0.59375,
+   "mean_gain_mm": 2.5049443206342636
+  },
+  "mean_map_err_along": 0.011038300975254227,
+  "mean_odom_err_along": 0.012721541736759219,
+  "map_better_along": 70,
+  "spearman_alias_gain_along": -0.0016276176653535143,
+  "alias_0.00_0.75_along": {
+   "n": 25,
+   "map_better": 0.68,
+   "mean_gain_mm": 3.2351006942881
+  },
+  "alias_0.75_0.90_along": {
+   "n": 48,
+   "map_better": 0.5,
+   "mean_gain_mm": 0.3764125088416894
+  },
+  "alias_0.90_1.01_along": {
+   "n": 32,
+   "map_better": 0.65625,
+   "mean_gain_mm": 3.564406171313477
+  },
+  "corrections_over_guard": 2
+ },
+ "stops": [
+  {
+   "run": "curve_junction_s0",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.006194513384390267,
+   "map_err": 0.006722999664734041,
+   "odom_err": 0.01271903848206076,
+   "map_err_along": 0.006612181157926056,
+   "odom_err_along": 0.012717895202171592
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 2,
+   "alias": 0.8888888888888888,
+   "correction": 0.0052665801140421254,
+   "map_err": 0.01885078805802184,
+   "odom_err": 0.013721517205887266,
+   "map_err_along": 0.018733249354397352,
+   "odom_err_along": 0.013484760909084459
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 3,
+   "alias": 0.8125,
+   "correction": 0.007985513867073779,
+   "map_err": 0.005450452489246741,
+   "odom_err": 0.013098683528736459,
+   "map_err_along": 0.005286292527182879,
+   "odom_err_along": 0.013094064152829266
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 4,
+   "alias": 0.7291666666666666,
+   "correction": 0.009705881128209524,
+   "map_err": 0.005390348552365358,
+   "odom_err": 0.014109077944728758,
+   "map_err_along": 0.0040159751870254,
+   "odom_err_along": 0.013717397963658895
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 5,
+   "alias": 0.7222222222222222,
+   "correction": 0.0013246119759929799,
+   "map_err": 0.01171724178768503,
+   "odom_err": 0.013037625060858773,
+   "map_err_along": 0.011289712470488211,
+   "odom_err_along": 0.012531599069406485
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 6,
+   "alias": 0.75,
+   "correction": 0.007599185813713428,
+   "map_err": 0.02140231556274886,
+   "odom_err": 0.013804553236227195,
+   "map_err_along": 0.021225510404460968,
+   "odom_err_along": 0.013674860379622178
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 7,
+   "alias": 0.75,
+   "correction": 0.017079209444247807,
+   "map_err": 0.005650644320487979,
+   "odom_err": 0.013734195490107638,
+   "map_err_along": 0.0031716487533394733,
+   "odom_err_along": 0.013635736645914831
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 8,
+   "alias": 0.8194444444444444,
+   "correction": 0.0024062503877608455,
+   "map_err": 0.016682011155035315,
+   "odom_err": 0.0146369817258258,
+   "map_err_along": 0.016436941731669152,
+   "odom_err_along": 0.01457714883213096
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 9,
+   "alias": 0.6597222222222222,
+   "correction": 0.005873200138375553,
+   "map_err": 0.02013631956828066,
+   "odom_err": 0.014900418096497333,
+   "map_err_along": 0.01846245174513833,
+   "odom_err_along": 0.01258964335671614
+  },
+  {
+   "run": "curve_junction_s0",
+   "stop": 10,
+   "alias": 0.6736111111111112,
+   "correction": 0.013886307918110302,
+   "map_err": 0.026921001476111796,
+   "odom_err": 0.013465945999953231,
+   "map_err_along": 0.026448905219034036,
+   "odom_err_along": 0.012563679149522833
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.005847763865381799,
+   "map_err": 0.020004304941772518,
+   "odom_err": 0.01418165114437623,
+   "map_err_along": 0.019377426550769128,
+   "odom_err_along": 0.01361694797437707
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 2,
+   "alias": 0.8680555555555556,
+   "correction": 0.004417781854469551,
+   "map_err": 0.01814556410991472,
+   "odom_err": 0.013904837203325493,
+   "map_err_along": 0.018012092864980844,
+   "odom_err_along": 0.013629507768408544
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 3,
+   "alias": 0.8125,
+   "correction": 0.014737354260231724,
+   "map_err": 0.028517528716959204,
+   "odom_err": 0.013780180840516547,
+   "map_err_along": 0.028515971699573928,
+   "odom_err_along": 0.01377952480333755
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 4,
+   "alias": 0.7361111111111112,
+   "correction": 0.013762634076841557,
+   "map_err": 0.0005518766439453262,
+   "odom_err": 0.013642115303405113,
+   "map_err_along": 7.477337750777524e-05,
+   "odom_err_along": 0.01361370376578147
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 5,
+   "alias": 0.7152777777777778,
+   "correction": 0.011686165716462065,
+   "map_err": 0.002699399855781567,
+   "odom_err": 0.013199411446210053,
+   "map_err_along": 0.0012630874462679076,
+   "odom_err_along": 0.012947884346941718
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 6,
+   "alias": 0.7638888888888888,
+   "correction": 0.004133566797287074,
+   "map_err": 0.0174193678837855,
+   "odom_err": 0.013301843107341935,
+   "map_err_along": 0.0172865951371437,
+   "odom_err_along": 0.013235860121486254
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 7,
+   "alias": 0.7708333333333334,
+   "correction": 0.00843444551283515,
+   "map_err": 0.022055795859961928,
+   "odom_err": 0.013639971535133423,
+   "map_err_along": 0.022055072322482994,
+   "odom_err_along": 0.01362884356601568
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 8,
+   "alias": 0.8194444444444444,
+   "correction": 0.009656506265671067,
+   "map_err": 0.006057815565941677,
+   "odom_err": 0.014910808022628867,
+   "map_err_along": 0.005246827950369848,
+   "odom_err_along": 0.014812683128734516
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 9,
+   "alias": 0.6944444444444444,
+   "correction": 0.008464201909032854,
+   "map_err": 0.008814001801862847,
+   "odom_err": 0.014561972645725337,
+   "map_err_along": 0.0031797255395454305,
+   "odom_err_along": 0.011626179950150417
+  },
+  {
+   "run": "curve_junction_s1",
+   "stop": 10,
+   "alias": 0.6666666666666666,
+   "correction": 0.004949676890741826,
+   "map_err": 0.018353917922554367,
+   "odom_err": 0.013683327630884668,
+   "map_err_along": 0.018224106979407295,
+   "odom_err_along": 0.013346180080676562
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.013068714025527013,
+   "map_err": 0.025921441637740582,
+   "odom_err": 0.012909743131638068,
+   "map_err_along": 0.025909950521813663,
+   "odom_err_along": 0.012849743217587806
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 2,
+   "alias": 0.8680555555555556,
+   "correction": 0.004328965279743794,
+   "map_err": 0.009143010241888842,
+   "odom_err": 0.013128781725013347,
+   "map_err_along": 0.007947154616464114,
+   "odom_err_along": 0.012273875942008627
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 3,
+   "alias": 0.8055555555555556,
+   "correction": 0.0012195696215322287,
+   "map_err": 0.01535733927788155,
+   "odom_err": 0.014578653981764831,
+   "map_err_along": 0.015354092672523356,
+   "odom_err_along": 0.014565688915788189
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 4,
+   "alias": 0.7430555555555556,
+   "correction": 0.016329798647831087,
+   "map_err": 0.03091345806793504,
+   "odom_err": 0.014583790670555673,
+   "map_err_along": 0.030912084450786914,
+   "odom_err_along": 0.014583497242814769
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 5,
+   "alias": 0.7152777777777778,
+   "correction": 0.004755238243939085,
+   "map_err": 0.01805750749399234,
+   "odom_err": 0.013462895741537605,
+   "map_err_along": 0.017580342994253317,
+   "odom_err_along": 0.012825195319070337
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 6,
+   "alias": 0.7430555555555556,
+   "correction": 0.002247981961657488,
+   "map_err": 0.011565037965669272,
+   "odom_err": 0.013391754068102113,
+   "map_err_along": 0.011557825853350356,
+   "odom_err_along": 0.013358950392129754
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 7,
+   "alias": 0.7638888888888888,
+   "correction": 0.007670670273257661,
+   "map_err": 0.021307786243833376,
+   "odom_err": 0.013781669774997984,
+   "map_err_along": 0.020938400398282264,
+   "odom_err_along": 0.013712880960178975
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 8,
+   "alias": 0.8194444444444444,
+   "correction": 0.002339754809267467,
+   "map_err": 0.012362007942101712,
+   "odom_err": 0.014187820157323294,
+   "map_err_along": 0.011872797739194585,
+   "odom_err_along": 0.013107256329368322
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 9,
+   "alias": 0.6736111111111112,
+   "correction": 0.003364994373901653,
+   "map_err": 0.014895701258695679,
+   "odom_err": 0.01714514279533205,
+   "map_err_along": 0.013677804165493912,
+   "odom_err_along": 0.014490225499744824
+  },
+  {
+   "run": "curve_junction_s2",
+   "stop": 10,
+   "alias": 0.7291666666666666,
+   "correction": 0.00373353225402605,
+   "map_err": 0.012384884638701105,
+   "odom_err": 0.014247427541098437,
+   "map_err_along": 0.010112457062108726,
+   "odom_err_along": 0.013276828362385307
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.0008834326820704079,
+   "map_err": 0.004454457120752947,
+   "odom_err": 0.0036728000715380163,
+   "map_err_along": 0.004448883003367543,
+   "odom_err_along": 0.00366787605565011
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 2,
+   "alias": NaN,
+   "correction": 0.0061538593286862425,
+   "map_err": 0.010176982359583014,
+   "odom_err": 0.004055014920775675,
+   "map_err_along": 0.0009284913627763697,
+   "odom_err_along": 0.000761047493887352
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 3,
+   "alias": NaN,
+   "correction": 0.004660755461242123,
+   "map_err": 0.019561539787645084,
+   "odom_err": 0.014939152760710887,
+   "map_err_along": 0.01938577249176998,
+   "odom_err_along": 0.01472614850368631
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 4,
+   "alias": 0.7708333333333334,
+   "correction": 0.009533471394926364,
+   "map_err": 0.02293014887022553,
+   "odom_err": 0.013398464962571334,
+   "map_err_along": 0.02292686619134532,
+   "odom_err_along": 0.013398191492821121
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 5,
+   "alias": 0.9444444444444444,
+   "correction": 0.017540614224863464,
+   "map_err": 0.004808684769329169,
+   "odom_err": 0.012769180267939297,
+   "map_err_along": 0.004700095398023407,
+   "odom_err_along": 0.012740677795152755
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 6,
+   "alias": 0.8819444444444444,
+   "correction": 0.007186756652060826,
+   "map_err": 0.020994415647731864,
+   "odom_err": 0.013962955030178246,
+   "map_err_along": 0.020893411322891353,
+   "odom_err_along": 0.01372483072469688
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 7,
+   "alias": 0.8472222222222222,
+   "correction": 0.002289541191558228,
+   "map_err": 0.01669452321127905,
+   "odom_err": 0.014448418498171073,
+   "map_err_along": 0.016606086810657894,
+   "odom_err_along": 0.01440845294992843
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 8,
+   "alias": 0.7916666666666666,
+   "correction": 0.004950418555948482,
+   "map_err": 0.017568870009061665,
+   "odom_err": 0.012629767161623793,
+   "map_err_along": 0.017458310794524146,
+   "odom_err_along": 0.012515356975537906
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 9,
+   "alias": 0.8055555555555556,
+   "correction": 0.016563029435855005,
+   "map_err": 0.0012928077114121364,
+   "odom_err": 0.016943405464851735,
+   "map_err_along": 0.00042474440464773666,
+   "odom_err_along": 0.016943402809476482
+  },
+  {
+   "run": "short_dead_end_s0",
+   "stop": 10,
+   "alias": 0.8680555555555556,
+   "correction": 0.0036769260210918484,
+   "map_err": 0.01745307409567292,
+   "odom_err": 0.013777554896550259,
+   "map_err_along": 0.017439099138959968,
+   "odom_err_along": 0.013762611547129266
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.0027830743607401456,
+   "map_err": 0.0014775925648188516,
+   "odom_err": 0.0030877631239693342,
+   "map_err_along": 3.405349097284488e-05,
+   "odom_err_along": 0.0028101094058050682
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 2,
+   "alias": NaN,
+   "correction": 0.0005588235274734798,
+   "map_err": 0.003611510735679002,
+   "odom_err": 0.003515523022988279,
+   "map_err_along": 8.18809682828674e-05,
+   "odom_err_along": 0.0004626371338575779
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 3,
+   "alias": NaN,
+   "correction": 0.0024789496845227586,
+   "map_err": 0.015628273284539248,
+   "odom_err": 0.01317359276122176,
+   "map_err_along": 0.015584178270067472,
+   "odom_err_along": 0.013108757259308268
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 4,
+   "alias": 0.8263888888888888,
+   "correction": 0.010612549506244148,
+   "map_err": 0.0027264612812763437,
+   "odom_err": 0.012561983257801956,
+   "map_err_along": 0.0014963313974120651,
+   "odom_err_along": 0.01201993469778706
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 5,
+   "alias": 0.9861111111111112,
+   "correction": 0.016634828814207542,
+   "map_err": 0.017765985953612434,
+   "odom_err": 0.013792961118730582,
+   "map_err_along": 0.010496442746083579,
+   "odom_err_along": 0.013647186643794496
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 6,
+   "alias": 0.8958333333333334,
+   "correction": 0.016677614798978904,
+   "map_err": 0.013983827782004413,
+   "odom_err": 0.013068428508195137,
+   "map_err_along": 0.004695735318821781,
+   "odom_err_along": 0.013004747272804207
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 7,
+   "alias": 0.7569444444444444,
+   "correction": 0.010540290301190584,
+   "map_err": 0.0028327342879708416,
+   "odom_err": 0.01311397295477801,
+   "map_err_along": 0.00271072491303076,
+   "odom_err_along": 0.013062270363936423
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 8,
+   "alias": 0.7708333333333334,
+   "correction": 0.007325880905665637,
+   "map_err": 0.005898190156006296,
+   "odom_err": 0.013211784828036869,
+   "map_err_along": 0.005528497751710437,
+   "odom_err_along": 0.0125905131671733
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 9,
+   "alias": 0.7916666666666666,
+   "correction": 0.010979015837198743,
+   "map_err": 0.004655402359398989,
+   "odom_err": 0.013310823903435041,
+   "map_err_along": 0.0014521271987614215,
+   "odom_err_along": 0.012425560490387177
+  },
+  {
+   "run": "short_dead_end_s1",
+   "stop": 10,
+   "alias": 0.8819444444444444,
+   "correction": 0.00816458032736153,
+   "map_err": 0.007162042938151117,
+   "odom_err": 0.012975547776304735,
+   "map_err_along": 0.004311269540248297,
+   "odom_err_along": 0.012312590585314143
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.0017283674015928488,
+   "map_err": 0.0035015869743674293,
+   "odom_err": 0.005060617293028354,
+   "map_err_along": 0.0034645418233021363,
+   "odom_err_along": 0.005058045022767743
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 2,
+   "alias": NaN,
+   "correction": 0.001270622262542697,
+   "map_err": 0.0026640060612126704,
+   "odom_err": 0.0035677672662926757,
+   "map_err_along": 6.843409387887606e-06,
+   "odom_err_along": 0.0010139082403177579
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 3,
+   "alias": NaN,
+   "correction": 0.01728664645638359,
+   "map_err": 0.0037313236232958077,
+   "odom_err": 0.013725665934396739,
+   "map_err_along": 0.0036024178223424963,
+   "odom_err_along": 0.013683956926855145
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 4,
+   "alias": 0.8055555555555556,
+   "correction": 0.0123849783630032,
+   "map_err": 0.024572302121792088,
+   "odom_err": 0.012187518701125992,
+   "map_err_along": 0.02455871574405749,
+   "odom_err_along": 0.012182309012886194
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 5,
+   "alias": 0.8333333333333334,
+   "correction": 0.013612769053664953,
+   "map_err": 0.027391815488418885,
+   "odom_err": 0.013814502799058553,
+   "map_err_along": 0.027391683386422505,
+   "odom_err_along": 0.013794673781544975
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 6,
+   "alias": 0.9097222222222222,
+   "correction": 0.003954552142542924,
+   "map_err": 0.010602134192421803,
+   "odom_err": 0.014081523787621302,
+   "map_err_along": 0.00876055270273024,
+   "odom_err_along": 0.012714267016663505
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 7,
+   "alias": 0.9097222222222222,
+   "correction": 0.010557210813427554,
+   "map_err": 0.002433642667680475,
+   "odom_err": 0.012928411741643867,
+   "map_err_along": 0.0022384146334356037,
+   "odom_err_along": 0.012674492742480614
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 8,
+   "alias": 0.7916666666666666,
+   "correction": 0.005799967685530776,
+   "map_err": 0.01830051676407522,
+   "odom_err": 0.012858549879875072,
+   "map_err_along": 0.01823984540892959,
+   "odom_err_along": 0.012569800760992567
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 9,
+   "alias": 0.9583333333333334,
+   "correction": 0.0050532241117414636,
+   "map_err": 0.01832497885159619,
+   "odom_err": 0.01354728251538443,
+   "map_err_along": 0.018213354029901208,
+   "odom_err_along": 0.013547044430073707
+  },
+  {
+   "run": "short_dead_end_s2",
+   "stop": 10,
+   "alias": 0.9652777777777778,
+   "correction": 0.0013625959628769816,
+   "map_err": 0.014617885505948825,
+   "odom_err": 0.014173119055533917,
+   "map_err_along": 0.014595013790941413,
+   "odom_err_along": 0.014165136887608787
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.014918177914642436,
+   "map_err": 0.02871114470391011,
+   "odom_err": 0.013823935655220165,
+   "map_err_along": 0.028634542846495137,
+   "odom_err_along": 0.013722370217884583
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 2,
+   "alias": 0.8611111111111112,
+   "correction": 0.017995872238439098,
+   "map_err": 0.031135427260781383,
+   "odom_err": 0.013142040843981007,
+   "map_err_along": 0.030863684810119474,
+   "odom_err_along": 0.013000299053306352
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 3,
+   "alias": 0.7777777777777778,
+   "correction": 0.0031435747842888224,
+   "map_err": 0.010850109200738318,
+   "odom_err": 0.013940395830472586,
+   "map_err_along": 0.010477986827555852,
+   "odom_err_along": 0.013617085906386328
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 4,
+   "alias": 1.0,
+   "correction": 0.002605918014867954,
+   "map_err": 0.004876101344870909,
+   "odom_err": 0.0072082057420508345,
+   "map_err_along": 0.004876095662145391,
+   "odom_err_along": 0.007067404103193231
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 5,
+   "alias": 0.4861111111111111,
+   "correction": 0.01670315774796178,
+   "map_err": 0.004437602044683144,
+   "odom_err": 0.013109536750825948,
+   "map_err_along": 0.0030830041900766214,
+   "odom_err_along": 0.013065111436717625
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 6,
+   "alias": 0.6597222222222222,
+   "correction": 0.007043751793372397,
+   "map_err": 0.008742383576160728,
+   "odom_err": 0.015405310498813028,
+   "map_err_along": 0.008368883170259522,
+   "odom_err_along": 0.01533412128983419
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 7,
+   "alias": 0.8402777777777778,
+   "correction": 0.003244995350705481,
+   "map_err": 0.01123377228674005,
+   "odom_err": 0.014306168917380069,
+   "map_err_along": 0.011023466174224228,
+   "odom_err_along": 0.014217475768397991
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 8,
+   "alias": 0.9375,
+   "correction": 0.0027800132824807415,
+   "map_err": 0.010967964842960394,
+   "odom_err": 0.013747096884216237,
+   "map_err_along": 0.010674925687937764,
+   "odom_err_along": 0.0133975805524017
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 9,
+   "alias": 0.6736111111111112,
+   "correction": 0.002484630379455051,
+   "map_err": 0.015173447660802518,
+   "odom_err": 0.01270367305702823,
+   "map_err_along": 0.015172601325479596,
+   "odom_err_along": 0.012697917573369466
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 10,
+   "alias": 0.6736111111111112,
+   "correction": 0.0009918946984597875,
+   "map_err": 0.012685428395089189,
+   "odom_err": 0.011697475332881731,
+   "map_err_along": 0.012421753430363391,
+   "odom_err_along": 0.011471240154723117
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 11,
+   "alias": 0.7361111111111112,
+   "correction": 0.007434106227992009,
+   "map_err": 0.006736389082203728,
+   "odom_err": 0.014103177349596867,
+   "map_err_along": 0.00664849751285046,
+   "odom_err_along": 0.014078420658397206
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 12,
+   "alias": 0.8402777777777778,
+   "correction": 0.014812369322764496,
+   "map_err": 0.028971406705633338,
+   "odom_err": 0.014179585410321351,
+   "map_err_along": 0.0287991696132327,
+   "odom_err_along": 0.014144249237972806
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 13,
+   "alias": 0.9027777777777778,
+   "correction": 0.008930335041911845,
+   "map_err": 0.006053774381326642,
+   "odom_err": 0.014546075125476185,
+   "map_err_along": 0.005483175966082943,
+   "odom_err_along": 0.014399261653071482
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 14,
+   "alias": 0.8958333333333334,
+   "correction": 0.01247777979893878,
+   "map_err": 0.0037631559677826,
+   "odom_err": 0.011620931724291591,
+   "map_err_along": 0.00135937567620259,
+   "odom_err_along": 0.011117762513577378
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 15,
+   "alias": 0.9652777777777778,
+   "correction": 0.003908853300027838,
+   "map_err": 0.01714129286378103,
+   "odom_err": 0.013399493355707861,
+   "map_err_along": 0.017122014356697968,
+   "odom_err_along": 0.013394543954960925
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 16,
+   "alias": 0.9305555555555556,
+   "correction": 0.017565880344509018,
+   "map_err": 0.005857268348811858,
+   "odom_err": 0.01430376812129125,
+   "map_err_along": 0.003659327492309905,
+   "odom_err_along": 0.01387278149801896
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 17,
+   "alias": 0.9444444444444444,
+   "correction": 0.0038547568564380763,
+   "map_err": 0.009934762896952764,
+   "odom_err": 0.01377839904338519,
+   "map_err_along": 0.009831120684404338,
+   "odom_err_along": 0.013680034082730497
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 18,
+   "alias": 0.9861111111111112,
+   "correction": 0.019312390603927105,
+   "map_err": 0.03397082886314899,
+   "odom_err": 0.014913037727452266,
+   "map_err_along": 0.033803108027587236,
+   "odom_err_along": 0.014491299815158232
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 19,
+   "alias": 0.9097222222222222,
+   "correction": 0.013061115511206358,
+   "map_err": 0.003324451624755471,
+   "odom_err": 0.015351696829776287,
+   "map_err_along": 0.0022424104273828793,
+   "odom_err_along": 0.015272614272090146
+  },
+  {
+   "run": "short_junction_s0",
+   "stop": 20,
+   "alias": 0.9722222222222222,
+   "correction": 0.010697385899420042,
+   "map_err": 0.004892671894774403,
+   "odom_err": 0.014142759049792696,
+   "map_err_along": 0.002459119252202213,
+   "odom_err_along": 0.013099715332632267
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.0021970203783297274,
+   "map_err": 0.011462654702318248,
+   "odom_err": 0.012885451959729406,
+   "map_err_along": 0.010411913356538571,
+   "odom_err_along": 0.012333846650801616
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 2,
+   "alias": 0.8541666666666666,
+   "correction": 0.0025669153966581945,
+   "map_err": 0.010347263912796792,
+   "odom_err": 0.012634054232387714,
+   "map_err_along": 0.010191539423432372,
+   "odom_err_along": 0.012156796065214637
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 3,
+   "alias": 0.7777777777777778,
+   "correction": 0.0009688310615912026,
+   "map_err": 0.015887635405536633,
+   "odom_err": 0.014955854191180194,
+   "map_err_along": 0.015450022538585628,
+   "odom_err_along": 0.014481742116910834
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 4,
+   "alias": 0.9930555555555556,
+   "correction": 0.0063606590717678844,
+   "map_err": 0.013447839828225481,
+   "odom_err": 0.0072993796600989026,
+   "map_err_along": 0.013443127355474427,
+   "odom_err_along": 0.00722982989680393
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 5,
+   "alias": 0.5694444444444444,
+   "correction": 0.000899627445862037,
+   "map_err": 0.014632252074161713,
+   "odom_err": 0.013733160018721184,
+   "map_err_along": 0.01389495530410717,
+   "odom_err_along": 0.013050558802523204
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 6,
+   "alias": 0.7291666666666666,
+   "correction": 0.003905435139206657,
+   "map_err": 0.008287191910888439,
+   "odom_err": 0.01214360061923495,
+   "map_err_along": 0.008285361243059397,
+   "odom_err_along": 0.01213365139706507
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 7,
+   "alias": 0.8333333333333334,
+   "correction": 0.00913128096026193,
+   "map_err": 0.0059688854246486844,
+   "odom_err": 0.014766541062261338,
+   "map_err_along": 0.005699802695242673,
+   "odom_err_along": 0.014754635298758256
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 8,
+   "alias": 0.8333333333333334,
+   "correction": 0.015929512089101486,
+   "map_err": 0.0029221003868899827,
+   "odom_err": 0.01358831273554542,
+   "map_err_along": 0.002437895568149051,
+   "odom_err_along": 0.013491614895972781
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 9,
+   "alias": 0.75,
+   "correction": 0.0012637199668441331,
+   "map_err": 0.01461236338279098,
+   "odom_err": 0.015446269592432869,
+   "map_err_along": 0.01409880732058122,
+   "odom_err_along": 0.015130051318578475
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 10,
+   "alias": 0.8333333333333334,
+   "correction": 0.004031355475347664,
+   "map_err": 0.016275428344448624,
+   "odom_err": 0.013259583319781167,
+   "map_err_along": 0.016185621855064947,
+   "odom_err_along": 0.013220032588812936
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 11,
+   "alias": 0.9444444444444444,
+   "correction": 0.0011353246224318815,
+   "map_err": 0.01464715269635999,
+   "odom_err": 0.01389063142878244,
+   "map_err_along": 0.014499177424064758,
+   "odom_err_along": 0.0136092469415931
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 12,
+   "alias": 0.9097222222222222,
+   "correction": 0.00392527947506381,
+   "map_err": 0.016813252131218426,
+   "odom_err": 0.013239354287819352,
+   "map_err_along": 0.016761750133633735,
+   "odom_err_along": 0.013233170644476211
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 13,
+   "alias": 0.9166666666666666,
+   "correction": 0.006770374900930233,
+   "map_err": 0.008032199746081286,
+   "odom_err": 0.014734230135537504,
+   "map_err_along": 0.007779821197914483,
+   "odom_err_along": 0.014538663428898313
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 14,
+   "alias": 0.9305555555555556,
+   "correction": 0.015758339300523828,
+   "map_err": 0.01003871442460161,
+   "odom_err": 0.014964790165434836,
+   "map_err_along": 0.0002858168775644043,
+   "odom_err_along": 0.014358758424673712
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 15,
+   "alias": 0.9027777777777778,
+   "correction": 0.0064803151674455006,
+   "map_err": 0.02013983506482933,
+   "odom_err": 0.01389051435431097,
+   "map_err_along": 0.020112482308075608,
+   "odom_err_along": 0.013724648355437574
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 16,
+   "alias": 0.9097222222222222,
+   "correction": 0.01944886174523747,
+   "map_err": 0.0067926221488387095,
+   "odom_err": 0.012664692317264564,
+   "map_err_along": 0.006791387272869709,
+   "odom_err_along": 0.012653110311546312
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 17,
+   "alias": 0.9444444444444444,
+   "correction": 0.014025798909379005,
+   "map_err": 0.001190364329237124,
+   "odom_err": 0.015213422410686048,
+   "map_err_along": 0.0011831608539644711,
+   "odom_err_along": 0.015198087764073498
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 18,
+   "alias": 0.9791666666666666,
+   "correction": 0.005467431648980054,
+   "map_err": 0.008263322578225589,
+   "odom_err": 0.01368259608793952,
+   "map_err_along": 0.008024214019948572,
+   "odom_err_along": 0.013478255790512372
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 19,
+   "alias": 0.9305555555555556,
+   "correction": 0.02503326222960716,
+   "map_err": 0.008000453732620755,
+   "odom_err": 0.017180652476145038,
+   "map_err_along": 0.007878511995332349,
+   "odom_err_along": 0.017151653844495407
+  },
+  {
+   "run": "short_junction_s1",
+   "stop": 20,
+   "alias": 0.875,
+   "correction": 0.006587159612185334,
+   "map_err": 0.008590218695585657,
+   "odom_err": 0.015017574333058155,
+   "map_err_along": 0.008349524408993503,
+   "odom_err_along": 0.014926437689395389
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 1,
+   "alias": NaN,
+   "correction": 0.006988158340618848,
+   "map_err": 0.006752377418977029,
+   "odom_err": 0.013722189232155324,
+   "map_err_along": 0.006574826218676,
+   "odom_err_along": 0.01350719010649426
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 2,
+   "alias": 0.8680555555555556,
+   "correction": 0.005901857077871142,
+   "map_err": 0.018382558893019284,
+   "odom_err": 0.012493840022237126,
+   "map_err_along": 0.018276859026638614,
+   "odom_err_along": 0.012383068089568683
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 3,
+   "alias": 0.7708333333333334,
+   "correction": 0.004419206307281507,
+   "map_err": 0.018627424917488405,
+   "odom_err": 0.014269858929726514,
+   "map_err_along": 0.018583062140980544,
+   "odom_err_along": 0.014265779709250415
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 4,
+   "alias": 0.9861111111111112,
+   "correction": 0.004329932295255011,
+   "map_err": 0.010901690483424209,
+   "odom_err": 0.006736262599483377,
+   "map_err_along": 0.010302695907763643,
+   "odom_err_along": 0.006002497089497322
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 5,
+   "alias": 0.5833333333333334,
+   "correction": 0.013275627481726164,
+   "map_err": 0.0030290731061307563,
+   "odom_err": 0.013986788112331248,
+   "map_err_along": 0.0005203101256910925,
+   "odom_err_along": 0.013782317517160692
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 6,
+   "alias": 0.7152777777777778,
+   "correction": 0.010479273949176497,
+   "map_err": 0.002192250753205885,
+   "odom_err": 0.012370238874630098,
+   "map_err_along": 0.0018791615670137873,
+   "odom_err_along": 0.012349968815590806
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 7,
+   "alias": 0.8541666666666666,
+   "correction": 0.01212419822782945,
+   "map_err": 0.0022345668251724255,
+   "odom_err": 0.013008868375676672,
+   "map_err_along": 0.0006949970842107522,
+   "odom_err_along": 0.012818849224704859
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 8,
+   "alias": 0.9652777777777778,
+   "correction": 0.012285622077447073,
+   "map_err": 0.0016148763004670786,
+   "odom_err": 0.01348927233403394,
+   "map_err_along": 0.0011870598541655064,
+   "odom_err_along": 0.01346802862154406
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 9,
+   "alias": 0.7847222222222222,
+   "correction": 0.017996366088507784,
+   "map_err": 0.004826593281024674,
+   "odom_err": 0.013396932367808529,
+   "map_err_along": 0.004676398448549446,
+   "odom_err_along": 0.01331814536267334
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 10,
+   "alias": 0.6666666666666666,
+   "correction": 0.010175318126732844,
+   "map_err": 0.0036934657561561043,
+   "odom_err": 0.01307727174282597,
+   "map_err_along": 0.0029351528940452787,
+   "odom_err_along": 0.013037193943400749
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 11,
+   "alias": 0.6597222222222222,
+   "correction": 0.013139425931652876,
+   "map_err": 0.0027333219096385107,
+   "odom_err": 0.012532484572005878,
+   "map_err_along": 0.0007272172399730992,
+   "odom_err_along": 0.012390555080447896
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 12,
+   "alias": 0.7916666666666666,
+   "correction": 0.0013613944863548034,
+   "map_err": 0.014392253130464081,
+   "odom_err": 0.013896792942410465,
+   "map_err_along": 0.013606375289383521,
+   "odom_err_along": 0.013490858723032184
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 13,
+   "alias": 0.875,
+   "correction": 0.002145607640450989,
+   "map_err": 0.013964419673172728,
+   "odom_err": 0.015357735847039694,
+   "map_err_along": 0.012453894167078206,
+   "odom_err_along": 0.014384340361615122
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 14,
+   "alias": 0.7013888888888888,
+   "correction": 0.00676235113614902,
+   "map_err": 0.0068657689175938294,
+   "odom_err": 0.013315026411696289,
+   "map_err_along": 0.006392980245966712,
+   "odom_err_along": 0.013144626928266706
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 15,
+   "alias": 0.7708333333333334,
+   "correction": 0.004853833850611694,
+   "map_err": 0.009611835445570833,
+   "odom_err": 0.014247726085046734,
+   "map_err_along": 0.009574108525663483,
+   "odom_err_along": 0.014239326501322869
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 16,
+   "alias": 0.9097222222222222,
+   "correction": 0.009141500610644341,
+   "map_err": 0.005204718195138998,
+   "odom_err": 0.013293331094875073,
+   "map_err_along": 0.00418867445756127,
+   "odom_err_along": 0.013201421437102456
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 17,
+   "alias": 0.9930555555555556,
+   "correction": 0.007898367232338301,
+   "map_err": 0.02101677216503678,
+   "odom_err": 0.013129780525785468,
+   "map_err_along": 0.02097156802561495,
+   "odom_err_along": 0.013075323458539012
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 18,
+   "alias": 0.9305555555555556,
+   "correction": 0.009338227189225253,
+   "map_err": 0.003208021802739276,
+   "odom_err": 0.012067606950621548,
+   "map_err_along": 0.0024517796505310607,
+   "odom_err_along": 0.011771466549707232
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 19,
+   "alias": 0.9166666666666666,
+   "correction": 0.020326964532703988,
+   "map_err": 0.014429068413733365,
+   "odom_err": 0.01295474090541006,
+   "map_err_along": 0.002583089500653002,
+   "odom_err_along": 0.012451803401025807
+  },
+  {
+   "run": "short_junction_s2",
+   "stop": 20,
+   "alias": 0.9166666666666666,
+   "correction": 0.0018482530975251748,
+   "map_err": 0.01379474237119139,
+   "odom_err": 0.012152025574006355,
+   "map_err_along": 0.013790906215352228,
+   "odom_err_along": 0.012141384650423914
+  }
+ ]
+}
