@@ -10,10 +10,11 @@ from pathlib import Path
 import numpy as np
 
 import darkmapper.robots.arm as arm_pkg
+from darkmapper.config import RunConfig
 from darkmapper.robots.arm.behaviors import DriveTo, Sweep, fan
 from darkmapper.robots.arm.body import ArmBody, ArmGroundTruth
 from darkmapper.robots.arm.io import SimArm
-from darkmapper.robots.arm.navigator import observe
+from darkmapper.robots.arm.navigator import ArmNavigator, observe
 from darkmapper.sim.mujoco_arm import ArmParams, MuJoCoArm
 from darkmapper.skills import Outcome
 
@@ -113,6 +114,22 @@ def test_drive_reaches_goal_on_odometry() -> None:
     drive = DriveTo(arm, (0.3, 0.0), lambda: arm.odometry().tolist())
     finish(drive.run(), arm)
     assert drive.outcome is Outcome.REACHED
+
+
+def test_reset_after_a_stop_keeps_the_base_motion_during_the_stop(monkeypatch) -> None:
+    """The estimate after a stop is the stop's map pose moved by the odometry since the stop's
+    first sweep, so a base turned by a braced arm keeps its heading."""
+    monkeypatch.setenv("DARKMAPPER_STRICT", "0")
+    arm = KinematicArm()
+    nav = ArmNavigator(arm, [], RunConfig())
+    gen = nav.observe(True, True)
+    next(gen)  # the stop's first sweep records the odometry
+    gen.close()
+    arm._pose[:] = (0.0, 0.0, 1.1)  # the base turned 1.1 rad in place during the stop
+    nav.reset_pose([2.0, 1.0, 0.5])  # the map's (root) pose of the stop
+    x, y, yaw = nav.body.est_root_pose()
+    assert math.hypot(x - 2.0, y - 1.0) < 1e-9
+    assert abs(yaw - 1.6) < 1e-9
 
 
 def test_observe_without_physics() -> None:

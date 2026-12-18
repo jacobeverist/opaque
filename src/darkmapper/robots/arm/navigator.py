@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 
+from darkmapper import fallbacks
 from darkmapper.evidence import Evidence
 from darkmapper.explore import explore
 from darkmapper.geometry.pose import Pose
@@ -257,6 +258,10 @@ def _record(
         out.add_points(f"probe_{pr['kind']}", _place(rel, pr["points"]), k)
 
 
+MOVED_SHIFT = 0.01  # m; a stop that moved the base further is recorded (base_moved_in_stop)
+MOVED_TURN = 0.02  # rad; or turned it more
+
+
 class ArmNavigator:
     """``darkmapper.robot.Robot`` for the base + two-arm robot. ``arm_cfg`` is its
     ``ArmConfig`` (default ``cfg.arm``; ``cfg.longarm`` for the long-link robot)."""
@@ -279,6 +284,8 @@ class ArmNavigator:
         self.mapGraph: Any = None
         self.cortex: Any = None
         self.tree: Any = None
+        self._sweeps = 0  # sweeps so far; a stop is len(faces) of them
+        self._stop_odom = [0.0, 0.0, 0.0]  # odometry root pose at the stop's first sweep
 
     def frames(self) -> Iterator[np.ndarray]:
         """One simulator step per item: the control up to the step, the step, then the joint
@@ -292,6 +299,9 @@ class ArmNavigator:
         yield from ()
 
     def observe(self, face: bool, travel_dir: bool) -> Generator[None, None, Observation]:
+        if self._sweeps % len(self.faces) == 0:
+            self._stop_odom = self.body.odometry_root()
+        self._sweeps += 1
         return (
             yield from observe(
                 self.arm,
@@ -306,7 +316,15 @@ class ArmNavigator:
         )
 
     def reset_pose(self, pose: list[float]) -> None:
-        self.body.reset_pose(pose)
+        """Make the estimate ``pose``, the map's pose of the stop, moved by the odometry since
+        the stop's first sweep: an arm braced against walls can push or turn the force-limited
+        base during a sweep (1.1 rad in one sweep of an 80-pose short_junction run)."""
+        moved = Pose(self._stop_odom).global_pose_to_local(self.body.odometry_root())
+        if math.hypot(moved[0], moved[1]) > MOVED_SHIFT or abs(moved[2]) > MOVED_TURN:
+            # the mapper places every sweep of the stop at the first sweep's pose
+            detail = f"moved {math.hypot(moved[0], moved[1]):.3f} m, turned {moved[2]:.3f} rad"
+            fallbacks.event("base_moved_in_stop", detail=detail)
+        self.body.reset_pose(Pose(pose).local_offset_to_global(moved))
 
     def move_along(self, path: list | None, dest: list | None) -> Generator[None, None, MoveResult]:
         """Drive ``STEP`` metres ahead (``path`` None), or ``STEP`` metres along ``path`` toward
