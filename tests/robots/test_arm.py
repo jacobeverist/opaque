@@ -134,7 +134,9 @@ def test_two_stops_use_odometry(tmp_path, monkeypatch) -> None:
     mapper = MapUser(body, truth, args=RunConfig(num_particles=4))
     sweep_stop(arm, mapper)
     body.reset_pose(mapper.getMaxPose())
-    run(DriveTo(arm, (0.7, 0.0), body.est_base_pose))  # 0.3 m back, away from the closed end
+    # 0.3 m back, away from the closed end, in the frame of the estimate (the map's)
+    x, y, _ = body.est_base_pose()
+    run(DriveTo(arm, (x - 0.3, y), body.est_base_pose))
     sweep_stop(arm, mapper)
 
     pd = mapper.mapAlgorithm.poseData

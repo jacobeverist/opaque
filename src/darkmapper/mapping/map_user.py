@@ -210,8 +210,10 @@ class MapUser:
 
         nodeID = self.numNodes - 1
 
-        # the map's pose of the node once a destination has been selected, the estimator's before
-        if self.destSelected:
+        # the map's pose of the node once a destination has been selected, the estimator's before;
+        # with odometry always the map's: the first stop's localization can place the map frame
+        # off the odometry frame, and drives along map paths need the estimate in the map frame
+        if self.destSelected or self.currNode.odomPose is not None:
             logger.debug("%s %s", "return active:", nodeID)
             return self.mapAlgorithm.mapState.getNodeRawPose(nodeID)
 

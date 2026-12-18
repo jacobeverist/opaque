@@ -2,6 +2,7 @@
 
 import random
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -61,3 +62,20 @@ def test_a_visited_path_end_stays_visited_when_the_paths_are_regenerated():
     ms.pathTermsData = {2: {"isVisited": False}}
     ms.pathTermVisited(2)
     assert ms.pathTermsData[2]["isVisited"] is True
+
+
+def test_an_odometry_estimate_is_reset_to_the_map_pose_before_a_destination_is_chosen():
+    """With odometry the robot's estimate takes the map frame from the first stop on; it took
+    the estimator's own pose until a destination was selected, so the first drives along map
+    paths aimed at map-frame points from an estimate in the odometry frame."""
+    from darkmapper.mapping.map_user import MapUser
+
+    mu: Any = MapUser.__new__(MapUser)
+    mu.destSelected = False
+    mu.mapAlgorithm = SimpleNamespace(
+        numNodes=2, mapState=SimpleNamespace(getNodeRawPose=lambda n: [1.36, 0.05, 3.1])
+    )
+    mu.currNode = SimpleNamespace(odomPose=[1.65, 0.0, 3.1], getEstPose=lambda: [1.65, 0.0, 3.1])
+    assert mu.getMaxPose() == [1.36, 0.05, 3.1]
+    mu.currNode.odomPose = None  # the snake: the estimator's pose until a destination
+    assert mu.getMaxPose() == [1.65, 0.0, 3.1]
